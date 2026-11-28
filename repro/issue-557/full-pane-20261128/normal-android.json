@@ -1,0 +1,310 @@
+{
+  "complete": true,
+  "pass": true,
+  "finalSource": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84",
+  "native": {
+    "source": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84",
+    "nativeImplementation": "26bb7cf6b08212cef6576ae2b8804b650a9ae40a",
+    "actualAPK": "f92dd7d54523b02a37acd8ce1eb92af27b96eff9b1574a7ca723ea1596739151",
+    "actualGuest": "4efe81c9e277154cc4d972498d2263729f478bf46d5a75f8e006d4b1bea40578",
+    "version": "5.5.0(565)",
+    "arm64Code": 3176293,
+    "noReinstall": true,
+    "explicit8091HostBeforeLaunch": true,
+    "onlyGuardedScratchUnlock": true
+  },
+  "normalDevice": {
+    "owned": "Pixel7 emulator5582",
+    "androidApi": 36,
+    "physicalFullscreen": [
+      0,
+      0,
+      1080,
+      2400
+    ],
+    "density": 2.625,
+    "fontScale": 1,
+    "modeEntry": "Actual Recents Split screen +actualAndroidSettings companion, OS rotation and rendered divider; no forced app bounds"
+  },
+  "trueOldBaseline": {
+    "source": "798ec8b693731bd61e09ab9e971dc6947ee0f53b",
+    "apk": "cc7db59b0081600e80335c763e1c13dc3438c296867cac4b74c8c40c85cb03f2",
+    "guest": "e926a52713ef93c39c9bf8b1eeff6bb49640acb2d2aa7ac524886e065dab2f3e",
+    "coreAndSevenCallers": "private evidence: 5582/normal-final-prior798-v7",
+    "critical": "private evidence: 5582/prior798-critical-v7",
+    "sameOwnedScratchDataNoWipe": true
+  },
+  "sourceQualifiedRetainedStages": [
+    {
+      "source": "b9404ead414e1d858f824cff5e2069d89d4ff907",
+      "proof": "private evidence: 5582/final565-public-safe-summary.json",
+      "retainedScope": "NormalHome/Settings/password +Setup/Change/Vault emptycold callers; each remains labeledb940, not recaptured or relabeled3cf."
+    },
+    {
+      "source": "cfaa6ccaeffaeb4c192756d637578661515e6bca",
+      "proof": "private evidence: 5582/finalflex565-interim-summary.json",
+      "retainedScope": "NormalSecret/Import/Generate exactforeground+app pixels to798, and actualImport split/full retainedstep/widget/nativecontrols, positiveinnerheight and exactreturnpixels. cfaaAuthmode retained-widget false is historical and superseded by current3cf Auth mode proof."
+    },
+    {
+      "source": "3cfb0d95e1c97b1714c6bb06b02f36b9176e8bd8",
+      "proof": "private evidence: 5582/normal-final-finalblur565-v11",
+      "retainedScope": "CurrentnormalLock/Auth/Critical and actualAuth normal\u2192realOSsplit\u2192fullscreen object/nativeidentity/position/firstCancel."
+    }
+  ],
+  "normalCoreAtB940": {
+    "source": "b9404ead414e1d858f824cff5e2069d89d4ff907",
+    "coreDeltas": {
+      "Home": "0 app-region pixels and exact controls",
+      "Settings": "0 app-region pixels and exact controls",
+      "Lock": "1 physical pixel x/y keypad shift; 19,731 app-region pixels differ. All11 targets retain positive full bounds, fit native pane and pass actual scratch unlock. No clipping.",
+      "PasswordEmpty": "Only disabled Authenticate button bottom boundary1px shorter;788 changed app pixels; input/header/Cancel unchanged.",
+      "PasswordWithIme": "Only disabled Authenticate button bottom boundary2px shorter;1,755 changed app pixels also include unmasked caret raster. Empty input/header/Cancel native bounds unchanged and fully above realIMEtop1517."
+    },
+    "callerDeltas": {
+      "SecretImportGenerateSetupAuthenticateVault": "0 changed app-region pixels, exact foreground fields/header/footer/Cancel/11key target frames where present",
+      "ChangePasscode": "PIN group and keypad1px down;8,885 app pixels differ; no truncation or missing targets; header and other foreground controls unchanged",
+      "VaultGroupOnly": "Native PIN/keyboard container bottom1968\u21921967 (1px shorter), while all11 key targets, all foreground controls and app pixels are EXACT"
+    },
+    "passwordFunctional": {
+      "strictFirstPhysicalCancelPassed": true,
+      "firstCancelBounds": [
+        695,
+        758,
+        971,
+        860
+      ],
+      "actualEmptyPasswordFieldBounds": [
+        164,
+        1039,
+        853,
+        1112
+      ],
+      "actualCancelWithImeBounds": [
+        695,
+        584,
+        971,
+        686
+      ],
+      "realImeBounds": [
+        0,
+        1517,
+        1080,
+        2400
+      ],
+      "noPasswordEntered": true,
+      "noPasswordAuthentication": true,
+      "geometryListenersZeroAfterEachCancel": true
+    }
+  },
+  "normalBlurAndAuthAt3cfb": {
+    "source": "3cfb0d95e1c97b1714c6bb06b02f36b9176e8bd8",
+    "actualGuest": "cf9929df89db8bc30077760c93220c2beba792ea7766932251fd25f852f7ed82",
+    "results": {
+      "Lock": "All11positivewhole targets; known1px x/y shift versus798,19,731 apppixels differ. Guardedactualscratchunlockpassed. EmptyspaceandbehindSettings-tab physicaltaps leftLock visible andunderlyingHome selected.",
+      "Authenticate": "Coldnormal0app-region pixels andexactcompleteforeground/PINgroups/all11keys/Cancel to798.",
+      "CriticalProcessing": "Actualproductioncomponent withpublictitle/SyntheticUIcheck andunresolvedinerttask, taskcalledonce,success/error0,dismissclean. Nativeicon/title/notice/fadingtext/ProgressBarbounds exact798. Earlyraw0app pixels; later3,362pixels differ onlyfadingStillworkingtext. Naturalspinner/fade notfrozen; no claim thatthewhite spinner isclearlyvisibleagainstexistingwhitebackground."
+    },
+    "authMode": {
+      "sameActualAuthAndSecurePinWidget": true,
+      "sameNativeOuterInnerZeroKeyColdSplitReturn": {
+        "outer": 929,
+        "inner": 927,
+        "zeroKey": 889
+      },
+      "emptyInputThroughout": true,
+      "noDigitsEnteredInAuthenticate": true,
+      "all11WholeInSplitAndFullscreen": true,
+      "positiveInnerHeightDp": 850.2857055664062,
+      "firstActualCancelOneTap": true,
+      "cancelBounds": [
+        402,
+        2045,
+        678,
+        2147
+      ],
+      "headerTitleCancelAndWholePinKeyboardGroupPositionsExactOwnCold": true,
+      "all11KeyTargetEdgeMaximumPhysicalPixelDelta": 1,
+      "no52PixelVerticalShift": true,
+      "unmaskedAppChangedPixelsOwnColdAfterReturn": 232426,
+      "blurAndBackgroundRasterDifferenceDisclosedNotPixelRestorationClaim": true,
+      "fixtureCallbackCount": 0,
+      "cleanupOverlayNullAndListenersZero": true,
+      "readOnlyRefsOnlyNoStateOrMethodOverrides": true,
+      "partialTypedPinRetentionNotTested": true
+    },
+    "scopeLimits": {
+      "programmaticProductionOverlayAndSyntheticLayoutHosts": true,
+      "notRealAccountImportGenerateAuthenticationSigningE2E": true,
+      "noWalletCreationImportTransactionSigningOrSecuritySettingsWrite": true,
+      "onlyActualScratchLockUnlocksUsed": true,
+      "noSecretsInRawScreenshots": true,
+      "ordinaryHorizontalWidthResizeNotClaimed": "Previousrealdividerdrags snapped tosame1069px width; Foldowner separatelytestsactualwidthresize.",
+      "currentBoundedErrorCheck": "b940 boundedApp-error sample retained withitsownsource label; no newall-historycrash-freeclaim.",
+      "remainingWork": "Historical scope: the 3cfb Blur capsule excludes the later body-grow corrections. Completed ddc native gates are recorded in finalDdcCases and fold-final-modes.json."
+    }
+  },
+  "finalDdcCases": {
+    "change": {
+      "source": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84",
+      "actualProductionChangeLayoutHost": true,
+      "productionHandlersRetainedNoDigits": true,
+      "noPasscodeChangeAuthenticationOrSecurityWrite": true,
+      "actualOsNormalSplitFullscreen": true,
+      "sameActualChangeAndPin": true,
+      "sameNativeTagsAllStages": {
+        "outer": 715,
+        "inner": 713,
+        "target": 693,
+        "wrapper": null
+      },
+      "emptyThroughout": true,
+      "currentStepUnchanged": "ENTER_OLD_PASSCODE",
+      "newPasscodeStillEmpty": true,
+      "all11WholeFullscreenAndReachableInPane": true,
+      "innerHeightAfterDp": 755.8095092773438,
+      "bodyHeightAfterDp": 755.8095092773438,
+      "actualDividerGesture": {
+        "from": [
+          1269,
+          540
+        ],
+        "to": [
+          2399,
+          540
+        ]
+      },
+      "guardedAppServiceLockUnlockDuringSplit": true,
+      "guardedAppServiceLockUnlockDuringReturn": false,
+      "fixtureActions": 0,
+      "programmaticLayoutHostDismiss": true,
+      "cleanup": {
+        "inspectorPort": 8091,
+        "deviceCollisionAvoided": true,
+        "action": "cleanup",
+        "currentOverlay": null,
+        "geometryEventListeners": 0,
+        "inertSignCalls": null,
+        "inertDismissCalls": null
+      }
+    },
+    "tag": {
+      "source": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84",
+      "actualProductionTagActionPanel": true,
+      "publicDraft": "57",
+      "actualOsNormalSplitFullscreen": true,
+      "sameActualTagInputWrapperAndActionPanel": true,
+      "sameNativeTagsAllStages": {
+        "outer": 1039,
+        "inner": 1037,
+        "target": 1007,
+        "wrapper": 1019
+      },
+      "draftRetained": true,
+      "positiveScrollInnerAfterDp": 487.23809814453125,
+      "positiveScrollViewportAfterDp": 487.23809814453125,
+      "splitAndReturnedFullRealImeInputAndBorderComplete": true,
+      "normalNativeFieldHeight": 158,
+      "splitNativeFieldHeight": 158,
+      "returnedNativeFieldHeight": 157,
+      "actualCancelOnceAfterRealBackHidIme": [
+        704,
+        1161,
+        986,
+        1263
+      ],
+      "callbacks": {
+        "close": 1,
+        "finish": 0
+      },
+      "noApplyOrTransactionFinish": true,
+      "actualDividerGesture": {
+        "from": [
+          1269,
+          540
+        ],
+        "to": [
+          2399,
+          540
+        ]
+      },
+      "guardedScratchLockDuringSplit": true,
+      "guardedScratchLockDuringReturn": false,
+      "cleanup": {
+        "inspectorPort": 8091,
+        "deviceCollisionAvoided": true,
+        "action": "cleanup",
+        "currentOverlay": null,
+        "geometryEventListeners": 0,
+        "inertSignCalls": null,
+        "inertDismissCalls": null
+      }
+    }
+  },
+  "changeGeometryAndPixels": {
+    "sourceFinal": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84",
+    "baselineSource": "b9404ead414e1d858f824cff5e2069d89d4ff907",
+    "sameOwnedScratchData": true,
+    "cases": [
+      {
+        "case": "normalcold_vs_b940",
+        "foregroundExact": true,
+        "maxForegroundEdgeDelta": 0,
+        "changedAppPixels": 0,
+        "appDiffBoundsRelativeCrop": null,
+        "changes": []
+      },
+      {
+        "case": "returned_vs_ownnormalcold",
+        "foregroundExact": false,
+        "maxForegroundEdgeDelta": 1,
+        "changedAppPixels": 6117,
+        "appDiffBoundsRelativeCrop": [
+          53,
+          83,
+          1028,
+          1703
+        ],
+        "changes": [
+          {
+            "id": "7-key",
+            "text": "",
+            "old": "[71,1668][328,1898]",
+            "new": "[71,1668][328,1897]",
+            "maxPhysicalEdgeDelta": 1
+          },
+          {
+            "id": "8-key",
+            "text": "",
+            "old": "[412,1668][668,1898]",
+            "new": "[412,1668][668,1897]",
+            "maxPhysicalEdgeDelta": 1
+          },
+          {
+            "id": "9-key",
+            "text": "",
+            "old": "[752,1668][1009,1898]",
+            "new": "[752,1668][1009,1897]",
+            "maxPhysicalEdgeDelta": 1
+          }
+        ]
+      }
+    ]
+  },
+  "cleanup": {
+    "source": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84",
+    "actualAPK": "f92dd7d54523b02a37acd8ce1eb92af27b96eff9b1574a7ca723ea1596739151",
+    "actualGuest": "4efe81c9e277154cc4d972498d2263729f478bf46d5a75f8e006d4b1bea40578",
+    "appStopped": true,
+    "appPidAbsent": true,
+    "originalPrefsByteRestored": true,
+    "originalPrefsSHA256": "88b7271d919776a618bd5df3ef0649ca511a490ef4f8972aeddc6911109a1eca",
+    "originalHostAbsenceRestored": true,
+    "rotationRestoredPortrait0": true,
+    "v11Build565RemainsInstalled": true,
+    "noWipeOrUninstall": true,
+    "emulatorAndProfileRetained": true,
+    "bothTargetCasesPassed": true,
+    "stoppedAtUnix": 1795877499.021187
+  },
+  "qualification": "Native results retain each actual source. Later static exclusions are in source-audit.json. No whole-screen or all-pixel equality claim, no real account import/generate/authentication/signing/security-write E2E. Only the scratch app Lock used its correct private test PIN; no tested PIN caller digits. Public tag57 is an inert draft."
+}

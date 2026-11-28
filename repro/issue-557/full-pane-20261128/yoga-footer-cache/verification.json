@@ -1,0 +1,42 @@
+{
+  "utc": "2026-11-28T14:20:52.154852+00:00",
+  "actualPinnedYogaSources": 19,
+  "runtimeConfig": "pointScaleFactor0, ErrataAll, same as RN ReactYogaConfigProvider; WebFlexBasis experiment remains defaultfalse",
+  "reactNativeConfigSha256": "d12fd8f7e592ae8679963c9b8b428d60596a0b30ffed56e1755611316aa2e9d6",
+  "minimalModelNotAppOrNativeE2E": true,
+  "model": "fixed-height root737.142857,width420.571429; headerflex1/marginTop30/intrinsic80; body495.619048; unchanged footerflex1/intrinsic39.619048. Pane rootauto/headerflex0/margin0/body232, then normalreturn. Control explicitfooterbasis auto\u21920.",
+  "checks": {
+    "coldEqualHeaderFooter": true,
+    "oldFooterRetainsIntrinsicBasis": true,
+    "headerLosesHalfFooterBasis": true,
+    "footerGainsHalfFooterBasis": true,
+    "explicitBasisControlRestoresHeader": true,
+    "explicitBasisControlRestoresFooter": true,
+    "controlCachedBasisZero": true
+  },
+  "observedHeaderDeltaDp": -19.809509269999992,
+  "observedFooterDeltaDp": 19.80953980000001,
+  "observedBodyYDeltaDp": -19.809509270000007,
+  "controlRestored": true,
+  "noProductDeviceDependencyOrSourceEdits": true,
+  "files": [
+    {
+      "file": "probe.cpp",
+      "sha256": "19704d6d650be67c1e91f6e93d78017b129a824bdd3f3c99b576fe54333654c7"
+    },
+    {
+      "file": "results.jsonl",
+      "sha256": "f4074f7bd00b296d62e7788bbe335d2b30e5fd4dd64cebda92102db5b3584d5e"
+    },
+    {
+      "file": "source-manifest.json",
+      "sha256": "af933faff8d43825ae2850c399e6945bbcaa8778125b0fbc1872089e8b8d1436"
+    }
+  ],
+  "privateVerificationSha256": "91ea68962c972e5f8fea041d9e979b2f5d8123550d9ec6cef6a834bb5f57cad9",
+  "notPublishedPrivateBuildEvidence": [
+    "compiled executable",
+    "compile command",
+    "compile log"
+  ]
+}

@@ -1,13 +1,47 @@
 import React from 'react';
-import { Animated, InteractionManager, PanResponder, TouchableWithoutFeedback } from 'react-native';
+import { Animated, FlatList, InteractionManager, PanResponder, Text, TouchableWithoutFeedback } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
+import { AndroidWindowSurroundContext } from '@common/helpers/androidWindowContext';
 
-import ActionPanel from '../ActionPanel';
+import WrappedActionPanel, { ActionPanel } from '../ActionPanel';
+import KeyboardAwareScrollView from '../../KeyboardAwareScrollView/KeyboardAwareScrollView';
+
+let mockSupports = false;
+jest.mock('@common/helpers/androidMultiWindow', () => ({
+    supportsAndroidMultiWindowLayout: () => mockSupports,
+}));
+jest.mock('@common/helpers/keyboard', () => ({
+    __esModule: true, default: { addListener: jest.fn(), removeListener: jest.fn() },
+}));
+
+const nativePayload = require(
+    'react-native/Libraries/ReactNative/ReactFabricPublicInstance/ReactNativeAttributePayload',
+);
+
+const flexAttributes = { style: { flex: true, flexGrow: true, flexBasis: true } };
+const effectiveNativeFlex = (frames: any[]) => {
+    const native: any = {};
+    frames.forEach((style, index) => {
+        const payload = index === 0 ? nativePayload.create({ style }, flexAttributes)
+            : nativePayload.diff({ style: frames[index - 1] }, { style }, flexAttributes);
+        Object.entries(payload ?? {}).forEach(([key, value]) => {
+            // RN LayoutShadowNode/ViewManagersPropertyCache clear grow to 0;
+            // Yoga node/Node.cpp then prioritizes it over the flex shorthand.
+            native[key] = value === null ? key === 'flexBasis' ? undefined : 0 : value;
+        });
+    });
+    return {
+        grow: native.flexGrow ?? Math.max(0, native.flex ?? 0),
+        basis: native.flexBasis != null && native.flexBasis !== 'auto'
+            ? native.flexBasis : native.flex > 0 ? 0 : 'auto',
+    };
+};
 
 describe('ActionPanel', () => {
     const springCallbacks: Array<(result: { finished: boolean }) => void> = [];
 
     beforeEach(() => {
+        mockSupports = false;
         springCallbacks.length = 0;
         jest.useFakeTimers();
 
@@ -45,6 +79,126 @@ describe('ActionPanel', () => {
             jest.advanceTimersByTime(50);
         });
     };
+
+    it('restores the actual static-panel content growth after two pane returns', () => {
+        mockSupports = true;
+        const pane = { left: 0, width: 600, height: 400, columnWidth: 600, scale: 1, fullPane: true };
+        const render = (surround?: typeof pane) => (
+            <AndroidWindowSurroundContext.Provider value={surround}>
+                <WrappedActionPanel height={300} scrollableContent><Text>Public content</Text></WrappedActionPanel>
+            </AndroidWindowSurroundContext.Provider>
+        );
+        let tree: renderer.ReactTestRenderer;
+        act(() => { tree = renderer.create(render()); });
+        const contentStyle = () => tree!.root.findByType(KeyboardAwareScrollView).props.contentContainerStyle;
+        const update = (surround?: typeof pane) => act(() => tree!.update(render(surround)));
+        const frames = [contentStyle()];
+        expect(effectiveNativeFlex(frames)).toEqual({ grow: 1, basis: 0 });
+        try {
+            for (let cycle = 0; cycle < 2; cycle++) {
+                update(pane);
+                frames.push(contentStyle());
+                update();
+                frames.push(contentStyle());
+                expect(effectiveNativeFlex(frames)).toEqual({ grow: 1, basis: 0 });
+            }
+        } finally {
+            act(() => tree!.unmount());
+        }
+    });
+
+    it('keeps a shifted short pane panel within its actual above-IME bounds', () => {
+        const geometry = ActionPanel.getDerivedStateFromProps({
+            height: 350, viewportHeight: 411, availableHeight: 150, offset: 230,
+        });
+        expect(geometry.snapPoints).toEqual([{ y: 411 }, { y: 20 }, { y: 0 }]);
+        expect(geometry.panelHeight).toBe(130);
+        expect(geometry.boundaries.top).toBe(0);
+        geometry.snapPoints.slice(1).forEach(({ y }) => {
+            expect(y).toBeGreaterThanOrEqual(0);
+            expect(y + geometry.panelHeight).toBeLessThanOrEqual(150);
+        });
+    });
+
+    it('never adds an outer scroll view around caller-owned lists on a new Android build', () => {
+        mockSupports = true;
+        let tree: renderer.ReactTestRenderer;
+        act(() => {
+            tree = renderer.create(
+                <AndroidWindowSurroundContext.Provider value={{
+                    left: 0, width: 600, height: 400, columnWidth: 600, scale: 1, fullPane: true,
+                }}>
+                    <WrappedActionPanel height={300}>
+                        <FlatList data={['public item']} renderItem={({ item }) => <Text>{item}</Text>} />
+                    </WrappedActionPanel>
+                </AndroidWindowSurroundContext.Provider>,
+            );
+        });
+        expect(tree!.root.findAllByType(FlatList)).toHaveLength(1);
+        expect(tree!.root.findAllByType(KeyboardAwareScrollView)).toHaveLength(0);
+        act(() => tree!.unmount());
+    });
+
+    it('keeps pane snap targets, the imperative ref and the same draft through resizing', () => {
+        mockSupports = true;
+        const ref = React.createRef<ActionPanel>();
+        const onSlideDown = jest.fn();
+        class Draft extends React.Component<{}, { text: string }> {
+            constructor(props: {}) {
+                super(props);
+                this.state = { text: '' };
+            }
+            render() {
+                const { text } = this.state;
+                return <Text>{text}</Text>;
+            }
+        }
+        const render = (height?: number) => (
+            <AndroidWindowSurroundContext.Provider value={height === undefined ? undefined : {
+                left: 0, width: 600, height, columnWidth: 600, scale: 1, fullPane: true,
+            }}>
+                <WrappedActionPanel ref={ref} height={600} onSlideDown={onSlideDown}>
+                    <Draft />
+                </WrappedActionPanel>
+            </AndroidWindowSurroundContext.Provider>
+        );
+        let tree: renderer.ReactTestRenderer;
+        act(() => { tree = renderer.create(render(360)); });
+        flushOpenDelay();
+        const panel = ref.current!;
+        const draft = tree!.root.findByType(Draft).instance;
+        act(() => draft.setState({ text: 'public draft' }));
+        expect((panel as any).state.snapPoints).toEqual([{ y: 360 }, { y: 20 }]);
+        expect((panel as any).state.panelHeight).toBe(340);
+        expect(tree!.root.findByType(ActionPanel).instance).toBe(panel);
+        act(() => tree!.update(render(500)));
+        expect((panel as any).state.snapPoints).toEqual([{ y: 500 }, { y: 20 }]);
+        expect((panel as any).currentY).toBe(20);
+        expect(tree!.root.findByType(Draft).instance).toBe(draft);
+        expect(draft.state.text).toBe('public draft');
+        act(() => panel.slideDown());
+        flushOpenDelay();
+        expect(jest.mocked(Animated.spring).mock.calls.at(-1)![1].toValue).toBe(500);
+        act(() => springCallbacks.at(-1)!({ finished: true }));
+        expect(onSlideDown).toHaveBeenCalledTimes(1);
+        act(() => tree!.unmount());
+    });
+
+    it('reports actual animated displacement while a different snap target is pending', () => {
+        let tree: renderer.ReactTestRenderer;
+        act(() => { tree = renderer.create(<ActionPanel height={300} offset={150} />); });
+        const panel = tree!.root.instance;
+        const restingY = panel.state.snapPoints[1].y;
+        act(() => { panel.translateY.setValue(restingY - 35); });
+        expect(panel.offsetFromRest).toBe(35);
+        act(() => { panel.snapTo(2); });
+        flushOpenDelay();
+        // The mocked native spring has a target but has not emitted another position.
+        expect(panel.offsetFromRest).toBe(35);
+        act(() => { panel.translateY.setValue(restingY + 20); });
+        expect(panel.offsetFromRest).toBe(-20);
+        act(() => { tree!.unmount(); });
+    });
 
     it.each([['release', 0], ['terminate', 0], ['release', 1], ['terminate', 1]])(
         'reports a header %s after its actual target %s is selected', (ending, target) => {

@@ -1,0 +1,32 @@
+{
+  "success": true,
+  "numPassedTests": 4116,
+  "numPendingTests": 7,
+  "numFailedTests": 0,
+  "numPassedTestSuites": 338,
+  "numPendingTestSuites": 2,
+  "numFailedTestSuites": 0,
+  "snapshot": {
+    "added": 0,
+    "didUpdate": false,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 60,
+    "total": 60,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0
+  },
+  "source": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84",
+  "nativeImplementation": "26bb7cf6b08212cef6576ae2b8804b650a9ae40a",
+  "canonicalBuild": 565,
+  "seconds": 214.978,
+  "exitCode": 0,
+  "historicalCausalRegressions": 8,
+  "causalScope": "Actual RN prop payload/native reset semantics and state retention against the named earlier sources; pinned Yoga engine cache model has separate7checks; actual device tests are separate."
+}

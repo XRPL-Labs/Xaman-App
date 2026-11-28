@@ -1,0 +1,774 @@
+{
+  "schemaVersion": 2,
+  "issue": "https://github.com/WietseWind/Xaman-App/issues/557",
+  "pullRequests": {
+    "fold": 561,
+    "sdkRecovery": 560,
+    "target": "release/5.5.0",
+    "mergedByThisTask": false
+  },
+  "currentFullPane": {
+    "source": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84",
+    "nativeSource": "26bb7cf6b08212cef6576ae2b8804b650a9ae40a",
+    "target": "release/5.5.0",
+    "version": "5.5.0 (565)",
+    "arm64VersionCode": 3176293,
+    "configuration": "Android Debug, actual production JavaScript loaded from private Metro; no embedded JS or Release-performance claim",
+    "requiresNewAndroidBinary": true,
+    "automatedTests": {
+      "success": true,
+      "numPassedTests": 4116,
+      "numPendingTests": 7,
+      "numFailedTests": 0,
+      "numPassedTestSuites": 338,
+      "numPendingTestSuites": 2,
+      "numFailedTestSuites": 0,
+      "snapshot": {
+        "added": 0,
+        "didUpdate": false,
+        "failure": false,
+        "filesAdded": 0,
+        "filesRemoved": 0,
+        "filesRemovedList": [],
+        "filesUnmatched": 0,
+        "filesUpdated": 0,
+        "matched": 60,
+        "total": 60,
+        "unchecked": 0,
+        "uncheckedKeysByFile": [],
+        "unmatched": 0,
+        "updated": 0
+      },
+      "source": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84",
+      "nativeImplementation": "26bb7cf6b08212cef6576ae2b8804b650a9ae40a",
+      "canonicalBuild": 565,
+      "seconds": 214.978,
+      "exitCode": 0,
+      "historicalCausalRegressions": 8,
+      "causalScope": "Actual RN prop payload/native reset semantics and state retention against the named earlier sources; pinned Yoga engine cache model has separate7checks; actual device tests are separate."
+    },
+    "javaHostAssertions": 333,
+    "javaHostScope": "Production native source with framework doubles; separate actual Android layout tests and a pinned-Yoga engine model are recorded below",
+    "reports": {
+      "foldFieldsAndSheetsAt835": "full-pane-20261128/fold-native.json",
+      "foldFinalLockAuthSetupAtDdc": "full-pane-20261128/fold-final-modes.json",
+      "ordinaryAndroidSourceQualified": "full-pane-20261128/normal-android.json",
+      "boundedIPhone": "full-pane-20261128/iphone-native-ab.json",
+      "finalSourceAudit": "full-pane-20261128/source-audit.json",
+      "nativeBuilds": "full-pane-20261128/native-builds.json",
+      "photoManifest": "full-pane-20261128/images.json",
+      "zeroHeightImportBeforeB940": "full-pane-20261128/pin-return-before.json",
+      "positiveImportContentAfterCfaa": "full-pane-20261128/pin-return-after-cfaa.json",
+      "pinnedYogaCacheModel": "full-pane-20261128/yoga-footer-cache/verification.json"
+    },
+    "nativeRuntimeHashes": {
+      "foldApk": "d37aa5086231381a267b4206ed6253e308f5722870646601afaa6fb2703ab4fe",
+      "ordinaryApk": "f92dd7d54523b02a37acd8ce1eb92af27b96eff9b1574a7ca723ea1596739151",
+      "foldActualGuest": "aa9203bc1697bc6619bf7c8881e3f77f6d773c71f910068b1f8ddd94d850b5f2",
+      "ordinaryActualGuests": "See ordinary source-qualified report",
+      "identicalDex": 32,
+      "identicalNativeLibraries": 55,
+      "onlyTwinPayloadDifference": "private Metro port resource",
+      "noEmbeddedJs": true
+    },
+    "historicalCausalRegressions": 8,
+    "nativeSealChecks": {
+      "configAndPackagePatchInputs": 1976,
+      "nativeOwnerComparisons": 6,
+      "restoredRnnComparisons": 4,
+      "pinnedSdkArtifacts": 6,
+      "allMatch": true
+    },
+    "screenshots": [
+      {
+        "file": "fold-left-home.png",
+        "source": "1f4a4d3f389fcf3cf9edea6c32d496fec92b0e80",
+        "description": "True left split: pane and all five native controls fill the Activity",
+        "rootVisuallyReviewed": true,
+        "sha256": "f7bba0583e1330b3ce1d28f98d10da250a05b4e5f0d2732ac5a6e1c545f9aee3",
+        "width": 2208,
+        "height": 1840,
+        "unedited": true
+      },
+      {
+        "file": "fold-right-home.png",
+        "source": "1f4a4d3f389fcf3cf9edea6c32d496fec92b0e80",
+        "description": "True right split: pane and all five native controls fill the Activity",
+        "rootVisuallyReviewed": true,
+        "sha256": "f5470040dc2b31d37cea24d41725883c8e58fa959a21d67010410fb5996ae6e5",
+        "width": 2208,
+        "height": 1840,
+        "unedited": true
+      },
+      {
+        "file": "short-lock-before.png",
+        "source": "0aca67045cb0641174ad1d104b05ca4e7478c337",
+        "description": "Before explicit padding correction: lower PIN keys outside the short pane; no digits entered",
+        "rootVisuallyReviewed": true,
+        "sha256": "3fe0cbd9ae88eb61ae2e11f9abfd1b6ec2433bbb7de5be165f891be591a501dd",
+        "width": 2400,
+        "height": 1080,
+        "unedited": true
+      },
+      {
+        "file": "short-lock-after.png",
+        "source": "1f4a4d3f389fcf3cf9edea6c32d496fec92b0e80",
+        "description": "After explicit padding correction: all 11 native PIN targets visible; no digits entered",
+        "rootVisuallyReviewed": true,
+        "sha256": "5cf9a5324102795d7200f049e16991e92bf11deaaa8dee616c75dfc80699da8c",
+        "width": 2400,
+        "height": 1080,
+        "unedited": true
+      },
+      {
+        "file": "short-name-before.png",
+        "source": "9245711c3739944eb3d44e9541dedd85a0be7890",
+        "description": "Before outer-padding correction: actual Name field has 45 physical pixels under the real keyboard",
+        "rootVisuallyReviewed": true,
+        "sha256": "4cdd8f59536babf534109fca786e5d224a7b96fa1e057a7864be96c39531cacb",
+        "width": 2400,
+        "height": 1080,
+        "unedited": true
+      },
+      {
+        "file": "iphone-lock-before.png",
+        "source": "798ec8b693731bd61e09ab9e971dc6947ee0f53b",
+        "description": "Prior iPhone production Lock component on the common native simulator base; synthetic data",
+        "rootVisuallyReviewed": true,
+        "sha256": "3424dc8f6fed41c570d691c6c2a1d737d25aac577f998ed6a9cfbf0c98a85451",
+        "width": 1206,
+        "height": 2622,
+        "unedited": true
+      },
+      {
+        "file": "iphone-lock-after.png",
+        "source": "0aca67045cb0641174ad1d104b05ca4e7478c337",
+        "description": "New iPhone production Lock component: pixel-identical on the common native simulator base; later changes statically excluded",
+        "rootVisuallyReviewed": true,
+        "sha256": "3424dc8f6fed41c570d691c6c2a1d737d25aac577f998ed6a9cfbf0c98a85451",
+        "width": 1206,
+        "height": 2622,
+        "unedited": true
+      },
+      {
+        "file": "short-name-after.png",
+        "source": "835deca070ac66b0bee70fba8ee8eaa3c96276b7",
+        "description": "After outer-padding correction: complete 157 px Name field and border visible above the real keyboard on first focus",
+        "rootVisuallyReviewed": true,
+        "sha256": "e12126b9f0a7f4bdac94dd2faccac79cc426d51cae2e19061db27aeae796d6ab",
+        "width": 2400,
+        "height": 1080,
+        "unedited": true
+      },
+      {
+        "file": "fold-right-tag-ime.png",
+        "source": "835deca070ac66b0bee70fba8ee8eaa3c96276b7",
+        "description": "True right split: complete public tag field and rounded border above the real keyboard; same draft retained",
+        "rootVisuallyReviewed": true,
+        "sha256": "70f2787f1b96795f1768e636605e228f8920662cedf01e6dc090398a04bbe846",
+        "width": 2208,
+        "height": 1840,
+        "unedited": true
+      },
+      {
+        "file": "fold-left-tag-ime.png",
+        "source": "835deca070ac66b0bee70fba8ee8eaa3c96276b7",
+        "description": "True left split: complete public tag field and rounded border above the real keyboard; same draft retained",
+        "rootVisuallyReviewed": true,
+        "sha256": "98ef6191d8f6d3d63279767a22d6510a2a6928ab4bc115ec9f5774b60b99cb70",
+        "width": 2208,
+        "height": 1840,
+        "unedited": true
+      },
+      {
+        "file": "android-normal-home-after.png",
+        "source": "b9404ead414e1d858f824cff5e2069d89d4ff907",
+        "description": "Normal Pixel7 Home on v11 build565 at b940;0 changed app-region pixels versus798. Later cfaa is a reviewed Android content-flex-only delta; no later Home native recapture claimed.",
+        "rootVisuallyReviewed": true,
+        "sha256": "bc078d6de9ef8879a64a319f0da4e61703e927373fd8d5cc27acd541ecd547a6",
+        "width": 1080,
+        "height": 2400,
+        "unedited": true
+      },
+      {
+        "file": "android-normal-home-before.png",
+        "source": "798ec8b693731bd61e09ab9e971dc6947ee0f53b",
+        "description": "Prior normal Pixel 7 full-screen Home: old JavaScript and old v7 binary, isolated from final-source Metro",
+        "rootVisuallyReviewed": true,
+        "sha256": "5871573bd0b92eec2c5538b1b052c1053f9c2374669f1c1e1417624d1c505277",
+        "width": 1080,
+        "height": 2400,
+        "unedited": true
+      },
+      {
+        "file": "android-normal-auth-before.png",
+        "source": "798ec8b693731bd61e09ab9e971dc6947ee0f53b",
+        "description": "Prior ordinary Pixel7 Authenticate; actual production empty component, oldJSandv7native, synthetic context",
+        "rootVisuallyReviewed": true,
+        "sha256": "a020c7a41160d3d679d0e73e31daec7841f4d5ad60e017bdfdb48b826216d01b",
+        "width": 1080,
+        "height": 2400,
+        "unedited": true
+      },
+      {
+        "file": "android-normal-auth-after.png",
+        "source": "3cfb0d95e1c97b1714c6bb06b02f36b9176e8bd8",
+        "description": "Modern stable-Blur normal Pixel7 Authenticate:0 changed app-region pixels and exact foreground/header/footer/Cancel/all11key bounds versus798; later ddc changes other bodies only. Empty; no authentication.",
+        "rootVisuallyReviewed": true,
+        "sha256": "a020c7a41160d3d679d0e73e31daec7841f4d5ad60e017bdfdb48b826216d01b",
+        "width": 1080,
+        "height": 2400,
+        "unedited": true
+      },
+      {
+        "file": "fold-import-return-before.png",
+        "source": "b9404ead414e1d858f824cff5e2069d89d4ff907",
+        "description": "Before final flex restoration: same empty production Import widget returns from actual split to fullscreen with zero-height native content and no visible keys",
+        "rootVisuallyReviewed": true,
+        "sha256": "5c01c79cfaa0254c9338efdaddca8ad660a49977a7f265182974a890ace4e67a",
+        "width": 1840,
+        "height": 2208,
+        "unedited": true
+      },
+      {
+        "file": "fold-import-return-after.png",
+        "source": "cfaa6ccaeffaeb4c192756d637578661515e6bca",
+        "description": "After final flex restoration: same empty Import widget returns to actual1840x2208fullscreen with all11keys whole and native innerheight522.6667DP; synthetic context, no import/sign callback",
+        "rootVisuallyReviewed": true,
+        "sha256": "4ae82a8ba7687bf94a39aa21f9eedd608ff14753467ff1f172108707def1660f",
+        "width": 1840,
+        "height": 2208,
+        "unedited": true
+      },
+      {
+        "file": "lock-return-before.png",
+        "source": "3cfb0d95e1c97b1714c6bb06b02f36b9176e8bd8",
+        "description": "Before remaining body fix: lifecycle Lock stayed mounted split-to-full; its body lost native growth and rows overlap. Both Lock and underlying Auth are empty. This is a recorded failure, not a pass.",
+        "rootVisuallyReviewed": true,
+        "sha256": "1d0a8ace4bb0a0c97e4accc2963b3dcf8a9f7e9bf66de57ed5791fe1ce9aef15",
+        "width": 1840,
+        "height": 2208,
+        "unedited": true
+      },
+      {
+        "file": "lock-return-after.png",
+        "source": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84",
+        "description": "After body fix: same actual lifecycle Lock/PIN stayed mounted split-to-full; all11 own keys have whole positive bounds. Captured empty before the guarded scratch unlock.",
+        "rootVisuallyReviewed": true,
+        "sha256": "1d6b1440535c901b6334dca7d8d14982df2257f9489328d75abaf8a1529cddfb",
+        "width": 1840,
+        "height": 2208,
+        "unedited": true
+      }
+    ],
+    "limits": [
+      "Target Galaxy/One UI hardware QA remains; issue557 stays open",
+      "Older Galaxy models can lack the public hinge interface",
+      "Android controls physical display rotation; app requests portrait",
+      "iPhone check uses production components and a common older native base, plus final Android-only source exclusions",
+      "No physical NFC/camera, funded signing, current full-native iOS or Release-performance result claimed",
+      "Cold-process split startup and rapid OS font/navigation changes remain hardware QA checks",
+      "No all-screen/all-pixel equality claim; small edge differences and source-specific native scopes are recorded"
+    ]
+  },
+  "earlierPortraitAndWindowStages": {
+    "issue": "https://github.com/WietseWind/Xaman-App/issues/557",
+    "pullRequests": {
+      "fold": 561,
+      "sdkRecovery": 560,
+      "target": "release/5.5.0",
+      "mergedByThisTask": false
+    },
+    "source": {
+      "baseline": "68a7e821cf2e77a65115e4e3c36f5507034d4d4a",
+      "nativeBuild": "2b72e6055c05e2ac2f2fd9e2b71a08f2759f0c64",
+      "javaScript": "2b72e6055c05e2ac2f2fd9e2b71a08f2759f0c64",
+      "nativeAndJavaScriptCommitGitHubVerified": true,
+      "original16kbCleanAndUnchanged": true
+    },
+    "build": {
+      "version": "5.5.0",
+      "canonicalBuild": 561,
+      "arm64VersionCode": 3176289,
+      "configuration": "Debug",
+      "abi": "arm64-v8a"
+    },
+    "artifacts": {
+      "portraitFoldV7": {
+        "sha256": "cc7db59b0081600e80335c763e1c13dc3438c296867cac4b74c8c40c85cb03f2",
+        "metroPort": 8089,
+        "sourceHead": "2b72e6055c05e2ac2f2fd9e2b71a08f2759f0c64"
+      }
+    },
+    "tests": {
+      "jest": {
+        "source": "2b72e6055c05e2ac2f2fd9e2b71a08f2759f0c64",
+        "passed": 4041,
+        "failed": 0,
+        "preExistingSkippedTests": 7,
+        "passedSuites": 328,
+        "skippedSuites": 2,
+        "snapshotsPassed": 60,
+        "exitCode": 0,
+        "seconds": 234.153
+      },
+      "focusedAdaptiveScroll": 66,
+      "actualSourceJavaHostAssertions": {
+        "windowTabsBlur": 118,
+        "keyboardCoordinates": 42,
+        "observerLifecycle": 55,
+        "activityConfigurationDelta": 44,
+        "legacyPopupTouch": 25,
+        "total": 284,
+        "scope": "Production code compiled against public-API/view doubles, not the Android layout engine"
+      },
+      "typeScript": "PASS",
+      "normalCommitChecks": "PASS",
+      "lint": "Zero errors; one context-value allocation warning in androidWindowLayout",
+      "authenticationSigningMethodsByteIdentical": 17,
+      "earlierV6Jest": {
+        "source": "859a42bde67fc130ae95de45ede5ad815932acff",
+        "passed": 4041,
+        "failed": 0,
+        "preExistingSkippedTests": 7,
+        "passedSuites": 328,
+        "skippedSuites": 2,
+        "snapshotsPassed": 60,
+        "exitCode": 0,
+        "seconds": 195.463
+      },
+      "earlierV6AgreedNativeCasesPassed": true,
+      "portraitFocusedOrientationAndConfigurationChecks": 7
+    },
+    "nativeChecks": {
+      "v5CoreFoldStage": {
+        "native": "0ea9e1da4835b3d9b092e9b6c969663d49a67d5e",
+        "javaScript": "2bc5853b84e5b6d500dd5b67d03e2e919224cb14",
+        "passed": [
+          "Same-process short landscape to portrait cover to inner: actual window dimensions and column correct",
+          "Live inner Light/Dark/Light native bar white/black/white",
+          "Genuine OS left and right split",
+          "All five short native controls and actual Scanner preview/Close",
+          "Real keyboard Name/Tag scroll and input retention across rotation",
+          "Guarded typed fullscreen-IME Back then first Header Back",
+          "Cold inner process restart: model884px, PIN/Home/account retained"
+        ]
+      },
+      "v6ChangedInputStage": {
+        "native": "8eb32fceb2446dc4a459eaf5d7f8ac70e8656591",
+        "javaScriptBeforeLiveHeightFix": "8eb32fceb2446dc4a459eaf5d7f8ac70e8656591",
+        "passed": [
+          "Strict FIRST Cancel in production destination-tag sheet before input touch",
+          "Strict FIRST Cancel in original immediate empty Vault PIN component host",
+          "First numeric Tag input touch opens real IME; field visible",
+          "NOT_TOUCHABLE popup remains during mounted first-focus/IME/hide; normal unmount disposes it",
+          "Fold non-extract Name/Tag IME and Lock free-left/behind-tabs input protection"
+        ]
+      },
+      "finalJavaScript859Stage": {
+        "passed": [
+          "Fresh split Name to normal swipe to Tag with same keyboard; no focus jump",
+          "Same split-created form to fullscreen: hide/refocus adds zero movement, all fields and draft retained, Cancel saves nothing",
+          "Reverse full-created form to actual split: field visible, full height and draft retained, Cancel saves nothing",
+          "Ordinary Lock/Home/Settings: zero changed app pixels versus prior normal reference",
+          "Fold fresh Home, after IME and after untouched Tag first Cancel: physical/input/WM origin0, no reveal leash, zero app-region pixels changed"
+        ],
+        "extraPasswordAndAssetPersistentPopupChecks": "PASS; empty password/Asset inputs visible; NOT_TOUCHABLE popup stays during focus/IME/hide; Back/Cancel returns Home; no actions/sign/auth; geometry listeners0"
+      },
+      "portraitV7": {
+        "source": "2b72e6055c05e2ac2f2fd9e2b71a08f2759f0c64",
+        "profile": "Stock Pixel Fold, Android 16 API36",
+        "defaultDisplay": [
+          2208,
+          1840
+        ],
+        "defaultActivityLetterbox": [
+          1380,
+          1840
+        ],
+        "automaticLongSideDisplayRotationForced": false,
+        "actualSensorQuarterTurnDisplay": [
+          1840,
+          2208
+        ],
+        "actualSensorQuarterTurnFullscreenActivity": [
+          1840,
+          2208
+        ],
+        "normalSetupToEmptyHomePassed": true,
+        "firstPasswordCancelBeforeInputTouchPassed": true,
+        "emptyPasswordSingleTapRealKeyboardPassed": true,
+        "passwordEntry": "Programmatic production overlay with public synthetic props over actual empty Home; no account created, password/authentication/signing action",
+        "deviceCompatibilityOverridesChanged": false,
+        "fakedWindowGeometry": false,
+        "passwordBackThenCancelRestoresHomePassed": true,
+        "coldCoverEarlyLockPassed": true,
+        "coldCoverLockToInnerSameProcessPrivatePinHomePassed": true,
+        "nativeCoverBounds": [
+          1080,
+          2092
+        ],
+        "finalHeldPortraitInnerBounds": [
+          1840,
+          2208
+        ],
+        "emulatorFoldCycleControl": "The fold mechanism reset auto-rotate to locked rotation0; the test restored its original normal auto-rotate setting and genuine portrait sensor posture before the one private PIN unlock. No compat/developer override.",
+        "keyboardOpenRotation": {
+          "sameOverlayComponentInstance": true,
+          "sameNativeActivityAndInput": true,
+          "portraitLandscapePortraitCompleted": true,
+          "keyboardAndFocusRetained": false,
+          "actualOutcome": "Android closes IME and clears focus on rotation; sheet remains visible and Cancel usable",
+          "publicDummyTextRetainedInNativeInputAndOverlayState": true,
+          "oneTapRefocusReopensRealIme": true,
+          "backThenCancelReturnsEmptyHome": true,
+          "authenticationOrSigningPerformed": false,
+          "typedScreenshotPublished": false
+        }
+      }
+    },
+    "programmaticEntryScope": {
+      "tagPasswordFilter": "Production components with public synthetic props; not normal Send/signing E2E",
+      "vaultMethods": "Actual exported methods with synthetic MethodsContext and inert callbacks; no password/PIN digit/auth/sign action",
+      "vaultPinKeyboard": "Actual custom numeric pad; not native IME",
+      "cancelWhenKeyboardOpen": "Android Back hides IME before Cancel where needed; no all-buttons-visible claim"
+    },
+    "earlierBroadMatrix": {
+      "stage": "native04f5 / JS865",
+      "retainedCases": [
+        "Critical passcode change/restore",
+        "Authenticate and full-window input cover",
+        "Partial PIN across split-side swap",
+        "Scanner background/Lock/PIN/resume",
+        "Stock fresh cold-inner Start/PIN/Terms/emptyHome",
+        "Cold OS-font1.3/three-button navigation"
+      ],
+      "notRepeatedInFullForEveryTargetedFix": true
+    },
+    "pixelComparisons": {
+      "v5CoverVsMatchingBaselineThemeCycle": {
+        "pixels": 1768884,
+        "changed": 0
+      },
+      "v5CoverVsFirstColdBaseline": {
+        "changed": 266,
+        "qualification": "Glyph rendering; same-theme-cycle unchanged-baseline control matches exactly; QR shadow unchanged"
+      },
+      "v6Js859InnerFullPhoneRegionIncludingNativeTabs": {
+        "bounds": [
+          884,
+          144,
+          1768,
+          2124
+        ],
+        "pixels": 1750320,
+        "changed": 0,
+        "frames": [
+          "fresh Home",
+          "after actual IME/Cancel",
+          "after first untouched Tag Cancel"
+        ],
+        "surfaceOriginY": 0,
+        "inputTransform": "IDENTITY"
+      }
+    },
+    "limits": [
+      "Target Samsung/One UI hardware and legacy public-hinge-feature compatibility still need QA",
+      "Early Galaxy Fold/Fold2/Flip can lack the public feature/sensor; compatibility path retained",
+      "Narrow profile has real cover/inner displays but its vendor hinge overlay retains stock Pixel Fold position",
+      "Initial prelaunch landscape can become portrait Lock on cold launch; actual outcome recorded",
+      "Developer Reload registration warning also reproduced on unchanged baseline",
+      "Process kill dissolved OS split; cold-process split start is unproven",
+      "Rapid live font/navigation changes need controlled hardware QA; cold OS-font1.3/three-button navigation tested at earlier stage",
+      "Native font-scale override remains1.0; OS setting test is not larger-app-text proof",
+      "Short-landscape Gboard fullscreen Extract editor is not in-app scroll evidence",
+      "Earlier53px compositor translation with OS starting-reveal leash did not recur on awake/network-ready finalv6/JS859, before/afterIME/Cancel; shifted photos excluded, no source-cause/forced-offset/A-B claim",
+      "No physical camera/NFC, funded transaction, iOS app build or Release-performance result claimed",
+      "Portrait is requested, but stock Pixel Fold API36 keeps its landscape display and letterboxes the Activity until a real sensor quarter-turn",
+      "No normal application property is documented for bypassing display-wide ignoreOrientationRequest; compatibility/developer overrides were not used",
+      "Requested full-width/full-height split-pane layout remains pending separate geometry work",
+      "On current-source portrait/landscape/portrait control, Android closes IME and clears focus; public dummy text remains and one tap restores the keyboard"
+    ],
+    "screenshots": [
+      {
+        "file": "after-cover-home.png",
+        "sha256": "22f7c5ebe7e57e6929b8802077c467d6e37fedacd59f25c520f4c2de3b630a05",
+        "width": 884,
+        "height": 2208,
+        "stage": "v5-native-0ea9-js-2bc",
+        "rootVisuallyReviewed": true,
+        "unedited": true
+      },
+      {
+        "file": "after-inner-home.png",
+        "sha256": "2d127edbf0149e58c113cb72ff1771ca663470471c1153844085dd895fb0ea3e",
+        "width": 1768,
+        "height": 2208,
+        "stage": "v5-native-0ea9-js-2bc",
+        "rootVisuallyReviewed": true,
+        "unedited": true
+      },
+      {
+        "file": "after-live-dark-inner-home.png",
+        "sha256": "d9979ab94abfd96b006c03be3d9796e322e585239a0c47f35099f096a1262561",
+        "width": 1768,
+        "height": 2208,
+        "stage": "v5-native-0ea9-js-2bc",
+        "rootVisuallyReviewed": true,
+        "unedited": true
+      },
+      {
+        "file": "after-split-left-home.png",
+        "sha256": "227d673362b1aa9bbffbe63baff7cfd67b2704e6ff8888b9ab60dfb9649f78d9",
+        "width": 2208,
+        "height": 1768,
+        "stage": "v5-native-0ea9-js-2bc",
+        "rootVisuallyReviewed": true,
+        "unedited": true
+      },
+      {
+        "file": "after-split-right-home.png",
+        "sha256": "50a8b53de266b2515cdfba3f499eedf38ce61ce4c0a703f0766dcb889bfd1d09",
+        "width": 2208,
+        "height": 1768,
+        "stage": "v5-native-0ea9-js-2bc",
+        "rootVisuallyReviewed": true,
+        "unedited": true
+      },
+      {
+        "file": "after-cold-inner-home.png",
+        "sha256": "4d4d5445e4960b6e51cabe731258ed650d1e6fff2c8064cdb4cffc7442d1ed07",
+        "width": 1768,
+        "height": 2208,
+        "stage": "v5-native-0ea9-js-2bc",
+        "rootVisuallyReviewed": true,
+        "unedited": true
+      },
+      {
+        "file": "after-retained-tag-keyboard.png",
+        "sha256": "11fd0e17bd2d903429733505490aad69c6fc05d678e0063bc4384a3569beb04e",
+        "width": 2208,
+        "height": 1768,
+        "stage": "v5-native-0ea9-js-2bc",
+        "rootVisuallyReviewed": true,
+        "unedited": true
+      },
+      {
+        "file": "after-password-keyboard.png",
+        "sha256": "51c56a73b8297f28f96ab4df337d0f855fd58132459c13816dcfb7e286f0cd0b",
+        "width": 2400,
+        "height": 1080,
+        "stage": "v5-native-0ea9-js-2bc",
+        "rootVisuallyReviewed": true,
+        "unedited": true,
+        "profile": "Regular Pixel 7, Android 16, real landscape OS split mode",
+        "foldCapture": false
+      },
+      {
+        "file": "after-fresh-split-keyboard.png",
+        "sha256": "9057d0c2f8128a2fb9ca10213e7fdedcefcb5ecfc0c81c8fd8fbdfc33f08b4a1",
+        "width": 2400,
+        "height": 1080,
+        "stage": "v6-native-8eb-js-859",
+        "rootVisuallyReviewed": true,
+        "unedited": true
+      },
+      {
+        "file": "after-full-return-keyboard.png",
+        "sha256": "d06e2f29a59a6956f7f41d08fe1459abeedcf637cea9a64d058b6ada6bd7f868",
+        "width": 1080,
+        "height": 2400,
+        "stage": "v6-native-8eb-js-859",
+        "rootVisuallyReviewed": true,
+        "unedited": true
+      },
+      {
+        "file": "final-inner-home.png",
+        "sha256": "f398a6e2fe7f849ffc83f5d4f0ace43b77adc0337b1ec4229fb32f3d623340f2",
+        "width": 1768,
+        "height": 2208,
+        "stage": "v6-native-8eb-js-859",
+        "rootVisuallyReviewed": true,
+        "unedited": true
+      },
+      {
+        "file": "final-tag-before-first-cancel.png",
+        "sha256": "e6340d30e44fe16ce576267b0c281c4689fe95337e88d6cb0ec1d6f7bfe92377",
+        "width": 1768,
+        "height": 2208,
+        "stage": "v6-native-8eb-js-859",
+        "rootVisuallyReviewed": true,
+        "unedited": true
+      },
+      {
+        "file": "stock-cold-inner-start.png",
+        "sha256": "09de35b07f939c5429030fdc9e2d52057189ec54b04c8c24d49dd8967e3f6ed3",
+        "stage": "prior-native-04f5-js-865",
+        "rootVisuallyReviewed": true,
+        "unedited": true,
+        "width": 2208,
+        "height": 1840
+      },
+      {
+        "file": "stock-cold-inner-pin-empty.png",
+        "sha256": "c4da7dbe66b1231961ce992946a56726b98144cd54e9dfc58fab23acec5908bc",
+        "stage": "prior-native-04f5-js-865",
+        "rootVisuallyReviewed": true,
+        "unedited": true,
+        "width": 2208,
+        "height": 1840
+      },
+      {
+        "file": "stock-cold-inner-home.png",
+        "sha256": "cc1cac15e41a2ebb30073ccc68eaa4f23af3c5970c58b2db3ab34ac47393bfe0",
+        "stage": "prior-native-04f5-js-865",
+        "rootVisuallyReviewed": true,
+        "unedited": true,
+        "width": 2208,
+        "height": 1840
+      },
+      {
+        "file": "prior-critical-processing.png",
+        "sha256": "38220ec8f25ca1fd5b60af8e8a6de73f74a81a7be2ef7fbb2cfc7845f65c053a",
+        "stage": "prior-native-04f5-js-865",
+        "rootVisuallyReviewed": true,
+        "unedited": true,
+        "width": 1768,
+        "height": 2208
+      },
+      {
+        "file": "prior-large-text-three-button-lock.png",
+        "sha256": "b94c80614166eb80bbaebffe5ae5f53b5220926568202fc57c7d3ad63a78437f",
+        "stage": "prior-native-04f5-js-865",
+        "rootVisuallyReviewed": true,
+        "unedited": true,
+        "width": 1768,
+        "height": 2208
+      },
+      {
+        "file": "prior-rotated-network-sheet.png",
+        "sha256": "f39da22c841d25c76c0fca3f0286c2d8198828b5d64c3e90ce2ac028ceccd8ef",
+        "stage": "prior-native-04f5-js-865",
+        "rootVisuallyReviewed": true,
+        "unedited": true,
+        "width": 2208,
+        "height": 1768
+      },
+      {
+        "file": "before-cover-home.png",
+        "sha256": "a63d11b74cf21e6f30e65338fdf79322f8b91120088724f01eb3b83196d4ebc8",
+        "width": 884,
+        "height": 2208,
+        "stage": "baseline-554-68a",
+        "rootVisuallyReviewed": true,
+        "unedited": true
+      },
+      {
+        "file": "before-cold-inner-home.png",
+        "sha256": "81c06cfc1523dfe292c3bebf40f8d5bb125ef900d2bff14b23ce4e7e97c23569",
+        "width": 1768,
+        "height": 2208,
+        "stage": "baseline-554-68a",
+        "rootVisuallyReviewed": true,
+        "unedited": true
+      },
+      {
+        "file": "before-split-right-home.png",
+        "sha256": "58d79a7396fd8f7eafde069d614dc68b3fa40c60aff54eca2c8b600e218c2fba",
+        "width": 2208,
+        "height": 1768,
+        "stage": "baseline-554-68a",
+        "rootVisuallyReviewed": true,
+        "unedited": true
+      },
+      {
+        "file": "portrait-v7-stock-os-letterbox.png",
+        "sha256": "2fa94e715f2d430bf84d1f2f4e3aaaa2fe703fc6081af5fdf4df0b8d7e836820",
+        "width": 2208,
+        "height": 1840,
+        "stage": "portrait-v7-native-and-JS-2b72",
+        "rootVisuallyReviewed": true,
+        "unedited": true,
+        "description": "API36 stock default: portrait Activity letterboxed in landscape display"
+      },
+      {
+        "file": "portrait-v7-stock-after-turn.png",
+        "sha256": "64c8292b8ceb937aa3ddd8a29eeefbc756d7e854709d517ee237b03af3be68d4",
+        "width": 1840,
+        "height": 2208,
+        "stage": "portrait-v7-native-and-JS-2b72",
+        "rootVisuallyReviewed": true,
+        "unedited": true,
+        "description": "Actual sensor quarter-turn: fullscreen portrait display and Activity"
+      },
+      {
+        "file": "portrait-v7-stock-home.png",
+        "sha256": "f99af56ea2cd9de85a2fb07ac6824c3e8f81d987ec368d4beb2e2a61f9fcc45b",
+        "width": 1840,
+        "height": 2208,
+        "stage": "portrait-v7-native-and-JS-2b72",
+        "rootVisuallyReviewed": true,
+        "unedited": true,
+        "description": "Actual fullscreen portrait empty Home after normal setup; no wallet created"
+      },
+      {
+        "file": "portrait-v7-stock-password-ime.png",
+        "sha256": "5be30625469978bd304d636a257609af46deb602cf86543985f10552a68af114",
+        "width": 1840,
+        "height": 2208,
+        "stage": "portrait-v7-native-and-JS-2b72",
+        "rootVisuallyReviewed": true,
+        "unedited": true,
+        "description": "Actual empty production password overlay with real keyboard; synthetic account props, no authentication"
+      }
+    ],
+    "earlierV6Source": {
+      "baseline": "68a7e821cf2e77a65115e4e3c36f5507034d4d4a",
+      "nativeBuild": "8eb32fceb2446dc4a459eaf5d7f8ac70e8656591",
+      "javaScript": "859a42bde67fc130ae95de45ede5ad815932acff",
+      "nativeAndJavaScriptCommitsGitHubVerified": true,
+      "nativeBuildToCurrentSourceOnlyTwoJavaScriptFilesDiffer": true,
+      "original16kbCleanAndUnchanged": true,
+      "sdk560ReadOnlyMergeTreeClean": true
+    },
+    "earlierV6Artifacts": {
+      "fold": {
+        "sha256": "79e11a8fff431d7a2b30bed87e1cf95f057cb754d5febf46369afff65d2e971b",
+        "metroPort": 8089,
+        "sourceHead": "8eb32fceb2446dc4a459eaf5d7f8ac70e8656591"
+      },
+      "ordinary": {
+        "sha256": "4069f11c7153383423c6d8cd69717e9ffc450add870b852287a19cf72312e7b1",
+        "metroPort": 8091,
+        "sourceHead": "8eb32fceb2446dc4a459eaf5d7f8ac70e8656591"
+      }
+    },
+    "earlierV6ArtifactParity": {
+      "identicalTwinDexFiles": 32,
+      "identicalTwinNativeLibraries": 55,
+      "nativeLibrariesAlsoIdenticalToV5": true,
+      "onlyTwinProductEntryDifference": "resources.arsc (Metro port)",
+      "sealedNativeConfigInputs": 1976,
+      "restoredDiagnosticDependencySources": 4,
+      "diagnosticMarkersAbsent": true,
+      "diagnosticApkNeverInstalled": true,
+      "debugCertificateSha256": "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c",
+      "baselineApkAndJavaScriptUnchanged": true
+    },
+    "artifactIntegrity": {
+      "sealedNativeConfigInputs": 1976,
+      "diagnosticMarkersAbsent": true,
+      "restoredRnnSourcesMatch": true,
+      "compiledFoldPortraitRequest": true,
+      "applicationOemOrientationOverridePropertiesFalse": true,
+      "existingRestrictedResizabilityPropertyTrue": true,
+      "resizeableActivity": true,
+      "debugCertificateSha256": "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c",
+      "baselineAndV6ArtifactsUnchanged": true
+    },
+    "earlierV6GuestJavaScript": {
+      "fold8089": "3c37bb1e1fd967e62ed8a5d8f440168846372ae9437fc4af504004ae33d38d3a",
+      "ordinary8091": "0f40a8193d0de6445f39afe4aefceb106b99c109efc5640b072883d33d8a6da2"
+    }
+  }
+}

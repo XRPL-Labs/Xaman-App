@@ -1,0 +1,44 @@
+{
+  "pass": true,
+  "nativeSource": "26bb7cf6b08212cef6576ae2b8804b650a9ae40a",
+  "buildFreezeHead": "b9404ead414e1d858f824cff5e2069d89d4ff907",
+  "versionName": "5.5.0",
+  "canonicalBuild": 565,
+  "arm64VersionCode": 3176293,
+  "finalJavaScript": "Recorded separately by runtime owner; Debug has no embedded JS",
+  "identicalDex": 32,
+  "identicalNativeLibraries": 55,
+  "compressedDexAndNativeEntriesIdentical": true,
+  "portOnlyDifference": [
+    "resources.arsc"
+  ],
+  "sameDebugSigningCertificate": "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c",
+  "v10NativeLibrariesByteIdentical": true,
+  "v10DexEntriesChangedAfterVersionMetadataOnlyBuild": [
+    "classes25.dex"
+  ],
+  "all1976InputSixImplementationFourRnnAndSixSdkHashesMatch": true,
+  "preservedOlderImmutableArtifactsMatch": true,
+  "verifiedUtc": "2026-11-28T13:37:54.499341+00:00",
+  "v10DexDisassemblyOnlyDifference": {
+    "class": "com.xrpllabs.xumm.BuildConfig",
+    "field": "VERSION_CODE",
+    "before": 30561,
+    "after": 30565,
+    "allOtherClassesMethodsFieldsDisassemblyIdentical": true
+  },
+  "apks": [
+    {
+      "sha256": "d37aa5086231381a267b4206ed6253e308f5722870646601afaa6fb2703ab4fe",
+      "bytes": 131910341,
+      "port": 8089,
+      "name": "full-pane-v11-565-app-arm64-v8a-debug.apk"
+    },
+    {
+      "sha256": "f92dd7d54523b02a37acd8ce1eb92af27b96eff9b1574a7ca723ea1596739151",
+      "bytes": 133482312,
+      "port": 8091,
+      "name": "ordinary-full-pane-v11-565-8091.apk"
+    }
+  ]
+}

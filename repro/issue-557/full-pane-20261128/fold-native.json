@@ -1,0 +1,481 @@
+{
+  "source": "835deca070ac66b0bee70fba8ee8eaa3c96276b7",
+  "nativeSource": "26bb7cf6b08212cef6576ae2b8804b650a9ae40a",
+  "apkSha256": "20affffbaa1b20bfa69aac3c195014b6a327f9fb4bf423d93bfc436f4522145a",
+  "actualGuestJsSha256": "1434bf86bfd3c7f623c63de535b6de129d9499b9d0d3f3d94d8146a008a08956",
+  "result": "PASS for the bounded final-source checks listed here",
+  "scope": "Actual stock Android API36 Pixel Fold emulator; Debug/Hermes; real system input and real OS split panes",
+  "cases": [
+    {
+      "label": "final835-right-name-ime",
+      "appBoundsPx": [
+        1117,
+        0,
+        2208,
+        1840
+      ],
+      "nativeAndUiBoundsAgree": true,
+      "windowMode": "multi-window",
+      "imeBoundsPx": [
+        0,
+        999,
+        2208,
+        1840
+      ],
+      "focusedField": {
+        "label": "Name",
+        "boundsPx": [
+          1215,
+          274,
+          2112,
+          418
+        ],
+        "positiveBounds": true,
+        "completeAboveIme": true
+      },
+      "roundedWrapperBoundsPx": [
+        1170,
+        269,
+        2156,
+        424
+      ],
+      "roundedWrapperGapAboveImePx": 575,
+      "contextScale": 1,
+      "fullPane": true,
+      "headerBack": {
+        "positiveInsideApp": true,
+        "completeAboveIme": true,
+        "noStatusBarOverlap": true,
+        "boundsPx": [
+          [
+            1170,
+            74,
+            1367,
+            221
+          ]
+        ]
+      },
+      "sameActualContactComponent": true,
+      "retainedPublicDraft": {
+        "name": "FullPaneFold",
+        "tag": "57"
+      }
+    },
+    {
+      "label": "final835-right-tag-ime",
+      "appBoundsPx": [
+        1117,
+        0,
+        2208,
+        1840
+      ],
+      "nativeAndUiBoundsAgree": true,
+      "windowMode": "multi-window",
+      "imeBoundsPx": [
+        0,
+        999,
+        2208,
+        1840
+      ],
+      "focusedField": {
+        "label": "Tag",
+        "boundsPx": [
+          1215,
+          802,
+          2112,
+          947
+        ],
+        "positiveBounds": true,
+        "completeAboveIme": true
+      },
+      "roundedWrapperBoundsPx": [
+        1170,
+        797,
+        2156,
+        952
+      ],
+      "roundedWrapperGapAboveImePx": 47,
+      "contextScale": 1,
+      "fullPane": true,
+      "headerBack": {
+        "positiveInsideApp": true,
+        "completeAboveIme": true,
+        "noStatusBarOverlap": true,
+        "boundsPx": [
+          [
+            1170,
+            74,
+            1367,
+            221
+          ]
+        ]
+      },
+      "sameActualContactComponent": true,
+      "retainedPublicDraft": {
+        "name": "FullPaneFold",
+        "tag": "57"
+      }
+    },
+    {
+      "label": "final835-left-name-ime",
+      "appBoundsPx": [
+        0,
+        0,
+        1091,
+        1840
+      ],
+      "nativeAndUiBoundsAgree": true,
+      "windowMode": "multi-window",
+      "imeBoundsPx": [
+        0,
+        999,
+        2208,
+        1840
+      ],
+      "focusedField": {
+        "label": "Name",
+        "boundsPx": [
+          98,
+          356,
+          995,
+          500
+        ],
+        "positiveBounds": true,
+        "completeAboveIme": true
+      },
+      "roundedWrapperBoundsPx": [
+        53,
+        351,
+        1039,
+        506
+      ],
+      "roundedWrapperGapAboveImePx": 493,
+      "contextScale": 1,
+      "fullPane": true,
+      "headerBack": {
+        "positiveInsideApp": true,
+        "completeAboveIme": true,
+        "noStatusBarOverlap": true,
+        "boundsPx": [
+          [
+            53,
+            74,
+            250,
+            221
+          ]
+        ]
+      },
+      "sameActualContactComponent": true,
+      "retainedPublicDraft": {
+        "name": "FullPaneFold",
+        "tag": "57"
+      }
+    },
+    {
+      "label": "final835-left-tag-ime",
+      "appBoundsPx": [
+        0,
+        0,
+        1091,
+        1840
+      ],
+      "nativeAndUiBoundsAgree": true,
+      "windowMode": "multi-window",
+      "imeBoundsPx": [
+        0,
+        999,
+        2208,
+        1840
+      ],
+      "focusedField": {
+        "label": "Tag",
+        "boundsPx": [
+          98,
+          802,
+          995,
+          947
+        ],
+        "positiveBounds": true,
+        "completeAboveIme": true
+      },
+      "roundedWrapperBoundsPx": [
+        53,
+        797,
+        1039,
+        952
+      ],
+      "roundedWrapperGapAboveImePx": 47,
+      "contextScale": 1,
+      "fullPane": true,
+      "headerBack": {
+        "positiveInsideApp": true,
+        "completeAboveIme": true,
+        "noStatusBarOverlap": true,
+        "boundsPx": [
+          [
+            53,
+            74,
+            250,
+            221
+          ]
+        ]
+      },
+      "sameActualContactComponent": true,
+      "retainedPublicDraft": {
+        "name": "FullPaneFold",
+        "tag": "57"
+      }
+    },
+    {
+      "label": "final835-left-wide-tag-ime",
+      "appBoundsPx": [
+        0,
+        0,
+        1441,
+        1840
+      ],
+      "nativeAndUiBoundsAgree": true,
+      "windowMode": "multi-window",
+      "imeBoundsPx": [
+        0,
+        999,
+        2208,
+        1840
+      ],
+      "focusedField": {
+        "label": "Tag",
+        "boundsPx": [
+          98,
+          802,
+          1345,
+          947
+        ],
+        "positiveBounds": true,
+        "completeAboveIme": true
+      },
+      "roundedWrapperBoundsPx": [
+        53,
+        797,
+        1389,
+        952
+      ],
+      "roundedWrapperGapAboveImePx": 47,
+      "contextScale": 1,
+      "fullPane": true,
+      "headerBack": {
+        "positiveInsideApp": true,
+        "completeAboveIme": true,
+        "noStatusBarOverlap": true,
+        "boundsPx": [
+          [
+            53,
+            74,
+            320,
+            221
+          ]
+        ]
+      },
+      "sameActualContactComponent": true,
+      "retainedPublicDraft": {
+        "name": "FullPaneFold",
+        "tag": "57"
+      }
+    },
+    {
+      "label": "final835-full-return-draft-ime",
+      "appBoundsPx": [
+        0,
+        0,
+        1840,
+        2208
+      ],
+      "nativeAndUiBoundsAgree": true,
+      "windowMode": "fullscreen",
+      "imeBoundsPx": [
+        0,
+        1367,
+        1840,
+        2208
+      ],
+      "focusedField": {
+        "label": "Name",
+        "boundsPx": [
+          834,
+          478,
+          1744,
+          623
+        ],
+        "positiveBounds": true,
+        "completeAboveIme": true
+      },
+      "roundedWrapperBoundsPx": [
+        789,
+        473,
+        1788,
+        628
+      ],
+      "roundedWrapperGapAboveImePx": 739,
+      "contextScale": 1,
+      "fullPane": false,
+      "headerBack": {
+        "positiveInsideApp": true,
+        "completeAboveIme": true,
+        "noStatusBarOverlap": true,
+        "boundsPx": [
+          [
+            789,
+            144,
+            988,
+            343
+          ]
+        ]
+      },
+      "sameActualContactComponent": true,
+      "retainedPublicDraft": {
+        "name": "FullPaneFold",
+        "tag": "57"
+      }
+    }
+  ],
+  "contactLifecycle": {
+    "sameActualContactComponentAndPublicDraftProvedAcrossRealSwapResizeAndFullReturn": true,
+    "publicName": "FullPaneFold",
+    "publicTag": "57",
+    "realDividerResizeWidthPx": 1441,
+    "fullReturnBoundsPx": [
+      0,
+      0,
+      1840,
+      2208
+    ],
+    "normalPhoneColumnRestored": true,
+    "actualHeaderBackCancelledDraft": true,
+    "noSavedContact": true,
+    "noSave": true,
+    "nativeTextInputObjectIdentitySeparatelyInstrumented": false,
+    "continuousKeyboardOrFocusAcrossOsTransitionsClaimed": false
+  },
+  "firstCancel": [
+    {
+      "actualProductionOverlay": "Tag",
+      "programmaticSyntheticEntry": true,
+      "firstNativeTouchWasVisibleCancel": true,
+      "noPriorFieldFocusOrTyping": true,
+      "cancelBoundsPx": [
+        1829,
+        480,
+        2114,
+        584
+      ],
+      "appBoundsPx": [
+        1117,
+        0,
+        2208,
+        1840
+      ],
+      "oneTapRestoredHome": true,
+      "noApplyAuthenticateOrSigning": true
+    },
+    {
+      "actualProductionOverlay": "Passphrase",
+      "programmaticSyntheticEntry": true,
+      "firstNativeTouchWasVisibleCancel": true,
+      "noPriorFieldFocusOrTyping": true,
+      "cancelBoundsPx": [
+        1817,
+        469,
+        2098,
+        573
+      ],
+      "appBoundsPx": [
+        1117,
+        0,
+        2208,
+        1840
+      ],
+      "oneTapRestoredHome": true,
+      "noApplyAuthenticateOrSigning": true
+    }
+  ],
+  "networkSheet": {
+    "actualProductionOverlayWithActualRepositoryNetworks": true,
+    "networkRows": 2,
+    "fullPaneWidthPx": 1091,
+    "realMeasuredHeaderHandleDragRestoredHome": true,
+    "noNetworkSelected": true,
+    "overflowScrollClaimed": false,
+    "reason": "Only two network rows were present"
+  },
+  "accountSheet": {
+    "actualProductionSelectAccountWithSyntheticUiOnlyRows": true,
+    "rowCount": 12,
+    "callbacksInert": true,
+    "realBodySwipes": 2,
+    "wholeLastRowVisible": true,
+    "lastRowBoundsPx": [
+      1159,
+      1304,
+      2166,
+      1582
+    ],
+    "listViewportBoundsPx": [
+      1159,
+      346,
+      2166,
+      1670
+    ],
+    "headerCancelStayedAvailable": true,
+    "actualCancelRestoredHome": true,
+    "separateRealHeaderDragRestoredHome": true,
+    "noRowsSelected": true,
+    "noRealmWrite": true
+  },
+  "lockTargetGuards": [
+    {
+      "case": "final835-initial-lock",
+      "all11TargetsWhole": true,
+      "all11MeasuredBeforeUnlock": true,
+      "minimumTargetHeightPx": 176
+    },
+    {
+      "case": "final835-left-after-swap-lock",
+      "all11TargetsWhole": true,
+      "all11MeasuredBeforeUnlock": true,
+      "minimumTargetHeightPx": 126
+    },
+    {
+      "case": "final835-right-lock",
+      "all11TargetsWhole": true,
+      "all11MeasuredBeforeUnlock": true,
+      "minimumTargetHeightPx": 126
+    },
+    {
+      "case": "final835-sheets-right-lock",
+      "all11TargetsWhole": true,
+      "all11MeasuredBeforeUnlock": true,
+      "minimumTargetHeightPx": 126
+    }
+  ],
+  "lockTargetGuardCount": 4,
+  "broadEarlierStage": {
+    "source": "1f4a4d3f389fcf3cf9edea6c32d496fec92b0e80",
+    "scope": [
+      "Actual left/right full-pane Home with full-width native bar and five visible native targets",
+      "Actual Events, center actions to Scanner preview and Close, xApps, Settings and Home controls",
+      "Lock blocked behind-tab and free-area input",
+      "Full inner normal-column geometry"
+    ],
+    "qualification": "These broad checks remain evidence at their named earlier source. Final source repeated the affected keyboard/lifecycle cases and the remaining isolated sheets and first Cancel."
+  },
+  "limits": [
+    "Android emulator results do not establish physical Samsung or OneUI behavior",
+    "Debug runtime checks do not establish Release runtime behavior",
+    "No funded transaction or signing flow was tested",
+    "Tag and Passphrase production overlays used programmatic entry with synthetic public props; Apply and Authenticate were not pressed",
+    "The synthetic SelectAccount list does not establish populated Realm SwitchAccount behavior",
+    "The two-row network sheet has no overflow-scroll result",
+    "A synthetic TokenItem native-width fixture was prepared but not run in this bounded follow-up",
+    "Real OS transitions could dismiss the keyboard or show Lock; explicit refocus followed. Continuous keyboard and focus retention are not claimed",
+    "Native TextInput object identity was not separately instrumented; same Contact component and retained public draft were measured"
+  ]
+}
