@@ -504,3 +504,68 @@ diff --git a/node_modules/react-native-navigation/lib/ios/TabBarItemAppearanceCr
      tabItem.standardAppearance.stackedLayoutAppearance.selected.titleTextAttributes =
          selectedTitleAttributes;
      tabItem.standardAppearance.compactInlineLayoutAppearance.selected.titleTextAttributes =
+diff --git a/node_modules/react-native-navigation/lib/ios/UINavigationController+RNNCommands.m b/node_modules/react-native-navigation/lib/ios/UINavigationController+RNNCommands.m
+index e7a4f2d..dea19fc 100644
+--- a/node_modules/react-native-navigation/lib/ios/UINavigationController+RNNCommands.m
++++ b/node_modules/react-native-navigation/lib/ios/UINavigationController+RNNCommands.m
+@@ -113,16 +113,57 @@ - (void)performBlock:(RNNAnimationBlock)animationBlock
+         return;
+     }
+ 
+-    [CATransaction begin];
+-    [CATransaction setCompletionBlock:^{
++    // The completion comes from the Core Animation transaction: it ends when every animation that started in it
++    // has ended. On a phone with its tab bar on a side (a fold phone, iOS 27) an animation of the system keeps
++    // that transaction open until the app goes to the background or its window changes: the promise of a push
++    // or a pop did not resolve, and what waits for it (the Tangem scan after "add account") never started.
++    // There the end of the transition of UIKit completes the command too, after a short wait for the
++    // transaction. On every other phone nothing changes: the transaction is the only source.
++    __block BOOL done = NO;
++    void (^finish)(void) = ^{
++      if (done) {
++          return;
++      }
++      done = YES;
+       if (completion) {
+           completion();
+       }
+-    }];
++    };
++
++    [CATransaction begin];
++    [CATransaction setCompletionBlock:finish];
+ 
+     animationBlock();
+ 
+     [CATransaction commit];
++
++    if (![self rnn_barOnSide]) {
++        return;
++    }
++    void (^finishAfter)(NSTimeInterval) = ^(NSTimeInterval seconds) {
++      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)),
++                     dispatch_get_main_queue(), finish);
++    };
++    id<UIViewControllerTransitionCoordinator> coordinator = self.transitionCoordinator;
++    if (coordinator) {
++        [coordinator
++            animateAlongsideTransition:nil
++                            completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
++                              finishAfter(0.3);
++                            }];
++    } else {
++        finishAfter(1.0);
++    }
++}
++
++// The tab bar is a column on a side of the screen, or the window keeps a side clear for it.
++- (BOOL)rnn_barOnSide {
++    UIEdgeInsets insets = self.view.window.safeAreaInsets;
++    if (insets.left > 0 || insets.right > 0) {
++        return YES;
++    }
++    CGRect bar = self.tabBarController.tabBar.frame;
++    return bar.size.height > bar.size.width && bar.size.width > 0;
+ }
+ 
+ @end

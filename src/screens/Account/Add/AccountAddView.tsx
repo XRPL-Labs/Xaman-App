@@ -62,6 +62,13 @@ class AccountAddView extends Component<Props, State> {
 
     private nfcChangeListener?: EventSubscription;
     private hasRendered = false;
+    private tangemStartTimer?: ReturnType<typeof setTimeout>;
+    private tangemStarted = false;
+
+    // The Tangem scan starts when the push of this screen is done. That signal can be late: on the open
+    // iPhone Duo it did not come until the app went to the background (issue 544). The scan then starts this
+    // long after the screen is ready, so the user is never left with the spinner.
+    static TANGEM_START_WAIT_MS = 2000;
 
     static options() {
         return {
@@ -105,13 +112,32 @@ class AccountAddView extends Component<Props, State> {
             if (!HasLaunchedTangem && NFCEnabled && !this.hasRendered) {
                 this.hasRendered = true;
                 if (DefaultTangem && NavigationReadyPromise) {
-                    NavigationReadyPromise.then(this.onAddTangemCardPress);
+                    NavigationReadyPromise.then(this.startDefaultTangem);
+                    this.tangemStartTimer = setTimeout(
+                        this.startDefaultTangem,
+                        AccountAddView.TANGEM_START_WAIT_MS,
+                    );
                 }
             }
         });
     }
 
+    // once: by the navigation promise or by the timer, the one that comes first
+    startDefaultTangem = () => {
+        clearTimeout(this.tangemStartTimer);
+        this.tangemStartTimer = undefined;
+        if (this.tangemStarted) {
+            return;
+        }
+        this.tangemStarted = true;
+        this.onAddTangemCardPress();
+    };
+
     componentWillUnmount() {
+        clearTimeout(this.tangemStartTimer);
+        // a promise or a timer that comes after the screen is gone starts nothing
+        this.tangemStarted = true;
+
         if (this.nfcChangeListener) {
             this.nfcChangeListener.remove();
         }

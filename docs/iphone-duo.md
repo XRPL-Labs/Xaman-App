@@ -120,6 +120,30 @@ Everything is gated on a side safe area greater than 0. The native side only rep
 When you change this code, keep that rule: a phone without a side safe area must take the old path with the old
 numbers. Add the phone to the unit test when in doubt.
 
+## A push or a pop that never said it was done
+
+react-native-navigation resolves the promise of `push`, `pop`, `popToRoot` and `setStackRoot` from the completion of a
+Core Animation transaction: it ends when every animation that started in it has ended. On a phone with its tab bar on
+a side, an animation of the system keeps that transaction open until the app goes to the background or its window
+changes size. The screen was pushed and visible, and the promise stayed pending.
+
+Seen on the iPhone Duo (issue #544): "add a Tangem card" on Home pushes the add account screen with a spinner and
+starts the card scan when the push is done. On the open inner screen the spinner stayed until the app was resized or
+sent to the background. Everything in the app that waits for a pop (`await Navigator.pop()`, `popToRoot().then(…)`)
+has the same fault there.
+
+Measured on the iPhone Duo simulator (closed): a push stayed pending for more than 15 seconds and resolved at once
+after the app went to the background and back; with the fix a push and a pop resolve in about 0.85 seconds. On an
+iPhone 17 Pro simulator a push resolves in 0.1 to 0.5 seconds, and nothing is changed there.
+
+The fix, in `patches/react-native-navigation+7.40.1.patch` (`UINavigationController+RNNCommands.m`, iOS only): when the
+tab bar is on a side (the window keeps a side clear for it, or the bar is higher than wide), the end of the transition
+of UIKit completes the command too, 0.3 seconds after it, when the transaction has not done so. On every other phone
+the transaction is the only source, as it was.
+
+`AccountAddView` also starts the Tangem scan 2 seconds after the screen is ready when the signal of the push did not
+come (`TANGEM_START_WAIT_MS`), once.
+
 ## How to test
 
 ### Unit tests
