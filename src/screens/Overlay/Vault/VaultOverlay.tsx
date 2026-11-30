@@ -363,6 +363,8 @@ class VaultOverlay extends Component<Props, State> {
 
             // IGNORE if multi signing or pseudo transaction
             if (!multiSign && transaction.InstanceType !== InstanceTypes.PseudoTransaction) {
+                // the time at the passcode can be long: the ledger data has to be fresh now (issue 571)
+                await NetworkService.whenLedgerFresh();
                 // populate transaction LastLedgerSequence before signing
                 transaction.populateFields();
             }
@@ -459,6 +461,8 @@ class VaultOverlay extends Component<Props, State> {
 
             // IGNORE if multi signing or pseudo transaction
             if (!multiSign && transaction.InstanceType !== InstanceTypes.PseudoTransaction) {
+                // the ledger data has to be fresh at this moment (issue 571)
+                await NetworkService.whenLedgerFresh();
                 // populate transaction LastLedgerSequence before signing
                 transaction.populateFields({ lastLedgerOffset: 150 });
             }

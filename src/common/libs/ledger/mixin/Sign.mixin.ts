@@ -116,6 +116,10 @@ export function SignMixin<TBase extends Constructor>(Base: TBase) {
                 throw new Error(Localize.t('global.transactionFeeIsNotSet'));
             }
 
+            // Sequence and LastLedgerSequence come from the node: its ledger data has to be fresh. A node with
+            // old data is left for another one in this wait; with no fresh data nothing is signed (issue 571).
+            await NetworkService.whenLedgerFresh();
+
             // if account sequence not set get the latest account sequence
             if (typeof this.Sequence === 'undefined') {
                 try {

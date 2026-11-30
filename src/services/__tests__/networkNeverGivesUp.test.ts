@@ -86,6 +86,8 @@ beforeEach(() => {
     AppService.currentAppState = AppStateStatus.Active;
     AppService.netStatus = NetStateStatus.Connected;
     jest.spyOn(Navigator, 'showOverlay').mockImplementation(jest.fn() as any);
+    // the ledger data of the node is fresh here: old ledger data has its own tests (networkStaleLedger.test.ts)
+    jest.spyOn(service, 'staleLedgerProblem').mockReturnValue(undefined);
     // what a connection does when it is up is not the subject here
     ['updateNetworkReserve', 'updateNetworkDefinitions', 'updateNetworkFeatures'].forEach((name) =>
         jest.spyOn(service, name).mockImplementation(jest.fn()),
@@ -172,7 +174,9 @@ describe('the client gave up', () => {
                 // only the empty listener for a late error
                 expect(client.eventNames()).toStrictEqual(['error']);
             });
-        expect(latest().eventNames().sort()).toStrictEqual(['error', 'nodeswitch', 'offline', 'online', 'round']);
+        expect(latest().eventNames().sort()).toStrictEqual([
+            'error', 'ledger', 'nodeswitch', 'offline', 'online', 'round',
+        ]);
     });
 
     it('connected, or a new connection for another reason: no retry is left', () => {

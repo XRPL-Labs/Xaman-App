@@ -73,6 +73,10 @@ declare interface LedgerService {
 }
 
 /* Service  ==================================================================== */
+// how long a verification waits for the transaction in a validated ledger: time with a connection, and in all
+const VERIFY_SECONDS = 30;
+const VERIFY_MAX_SECONDS = 90;
+
 class LedgerService extends EventEmitter {
     logger: LoggerInstance;
 
@@ -748,11 +752,14 @@ class LedgerService extends EventEmitter {
             );
 
             // submit the tx blob to the ledger
-            const submitResponse = await NetworkService.send<SubmitRequest, SubmitResponse>({
-                command: 'submit',
-                tx_blob: txBlob,
-                fail_hard: !!failHard,
-            });
+            // the app does not go to another node while it waits for this answer
+            const submitResponse = await NetworkService.keepConnectionFor(
+                NetworkService.send<SubmitRequest, SubmitResponse>({
+                    command: 'submit',
+                    tx_blob: txBlob,
+                    fail_hard: !!failHard,
+                }),
+            );
 
             // this.logger.debug('--- submitTransaction ---', submitResponse);
 
@@ -818,12 +825,38 @@ class LedgerService extends EventEmitter {
 
     /**
      * Verify transaction on Ledger
+     *
+     * The transaction is looked up at every validated ledger. The connection can be replaced in that time
+     * (another node, a connection that died): the listener goes on with the next connection, and the
+     * transaction is looked up at once when the app is connected again. The wait is 30 seconds; time in which
+     * the app had no connection does not count, up to 90 seconds in all (a transaction is valid for about
+     * 70 seconds after its signature).
      */
     verifyTransaction = (transactionId: string): Promise<VerifyResultType> => {
         return new Promise((resolve) => {
-            let timeout: NodeJS.Timeout;
+            const started = Date.now();
+            let connectedMs = 0;
+            let lastTick = started;
+            let done = false;
+            let timer: ReturnType<typeof setInterval> | undefined;
 
-            const ledgerListener = () => {
+            let lookup: () => void = () => undefined;
+
+            const finish = (result: VerifyResultType) => {
+                if (done) {
+                    return;
+                }
+                done = true;
+                clearInterval(timer);
+                NetworkService.offEvent('ledger', lookup);
+                NetworkService.removeListener('connect', lookup);
+                resolve(result);
+            };
+
+            lookup = () => {
+                if (done) {
+                    return;
+                }
                 this.getTransaction(transactionId)
                     .then((resp) => {
                         if ('error' in resp) {
@@ -831,17 +864,9 @@ class LedgerService extends EventEmitter {
                         }
 
                         if (resp.validated) {
-                            // of event for ledger
-                            NetworkService.offEvent('ledger', ledgerListener);
-
-                            // clear timeout
-                            if (timeout) {
-                                clearTimeout(timeout);
-                            }
-
                             const { TransactionResult } = resp.meta;
 
-                            resolve({
+                            finish({
                                 success: TransactionResult === 'tesSUCCESS',
                                 transaction: resp,
                             });
@@ -850,16 +875,20 @@ class LedgerService extends EventEmitter {
                     .catch(() => {});
             };
 
-            // listen for ledger close events
-            NetworkService.onEvent('ledger', ledgerListener);
+            // listen for ledger close events, and for a new connection
+            NetworkService.onEvent('ledger', lookup);
+            NetworkService.addListener('connect', lookup);
 
-            // timeout after 30 sec
-            timeout = setTimeout(() => {
-                NetworkService.offEvent('ledger', ledgerListener);
-                resolve({
-                    success: false,
-                });
-            }, 30000);
+            timer = setInterval(() => {
+                const now = Date.now();
+                if (NetworkService.isConnected()) {
+                    connectedMs += now - lastTick;
+                }
+                lastTick = now;
+                if (connectedMs >= VERIFY_SECONDS * 1000 || now - started >= VERIFY_MAX_SECONDS * 1000) {
+                    finish({ success: false });
+                }
+            }, 1000);
         });
     };
 }

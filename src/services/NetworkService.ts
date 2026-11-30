@@ -34,6 +34,8 @@ import AppService, { AppStateStatus, NetStateStatus } from '@services/AppService
 import NavigationService, { RootType } from '@services/NavigationService';
 import LoggerService, { LoggerInstance } from '@services/LoggerService';
 
+import Localize from '@locale';
+
 import {
     ErrorResponse,
     FeeRequest,
@@ -54,6 +56,30 @@ import {
 } from '@common/libs/ledger/utils/normalizeDefinitions';
 
 /* Types  ==================================================================== */
+// the ledger close time counts from 2000-01-01 (the "Ripple epoch")
+const RIPPLE_EPOCH_SECONDS = 946684800;
+
+const NODE_TIME_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * The time in a server_info answer ("2026-Nov-30 10:12:33.123456 UTC") in milliseconds, or undefined.
+ */
+export const parseNodeTime = (value: unknown): number | undefined => {
+    const match = /^(\d{4})-([A-Za-z]{3})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.(\d+))? UTC$/.exec(String(value ?? ''));
+    if (!match) {
+        return undefined;
+    }
+    const month = NODE_TIME_MONTHS.indexOf(match[2]);
+    if (month < 0) {
+        return undefined;
+    }
+    const time = Date.UTC(
+        Number(match[1]), month, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6]),
+        Number(`0.${match[7] ?? '0'}`) * 1000,
+    );
+    return Number.isFinite(time) ? time : undefined;
+};
+
 export enum NetworkStateStatus {
     Connected = 'Connected',
     Connecting = 'Connecting',
@@ -64,6 +90,8 @@ export type NetworkServiceEvent = {
     connect: (network: NetworkModel) => void;
     stateChange: (networkStatus: NetworkStateStatus) => void;
     networkChange: (network: NetworkModel) => void;
+    // the app knows of a validated ledger that is new now (see isLedgerFresh)
+    ledgerFresh: () => void;
     preSubmitTxEvent: (txhash: string, txblob: string, feehash: string, feeblob: string, network: string) => void;
 };
 
@@ -121,6 +149,29 @@ class NetworkService extends EventEmitter {
     // when the client in use started to connect (a new client, or a reconnect of it)
     private connectStartedAt = 0;
 
+    // when the app last knew of a validated ledger that was new at that moment (0: never, on this network)
+    private ledgerFreshAt = 0;
+    // from when the ledger data is judged (see _LEDGER_GRACE_SECONDS)
+    private ledgerGraceFrom = 0;
+    // the highest validated ledger the client in use told about
+    private clientLedgerIndex = 0;
+    // the time of the node of the client in use, and when the app got it: the age of a ledger without the
+    // clock of the phone
+    private nodeClock?: { node: number; at: number };
+    // a stale node was left: "Connected" again only with fresh ledger data
+    private waitingForFreshLedger = false;
+    // how many times in a row a node was left for old ledger data, and the pauses after every node was tried
+    private staleRounds = 0;
+    private staleRetryCount = 0;
+    // nodes that were left for old ledger data (endpoint as in the network's list), and until when
+    private avoidedNodes = new Map<string, number>();
+    // the endpoint of the network's list for each address the client connects to
+    private endpointOf = new Map<string, string>();
+    // requests that must not lose their connection (a submit that waits for its answer)
+    private connectionHolds = 0;
+    // what other parts of the app listen to on the client: a new client gets them too
+    private clientListeners: Array<{ event: string; fn: (...args: any[]) => void }> = [];
+
     // the pause before a new client: 2, 4, 8, 16 seconds, then 30 seconds every time
     private static _RETRY_FIRST_SECONDS = 2;
     private static _RETRY_MAX_SECONDS = 30;
@@ -128,6 +179,21 @@ class NetworkService extends EventEmitter {
     private static _WATCH_SECONDS = 10;
     private static _SILENT_SECONDS = 30;
     private static _NOT_CONNECTED_SECONDS = 30;
+
+    // The ledger data of the node has to be fresh (issue 571). A node can keep answering while its validated
+    // ledger does not move any more, or is far behind. The app then signed with an old Sequence and an old
+    // LastLedgerSequence: the transaction failed (tefPAST_SEQ, tefMAX_LEDGER), and every new try gave the same
+    // bytes again. Such a node is treated as no connection: the app goes to the next node of the network (or
+    // connects again when there is one node), does not say "Connected" in that time, and does not sign.
+    // A validated ledger comes about every 4 seconds; the longest gap measured on a healthy node was 9.
+    private static _STALE_LEDGER_SECONDS = 30;
+    // No judgement in this time after a connect that the app or the user started (the first connect, another
+    // network, back in the app, Wi-Fi to cellular) and after a move to another node: time to catch up.
+    private static _LEDGER_GRACE_SECONDS = 25;
+    // a node that was left for old ledger data is tried last for this long
+    private static _AVOID_NODE_SECONDS = 5 * 60;
+    // how long a signature waits for fresh ledger data before it says that there is none
+    private static _FRESH_LEDGER_WAIT_SECONDS = 25;
     // a client that only just started to connect is left alone by `reconnect`
     private static _JUST_STARTED_SECONDS = 15;
     private static _ORIGIN = `/xaman/${GetAppVersionCode()}/${Platform.OS}`;
@@ -151,16 +217,23 @@ class NetworkService extends EventEmitter {
 
         this.logger = LoggerService.createLogger('Network');
 
-        // proxy on events
+        // Events of the client (ledger, transaction, path). The listener stays when the client is replaced
+        // by a new one (another node, a connection that died): a verification that waits for a ledger goes on
+        // with the next connection.
         this.onEvent = (event: string, fn: any) => {
-            if (this.connection) {
-                return this.connection.addListener(event, fn);
+            if (!this.clientListeners.some((listener) => listener.event === event && listener.fn === fn)) {
+                this.clientListeners.push({ event, fn });
+                if (this.connection) {
+                    this.connection.addListener(event, fn);
+                }
             }
-            return undefined;
+            return this.connection;
         };
 
-        // proxy off event
         this.offEvent = (event: string, fn: any) => {
+            this.clientListeners = this.clientListeners.filter(
+                (listener) => !(listener.event === event && listener.fn === fn),
+            );
             if (this.connection) {
                 return this.connection.removeListener(event, fn);
             }
@@ -240,6 +313,8 @@ class NetworkService extends EventEmitter {
     reinstate = () => {
         this.stopWatch();
         this.clearRetry();
+        this.resetLedgerFreshness();
+        this.ledgerGraceFrom = 0;
         this.connectionGaveUp = false;
         this.destroyConnection();
         this.removeAppStateListeners();
@@ -264,6 +339,8 @@ class NetworkService extends EventEmitter {
 
         if (newState === NetStateStatus.Connected) {
             this.logger.debug('onNetStateChange - Reconnect');
+            // another network of the phone (Wi-Fi to cellular): the node gets its time again
+            this.ledgerGraceFrom = Date.now();
             this.reconnect();
         } else {
             // no network connection, close the connection
@@ -284,6 +361,8 @@ class NetworkService extends EventEmitter {
         // reconnect when app comes from idle state to active
         if (newState === AppStateStatus.Active && prevState === AppStateStatus.Inactive) {
             this.logger.debug('onAppStateChange - Reconnect');
+            // back in the app: the connection was closed, the node gets its time again
+            this.ledgerGraceFrom = Date.now();
             this.reconnect();
         } else if (newState === AppStateStatus.Active) {
             // back after a short time: the connection was not closed, but it can be dead (a retry that
@@ -584,6 +663,7 @@ class NetworkService extends EventEmitter {
 
                 // another network: its first problem starts with the short pause
                 this.retryCount = 0;
+                this.resetLedgerFreshness();
 
                 // reconnect
                 this.connect();
@@ -976,9 +1056,250 @@ class NetworkService extends EventEmitter {
         if (this.retryTimer || !this.inUseWithNetwork()) {
             return;
         }
+        const stale = this.staleLedgerProblem();
+        if (stale) {
+            this.leaveStaleNode(stale);
+            return;
+        }
         if (this.connectionProblem()) {
             this.scheduleRetry();
         }
+    };
+
+    /* The ledger data of the node is fresh ============================================================ */
+
+    /**
+     * True when the app knew of a new validated ledger a short time ago: the data to sign with is not old.
+     */
+    isLedgerFresh = (): boolean => {
+        return (
+            this.ledgerFreshAt > 0 && Date.now() - this.ledgerFreshAt <= NetworkService._STALE_LEDGER_SECONDS * 1000
+        );
+    };
+
+    /**
+     * Resolves when the ledger data is fresh. When it is not, the app does not wait for the watch: a node with
+     * old data is left at once. Rejects when no node gave fresh data in the time of the wait.
+     */
+    whenLedgerFresh = (waitSeconds: number = NetworkService._FRESH_LEDGER_WAIT_SECONDS): Promise<void> => {
+        if (this.isLedgerFresh()) {
+            return Promise.resolve();
+        }
+        return new Promise<void>((resolve, reject) => {
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            const done = () => {
+                clearTimeout(timer);
+                this.removeListener('ledgerFresh', done);
+                resolve();
+            };
+            timer = setTimeout(() => {
+                this.removeListener('ledgerFresh', done);
+                reject(new Error(Localize.t('global.unableToGetLastClosedLedger')));
+            }, waitSeconds * 1000);
+            this.addListener('ledgerFresh', done);
+
+            // look now, not at the next turn of the watch
+            if (!this.retryTimer) {
+                const stale = this.staleLedgerProblem();
+                if (stale) {
+                    this.leaveStaleNode(stale);
+                }
+            }
+        });
+    };
+
+    /**
+     * The connection is not replaced for another node while this request waits for its answer (a submit: its
+     * answer is the result the user sees).
+     */
+    keepConnectionFor = <T>(request: Promise<T>): Promise<T> => {
+        this.connectionHolds += 1;
+        const release = () => {
+            this.connectionHolds = Math.max(0, this.connectionHolds - 1);
+        };
+        request.then(release, release);
+        return request;
+    };
+
+    private resetLedgerFreshness = () => {
+        this.ledgerFreshAt = 0;
+        this.ledgerGraceFrom = Date.now();
+        this.clientLedgerIndex = 0;
+        this.nodeClock = undefined;
+        this.waitingForFreshLedger = false;
+        this.staleRounds = 0;
+        this.staleRetryCount = 0;
+        this.avoidedNodes.clear();
+    };
+
+    /**
+     * The app knows of a validated ledger that is new now, or that closed `age` seconds ago.
+     */
+    private markLedgerFresh = (age: number = 0) => {
+        const at = Date.now() - Math.max(0, age) * 1000;
+        if (at > this.ledgerFreshAt) {
+            this.ledgerFreshAt = at;
+        }
+        if (!this.isLedgerFresh()) {
+            return;
+        }
+        this.staleRounds = 0;
+        this.staleRetryCount = 0;
+        if (this.waitingForFreshLedger) {
+            this.waitingForFreshLedger = false;
+            if (this.connection?.getState()?.online) {
+                this.setConnectionStatus(NetworkStateStatus.Connected);
+            }
+        }
+        this.emit('ledgerFresh');
+    };
+
+    /**
+     * A validated ledger from the client in use. It counts as fresh when it is a new one for this client and,
+     * when the time of the node is known, it closed a short time ago (a node that is far behind and catches
+     * up sends new ledgers too).
+     */
+    private onLedger = (message: any) => {
+        const index = Number(message?.ledger_index);
+        if (!Number.isFinite(index) || index <= this.clientLedgerIndex) {
+            return;
+        }
+        this.clientLedgerIndex = index;
+
+        const closed = Number(message?.ledger_time);
+        if (this.nodeClock && Number.isFinite(closed) && closed > 0) {
+            const nodeNow = this.nodeClock.node + (Date.now() - this.nodeClock.at);
+            const age = (nodeNow - (closed + RIPPLE_EPOCH_SECONDS) * 1000) / 1000;
+            if (age > NetworkService._STALE_LEDGER_SECONDS) {
+                return;
+            }
+            this.markLedgerFresh(age);
+            return;
+        }
+        this.markLedgerFresh();
+    };
+
+    /**
+     * What the node says about itself, once for each connect: how old its validated ledger is, and its time.
+     * A node that is behind is left at once; a healthy node is known as fresh without the wait for a ledger.
+     */
+    private askNodeLedgerAge = (client: XrplClient) => {
+        Promise.resolve()
+            .then(() => client.send({ command: 'server_info' }, { timeoutSeconds: 10 }))
+            .then((response: any) => {
+                if (this.connection !== client) {
+                    return;
+                }
+                const info = response?.info;
+                const nodeTime = parseNodeTime(info?.time);
+                if (nodeTime) {
+                    this.nodeClock = { node: nodeTime, at: Date.now() };
+                }
+                const age = Number(info?.validated_ledger?.age);
+                if (!info?.validated_ledger || !Number.isFinite(age)) {
+                    return;
+                }
+                if (age > NetworkService._STALE_LEDGER_SECONDS) {
+                    if (this.inUseWithNetwork() && !this.retryTimer) {
+                        this.leaveStaleNode(`the node says that its validated ledger is ${Math.round(age)} seconds old`);
+                    }
+                    return;
+                }
+                const seq = Number(info.validated_ledger.seq);
+                if (Number.isFinite(seq) && seq > this.clientLedgerIndex) {
+                    this.clientLedgerIndex = seq;
+                }
+                this.markLedgerFresh(age);
+            })
+            .catch(() => undefined);
+    };
+
+    /**
+     * Why the ledger data of the node is old, or undefined when it is fresh or the node still has its time.
+     */
+    private staleLedgerProblem = (): string | undefined => {
+        if (!this.connection) {
+            return undefined;
+        }
+        let online: boolean | undefined;
+        try {
+            online = this.connection.getState()?.online;
+        } catch {
+            online = undefined;
+        }
+        // a socket that is not open is the other problem (connectionProblem)
+        if (!online) {
+            return undefined;
+        }
+        const now = Date.now();
+        if (now - this.ledgerGraceFrom < NetworkService._LEDGER_GRACE_SECONDS * 1000) {
+            return undefined;
+        }
+        if (this.isLedgerFresh()) {
+            return undefined;
+        }
+        return this.ledgerFreshAt
+            ? `connected, but no new validated ledger for ${Math.round((now - this.ledgerFreshAt) / 1000)} seconds`
+            : 'connected, but the node gave no new validated ledger';
+    };
+
+    /**
+     * The node has old ledger data: a new client, on the next node of the network when there is one. The node
+     * that is left comes last in the list for a while. When every node was tried, the tries go on with a
+     * pause that doubles (as for a connection that died), and the app says "Disconnected".
+     */
+    private leaveStaleNode = (reason: string) => {
+        const leave = () => {
+            // a submit waits for its answer on this connection: after it
+            if (this.connectionHolds > 0) {
+                this.retryTimer = setTimeout(() => {
+                    this.retryTimer = undefined;
+                    if (this.inUseWithNetwork() && !this.isLedgerFresh()) {
+                        leave();
+                    }
+                }, 1000);
+                return;
+            }
+            this.logger.warn(`New connection to the node: ${reason}`);
+            CrashReporter.breadcrumb('network stale ledger');
+            let current: string | undefined;
+            try {
+                current = this.endpointOf.get(String(this.connection?.getState()?.server?.uri));
+            } catch {
+                current = undefined;
+            }
+            if (current) {
+                this.avoidedNodes.set(current, Date.now() + NetworkService._AVOID_NODE_SECONDS * 1000);
+            }
+            this.waitingForFreshLedger = true;
+            this.staleRounds += 1;
+            // the next node gets its time
+            this.ledgerGraceFrom = Date.now();
+            this.renewConnection();
+        };
+
+        const nodes = this.getNetwork().nodes.length;
+        if (this.staleRounds < nodes - 1) {
+            // a node of this network that was not tried yet
+            leave();
+            return;
+        }
+
+        // every node was tried
+        this.waitingForFreshLedger = true;
+        this.setConnectionStatus(NetworkStateStatus.Disconnected);
+        const seconds = Math.min(
+            NetworkService._RETRY_FIRST_SECONDS * 2 ** Math.min(this.staleRetryCount, 10),
+            NetworkService._RETRY_MAX_SECONDS,
+        );
+        this.staleRetryCount += 1;
+        this.retryTimer = setTimeout(() => {
+            this.retryTimer = undefined;
+            if (!this.inUseWithNetwork() || this.isLedgerFresh()) {
+                return;
+            }
+            leave();
+        }, seconds * 1000);
     };
 
     private startWatch = () => {
@@ -1077,8 +1398,14 @@ class NetworkService extends EventEmitter {
         const connectedNode = this.displayEndpoint(uri);
         this.connectedEndpoint = connectedNode;
 
-        // change network status
-        this.setConnectionStatus(NetworkStateStatus.Connected);
+        // change network status. After a node with old ledger data: "Connected" comes with fresh data.
+        this.setConnectionStatus(
+            this.waitingForFreshLedger ? NetworkStateStatus.Connecting : NetworkStateStatus.Connected,
+        );
+        // the ledgers of this connection are counted from here
+        this.clientLedgerIndex = 0;
+        this.nodeClock = undefined;
+        this.askNodeLedgerAge(this.connection!);
 
         // connected: the next problem starts with a short pause again
         this.connectionGaveUp = false;
@@ -1131,12 +1458,32 @@ class NetworkService extends EventEmitter {
         // get default node for selected network
         const { defaultNode, nodes } = this.getNetwork();
 
-        const endpoints = nodes
+        const now = Date.now();
+        const avoidedUntil = (endpoint: string) => {
+            const until = this.avoidedNodes.get(endpoint) ?? 0;
+            return until > now ? until : 0;
+        };
+        const listed = nodes
             .flatMap((node) => node.endpoint)
             .sort((x, y) => {
                 return x === defaultNode.endpoint ? -1 : y === defaultNode.endpoint ? 1 : 0;
-            })
-            .map(this.normalizeEndpoint);
+            });
+        // a node that was left for old ledger data comes last (the one that was left first is tried first)
+        const ordered = [
+            ...listed.filter((endpoint) => !avoidedUntil(endpoint)),
+            ...listed.filter((endpoint) => avoidedUntil(endpoint)).sort((x, y) => avoidedUntil(x) - avoidedUntil(y)),
+        ];
+        this.endpointOf.clear();
+        const endpoints = ordered.map((endpoint) => {
+            const address = this.normalizeEndpoint(endpoint);
+            this.endpointOf.set(address, endpoint);
+            return address;
+        });
+
+        // the first connect on this network: the node gets its time
+        if (!this.ledgerGraceFrom) {
+            this.ledgerGraceFrom = now;
+        }
 
         // a new client: it has not given up yet (the number of retries stays, for the length of the pause)
         this.connectionGaveUp = false;
@@ -1168,6 +1515,10 @@ class NetworkService extends EventEmitter {
         client.on('error', whenCurrent(this.onError));
         client.on('round', whenCurrent(this.onError));
         client.on('nodeswitch', whenCurrent(this.onNodeSwitch));
+        client.on('ledger', whenCurrent(this.onLedger));
+
+        // what other parts of the app listen to goes on with this client
+        this.clientListeners.forEach(({ event, fn }) => client.addListener(event, fn));
     };
 }
 
