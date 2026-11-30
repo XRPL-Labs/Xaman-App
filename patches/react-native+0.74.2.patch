@@ -1,3 +1,134 @@
+diff --git a/node_modules/react-native/Libraries/Image/RCTImageBlurUtils.mm b/node_modules/react-native/Libraries/Image/RCTImageBlurUtils.mm
+index e5a1730..1fd39d3 100644
+--- a/node_modules/react-native/Libraries/Image/RCTImageBlurUtils.mm
++++ b/node_modules/react-native/Libraries/Image/RCTImageBlurUtils.mm
+@@ -7,6 +7,35 @@
+ 
+ #import <React/RCTImageBlurUtils.h>
+ 
++// The blur below works on 4 bytes for each pixel (vImageBoxConvolve_ARGB8888). An image of another layout (grey,
++// grey with alpha, 16 bits or float components) has fewer or more bytes in a row: the blur then reads and writes
++// past the end of its buffers. A grey PNG of 495 pixels wide has 992 bytes in a row, the blur wrote 1980.
++static BOOL RCTImageHasFourBytePixels(CGImageRef image)
++{
++  CGBitmapInfo info = CGImageGetBitmapInfo(image);
++  return CGImageGetBitsPerPixel(image) == 32 && CGImageGetBitsPerComponent(image) == 8 &&
++      (info & kCGBitmapAlphaInfoMask) != kCGImageAlphaNone && !(info & kCGBitmapFloatComponents) &&
++      CGImageGetBytesPerRow(image) >= CGImageGetWidth(image) * 4;
++}
++
++// Draws the image into a bitmap of a known layout: 8 bits for each component, 4 components, alpha first.
++static CGImageRef RCTCreateFourBytePixelImage(CGImageRef image) CF_RETURNS_RETAINED
++{
++  size_t width = CGImageGetWidth(image);
++  size_t height = CGImageGetHeight(image);
++  CGColorSpaceRef colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
++  CGContextRef ctx = CGBitmapContextCreate(
++      NULL, width, height, 8, 0, colorSpace, (CGBitmapInfo)kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
++  CGColorSpaceRelease(colorSpace);
++  if (!ctx) {
++    return NULL;
++  }
++  CGContextDrawImage(ctx, CGRectMake(0, 0, width, height), image);
++  CGImageRef result = CGBitmapContextCreateImage(ctx);
++  CGContextRelease(ctx);
++  return result;
++}
++
+ UIImage *RCTBlurredImageWithRadius(UIImage *inputImage, CGFloat radius)
+ {
+   CGImageRef imageRef = inputImage.CGImage;
+@@ -18,16 +47,15 @@ UIImage *RCTBlurredImageWithRadius(UIImage *inputImage, CGFloat radius)
+     return inputImage;
+   }
+ 
+-  // convert to ARGB if it isn't
+-  if (CGImageGetBitsPerPixel(imageRef) != 32 || !((CGImageGetBitmapInfo(imageRef) & kCGBitmapAlphaInfoMask))) {
+-    UIGraphicsImageRendererFormat *const rendererFormat = [UIGraphicsImageRendererFormat defaultFormat];
+-    rendererFormat.scale = inputImage.scale;
+-    UIGraphicsImageRenderer *const renderer = [[UIGraphicsImageRenderer alloc] initWithSize:inputImage.size
+-                                                                                     format:rendererFormat];
+-
+-    imageRef = [renderer imageWithActions:^(UIGraphicsImageRendererContext *_Nonnull context) {
+-                 [inputImage drawAtPoint:CGPointZero];
+-               }].CGImage;
++  // convert to 4 bytes for each pixel if it isn't; no blur when that is not possible
++  CGImageRef convertedRef = NULL;
++  if (!RCTImageHasFourBytePixels(imageRef)) {
++    convertedRef = RCTCreateFourBytePixelImage(imageRef);
++    if (!convertedRef || !RCTImageHasFourBytePixels(convertedRef)) {
++      CGImageRelease(convertedRef);
++      return inputImage;
++    }
++    imageRef = convertedRef;
+   }
+ 
+   vImage_Buffer buffer1, buffer2;
+@@ -35,13 +63,15 @@ UIImage *RCTBlurredImageWithRadius(UIImage *inputImage, CGFloat radius)
+   buffer1.height = buffer2.height = CGImageGetHeight(imageRef);
+   buffer1.rowBytes = buffer2.rowBytes = CGImageGetBytesPerRow(imageRef);
+   size_t bytes = buffer1.rowBytes * buffer1.height;
+-  buffer1.data = malloc(bytes);
++  buffer1.data = calloc(1, bytes);
+   if (!buffer1.data) {
++    CGImageRelease(convertedRef);
+     return inputImage;
+   }
+   buffer2.data = malloc(bytes);
+   if (!buffer2.data) {
+     free(buffer1.data);
++    CGImageRelease(convertedRef);
+     return inputImage;
+   }
+ 
+@@ -57,18 +87,27 @@ UIImage *RCTBlurredImageWithRadius(UIImage *inputImage, CGFloat radius)
+   if (tempBufferSize <= 0) {
+     free(buffer1.data);
+     free(buffer2.data);
++    CGImageRelease(convertedRef);
+     return inputImage;
+   }
+   void *tempBuffer = malloc(tempBufferSize);
+   if (!tempBuffer) {
+     free(buffer1.data);
+     free(buffer2.data);
++    CGImageRelease(convertedRef);
+     return inputImage;
+   }
+ 
+-  // copy image data
++  // copy image data: not more than the image has (its last row can be shorter than rowBytes)
+   CFDataRef dataSource = CGDataProviderCopyData(CGImageGetDataProvider(imageRef));
+-  memcpy(buffer1.data, CFDataGetBytePtr(dataSource), bytes);
++  if (!dataSource) {
++    free(buffer1.data);
++    free(buffer2.data);
++    free(tempBuffer);
++    CGImageRelease(convertedRef);
++    return inputImage;
++  }
++  memcpy(buffer1.data, CFDataGetBytePtr(dataSource), MIN(bytes, (size_t)CFDataGetLength(dataSource)));
+   CFRelease(dataSource);
+ 
+   // perform blur
+@@ -89,10 +128,16 @@ UIImage *RCTBlurredImageWithRadius(UIImage *inputImage, CGFloat radius)
+       buffer1.rowBytes,
+       CGImageGetColorSpace(imageRef),
+       CGImageGetBitmapInfo(imageRef));
++  CGImageRelease(convertedRef);
++  if (!ctx) {
++    free(buffer1.data);
++    return inputImage;
++  }
+ 
+   // create image from context
+   imageRef = CGBitmapContextCreateImage(ctx);
+-  UIImage *outputImage = [UIImage imageWithCGImage:imageRef scale:imageScale orientation:imageOrientation];
++  UIImage *outputImage = imageRef ? [UIImage imageWithCGImage:imageRef scale:imageScale orientation:imageOrientation]
++                                  : inputImage;
+   CGImageRelease(imageRef);
+   CGContextRelease(ctx);
+   free(buffer1.data);
 diff --git a/node_modules/react-native/Libraries/Network/RCTNetworking.mm b/node_modules/react-native/Libraries/Network/RCTNetworking.mm
 index 0eae618..d611f21 100644
 --- a/node_modules/react-native/Libraries/Network/RCTNetworking.mm
