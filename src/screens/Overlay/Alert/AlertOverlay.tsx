@@ -156,7 +156,7 @@ class AlertOverlay extends Component<Props, State> {
             return (
                 <>
                     <Spacer size={30} />
-                    <Button testID="back-button" onPress={this.dismiss} light label={Localize.t('global.back')} />;
+                    <Button testID="back-button" onPress={this.dismiss} light label={Localize.t('global.back')} />
                 </>
             );
         }

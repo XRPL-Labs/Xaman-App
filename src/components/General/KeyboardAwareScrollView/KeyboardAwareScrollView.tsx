@@ -12,6 +12,8 @@ import {
     Keyboard as RNKeyboard,
     findNodeHandle,
     PixelRatio,
+    StyleProp,
+    ViewStyle,
 } from 'react-native';
 
 import Keyboard from '@common/helpers/keyboard';
@@ -33,6 +35,11 @@ interface Props extends ScrollViewProps {
     onKeyboardHide?: () => void;
     /** A stable pane-only wrapper can opt out while its screen is fullscreen. */
     observeKeyboard?: boolean;
+    /**
+     * Style of the view that holds the children. `contentContainerStyle` is one level higher: an
+     * `alignItems` there makes this view as narrow as its content, and the children lose the full width.
+     */
+    contentStyle?: StyleProp<ViewStyle>;
 }
 
 interface State {
@@ -608,7 +615,7 @@ class KeyboardAwareScrollView extends PureComponent<Props, State> {
     render() {
         const {
             children, style, contentContainerStyle, scrollEnabled, testID, keyboardShouldPersistTaps,
-            keyboardDismissMode, showsVerticalScrollIndicator, nestedScrollEnabled,
+            keyboardDismissMode, showsVerticalScrollIndicator, nestedScrollEnabled, contentStyle,
         } = this.props;
         const { offset } = this.state;
         const { context } = this;
@@ -651,6 +658,7 @@ class KeyboardAwareScrollView extends PureComponent<Props, State> {
                     styles.contentContainer,
                     context?.fullPane ? FULL_PANE_CONTENT_STYLE
                         : supportsAndroidMultiWindowLayout() ? NORMAL_ANDROID_CONTENT_STYLE : undefined,
+                    ...(contentStyle ? [contentStyle] : []),
                     { paddingBottom: offset },
                 ]}>{children}</Animated.View>
             </ScrollView>

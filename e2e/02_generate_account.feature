@@ -154,3 +154,18 @@ Feature: Generate Account
         Given I should see 'submitting-view'
         Given I should wait 20 sec to see 'success-result-view'
         Then I tap 'close-button'
+
+    # Issue 580. A real sign request of the Xaman API (skipped without the key file, see
+    # e2e/helpers/signRequests.js). Nothing is signed: the steps tap "Back" and decline the request.
+    Scenario: The warning before an AccountDelete shows its two buttons with their labels
+        Given sign requests can be created through the Xaman API
+        Then I create a sign request for an AccountDelete that is not sent to the ledger
+        Then I open the AccountDelete sign request
+        Given I should have 'review-transaction-modal'
+        Then I scroll up 'review-content-container'
+        Given I should see 'accept-button'
+        Then I slide to accept and the AccountDelete warning shows
+        Given the buttons 'account-delete-back-button' and 'account-delete-continue-button' should be next to each other with the labels "Back" and "Continue"
+        Then I go back from the AccountDelete warning and decline the request
+        Given I should have 'home-tab-view'
+        Given the AccountDelete sign request is declined, not signed

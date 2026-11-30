@@ -363,6 +363,7 @@ class ReviewTransactionModal extends Component<Props, State> {
             // check for account delete and alert user
             if (transaction.Type === TransactionTypes.AccountDelete) {
                 Navigator.showAlertModal({
+                    testID: 'account-delete-warning',
                     type: 'error',
                     title: Localize.t('global.danger'),
                     text: Localize.t('account.deleteAccountWarning', {
@@ -371,10 +372,12 @@ class ReviewTransactionModal extends Component<Props, State> {
                     }),
                     buttons: [
                         {
+                            testID: 'account-delete-back-button',
                             text: Localize.t('global.back'),
                             light: false,
                         },
                         {
+                            testID: 'account-delete-continue-button',
                             text: Localize.t('global.continue'),
                             onPress: this.prepareAndSignTransaction,
                             type: 'dismiss',

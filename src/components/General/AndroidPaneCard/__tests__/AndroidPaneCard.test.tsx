@@ -20,6 +20,7 @@ const pane = (width = 600, height = 340) => ({
     left: 0, width, height, columnWidth: width, scale: 1, fullPane: true,
 });
 const CARD_STYLE = { width: 360 };
+const CENTRED_CARD_STYLE = { width: 360, alignItems: 'center' as const };
 const originalOS = Platform.OS;
 const nativePayload = require(
     'react-native/Libraries/ReactNative/ReactFabricPublicInstance/ReactNativeAttributePayload',
@@ -134,7 +135,7 @@ it('retains a full-height form and its draft while switching between normal allo
     act(() => tree.update(render(pane())));
     const form = tree.root.findAllByType(View).find((node) => node.props.testID === 'full-form')!;
     expect(StyleSheet.flatten(form.props.style)).toMatchObject({ width: 540, maxHeight: 320 });
-    expect(tree.root.findByType(KeyboardAwareScrollView).props.contentContainerStyle.flexGrow).toBeUndefined();
+    expect(tree.root.findByType(KeyboardAwareScrollView).props.contentContainerStyle?.flexGrow).toBeUndefined();
     act(() => tree.update(render()));
     expect(allocation().every(fillsParent)).toBe(true);
     expect(tree.root.findByType(Draft).instance).toBe(draft);
@@ -165,4 +166,39 @@ it('uses the actual pane width and bounded scroll while retaining the same draft
     expect(draft.state.text).toBe('public draft');
     expect(StyleSheet.flatten(card.props.style)).toEqual({ width: 360 });
     act(() => tree!.unmount());
+});
+
+// Issue 580: the scroll content is one level above the view that holds the children. An alignItems
+// there made that view as narrow as its widest child: the icon and the title of an alert went to the
+// left, and the row with the two buttons had no width.
+it.each([
+    ['in a normal window', undefined],
+    ['in a split pane', pane()],
+])('gives the alignment of a centred card to the view that holds the children %s', (_name, value) => {
+    Platform.OS = 'android';
+    mockSupports = true;
+    const tree = renderer.create(
+        <AndroidWindowSurroundContext.Provider value={value}>
+            <AndroidPaneCard style={CENTRED_CARD_STYLE}><Draft /></AndroidPaneCard>
+        </AndroidWindowSurroundContext.Provider>,
+    );
+    const scroll = tree.root.findByType(KeyboardAwareScrollView);
+    // no alignment on the scroll content: its child keeps the full width of the card
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle)?.alignItems).toBeUndefined();
+    const holder = StyleSheet.flatten(scroll.instance.render().props.children.props.style);
+    expect(holder.alignItems).toBe('center');
+    expect(holder.alignSelf).toBeUndefined();
+    expect(holder.width).toBeUndefined();
+    act(() => tree.unmount());
+});
+
+it('adds no style to the view that holds the children for a card without an alignment', () => {
+    Platform.OS = 'android';
+    mockSupports = true;
+    const tree = renderer.create(<AndroidPaneCard style={CARD_STYLE}><Draft /></AndroidPaneCard>);
+    const scroll = tree.root.findByType(KeyboardAwareScrollView);
+    expect(scroll.props.contentStyle).toBeUndefined();
+    expect(scroll.props.contentContainerStyle).toBeUndefined();
+    expect(scroll.instance.render().props.children.props.style).toHaveLength(3);
+    act(() => tree.unmount());
 });

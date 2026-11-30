@@ -486,6 +486,30 @@ const androidBoundsByTestId = async (testId) => {
     return pick ? pick.bounds : null;
 };
 
+// Where the node with this testID is, and the texts inside it with their own bounds: for a check of
+// a layout. A text that has no width or no height is not in the list (it has no bounds in the dump).
+const androidLayoutByTestId = async (testId) => {
+    cachedXml = '';
+    cachedAt = 0;
+    const xml = await androidDumpXml();
+    const pick = pickNodeForTestId(xml, testId);
+    if (!pick) {
+        return null;
+    }
+    const { bounds } = pick;
+    const texts = parseNodes(xml)
+        .filter(
+            (n) =>
+                n.text &&
+                n.bounds.x1 >= bounds.x1 &&
+                n.bounds.x2 <= bounds.x2 &&
+                n.bounds.y1 >= bounds.y1 &&
+                n.bounds.y2 <= bounds.y2,
+        )
+        .map((n) => ({ text: n.text, bounds: n.bounds }));
+    return { bounds, texts };
+};
+
 const androidReadTextByTestId = async (testId) => {
     const xml = await androidDumpXml();
     const pick = pickNodeForTestId(xml, testId);
@@ -2421,6 +2445,7 @@ module.exports = {
     unlockAndroidPasscodeWhenItShows,
     enterAndroidPasscode,
     androidReadTextByTestId,
+    androidLayoutByTestId,
     androidHasTestId,
     androidSwipeTestId,
     enterAndroidMnemonicWords,

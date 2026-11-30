@@ -204,6 +204,29 @@ layout calls, transparent backgrounds and startup defaults do not trigger anothe
 `FoldPhone` modes describe layout geometry, not a raw hinge posture. A rotated Android window with a right-aligned
 full-height column can still be `open`; the Duo's `turned` state describes its vertically centred box.
 
+### Cards in overlays (`AndroidPaneCard`)
+
+The card of an overlay (alert, connection issue, passcode, passphrase and others) is an `AndroidPaneCard`. On iOS
+and on old Android binaries it is the plain card view. On a new Android build its children are always inside a
+`KeyboardAwareScrollView` that does not scroll in a normal window, so that a later split does not mount the inputs
+again. That adds two views between the card and its children:
+
+```
+card (width, padding, alignItems of the overlay)
+└─ scroll view
+   └─ scroll content            contentContainerStyle
+      └─ view with the children contentStyle
+```
+
+The `alignItems` of the card has to go to the view with the children (`contentStyle`), not to the scroll content.
+On the scroll content it makes the view with the children as narrow as its widest child. A centred card then shows
+its icon and title at the left, and a row with `width: '100%'` or `flex: 1` children gets no width: the two buttons
+of an alert had no room for their labels (issue 580, builds 566 to 578). The cards with `alignItems: 'center'` are
+the alert, the connection issue card and the asset category card.
+
+Check a change here with pictures of an alert with one button, with two short buttons (next to each other) and with
+two long buttons (below each other), in a normal window and in a split pane. Jest does not run the layout engine.
+
 ## Source and checks
 
 | File | Responsibility |
@@ -218,6 +241,7 @@ full-height column can still be `open`; the Duo's `turned` state describes its v
 | `KeyboardWindowGeometry.java`, `KeyboardModule.java` | Current keyboard coordinates without changing the old event protocol |
 | `KeyboardWindowGeometryObserver.java`, `androidKeyboardGeometry.ts` | Owned frame listener and shared leases while adaptive keyboard work is active |
 | `KeyboardAwareScrollView.tsx` | Focused-field visibility in a scaled Android column |
+| `AndroidPaneCard.tsx` | Card of an overlay: same input subtree in a normal window and in a split pane; card alignment for the children |
 | `adaptiveOverlayKeyboard.ts` | Current keyboard coordinates, total overlay displacement and stale-request guards |
 | `ActionPanel.tsx` | Read-only current displacement for a resize during its existing spring |
 | `sideSafeArea.tsx` | Android dispatch and full-window backdrops |

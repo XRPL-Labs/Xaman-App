@@ -9,6 +9,7 @@ import KeyboardAwareScrollView from '@components/General/KeyboardAwareScrollView
 
 const SCROLL_STYLE = { flexGrow: 0, flexShrink: 1, alignSelf: 'stretch' as const };
 const FILL_STYLE = { flexGrow: 1, flexShrink: 1, flexBasis: 0 };
+const FILL_CONTENT_STYLE = { flex: 1 };
 const VIEWPORT_STYLE = {
     position: 'absolute' as const, left: 0, right: 0, top: 0, bottom: 0,
     justifyContent: 'center' as const, alignItems: 'center' as const,
@@ -48,8 +49,11 @@ const AndroidPaneCard = React.forwardRef<View, Props>(({
             ]}>
                 {scrollable ? <KeyboardAwareScrollView
                     style={!fullPane && normalFill ? FILL_STYLE : SCROLL_STYLE}
-                    contentContainerStyle={{ alignItems: cardStyle?.alignItems,
-                        ...(!fullPane && normalFill ? { flex: 1 } : {}) }}
+                    // The children keep the full card width and the card's own alignment. An
+                    // alignItems on the scroll content would make their parent as narrow as its
+                    // widest child: a centred card then lost its centre and its full-width rows.
+                    contentContainerStyle={!fullPane && normalFill ? FILL_CONTENT_STYLE : undefined}
+                    contentStyle={cardStyle?.alignItems ? { alignItems: cardStyle.alignItems } : undefined}
                     enabled={fullPane}
                     observeKeyboard={fullPane}
                     scrollEnabled={fullPane}
