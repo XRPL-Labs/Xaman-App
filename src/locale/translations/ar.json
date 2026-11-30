@@ -2058,6 +2058,7 @@
   "tangemBackup": {
     "title": "بطاقة احتياطية",
     "warningTitle": "لم تُضبط بطاقة احتياطية",
+    "warningTitleNetwork": "لم تُضبط بطاقة احتياطية (على هذه الشبكة)",
     "warningBody": "اضغط لربط بطاقة Xaman Tangem أخرى",
     "secretsTitle": "لم تُحفظ الأرقام السرية احتياطيًا",
     "secretsBody": "اضغط لتدوينها الآن",

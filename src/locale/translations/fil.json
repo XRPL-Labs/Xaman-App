@@ -1971,6 +1971,7 @@
   "tangemBackup": {
     "title": "Back-up na card",
     "warningTitle": "Walang naka-set up na back-up card",
+    "warningTitleNetwork": "Walang naka-set up na back-up card (sa network na ito)",
     "warningBody": "I-tap para iugnay ang ibang Xaman Tangem card",
     "secretsTitle": "Hindi pa naka-back up ang mga sikretong numero",
     "secretsBody": "I-tap para isulat ang mga ito ngayon",

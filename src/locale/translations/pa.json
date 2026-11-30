@@ -2086,6 +2086,7 @@
   "tangemBackup": {
     "title": "ਬੈਕਅੱਪ ਕਾਰਡ",
     "warningTitle": "ਬੈਕਅੱਪ ਕਾਰਡ ਸੈੱਟ ਨਹੀਂ ਹੈ",
+    "warningTitleNetwork": "ਬੈਕਅੱਪ ਕਾਰਡ ਸੈੱਟ ਨਹੀਂ ਹੈ (ਇਸ ਨੈੱਟਵਰਕ ਉੱਤੇ)",
     "warningBody": "ਹੋਰ Xaman Tangem ਕਾਰਡ ਜੋੜਨ ਲਈ ਟੈਪ ਕਰੋ",
     "secretsTitle": "ਗੁਪਤ ਅੰਕਾਂ ਦਾ ਬੈਕਅੱਪ ਨਹੀਂ ਲਿਆ ਗਿਆ",
     "secretsBody": "ਹੁਣੇ ਲਿਖਣ ਲਈ ਟੈਪ ਕਰੋ",

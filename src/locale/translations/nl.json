@@ -2055,6 +2055,7 @@
   "tangemBackup": {
     "title": "Back-upkaart",
     "warningTitle": "Geen back-upkaart ingesteld",
+    "warningTitleNetwork": "Geen back-upkaart ingesteld (op dit netwerk)",
     "warningBody": "Tik om een andere Xaman Tangem-kaart te koppelen",
     "secretsTitle": "Geheime nummers niet veiliggesteld",
     "secretsBody": "Tik om ze nu op te schrijven",

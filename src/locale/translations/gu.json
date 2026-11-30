@@ -2070,6 +2070,7 @@
   "tangemBackup": {
     "title": "બેકઅપ કાર્ડ",
     "warningTitle": "બેકઅપ કાર્ડ ગોઠવેલું નથી",
+    "warningTitleNetwork": "બેકઅપ કાર્ડ ગોઠવેલું નથી (આ નેટવર્ક પર)",
     "warningBody": "બીજું Xaman Tangem કાર્ડ જોડવા ટૅપ કરો",
     "secretsTitle": "ગુપ્ત આંકડાઓનો બેકઅપ લેવાયો નથી",
     "secretsBody": "હમણાં લખી લેવા ટૅપ કરો",

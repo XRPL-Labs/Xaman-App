@@ -1971,6 +1971,7 @@
   "tangemBackup": {
     "title": "Tartalék kártya",
     "warningTitle": "Nincs beállítva tartalék kártya",
+    "warningTitleNetwork": "Nincs beállítva tartalék kártya (ezen a hálózaton)",
     "warningBody": "Koppints egy másik Xaman Tangem-kártya kapcsolásához",
     "secretsTitle": "A titkos számok nincsenek elmentve",
     "secretsBody": "Koppints a számok leírásához",

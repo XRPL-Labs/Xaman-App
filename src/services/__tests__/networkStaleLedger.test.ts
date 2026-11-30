@@ -339,7 +339,12 @@ describe('margins: no judgement while a connection finds its feet', () => {
         start(threeNodes);
         latest().online = true;
         // online, and no answer to the question about its ledger yet
-        latest().send.mockImplementation(() => new Promise(() => undefined));
+        latest().send.mockImplementation(
+            () =>
+                new Promise(() => {
+                    // never answers
+                }),
+        );
         latest().emit('online');
         await wait(24);
         expect(nodes()).toHaveLength(1);
@@ -405,7 +410,7 @@ describe('a signature waits for fresh ledger data', () => {
         expect(done).toBe(true);
     });
 
-    it('on a stale node it does not wait for the watch: the node is left at once, and it goes on with the next', async () => {
+    it('on a stale node it does not wait for the watch: the node is left at once, then it goes on', async () => {
         start(threeNodes);
         latest().comeOnline();
         await healthyFor(latest(), 40);

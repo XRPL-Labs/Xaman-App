@@ -1971,6 +1971,7 @@
   "tangemBackup": {
     "title": "כרטיס גיבוי",
     "warningTitle": "לא הוגדר כרטיס גיבוי",
+    "warningTitleNetwork": "לא הוגדר כרטיס גיבוי (ברשת זו)",
     "warningBody": "יש להקיש כדי לקשר כרטיס Xaman Tangem נוסף",
     "secretsTitle": "המספרים הסודיים לא גובו",
     "secretsBody": "יש להקיש כדי לרשום אותם עכשיו",

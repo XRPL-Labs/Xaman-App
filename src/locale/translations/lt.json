@@ -2090,6 +2090,7 @@
   "tangemBackup": {
     "title": "Atsarginė kortelė",
     "warningTitle": "Atsarginė kortelė nenustatyta",
+    "warningTitleNetwork": "Atsarginė kortelė nenustatyta (šiame tinkle)",
     "warningBody": "Bakstelėkite, kad susietumėte kitą Xaman Tangem kortelę",
     "secretsTitle": "Slaptieji skaičiai neišsaugoti",
     "secretsBody": "Bakstelėkite, kad juos užsirašytumėte",

@@ -2045,6 +2045,7 @@
   "tangemBackup": {
     "title": "Karta zapasowa",
     "warningTitle": "Nie skonfigurowano karty zapasowej",
+    "warningTitleNetwork": "Nie skonfigurowano karty zapasowej (w tej sieci)",
     "warningBody": "Dotknij, aby połączyć inną kartę Xaman Tangem",
     "secretsTitle": "Nie zapisano tajnych numerów",
     "secretsBody": "Dotknij, aby zapisać je teraz",

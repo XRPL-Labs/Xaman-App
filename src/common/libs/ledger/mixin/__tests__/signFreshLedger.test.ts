@@ -62,7 +62,7 @@ describe('prepare (the Sequence of the transaction)', () => {
         expect(transaction.Sequence).toBe(77);
     });
 
-    it('with no fresh ledger data the transaction is not prepared, and the node is not asked for a Sequence', async () => {
+    it('with no fresh ledger data the transaction is not prepared, and no Sequence is asked for', async () => {
         jest.spyOn(NetworkService, 'whenLedgerFresh').mockRejectedValue(new Error('no fresh ledger data'));
         const sequence = jest.spyOn(LedgerService, 'getAccountSequence');
 
@@ -72,7 +72,7 @@ describe('prepare (the Sequence of the transaction)', () => {
         expect(transaction.Sequence).toBeUndefined();
     });
 
-    it('a transaction that has its Sequence already still waits: its LastLedgerSequence comes from the node too', async () => {
+    it('a transaction that has its Sequence already still waits (for its LastLedgerSequence)', async () => {
         const wait = jest.spyOn(NetworkService, 'whenLedgerFresh').mockResolvedValue(undefined);
         const sequence = jest.spyOn(LedgerService, 'getAccountSequence');
         const transaction = payment();

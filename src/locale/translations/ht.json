@@ -2086,6 +2086,7 @@
   "tangemBackup": {
     "title": "Kat sekou",
     "warningTitle": "Pa gen kat sekou ki konfigire",
+    "warningTitleNetwork": "Pa gen kat sekou ki konfigire (sou rezo sa a)",
     "warningBody": "Tape pou konekte yon lòt kat Xaman Tangem",
     "secretsTitle": "Nimewo sekrè yo poko sovgade",
     "secretsBody": "Tape pou ekri yo kounye a",

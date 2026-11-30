@@ -2085,6 +2085,7 @@
   "tangemBackup": {
     "title": "बैकअप कार्ड",
     "warningTitle": "बैकअप कार्ड सेट नहीं है",
+    "warningTitleNetwork": "बैकअप कार्ड सेट नहीं है (इस नेटवर्क पर)",
     "warningBody": "दूसरा Xaman Tangem कार्ड जोड़ने के लिए टैप करें",
     "secretsTitle": "गुप्त संख्याओं का बैकअप नहीं लिया गया",
     "secretsBody": "उन्हें अभी लिखने के लिए टैप करें",

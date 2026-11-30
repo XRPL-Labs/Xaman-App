@@ -2064,6 +2064,7 @@
   "tangemBackup": {
     "title": "Carta di riserva",
     "warningTitle": "Nessuna carta di riserva configurata",
+    "warningTitleNetwork": "Nessuna carta di riserva configurata (su questa rete)",
     "warningBody": "Tocca per collegare un'altra carta Xaman Tangem",
     "secretsTitle": "Numeri segreti non salvati",
     "secretsBody": "Tocca per annotarli adesso",

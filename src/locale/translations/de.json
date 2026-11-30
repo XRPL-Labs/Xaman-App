@@ -2062,6 +2062,7 @@
   "tangemBackup": {
     "title": "Ersatzkarte",
     "warningTitle": "Keine Ersatzkarte eingerichtet",
+    "warningTitleNetwork": "Keine Ersatzkarte eingerichtet (in diesem Netzwerk)",
     "warningBody": "Tippen, um eine weitere Xaman-Tangem-Karte zu verknüpfen",
     "secretsTitle": "Geheimzahlen nicht gesichert",
     "secretsBody": "Tippen, um sie jetzt aufzuschreiben",

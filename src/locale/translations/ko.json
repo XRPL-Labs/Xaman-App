@@ -2072,6 +2072,7 @@
   "tangemBackup": {
     "title": "백업 카드",
     "warningTitle": "설정된 백업 카드가 없습니다",
+    "warningTitleNetwork": "설정된 백업 카드가 없습니다 (이 네트워크)",
     "warningBody": "눌러서 다른 Xaman Tangem 카드를 연결하세요",
     "secretsTitle": "시크릿 번호가 백업되지 않았습니다",
     "secretsBody": "눌러서 지금 종이에 적으세요",

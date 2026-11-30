@@ -66,6 +66,16 @@ export const matchesBackupCard = (card: Card, address: string): boolean => {
     }
 };
 
+// The networks on which Home asks for a back-up card. The back-up card is the regular key of the account, and
+// that is set on each network by itself.
+const BACKUP_WARNING_NETWORKS = ['MAINNET', 'XAHAU'];
+
+/**
+ * On Xahau the warning says "(on this network)": a user who linked a back-up card on the XRP Ledger can think
+ * that it is done. On the XRP Ledger the text stays as it was.
+ */
+export const tangemBackupWarningNamesNetwork = (networkKey?: string): boolean => networkKey === 'XAHAU';
+
 export const showTangemBackupWarning = (
     account: TangemBackupAccount & {
         balance?: number;
@@ -75,7 +85,8 @@ export const showTangemBackupWarning = (
     },
     networkKey?: string,
 ): boolean =>
-    networkKey === 'MAINNET' &&
+    !!networkKey &&
+    BACKUP_WARNING_NETWORKS.includes(networkKey) &&
     account.type === AccountTypes.Tangem &&
     !!backupCardSerial(savedBackupCard(account)) &&
     ((account.sequence ?? 0) > 0 || (account.balance ?? 0) > 0) &&

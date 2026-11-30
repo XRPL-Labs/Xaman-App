@@ -2127,6 +2127,7 @@
   "tangemBackup": {
     "title": "バックアップカード",
     "warningTitle": "バックアップカードが未設定です",
+    "warningTitleNetwork": "バックアップカードが未設定です（このネットワーク）",
     "warningBody": "タップして別の Xaman Tangem カードを連携",
     "secretsTitle": "シークレットナンバーが未保存です",
     "secretsBody": "タップして今すぐ書き留める",

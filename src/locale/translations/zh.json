@@ -2070,6 +2070,7 @@
   "tangemBackup": {
     "title": "备用卡",
     "warningTitle": "尚未配置备用卡",
+    "warningTitleNetwork": "尚未配置备用卡（此网络）",
     "warningBody": "点按以关联另一张 Xaman Tangem 卡",
     "secretsTitle": "尚未备份秘密数字",
     "secretsBody": "点按立即抄写",

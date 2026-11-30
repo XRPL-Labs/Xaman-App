@@ -2069,6 +2069,7 @@
   "tangemBackup": {
     "title": "Kartu cadangan",
     "warningTitle": "Kartu cadangan belum dikonfigurasi",
+    "warningTitleNetwork": "Kartu cadangan belum dikonfigurasi (di jaringan ini)",
     "warningBody": "Ketuk untuk menautkan kartu Xaman Tangem lain",
     "secretsTitle": "Nomor rahasia belum dicadangkan",
     "secretsBody": "Ketuk untuk menuliskannya sekarang",

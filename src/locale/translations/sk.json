@@ -2055,6 +2055,7 @@
   "tangemBackup": {
     "title": "Záložná karta",
     "warningTitle": "Záložná karta nie je nastavená",
+    "warningTitleNetwork": "Záložná karta nie je nastavená (v tejto sieti)",
     "warningBody": "Ťuknutím prepojte inú kartu Xaman Tangem",
     "secretsTitle": "Tajné čísla nie sú zálohované",
     "secretsBody": "Ťuknutím si ich teraz zapíšte",

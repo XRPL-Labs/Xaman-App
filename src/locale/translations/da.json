@@ -1971,6 +1971,7 @@
   "tangemBackup": {
     "title": "Reservekort",
     "warningTitle": "Intet reservekort er konfigureret",
+    "warningTitleNetwork": "Intet reservekort er konfigureret (på dette netværk)",
     "warningBody": "Tryk for at tilknytte et andet Xaman Tangem-kort",
     "secretsTitle": "Hemmelige numre er ikke sikkerhedskopieret",
     "secretsBody": "Tryk for at skrive dem ned nu",

@@ -2058,6 +2058,7 @@
   "tangemBackup": {
     "title": "Rezerves karte",
     "warningTitle": "Rezerves karte nav iestatīta",
+    "warningTitleNetwork": "Rezerves karte nav iestatīta (šajā tīklā)",
     "warningBody": "Pieskarieties, lai saistītu citu Xaman Tangem karti",
     "secretsTitle": "Slepenie skaitļi nav saglabāti",
     "secretsBody": "Pieskarieties, lai tos tagad pierakstītu",

@@ -1971,6 +1971,7 @@
   "tangemBackup": {
     "title": "Pričuvna kartica",
     "warningTitle": "Pričuvna kartica nije postavljena",
+    "warningTitleNetwork": "Pričuvna kartica nije postavljena (na ovoj mreži)",
     "warningBody": "Dodirnite za povezivanje druge Xaman Tangem kartice",
     "secretsTitle": "Tajni brojevi nisu sigurnosno kopirani",
     "secretsBody": "Dodirnite da ih sada zapišete",

@@ -2051,6 +2051,7 @@
   "tangemBackup": {
     "title": "Tarjeta de respaldo",
     "warningTitle": "No hay tarjeta de respaldo configurada",
+    "warningTitleNetwork": "No hay tarjeta de respaldo configurada (en esta red)",
     "warningBody": "Toca para vincular otra tarjeta Xaman Tangem",
     "secretsTitle": "Números secretos sin respaldar",
     "secretsBody": "Toca para anotarlos ahora",

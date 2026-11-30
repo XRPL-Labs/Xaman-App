@@ -71,7 +71,7 @@ describe('what the app relies on in the real client, on a node with a validated 
         expect(response.info.time).toMatch(/^\d{4}-[A-Z][a-z]{2}-\d{2} \d{2}:\d{2}:\d{2}/);
     });
 
-    it('the client does not notice the stale node: it closes once, connects to it again and says "online"', async () => {
+    it('the client does not notice the stale node: it closes once, connects again and says "online"', async () => {
         node.setMode('stale');
         const frozen = node.ledger();
         events.length = 0;
@@ -161,7 +161,7 @@ describe('the app with the real client: two nodes, the first one goes stale', ()
         expect(service.connection.getState().server.uri).toBe(second.url);
     });
 
-    it('the app left the stale node by itself, said "Connecting" in between, and is "Connected" with fresh data', async () => {
+    it('the app left the stale node by itself, said "Connecting", and is "Connected" with fresh data', async () => {
         expect(await until(() => NetworkService.isConnected() && NetworkService.isLedgerFresh(), 10)).toBe(true);
         expect(statuses).toContain(NetworkStateStatus.Connecting);
         expect(statuses[statuses.length - 1]).toBe(NetworkStateStatus.Connected);

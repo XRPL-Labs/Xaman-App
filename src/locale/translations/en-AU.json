@@ -2068,6 +2068,7 @@
   "tangemBackup": {
     "title": "Back-up card",
     "warningTitle": "No back-up card configured",
+    "warningTitleNetwork": "No back-up card configured (on this network)",
     "warningBody": "Tap to link another Xaman Tangem card",
     "secretsTitle": "Secret numbers not backed up",
     "secretsBody": "Tap to write them down now",

@@ -1971,6 +1971,7 @@
   "tangemBackup": {
     "title": "بیک اپ کارڈ",
     "warningTitle": "بیک اپ کارڈ ترتیب نہیں دیا گیا",
+    "warningTitleNetwork": "بیک اپ کارڈ ترتیب نہیں دیا گیا (اس نیٹ ورک پر)",
     "warningBody": "دوسرا Xaman Tangem کارڈ جوڑنے کے لیے ٹیپ کریں",
     "secretsTitle": "خفیہ نمبروں کا بیک اپ نہیں لیا گیا",
     "secretsBody": "انہیں ابھی لکھنے کے لیے ٹیپ کریں",

@@ -2074,6 +2074,7 @@
   "tangemBackup": {
     "title": "Thẻ dự phòng",
     "warningTitle": "Chưa thiết lập thẻ dự phòng",
+    "warningTitleNetwork": "Chưa thiết lập thẻ dự phòng (trên mạng này)",
     "warningBody": "Chạm để liên kết một thẻ Xaman Tangem khác",
     "secretsTitle": "Chưa sao lưu các số bí mật",
     "secretsBody": "Chạm để ghi lại ngay",

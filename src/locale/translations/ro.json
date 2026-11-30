@@ -2063,6 +2063,7 @@
   "tangemBackup": {
     "title": "Card de rezervă",
     "warningTitle": "Niciun card de rezervă configurat",
+    "warningTitleNetwork": "Niciun card de rezervă configurat (în această rețea)",
     "warningBody": "Atingeți pentru a asocia alt card Xaman Tangem",
     "secretsTitle": "Numerele secrete nu au copie de siguranță",
     "secretsBody": "Atingeți pentru a le nota acum",

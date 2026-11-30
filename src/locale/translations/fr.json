@@ -2069,6 +2069,7 @@
   "tangemBackup": {
     "title": "Carte de secours",
     "warningTitle": "Aucune carte de secours configurée",
+    "warningTitleNetwork": "Aucune carte de secours configurée (sur ce réseau)",
     "warningBody": "Touchez pour lier une autre carte Xaman Tangem",
     "secretsTitle": "Numéros secrets non sauvegardés",
     "secretsBody": "Touchez pour les noter maintenant",

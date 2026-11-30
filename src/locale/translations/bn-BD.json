@@ -2069,6 +2069,7 @@
   "tangemBackup": {
     "title": "ব্যাকআপ কার্ড",
     "warningTitle": "ব্যাকআপ কার্ড সেট করা নেই",
+    "warningTitleNetwork": "ব্যাকআপ কার্ড সেট করা নেই (এই নেটওয়ার্কে)",
     "warningBody": "অন্য Xaman Tangem কার্ড যুক্ত করতে ট্যাপ করুন",
     "secretsTitle": "গোপন সংখ্যাগুলোর ব্যাকআপ নেওয়া হয়নি",
     "secretsBody": "এখনই লিখে রাখতে ট্যাপ করুন",

@@ -1971,6 +1971,7 @@
   "tangemBackup": {
     "title": "Rezervna kartica",
     "warningTitle": "Rezervna kartica ni nastavljena",
+    "warningTitleNetwork": "Rezervna kartica ni nastavljena (v tem omrežju)",
     "warningBody": "Tapnite za povezavo druge kartice Xaman Tangem",
     "secretsTitle": "Skrivne številke niso varnostno kopirane",
     "secretsBody": "Tapnite, da jih zdaj zapišete",

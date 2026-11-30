@@ -2,7 +2,11 @@ import { utils } from 'xrpl-accountlib';
 import { Card } from 'tangem-sdk-react-native';
 import { AccessLevels, AccountTypes } from '@store/types';
 import { GetWalletDerivedPublicKey } from '@common/utils/tangem';
-import { inspectBackupCard, showTangemBackupWarning } from '@common/utils/tangemBackup';
+import {
+    inspectBackupCard,
+    showTangemBackupWarning,
+    tangemBackupWarningNamesNetwork,
+} from '@common/utils/tangemBackup';
 import fixtures from '@common/utils/__tests__/fixtures/tangem.cards.json';
 import { BackupDependencies, BackupRoot, TangemBackupFlow } from '../flow';
 
@@ -417,7 +421,7 @@ describe('Tangem back-up card security and lifecycle', () => {
         await flow.sign();
         expect(flow.state).toMatchObject({ step: 'ready', error: 'failed' });
     });
-    it('shows the Home warning only for eligible Mainnet Tangem accounts', () => {
+    it('shows the Home warning only for eligible Tangem accounts, on the XRP Ledger and on Xahau', () => {
         const eligible = { ...account, balance: 1, regularKey: undefined, flags: {} };
         expect(showTangemBackupWarning(eligible, 'MAINNET')).toBe(true);
         expect(showTangemBackupWarning({ ...eligible, balance: 0, sequence: 10 }, 'MAINNET')).toBe(true);
@@ -429,7 +433,27 @@ describe('Tangem back-up card security and lifecycle', () => {
         ]) {
             expect(showTangemBackupWarning({ ...eligible, ...variation }, 'MAINNET')).toBe(false);
         }
-        expect(showTangemBackupWarning(eligible, 'XAHAU')).toBe(false);
+        // issue 567: Xahau too. The back-up card is the regular key, and that is set on each network by itself
+        expect(showTangemBackupWarning(eligible, 'XAHAU')).toBe(true);
+        expect(showTangemBackupWarning({ ...eligible, balance: 0, sequence: 10 }, 'XAHAU')).toBe(true);
+        for (const variation of [
+            { balance: 0 },
+            { regularKey: 'rKey' },
+            { flags: { disableMasterKey: true } },
+            { type: AccountTypes.Regular },
+        ]) {
+            expect(showTangemBackupWarning({ ...eligible, ...variation }, 'XAHAU')).toBe(false);
+        }
+        // not on a test network, and not without a network
+        for (const network of ['XAHAUTESTNET', 'TESTNET', 'DEVNET', 'CUSTOM', '', undefined]) {
+            expect(showTangemBackupWarning(eligible, network)).toBe(false);
+        }
+    });
+    it('names the network in the warning on Xahau only: the XRP Ledger text stays as it was', () => {
+        expect(tangemBackupWarningNamesNetwork('XAHAU')).toBe(true);
+        for (const network of ['MAINNET', 'XAHAUTESTNET', 'TESTNET', '', undefined]) {
+            expect(tangemBackupWarningNamesNetwork(network)).toBe(false);
+        }
     });
 });
 

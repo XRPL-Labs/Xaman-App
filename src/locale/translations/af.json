@@ -2068,6 +2068,7 @@
   "tangemBackup": {
     "title": "Rugsteunkaart",
     "warningTitle": "Geen rugsteunkaart opgestel nie",
+    "warningTitleNetwork": "Geen rugsteunkaart opgestel nie (op hierdie netwerk)",
     "warningBody": "Tik om 'n ander Xaman Tangem-kaart te koppel",
     "secretsTitle": "Geheime nommers nie gerugsteun nie",
     "secretsBody": "Tik om dit nou neer te skryf",

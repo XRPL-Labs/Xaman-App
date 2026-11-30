@@ -27,7 +27,7 @@ import {
 import { AccountService, BackendService, LoggerService, StyleService } from '@services';
 import NetworkService from '@services/NetworkService';
 import { HomeWarningBanner } from '@components/Modules/HomeWarningBanner';
-import { showTangemBackupWarning } from '@common/utils/tangemBackup';
+import { showTangemBackupWarning, tangemBackupWarningNamesNetwork } from '@common/utils/tangemBackup';
 import { getDegenInfo } from '@common/utils/degenSecret';
 import DegenSecrets from '@common/libs/degenSecrets';
 
@@ -717,8 +717,12 @@ class HomeView extends Component<Props, State> {
         const { account } = this.state;
 
         if (!account) return null;
-        if (showTangemBackupWarning(account, NetworkService.getNetwork().key)) {
+        const networkKey = NetworkService.getNetwork().key;
+        if (showTangemBackupWarning(account, networkKey)) {
+            // On Xahau the title names the network when that fits on one line (issue 567)
             return <HomeWarningBanner variant="orange" title={Localize.t('tangemBackup.warningTitle')}
+                longTitle={tangemBackupWarningNamesNetwork(networkKey)
+                    ? Localize.t('tangemBackup.warningTitleNetwork') : undefined}
                 subtitle={Localize.t('tangemBackup.warningBody')}
                 onPress={() => { Navigator.push(AppScreens.Account.Edit.BackupTangemCard, { account }); }} />;
         }

@@ -2071,6 +2071,7 @@
   "tangemBackup": {
     "title": "Reservekort",
     "warningTitle": "Intet reservekort er konfigurert",
+    "warningTitleNetwork": "Intet reservekort er konfigurert (på dette nettverket)",
     "warningBody": "Trykk for å knytte til et annet Xaman Tangem-kort",
     "secretsTitle": "Hemmelige tall er ikke sikkerhetskopiert",
     "secretsBody": "Trykk for å skrive dem ned nå",

@@ -2058,6 +2058,7 @@
   "tangemBackup": {
     "title": "Varukaart",
     "warningTitle": "Varukaarti pole seadistatud",
+    "warningTitleNetwork": "Varukaarti pole seadistatud (selles võrgus)",
     "warningBody": "Puuduta teise Xaman Tangemi kaardi sidumiseks",
     "secretsTitle": "Salajasi numbreid pole varundatud",
     "secretsBody": "Puuduta, et need kohe üles kirjutada",

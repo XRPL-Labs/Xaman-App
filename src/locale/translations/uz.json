@@ -2069,6 +2069,7 @@
   "tangemBackup": {
     "title": "Zaxira karta",
     "warningTitle": "Zaxira karta sozlanmagan",
+    "warningTitleNetwork": "Zaxira karta sozlanmagan (shu tarmoqda)",
     "warningBody": "Boshqa Xaman Tangem kartasini bog'lash uchun bosing",
     "secretsTitle": "Maxfiy raqamlar zaxiralanmagan",
     "secretsBody": "Ularni hozir yozib olish uchun bosing",

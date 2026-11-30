@@ -1971,6 +1971,7 @@
   "tangemBackup": {
     "title": "Yedek kart",
     "warningTitle": "Yedek kart yapılandırılmadı",
+    "warningTitleNetwork": "Yedek kart yapılandırılmadı (bu ağda)",
     "warningBody": "Başka bir Xaman Tangem kartı bağlamak için dokunun",
     "secretsTitle": "Gizli sayılar yedeklenmedi",
     "secretsBody": "Şimdi yazmak için dokunun",

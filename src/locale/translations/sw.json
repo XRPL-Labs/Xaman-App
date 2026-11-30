@@ -2070,6 +2070,7 @@
   "tangemBackup": {
     "title": "Kadi ya akiba",
     "warningTitle": "Hakuna kadi ya akiba iliyowekwa",
+    "warningTitleNetwork": "Hakuna kadi ya akiba iliyowekwa (kwenye mtandao huu)",
     "warningBody": "Gusa kuunganisha kadi nyingine ya Xaman Tangem",
     "secretsTitle": "Nambari za siri hazijahifadhiwa",
     "secretsBody": "Gusa kuziandika sasa",

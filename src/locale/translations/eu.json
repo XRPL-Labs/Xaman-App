@@ -2075,6 +2075,7 @@
   "tangemBackup": {
     "title": "Babes-txartela",
     "warningTitle": "Ez dago babes-txartelik konfiguratuta",
+    "warningTitleNetwork": "Ez dago babes-txartelik konfiguratuta (sare honetan)",
     "warningBody": "Sakatu beste Xaman Tangem txartel bat lotzeko",
     "secretsTitle": "Zenbaki sekretuak ez daude babestuta",
     "secretsBody": "Sakatu orain idazteko",

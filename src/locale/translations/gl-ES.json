@@ -1971,6 +1971,7 @@
   "tangemBackup": {
     "title": "Tarxeta de reserva",
     "warningTitle": "Non hai tarxeta de reserva configurada",
+    "warningTitleNetwork": "Non hai tarxeta de reserva configurada (nesta rede)",
     "warningBody": "Toca para vincular outra tarxeta Xaman Tangem",
     "secretsTitle": "Números secretos sen copia de seguridade",
     "secretsBody": "Toca para anotalos agora",

@@ -2061,6 +2061,7 @@
   "tangemBackup": {
     "title": "Varakortti",
     "warningTitle": "Varakorttia ei ole määritetty",
+    "warningTitleNetwork": "Varakorttia ei ole määritetty (tässä verkossa)",
     "warningBody": "Yhdistä toinen Xaman Tangem -kortti napauttamalla",
     "secretsTitle": "Salaisia numeroita ei ole varmuuskopioitu",
     "secretsBody": "Kirjoita ne nyt muistiin napauttamalla",
