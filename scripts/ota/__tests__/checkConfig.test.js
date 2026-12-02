@@ -1,8 +1,8 @@
 /**
  * Over-the-air updates: scripts/ota/check-config.js and scripts/ota/set-root-certificate.js on good and bad
  * configurations. Each case is a copy of the five configuration files of this checkout in a temporary folder,
- * with one thing changed. Certificates are made for the run with OpenSSL (skipped without it); no key of
- * the project is used.
+ * with one thing changed. The cases work with the checkout in either mode (single certificate or chain).
+ * Certificates are made for the run with OpenSSL (skipped without it); no key of the project is used.
  */
 // the repo's Jest setup replaces fs with a mock: the test works on real files
 const fs = jest.requireActual('fs');
@@ -62,16 +62,56 @@ const certs = {
 };
 const haveOpenssl = Object.values(certs).every(Boolean);
 const withCerts = haveOpenssl ? test : test.skip;
+// the single certificate cases need those certificates only when this checkout is in chain mode (see tree)
+const singleTest = haveOpenssl || !fs.existsSync(path.join(REPO, ROOT)) ? test : test.skip;
 
 /* A configuration in a folder ================================================================= */
 let counter = 0;
+// This checkout is in one of the two modes. The cases below start from a single certificate configuration,
+// so a checkout in chain mode is turned back first: a code signing certificate of the run in place of the
+// root, keyid "main", the chain setting taken out.
+const REPO_IS_CHAIN = fs.existsSync(path.join(REPO, ROOT));
+const toSingle = (dir) => {
+    const rewrite = (file, change) =>
+        fs.writeFileSync(path.join(dir, file), change(fs.readFileSync(path.join(dir, file), 'utf8')));
+    const pem = certs.notCA.trim();
+    fs.rmSync(path.join(dir, ROOT));
+    fs.writeFileSync(path.join(dir, SINGLE), `${pem}\n`);
+    rewrite('ios/Xaman/Expo.plist', (text) =>
+        text
+            .replace(/(<key>EXUpdatesCodeSigningCertificate<\/key>\s*<string>)[^<]*(<\/string>)/, `$1${pem}$2`)
+            .replace(/(<key>keyid<\/key>\s*<string>)root(<\/string>)/, '$1main$2')
+            .replace(
+                // eslint-disable-next-line max-len
+                /[ \t]*(?:<!--[^>]*-->\s*)?<key>EXUpdatesCodeSigningIncludeManifestResponseCertificateChain<\/key>\s*<true\/>\n/,
+                '',
+            ),
+    );
+    rewrite('android/app/src/main/res/values/strings.xml', (text) =>
+        text.replace(
+            /(<string name="expo_updates_code_signing_certificate"[^>]*>)[^<]*(<\/string>)/,
+            `$1${pem.replace(/\n/g, '\\n')}$2`,
+        ),
+    );
+    rewrite('android/app/src/main/AndroidManifest.xml', (text) =>
+        text.replace('{&quot;keyid&quot;:&quot;root&quot;', '{&quot;keyid&quot;:&quot;main&quot;').replace(
+            // eslint-disable-next-line max-len
+            /[ \t]*(?:<!--[^>]*-->\s*)?<meta-data\s*android:name="expo\.modules\.updates\.CODE_SIGNING_INCLUDE_MANIFEST_RESPONSE_CERTIFICATE_CHAIN"[^>]*\/>\n/,
+            '',
+        ),
+    );
+};
+
 const tree = () => {
     counter += 1;
     const dir = path.join(tmp, `tree-${counter}`);
-    [...FILES, SINGLE].forEach((file) => {
+    [...FILES, REPO_IS_CHAIN ? ROOT : SINGLE].forEach((file) => {
         fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
         fs.copyFileSync(path.join(REPO, file), path.join(dir, file));
     });
+    if (REPO_IS_CHAIN) {
+        toSingle(dir);
+    }
     return dir;
 };
 const edit = (dir, file, change) => {
@@ -111,14 +151,14 @@ describe('this checkout', () => {
 });
 
 describe('single certificate (the store builds up to now)', () => {
-    test('a copy of the configuration passes', () => {
+    singleTest('a copy of the configuration passes', () => {
         const result = check(tree());
         expect(result.code).toBe(0);
         expect(result.text).toMatch(/certificate [0-9A-F:]{11}…, \d+ days left/);
         expect(result.text).not.toMatch(/certificate chain/);
     });
 
-    test.each([
+    singleTest.each([
         [
             'another update URL on iOS',
             PLIST,
@@ -223,7 +263,7 @@ describe('single certificate (the store builds up to now)', () => {
         expect(result.code).toBe(1);
     });
 
-    test('refused: no certificate file, and both files', () => {
+    singleTest('refused: no certificate file, and both files', () => {
         const none = tree();
         fs.rmSync(path.join(none, SINGLE));
         expect(check(none)).toMatchObject({

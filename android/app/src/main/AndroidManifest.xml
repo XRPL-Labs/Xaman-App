@@ -196,13 +196,17 @@
         <meta-data
             android:name="expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS"
             android:value="0" />
-        <!-- only updates signed with the OTA signing key run; public certificate: certs/ota-certificate.pem -->
+        <!-- only updates signed under the OTA root certificate run (certs/ota-root-certificate.pem) -->
         <meta-data
             android:name="expo.modules.updates.CODE_SIGNING_CERTIFICATE"
             android:value="@string/expo_updates_code_signing_certificate" />
         <meta-data
             android:name="expo.modules.updates.CODE_SIGNING_METADATA"
-            android:value="{&quot;keyid&quot;:&quot;main&quot;,&quot;alg&quot;:&quot;rsa-v1_5-sha256&quot;}" />
+            android:value="{&quot;keyid&quot;:&quot;root&quot;,&quot;alg&quot;:&quot;rsa-v1_5-sha256&quot;}" />
+        <!-- the signing certificate comes with every signed update and must chain to the root above -->
+        <meta-data
+            android:name="expo.modules.updates.CODE_SIGNING_INCLUDE_MANIFEST_RESPONSE_CERTIFICATE_CHAIN"
+            android:value="true" />
 
         <receiver
             android:name="libs.notification.NotificationMessageReceiver"
