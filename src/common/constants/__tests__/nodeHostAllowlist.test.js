@@ -85,12 +85,18 @@ const iosHttpHosts = () => hostsBetween(iosPatch(), '+NSSet<NSString *> *RCTXama
 const iosWebsocketHosts = () =>
     hostsBetween(iosPatch(), '+NSSet<NSString *> *RCTXamanAllowedWebSocketHosts(void)', 'nil];');
 const androidHttpHosts = () => hostsBetween(androidHosts(), 'HTTP_HOSTS = ', ')));');
+const androidWebsocketHosts = () => hostsBetween(androidHosts(), 'WEBSOCKET_HOSTS = ', ')));');
+const androidFilter = () =>
+    readFileSync(join(repoRoot, 'android/app/src/main/java/libs/common/WebSocketHostFilter.java'), 'utf8');
+const androidApplication = () =>
+    readFileSync(join(repoRoot, 'android/app/src/main/java/com/xrpllabs/xumm/ApplicationLoader.java'), 'utf8');
 
 describe('native host lists', () => {
     test.each([
         ['iOS fetch', iosHttpHosts, IOS_HTTP_HOSTS],
         ['iOS WebSocket', iosWebsocketHosts, IOS_WEBSOCKET_HOSTS],
         ['Android fetch', androidHttpHosts, ANDROID_HTTP_HOSTS],
+        ['Android WebSocket', androidWebsocketHosts, IOS_WEBSOCKET_HOSTS],
     ])('%s keeps every fixed host', (_label, readHosts, expected) => {
         expect([...readHosts()].sort()).toEqual([...expected].sort());
     });
@@ -99,6 +105,7 @@ describe('native host lists', () => {
         ['iOS WebSocket', iosWebsocketHosts],
         ['iOS fetch', iosHttpHosts],
         ['Android fetch', androidHttpHosts],
+        ['Android WebSocket', androidWebsocketHosts],
     ])('%s allows Xahau testnet and the XRPL Labs RPC hosts', (_label, readHosts) => {
         const hosts = readHosts();
 
@@ -122,6 +129,31 @@ describe('native host lists', () => {
 
         expect(factory).toContain('if (!AllowedHosts.isAllowedHttpHost(originalHost)) {');
         expect(factory).not.toContain('trustedHosts');
+    });
+
+    test('Android and iOS have the same WebSocket hosts', () => {
+        expect([...androidWebsocketHosts()].sort()).toEqual([...iosWebsocketHosts()].sort());
+    });
+
+    test('every node of the app is a WebSocket host on both platforms', () => {
+        const network = readFileSync(join(repoRoot, 'src/common/constants/network.ts'), 'utf8');
+        const nodeHosts = [...network.matchAll(/'wss?:\/\/([^':/]+)/g)].map((match) => match[1]);
+
+        expect(nodeHosts.length).toBeGreaterThan(10);
+        nodeHosts.forEach((host) => {
+            expect(iosWebsocketHosts()).toContain(host);
+            expect(androidWebsocketHosts()).toContain(host);
+        });
+    });
+
+    test('the Android WebSocket check goes through the matcher, in release builds', () => {
+        expect(androidFilter()).toContain(
+            'if (!AllowedHosts.isAllowedWebSocketHost(chain.request().url().host())) {',
+        );
+        expect(androidFilter()).toContain('.addInterceptor(new HostCheckInterceptor());');
+        // a debug build skips the check, as on iOS: Metro uses WebSocket
+        const install = 'WebSocketModule.setCustomClientBuilder(new WebSocketHostFilter());';
+        expect(androidApplication().replace(/\s+/g, ' ')).toContain(`if (!BuildConfig.DEBUG) { ${install} }`);
     });
 
     test('both platforms accept xaman.app and its subdomains on a label boundary', () => {

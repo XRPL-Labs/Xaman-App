@@ -7,8 +7,9 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * The hosts that fetch() / XMLHttpRequest can reach (see HTTPClientFactory).
- * iOS has the same rules in React Native's RCTXamanAllowedHosts (patches/react-native+0.74.2.patch).
+ * The hosts that fetch() / XMLHttpRequest (see HTTPClientFactory) and WebSocket (see WebSocketHostFilter)
+ * can reach. iOS has the same rules in React Native's RCTXamanAllowedHosts
+ * (patches/react-native+0.74.2.patch).
  */
 public final class AllowedHosts {
     static final String XAMAN_DOMAIN = "xaman.app";
@@ -21,6 +22,16 @@ public final class AllowedHosts {
             "xumm-cdn.imgix.net", "xrplcluster.com", "xahau.network", "xahau-test.net",
             "custom-node.xrpl-labs.com", "cdn.xumm.pro", "xumm.app", "cdn.xaman.app", "xaman.app",
             "image-proxy.xrpl-labs.com", "rpc.xrpl-labs.com", "rpc.xahau.network", "rpc.xahau-test.net",
+            "mainnet.xrpl-rpc.com", "testnet.xrpl-rpc.com")));
+
+    /**
+     * The fixed hosts for WebSocket, next to xaman.app and its subdomains.
+     * The same hosts as RCTXamanAllowedWebSocketHosts on iOS (a jest test compares the two lists).
+     */
+    static final Set<String> WEBSOCKET_HOSTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "xrplcluster.com", "xahau.network", "xahau-test.net", "xrpl.link", "s2.ripple.com",
+            "testnet.xrpl-labs.com", "s.altnet.rippletest.net", "s.devnet.rippletest.net",
+            "custom-node.xrpl-labs.com", "rpc.xrpl-labs.com", "rpc.xahau.network", "rpc.xahau-test.net",
             "mainnet.xrpl-rpc.com", "testnet.xrpl-rpc.com")));
 
     private AllowedHosts() {
@@ -93,5 +104,10 @@ public final class AllowedHosts {
     /** true when fetch() / XMLHttpRequest can reach this host. */
     public static boolean isAllowedHttpHost(String host) {
         return matches(host, HTTP_HOSTS);
+    }
+
+    /** true when a WebSocket can connect to this host. */
+    public static boolean isAllowedWebSocketHost(String host) {
+        return matches(host, WEBSOCKET_HOSTS);
     }
 }
