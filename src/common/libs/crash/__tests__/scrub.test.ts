@@ -68,14 +68,25 @@ const CONTEXTS: Array<(secret: string) => string> = [
     (s) => `(${s}),`,
 ];
 
+const compact = (text: string): string => text.replace(/[\s.,"[\]\n]/g, '');
+
+// A text without its secrets: what is in the output whatever the secrets are.
+const withoutSecrets = (text: string, secrets: string[]): string =>
+    secrets.reduce((rest, secret) => rest.split(secret).join(''), text);
+
 // Every 10-character piece of the secret (ignoring separators) must be gone.
-const leaks = (output: string, secret: string): string[] => {
-    const compact = secret.replace(/[\s.,"[\]\n]/g, '');
-    const haystack = output.replace(/[\s.,"[\]\n]/g, '');
+// A piece that is also in `fixedText` (the text around the secret, without the secret) is not counted:
+// it is in the output whatever the secret is. Mnemonic words can make such a piece: "speed address"
+// gives "eedaddress", and the JSON of an account has "familySeed","address". The words around that
+// piece are not in the fixed text, so a mnemonic that really stays is still found.
+const leaks = (output: string, secret: string, fixedText = ''): string[] => {
+    const pieces = compact(secret);
+    const haystack = compact(output);
+    const fixed = compact(fixedText);
     const found: string[] = [];
-    for (let i = 0; i + 10 <= compact.length; i++) {
-        const piece = compact.slice(i, i + 10);
-        if (haystack.includes(piece)) {
+    for (let i = 0; i + 10 <= pieces.length; i++) {
+        const piece = pieces.slice(i, i + 10);
+        if (haystack.includes(piece) && !fixed.includes(piece)) {
             found.push(piece);
         }
     }
@@ -92,7 +103,7 @@ describe('scrubText: secrets never survive', () => {
             it(`${name} in context ${index}`, () => {
                 const secret = SECRETS[name];
                 const output = scrubText(context(secret), 10000);
-                expect(leaks(output, secret)).toEqual([]);
+                expect(leaks(output, secret, context(''))).toEqual([]);
                 expect(output).toContain(REDACTED);
             });
         });
@@ -510,26 +521,90 @@ describe('a secret with a piece that another rule also takes', () => {
 });
 
 describe('fuzz', () => {
+    type Account = ReturnType<typeof generate.familySeed>;
+
+    // the report of the fuzz test, its secrets, and the same report without them
+    const accountReport = (account: Account, secretNumbers: string[], words: string) => {
+        const secrets = [
+            account.secret.familySeed!,
+            account.keypair.privateKey!,
+            account.keypair.publicKey!,
+            secretNumbers.join(' '),
+            words,
+        ];
+        const text = `failed: ${secrets.join(' | ')} ${JSON.stringify(account)} ${account.secret.familySeed}x`;
+        return { secrets, text, fixedText: withoutSecrets(text, secrets) };
+    };
+
+    // the mnemonic, checked without the pieces: the pairs of words that follow each other and are in the output
+    const wordPairsLeft = (output: string, words: string): string[] => {
+        const list = words.split(' ');
+        return list
+            .slice(0, -1)
+            .map((word, index) => `${word} ${list[index + 1]}`)
+            .filter((pair) => output.includes(pair));
+    };
+
+    const expectAccountGone = (account: Account, secretNumbers: string[], words: string) => {
+        const { secrets, text, fixedText } = accountReport(account, secretNumbers, words);
+        const output = scrubText(text, 100000);
+        secrets.forEach((secret) => {
+            expect(leaks(output, secret, fixedText)).toEqual([]);
+        });
+        secretNumbers.forEach((row) => expect(output).not.toContain(row));
+        expect(wordPairsLeft(output, words)).toEqual([]);
+    };
+
     it('200 fresh accounts: no seed, key, secret number or mnemonic survives', () => {
         for (let i = 0; i < 200; i++) {
-            const account = generate.familySeed({ algorithm: i % 2 ? 'ed25519' : 'secp256k1' });
-            const secretNumbers = generate.secretNumbers().secret.secretNumbers!;
-            const words = generate.mnemonic().secret.mnemonic!;
-            const secrets = [
-                account.secret.familySeed!,
-                account.keypair.privateKey!,
-                account.keypair.publicKey!,
-                secretNumbers.join(' '),
-                words,
-            ];
-            const output = scrubText(
-                `failed: ${secrets.join(' | ')} ${JSON.stringify(account)} ${account.secret.familySeed}x`,
-                100000,
+            expectAccountGone(
+                generate.familySeed({ algorithm: i % 2 ? 'ed25519' : 'secp256k1' }),
+                generate.secretNumbers().secret.secretNumbers!,
+                generate.mnemonic().secret.mnemonic!,
             );
-            secrets.forEach((secret) => {
-                expect(leaks(output, secret)).toEqual([]);
-            });
-            secretNumbers.forEach((row) => expect(output).not.toContain(row));
         }
+    });
+
+    describe('mnemonic words that are also in the text around the secrets', () => {
+        // Not a real mnemonic (no valid checksum). "speed address" gives the piece "eedaddress" and
+        // "pass phrase" gives "passphrase": both are in the JSON of every account ("familySeed","address"
+        // and the key "passphrase"). About 1 run in 180 of the fuzz test made such a mnemonic, and the
+        // check then reported a leak although every word was gone.
+        const WORDS = [
+            'abandon ability able about above speed address absent absorb abstract absurd abuse',
+            'access accident account accuse achieve pass phrase acid acoustic acquire across act',
+        ].join(' ');
+        const account = generate.familySeed({ algorithm: 'secp256k1' });
+        const secretNumbers = generate.secretNumbers().secret.secretNumbers!;
+
+        it('the pieces are in the report whatever the mnemonic is', () => {
+            const { text, fixedText } = accountReport(account, secretNumbers, WORDS);
+            const output = scrubText(text, 100000);
+            // without the fixed text the check sees two leaks: exactly the two pieces
+            expect(leaks(output, WORDS)).toEqual(['eedaddress', 'passphrase']);
+            expect(compact(fixedText)).toContain('eedaddress');
+            expect(compact(fixedText)).toContain('passphrase');
+        });
+
+        it('such a mnemonic is gone and is not reported as a leak', () => {
+            expectAccountGone(account, secretNumbers, WORDS);
+        });
+
+        it('such a mnemonic that stays is still found', () => {
+            const { text, fixedText } = accountReport(account, secretNumbers, WORDS);
+            // the report as it is, not scrubbed: every piece but the two of the fixed text is found
+            const found = leaks(text, WORDS, fixedText);
+            expect(found).toContain('speedaddre');
+            expect(found).toContain('edaddressa');
+            expect(found).toContain('epassphras');
+            expect(found).toContain('assphrasea');
+            expect(found).toHaveLength(compact(WORDS).length - 9 - 2);
+            // with only one word pair left: "speed address" is longer than a piece, so pieces find it
+            expect(leaks(`failed: speed address ${fixedText}`, WORDS, fixedText)).toEqual(['speedaddre', 'peedaddres']);
+            // "pass phrase" is exactly the piece of the fixed text: only the word pair check finds it
+            expect(leaks(`failed: pass phrase ${fixedText}`, WORDS, fixedText)).toEqual([]);
+            expect(wordPairsLeft(`failed: pass phrase ${fixedText}`, WORDS)).toEqual(['pass phrase']);
+            expect(wordPairsLeft(text, WORDS)).toHaveLength(23);
+        });
     });
 });
