@@ -1,5 +1,6 @@
 {
   "react-native": {
-    "crashlytics_is_error_generation_on_js_crash_enabled": false
+    "crashlytics_is_error_generation_on_js_crash_enabled": false,
+    "google_analytics_adid_collection_enabled": false
   }
 }
