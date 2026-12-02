@@ -8,8 +8,8 @@
  * Redacted:
  *  - hex runs of 32+ characters (private keys, public keys, hashes, encryption keys)
  *  - XRPL base58 tokens: seeds (s…/sEd…), public keys, and anything else 25+ characters
- *    that has a valid XRPL checksum or looks random. Addresses (r… and X-addresses) are
- *    public and kept.
+ *    that has a valid XRPL checksum or looks random, and any base58 run with a seed in it
+ *    (a seed glued to a word). Addresses (r… and X-addresses) are public and kept.
  *  - secret numbers: two or more 6-digit groups, any lone 6-digit number (also covers
  *    the passcode, also after ":" or "."; decimals like 1.123456 are kept), digit runs of 24+
  *  - mnemonic-like runs of 12+ words of 3-8 letters, in any case
@@ -157,6 +157,38 @@ export const xrplBase58Kind = (token: string): Base58Kind | undefined => {
     return isClassicAddress || isXAddress ? 'address' : 'other';
 };
 
+// A family seed is 16 bytes of entropy: always 29 characters (secp256k1, s…) or 31 (ed25519, sEd…).
+const SEED_LENGTHS = [29, 31];
+
+// Checksum tests for seeds inside longer base58 runs, for one text. A real report needs a few; a text
+// that needs more (kilobytes of base58 letters with no separator) is not worth the time: its runs go.
+const MAX_SEED_CHECKS = 1000;
+
+/**
+ * True when a base58 run has a valid family seed in it, at any position. A seed that is glued to other
+ * base58 characters (a word before or after it, a second seed) is one run with them. The run as a whole
+ * has no valid checksum then, and looksRandom() does not catch every seed: one without a digit and
+ * without two capitals in a row passes for a word when it has enough vowels, or when the text glued to
+ * it brings them (found by the fuzz test: about 1 seed in 170000 alone, 1 in 20000 next to such a text).
+ * `budget.left` counts the checksum tests down; at zero the answer is true (when in doubt: redact).
+ */
+export const holdsSeed = (token: string, budget = { left: MAX_SEED_CHECKS }): boolean => {
+    for (let start = token.indexOf('s'); start !== -1; start = token.indexOf('s', start + 1)) {
+        for (const length of SEED_LENGTHS) {
+            if (start + length <= token.length) {
+                if (budget.left <= 0) {
+                    return true;
+                }
+                budget.left -= 1;
+                if (xrplBase58Kind(token.slice(start, start + length)) === 'other') {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+};
+
 /* Heuristics  ==================================================================== */
 /**
  * Random-looking token (key material) versus an identifier or a word.
@@ -289,17 +321,20 @@ const RULES: Array<(text: string) => string> = [
             !BASE58_ONLY.test(token) && looksRandom(token) ? REDACTED : token,
         ),
     // XRPL base58: seeds, keys (and other random base58). Addresses are public: kept.
-    (text) =>
-        text.replace(/[1-9A-HJ-NP-Za-km-z]{25,}/g, (token) => {
+    // A run that is no token itself and does not look random can still have a seed in it: it goes whole.
+    (text) => {
+        const budget = { left: MAX_SEED_CHECKS };
+        return text.replace(/[1-9A-HJ-NP-Za-km-z]{25,}/g, (token) => {
             const kind = xrplBase58Kind(token);
             if (kind === 'address') {
                 return token;
             }
-            if (kind === 'other' || looksRandom(token)) {
+            if (kind === 'other' || looksRandom(token) || holdsSeed(token, budget)) {
                 return REDACTED;
             }
             return token;
-        }),
+        });
+    },
     // secret numbers (and the passcode): long digit runs, 6-digit groups, lone 6-digit numbers.
     // A lone number is kept only as the fraction of a decimal (1.123456); stack positions are kept
     // by the frame rewrite in scrubStack, not here.

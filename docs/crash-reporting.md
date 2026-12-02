@@ -12,7 +12,7 @@ report, so Analytics params count too.) The scrubber redacts:
 | What | Rule |
 |---|---|
 | Private and public keys, hashes, encryption keys | hex runs of 32+ characters |
-| Family seeds (`s…`, `sEd…`), base58 public keys | XRPL base58 tokens with a valid checksum, or 25+ random-looking base58 characters |
+| Family seeds (`s…`, `sEd…`), base58 public keys | XRPL base58 tokens with a valid checksum, 25+ random-looking base58 characters, or a base58 run with a valid seed in it (a seed glued to a word) |
 | Secret numbers, passcode | two or more 6-digit groups, any lone 6-digit number (also after `:` or `.`; the fraction of a decimal like `1.123456` is kept), 24+ digits |
 | Mnemonics | runs of 12+ words of 3–8 letters, in any case and with any common separator |
 | Tokens and passwords | values of `token`, `secret`, `password`, `passcode`, `passphrase`, `pin`, `seed`, `mnemonic`, `privateKey`, `authorization`… keys; Analytics params and custom keys with such names are redacted whole; `Bearer`/`Basic` credentials; JWTs; long random base64 |
