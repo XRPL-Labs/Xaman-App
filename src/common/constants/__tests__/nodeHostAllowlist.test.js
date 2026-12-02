@@ -1,48 +1,133 @@
 const { readFileSync } = jest.requireActual('fs');
 const { join } = jest.requireActual('path');
 
-const REQUIRED_HOSTS = ['xahau-test.net', 'rpc.xahau-test.net', 'rpc.xrpl-labs.com'];
+// The native host lists, as they were before xaman.app subdomains were accepted (issue 583).
+// A host that leaves a list fails this test. The matchers themselves have native unit tests:
+// ios/XamanTests/AllowedHostsTest.m and android/app/src/test/java/libs/common/AllowedHostsTest.java.
+const IOS_HTTP_HOSTS = [
+    'xaman.app',
+    'cdn.xaman.app',
+    'xumm.app',
+    'cdn.xumm.pro',
+    'xumm-cdn.imgix.net',
+    'image-proxy.xrpl-labs.com',
+    'xrplcluster.com',
+    'xahau.network',
+    'xahau-test.net',
+    'custom-node.xrpl-labs.com',
+    'rpc.xrpl-labs.com',
+    'rpc.xahau.network',
+    'rpc.xahau-test.net',
+    'mainnet.xrpl-rpc.com',
+    'testnet.xrpl-rpc.com',
+    'clients3.google.com',
+];
+
+const IOS_WEBSOCKET_HOSTS = [
+    'xrplcluster.com',
+    'xahau.network',
+    'xahau-test.net',
+    'xrpl.link',
+    's2.ripple.com',
+    'testnet.xrpl-labs.com',
+    's.altnet.rippletest.net',
+    's.devnet.rippletest.net',
+    'custom-node.xrpl-labs.com',
+    'rpc.xrpl-labs.com',
+    'rpc.xahau.network',
+    'rpc.xahau-test.net',
+    'mainnet.xrpl-rpc.com',
+    'testnet.xrpl-rpc.com',
+];
+
+const ANDROID_HTTP_HOSTS = [
+    'xumm-cdn.imgix.net',
+    'xrplcluster.com',
+    'xahau.network',
+    'xahau-test.net',
+    'custom-node.xrpl-labs.com',
+    'cdn.xumm.pro',
+    'xumm.app',
+    'cdn.xaman.app',
+    'xaman.app',
+    'image-proxy.xrpl-labs.com',
+    'rpc.xrpl-labs.com',
+    'rpc.xahau.network',
+    'rpc.xahau-test.net',
+    'mainnet.xrpl-rpc.com',
+    'testnet.xrpl-rpc.com',
+];
+
+const REQUIRED_NODE_HOSTS = ['xahau-test.net', 'rpc.xahau-test.net', 'rpc.xrpl-labs.com'];
 
 const repoRoot = join(__dirname, '../../../..');
 
-function quotedHosts(listSource) {
-    return [...listSource.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
-}
+const iosPatch = () => readFileSync(join(repoRoot, 'patches/react-native+0.74.2.patch'), 'utf8');
+const androidHosts = () =>
+    readFileSync(join(repoRoot, 'android/app/src/main/java/libs/common/AllowedHosts.java'), 'utf8');
+const androidFactory = () =>
+    readFileSync(join(repoRoot, 'android/app/src/main/java/libs/common/HTTPClientFactory.java'), 'utf8');
 
-function lineContaining(source, marker) {
-    const line = source.split('\n').find((entry) => entry.includes(marker));
-
-    if (!line) {
-        throw new Error(`Allowlist line not found: ${marker}`);
+// the quoted names between a start marker and the first end marker after it
+function hostsBetween(source, startMarker, endMarker) {
+    const start = source.indexOf(startMarker);
+    if (start === -1) {
+        throw new Error(`Host list not found: ${startMarker}`);
     }
-
-    return quotedHosts(line);
+    const end = source.indexOf(endMarker, start);
+    if (end === -1) {
+        throw new Error(`End of the host list not found: ${startMarker}`);
+    }
+    return [...source.slice(start + startMarker.length, end).matchAll(/"([^"]+)"/g)].map((match) => match[1]);
 }
 
-function iosWebsocketHosts() {
-    const patch = readFileSync(join(repoRoot, 'patches/react-native+0.74.2.patch'), 'utf8');
+const iosHttpHosts = () => hostsBetween(iosPatch(), '+NSSet<NSString *> *RCTXamanAllowedHTTPHosts(void)', 'nil];');
+const iosWebsocketHosts = () =>
+    hostsBetween(iosPatch(), '+NSSet<NSString *> *RCTXamanAllowedWebSocketHosts(void)', 'nil];');
+const androidHttpHosts = () => hostsBetween(androidHosts(), 'HTTP_HOSTS = ', ')));');
 
-    return lineContaining(patch, 'static NSSet *allowedEndpoints');
-}
-
-function androidHttpHosts() {
-    const source = readFileSync(
-        join(repoRoot, 'android/app/src/main/java/libs/common/HTTPClientFactory.java'),
-        'utf8',
-    );
-
-    return lineContaining(source, 'trustedHosts = Arrays.asList');
-}
-
-describe('node host allowlists', () => {
+describe('native host lists', () => {
     test.each([
-        ['iOS websocket', iosWebsocketHosts],
-        ['Android HTTP', androidHttpHosts],
+        ['iOS fetch', iosHttpHosts, IOS_HTTP_HOSTS],
+        ['iOS WebSocket', iosWebsocketHosts, IOS_WEBSOCKET_HOSTS],
+        ['Android fetch', androidHttpHosts, ANDROID_HTTP_HOSTS],
+    ])('%s keeps every fixed host', (_label, readHosts, expected) => {
+        expect([...readHosts()].sort()).toEqual([...expected].sort());
+    });
+
+    test.each([
+        ['iOS WebSocket', iosWebsocketHosts],
+        ['iOS fetch', iosHttpHosts],
+        ['Android fetch', androidHttpHosts],
     ])('%s allows Xahau testnet and the XRPL Labs RPC hosts', (_label, readHosts) => {
         const hosts = readHosts();
 
-        REQUIRED_HOSTS.forEach((host) => {
+        REQUIRED_NODE_HOSTS.forEach((host) => {
             expect(hosts).toContain(host);
         });
+    });
+
+    test('the iOS checks go through the matcher', () => {
+        const patch = iosPatch();
+
+        expect(patch).toContain('+    BOOL allowed = RCTXamanIsAllowedHTTPHost(host);');
+        expect(patch).toContain('+    if (!RCTXamanIsAllowedWebSocketHost(host)) {');
+        // the lists of before the matcher are gone: nothing can check against them
+        expect(patch).not.toContain('allowedEndpoints containsObject');
+        expect(patch).not.toContain('allowedHosts containsObject');
+    });
+
+    test('the Android check goes through the matcher', () => {
+        const factory = androidFactory();
+
+        expect(factory).toContain('if (!AllowedHosts.isAllowedHttpHost(originalHost)) {');
+        expect(factory).not.toContain('trustedHosts');
+    });
+
+    test('both platforms accept xaman.app and its subdomains on a label boundary', () => {
+        expect(iosPatch()).toContain('+  return [name hasSuffix:[@"." stringByAppendingString:RCTXamanDomain]];');
+        expect(iosPatch()).toContain('+static NSString *const RCTXamanDomain = @"xaman.app";');
+        expect(androidHosts()).toContain('return name.endsWith("." + XAMAN_DOMAIN);');
+        expect(androidHosts()).toContain('static final String XAMAN_DOMAIN = "xaman.app";');
     });
 });

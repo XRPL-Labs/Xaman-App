@@ -130,29 +130,28 @@ index e5a1730..1fd39d3 100644
    CGContextRelease(ctx);
    free(buffer1.data);
 diff --git a/node_modules/react-native/Libraries/Network/RCTNetworking.mm b/node_modules/react-native/Libraries/Network/RCTNetworking.mm
-index 0eae618..d611f21 100644
+index 0eae618..e2a5aa1 100644
 --- a/node_modules/react-native/Libraries/Network/RCTNetworking.mm
 +++ b/node_modules/react-native/Libraries/Network/RCTNetworking.mm
-@@ -571,6 +571,36 @@ - (void)sendRequest:(NSURLRequest *)request
+@@ -14,6 +14,7 @@
+ #import <React/RCTNetworkTask.h>
+ #import <React/RCTNetworking.h>
+ #import <React/RCTUtils.h>
++#import <React/RCTXamanAllowedHosts.h>
+ 
+ #import <React/RCTHTTPRequestHandler.h>
+ 
+@@ -571,6 +572,27 @@ - (void)sendRequest:(NSURLRequest *)request
          responseSender:(RCTResponseSenderBlock)responseSender
  {
    RCTAssertThread([self requestQueue], @"sendRequest: must be called on request queue");
 +#if !DEBUG
-+  // fetch() and XMLHttpRequest reach known hosts only; any other http(s) request fails.
-+  // Android has the same list in HTTPClientFactory.
-+  static NSSet<NSString *> *allowedHosts;
-+  static dispatch_once_t allowedHostsOnce;
-+  dispatch_once(&allowedHostsOnce, ^{
-+    allowedHosts = [NSSet setWithObjects:@"xaman.app", @"cdn.xaman.app", @"xumm.app", @"cdn.xumm.pro",
-+                                         @"xumm-cdn.imgix.net", @"image-proxy.xrpl-labs.com", @"xrplcluster.com",
-+                                         @"xahau.network", @"xahau-test.net", @"custom-node.xrpl-labs.com",
-+                                         @"rpc.xrpl-labs.com", @"rpc.xahau.network", @"rpc.xahau-test.net",
-+                                         @"mainnet.xrpl-rpc.com", @"testnet.xrpl-rpc.com", @"clients3.google.com", nil];
-+  });
++  // fetch() and XMLHttpRequest reach known hosts only (RCTXamanAllowedHosts); any other http(s) request fails.
++  // Android has the same rules in libs/common/AllowedHosts.java.
 +  NSString *scheme = request.URL.scheme.lowercaseString;
 +  if ([scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"]) {
-+    NSString *host = request.URL.host.lowercaseString;
-+    BOOL allowed = host != nil && [allowedHosts containsObject:host];
++    NSString *host = request.URL.host;
++    BOOL allowed = RCTXamanIsAllowedHTTPHost(host);
 +    if (!allowed) {
 +      NSLog(@"Request to %@ denied - not in allowed endpoints", host);
 +      RCTNetworkTask *denied = [self networkTaskWithRequest:request
@@ -170,6 +169,160 @@ index 0eae618..d611f21 100644
    __weak __typeof(self) weakSelf = self;
    __block RCTNetworkTask *task;
    RCTURLRequestProgressBlock uploadProgressBlock = ^(int64_t progress, int64_t total) {
+diff --git a/node_modules/react-native/React/Base/RCTXamanAllowedHosts.h b/node_modules/react-native/React/Base/RCTXamanAllowedHosts.h
+new file mode 100644
+index 0000000..a908312
+--- /dev/null
++++ b/node_modules/react-native/React/Base/RCTXamanAllowedHosts.h
+@@ -0,0 +1,40 @@
++/*
++ * Xaman: the hosts that fetch() / XMLHttpRequest and WebSocket of a release build can reach.
++ * Used by RCTNetworking.mm and RCTWebSocketModule.mm. Android has the same rules in
++ * libs/common/AllowedHosts.java.
++ */
++
++#import <Foundation/Foundation.h>
++
++#import <React/RCTDefines.h>
++
++NS_ASSUME_NONNULL_BEGIN
++
++/**
++ * The host name in the form the lists use: lower case, without one trailing dot.
++ * nil when the name is not a plain DNS name: nil or empty, a character other than a-z 0-9 - .
++ * (so no percent escapes, no Unicode, no IPv6 literal), an empty label, a label longer than 63 or
++ * a name longer than 253 characters.
++ */
++RCT_EXTERN NSString *_Nullable RCTXamanNormalizedHost(NSString *_Nullable host);
++
++/**
++ * YES when the host is one of `exactHosts` (lower-case names), or is xaman.app, or is a subdomain
++ * of xaman.app. The subdomain match is on a label boundary: "a.b.xaman.app" matches,
++ * "evilxaman.app" and "xaman.app.example.com" do not.
++ */
++RCT_EXTERN BOOL RCTXamanHostMatches(NSString *_Nullable host, NSSet<NSString *> *exactHosts);
++
++/** The fixed hosts for fetch() / XMLHttpRequest, next to xaman.app and its subdomains. */
++RCT_EXTERN NSSet<NSString *> *RCTXamanAllowedHTTPHosts(void);
++
++/** The fixed hosts for WebSocket, next to xaman.app and its subdomains. */
++RCT_EXTERN NSSet<NSString *> *RCTXamanAllowedWebSocketHosts(void);
++
++/** YES when fetch() / XMLHttpRequest of a release build can reach this host. */
++RCT_EXTERN BOOL RCTXamanIsAllowedHTTPHost(NSString *_Nullable host);
++
++/** YES when a WebSocket of a release build can connect to this host. */
++RCT_EXTERN BOOL RCTXamanIsAllowedWebSocketHost(NSString *_Nullable host);
++
++NS_ASSUME_NONNULL_END
+diff --git a/node_modules/react-native/React/Base/RCTXamanAllowedHosts.m b/node_modules/react-native/React/Base/RCTXamanAllowedHosts.m
+new file mode 100644
+index 0000000..f9aced3
+--- /dev/null
++++ b/node_modules/react-native/React/Base/RCTXamanAllowedHosts.m
+@@ -0,0 +1,102 @@
++/*
++ * Xaman: the hosts that fetch() / XMLHttpRequest and WebSocket of a release build can reach.
++ */
++
++#import "RCTXamanAllowedHosts.h"
++
++static NSString *const RCTXamanDomain = @"xaman.app";
++static const NSUInteger RCTXamanMaxHostLength = 253;
++static const NSUInteger RCTXamanMaxLabelLength = 63;
++
++NSString *_Nullable RCTXamanNormalizedHost(NSString *_Nullable host)
++{
++  if (![host isKindOfClass:[NSString class]]) {
++    return nil;
++  }
++  NSUInteger length = host.length;
++  // "xaman.app." is the same name as "xaman.app": one trailing dot is the DNS root
++  if (length > 0 && [host characterAtIndex:length - 1] == '.') {
++    length -= 1;
++  }
++  if (length == 0 || length > RCTXamanMaxHostLength) {
++    return nil;
++  }
++  unichar characters[RCTXamanMaxHostLength];
++  NSUInteger labelLength = 0;
++  for (NSUInteger i = 0; i < length; i++) {
++    unichar character = [host characterAtIndex:i];
++    if (character == '.') {
++      if (labelLength == 0) {
++        return nil; // empty label: ".xaman.app", "a..xaman.app"
++      }
++      labelLength = 0;
++    } else {
++      if (character >= 'A' && character <= 'Z') {
++        character += 'a' - 'A';
++      } else if (!((character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') ||
++                   character == '-')) {
++        return nil; // percent escape, Unicode, white space, port, user info, IPv6 literal, ...
++      }
++      labelLength += 1;
++      if (labelLength > RCTXamanMaxLabelLength) {
++        return nil;
++      }
++    }
++    characters[i] = character;
++  }
++  if (labelLength == 0) {
++    return nil; // the name ends with an empty label: "xaman.app.."
++  }
++  return [NSString stringWithCharacters:characters length:length];
++}
++
++BOOL RCTXamanHostMatches(NSString *_Nullable host, NSSet<NSString *> *exactHosts)
++{
++  NSString *name = RCTXamanNormalizedHost(host);
++  if (name == nil) {
++    return NO;
++  }
++  if ([exactHosts containsObject:name] || [name isEqualToString:RCTXamanDomain]) {
++    return YES;
++  }
++  // the dot keeps the match on a label boundary
++  return [name hasSuffix:[@"." stringByAppendingString:RCTXamanDomain]];
++}
++
++NSSet<NSString *> *RCTXamanAllowedHTTPHosts(void)
++{
++  static NSSet<NSString *> *hosts;
++  static dispatch_once_t once;
++  dispatch_once(&once, ^{
++    hosts = [NSSet setWithObjects:@"xaman.app", @"cdn.xaman.app", @"xumm.app", @"cdn.xumm.pro",
++                                  @"xumm-cdn.imgix.net", @"image-proxy.xrpl-labs.com", @"xrplcluster.com",
++                                  @"xahau.network", @"xahau-test.net", @"custom-node.xrpl-labs.com",
++                                  @"rpc.xrpl-labs.com", @"rpc.xahau.network", @"rpc.xahau-test.net",
++                                  @"mainnet.xrpl-rpc.com", @"testnet.xrpl-rpc.com", @"clients3.google.com", nil];
++  });
++  return hosts;
++}
++
++NSSet<NSString *> *RCTXamanAllowedWebSocketHosts(void)
++{
++  static NSSet<NSString *> *hosts;
++  static dispatch_once_t once;
++  dispatch_once(&once, ^{
++    hosts = [NSSet setWithObjects:@"xrplcluster.com", @"xahau.network", @"xahau-test.net", @"xrpl.link",
++                                  @"s2.ripple.com", @"testnet.xrpl-labs.com", @"s.altnet.rippletest.net",
++                                  @"s.devnet.rippletest.net", @"custom-node.xrpl-labs.com", @"rpc.xrpl-labs.com",
++                                  @"rpc.xahau.network", @"rpc.xahau-test.net", @"mainnet.xrpl-rpc.com",
++                                  @"testnet.xrpl-rpc.com", nil];
++  });
++  return hosts;
++}
++
++BOOL RCTXamanIsAllowedHTTPHost(NSString *_Nullable host)
++{
++  return RCTXamanHostMatches(host, RCTXamanAllowedHTTPHosts());
++}
++
++BOOL RCTXamanIsAllowedWebSocketHost(NSString *_Nullable host)
++{
++  return RCTXamanHostMatches(host, RCTXamanAllowedWebSocketHosts());
++}
 diff --git a/node_modules/react-native/React/CoreModules/RCTActionSheetManager.mm b/node_modules/react-native/React/CoreModules/RCTActionSheetManager.mm
 index f8df74b..0c9761a 100644
 --- a/node_modules/react-native/React/CoreModules/RCTActionSheetManager.mm
@@ -197,20 +350,18 @@ index f8df74b..0c9761a 100644
        return;
      }
 diff --git a/node_modules/react-native/React/CoreModules/RCTWebSocketModule.mm b/node_modules/react-native/React/CoreModules/RCTWebSocketModule.mm
-index 3fd7238..2268e5e 100644
+index 3fd7238..4d55d4d 100644
 --- a/node_modules/react-native/React/CoreModules/RCTWebSocketModule.mm
 +++ b/node_modules/react-native/React/CoreModules/RCTWebSocketModule.mm
-@@ -16,6 +16,9 @@
+@@ -12,6 +12,7 @@
+ #import <FBReactNativeSpec/FBReactNativeSpec.h>
+ #import <React/RCTConvert.h>
+ #import <React/RCTUtils.h>
++#import <React/RCTXamanAllowedHosts.h>
+ #import <SocketRocket/SRWebSocket.h>
  
  #import "CoreModulesPlugins.h"
- 
-+// Define the allowed endpoints
-+static NSSet *allowedEndpoints = [NSSet setWithObjects:@"xrplcluster.com", @"xahau.network", @"xahau-test.net", @"xrpl.link", @"s2.ripple.com", @"testnet.xrpl-labs.com", @"s.altnet.rippletest.net", @"s.devnet.rippletest.net", @"custom-node.xrpl-labs.com", @"rpc.xrpl-labs.com", @"rpc.xahau.network", @"rpc.xahau-test.net", @"mainnet.xrpl-rpc.com", @"testnet.xrpl-rpc.com", nil];
-+
- @implementation SRWebSocket (React)
- 
- - (NSNumber *)reactTag
-@@ -68,6 +71,19 @@ - (void)invalidate
+@@ -68,6 +69,20 @@ - (void)invalidate
                    : (JS::NativeWebSocketModule::SpecConnectOptions &)options socketID
                    : (double)socketID)
  {
@@ -219,8 +370,9 @@ index 3fd7238..2268e5e 100644
 +    // Debug build, skip the check
 +  #else
 +    // Production build, perform the check
++    // WebSocket connects to known hosts only (RCTXamanAllowedHosts)
 +    NSString *host = [URL host];
-+    if (![allowedEndpoints containsObject:host]) {
++    if (!RCTXamanIsAllowedWebSocketHost(host)) {
 +      // Log the denied request for debugging
 +      NSLog(@"Request to %@ denied - not in allowed endpoints", host);
 +      return;

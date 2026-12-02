@@ -8,7 +8,6 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Arrays;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Dns;
@@ -23,8 +22,7 @@ import android.util.Log;
 
 public class HTTPClientFactory implements OkHttpClientFactory {
     private static final String TAG = "HTTPClientFactory";
-    // TODO: remove "xumm-cdn.imgix.net", "cdn.xumm.pro". "xumm.app" after migration period
-    private static final List<String> trustedHosts = Arrays.asList("xumm-cdn.imgix.net", "xrplcluster.com", "xahau.network", "xahau-test.net", "custom-node.xrpl-labs.com", "cdn.xumm.pro", "xumm.app", "cdn.xaman.app", "xaman.app", "image-proxy.xrpl-labs.com", "rpc.xrpl-labs.com", "rpc.xahau.network", "rpc.xahau-test.net", "mainnet.xrpl-rpc.com", "testnet.xrpl-rpc.com");
+    // Requests to any other host than AllowedHosts accepts go to this host
     private static final String defaultHost = "xaman.app";
 
     @Override
@@ -50,13 +48,14 @@ public class HTTPClientFactory implements OkHttpClientFactory {
         return client.build();
     }
 
-    private static final class HostSelectionInterceptor implements Interceptor {
+    // not private: the unit test runs it
+    static final class HostSelectionInterceptor implements Interceptor {
         @Override
         public Response intercept(Chain chain) throws IOException {
             Request request = chain.request();
             String originalHost = request.url().host();
 
-            if (!trustedHosts.contains(originalHost)) {
+            if (!AllowedHosts.isAllowedHttpHost(originalHost)) {
                 // Log.d(TAG, "HostSelectionInterceptor: Redirecting from " + originalHost + " to " + defaultHost);
                 HttpUrl newUrl = request.url().newBuilder()
                         .host(defaultHost)

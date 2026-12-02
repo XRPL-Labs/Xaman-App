@@ -29,6 +29,10 @@ jobs:
           echo "VERSION_NAME=$VERSION_NAME" >> $GITHUB_ENV
           echo "TIMESTAMP=$(date +%s)" >> $GITHUB_ENV
 
+      - name: Run JVM unit tests
+        working-directory: android
+        run: ./gradlew app:testDebugUnitTest
+
       - name: Build tests
         working-directory: android
         run: ./gradlew app:assembleAndroidTest

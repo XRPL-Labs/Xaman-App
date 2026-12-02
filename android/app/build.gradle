@@ -379,6 +379,8 @@ dependencies {
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.5.2'
 
     // Test dependencies
+    // JVM unit tests (src/test): ./gradlew :app:testDebugUnitTest
+    testImplementation 'junit:junit:4.12'
     // androidTest does not inherit the RN Firebase BOM, so unversioned ktx deps fail to resolve.
     androidTestImplementation platform('com.google.firebase:firebase-bom:33.1.2')
     androidTestImplementation 'com.wix:detox:+'
