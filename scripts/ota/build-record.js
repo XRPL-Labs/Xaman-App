@@ -22,6 +22,9 @@ const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..', '..');
 const OTA_DIR = process.env.XAMAN_OTA_DIR || path.join(os.homedir(), 'xaman-ota');
+// the mode of this checkout (scripts/ota/check-config.js makes sure there is exactly one of the two files)
+const CHAIN_MODE = fs.existsSync(path.join(ROOT, 'certs/ota-root-certificate.pem'));
+const CERTIFICATE_FILE = CHAIN_MODE ? 'certs/ota-root-certificate.pem' : 'certs/ota-certificate.pem';
 
 const die = (message) => {
     console.error(`ERROR: ${message}`);
@@ -140,10 +143,13 @@ const main = async () => {
             bytes: fs.statSync(artifact).isDirectory() ? null : fs.statSync(artifact).size,
         },
         embeddedBundle: { sha256: sha256(bundle), bytes: bundle.length },
+        // what this build trusts: its one code signing certificate ("single"), or a root whose signing
+        // certificates come with every update ("chain"). The publish tooling picks the signing key by it.
+        codeSigning: CHAIN_MODE ? 'chain' : 'single',
         certificateSha256: sha256(
             Buffer.from(
                 fs
-                    .readFileSync(path.join(ROOT, 'certs/ota-certificate.pem'), 'utf8')
+                    .readFileSync(path.join(ROOT, CERTIFICATE_FILE), 'utf8')
                     .replace(/-----[^-]+-----/g, '')
                     .replace(/\s+/g, ''),
                 'base64',

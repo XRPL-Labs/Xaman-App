@@ -105,3 +105,4 @@ android/app/libs/*.aar
 # private keys never belong in the repo (the over-the-air signing key lives on the build machine only)
 *.pem
 !certs/ota-certificate.pem
+!certs/ota-root-certificate.pem

@@ -8,23 +8,53 @@
    - runtime version = {version}.{build} of this native build (scripts/bump-build-number.sh)
    - the native side never checks by itself: the app checks from JS (CHECK_ON_LAUNCH NEVER, LAUNCH_WAIT_MS 0)
    - the store build always carries its own bundle (an update is never needed to start)
-   - only updates signed with the OTA signing key run: certs/ota-certificate.pem on both platforms,
-     keyid "main", alg "rsa-v1_5-sha256", no unsigned manifests, no certificate chain from the server
+   - only signed updates run, never an unsigned manifest. One of two modes, the same on both platforms:
+     - single certificate: certs/ota-certificate.pem is the code signing certificate (keyid "main"), and the
+       app takes no certificate chain from the server;
+     - certificate chain: certs/ota-root-certificate.pem is the root, and nothing else. It only issues
+       signing certificates (CA, pathlen 0, keyCertSign, never a code signing certificate itself, keyid
+       "root"). The server sends the signing certificate with every signed body, so a new signing
+       certificate needs no new build (scripts/ota/set-root-certificate.js makes the switch).
+
+   node scripts/ota/check-config.js [--root <checkout>] [--allow-test-certificate]
 */
 
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 
-const ROOT = path.join(__dirname, '..', '..');
+const { describe, rootProblems, singleProblems } = require('./certificate');
+
+const argument = (name) => {
+    const index = process.argv.indexOf(`--${name}`);
+    return index === -1 ? undefined : process.argv[index + 1];
+};
+const ROOT = argument('root') ? path.resolve(argument('root')) : path.join(__dirname, '..', '..');
+const ALLOW_TEST_CERTIFICATE = process.argv.includes('--allow-test-certificate');
 const UPDATE_URL = 'https://xaman.app/api/v1/app/ota/manifest';
-const CERTIFICATE_FILE = 'certs/ota-certificate.pem';
-const SIGNING_METADATA = { keyid: 'main', alg: 'rsa-v1_5-sha256' };
+const MODES = {
+    single: { file: 'certs/ota-certificate.pem', metadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' }, chain: false },
+    chain: { file: 'certs/ota-root-certificate.pem', metadata: { keyid: 'root', alg: 'rsa-v1_5-sha256' }, chain: true },
+};
 
 const errors = [];
 const fail = (message) => errors.push(message);
 
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const exists = (file) => fs.existsSync(path.join(ROOT, file));
+
+// the certificate file in the repo says the mode: exactly one of the two
+const present = Object.keys(MODES).filter((name) => exists(MODES[name].file));
+if (present.length !== 1) {
+    console.log('ERROR: over-the-air update configuration (expo-updates):');
+    console.log(
+        `  - expected exactly one of ${MODES.single.file} (single certificate) and ${MODES.chain.file} ` +
+            `(certificate chain), found ${present.length}`,
+    );
+    process.exit(1);
+}
+const MODE = MODES[present[0]];
+const CERTIFICATE_FILE = MODE.file;
+const SIGNING_METADATA = MODE.metadata;
 const certificate = read(CERTIFICATE_FILE).trim();
 const withoutComments = (xml) => xml.replace(/<!--[\s\S]*?-->/g, '');
 const decodeXml = (value) =>
@@ -69,17 +99,33 @@ let certificateInfo = '';
 if (/PRIVATE KEY/.test(certificate)) {
     fail(`${CERTIFICATE_FILE} contains a private key: only the public certificate belongs in the repo`);
 } else {
+    const problems = MODE.chain
+        ? rootProblems(certificate, { allowTest: ALLOW_TEST_CERTIFICATE })
+        : singleProblems(certificate);
+    problems.forEach((problem) => fail(`${CERTIFICATE_FILE} ${problem}`));
     try {
-        const x509 = new crypto.X509Certificate(certificate);
-        const daysLeft = Math.floor((new Date(x509.validTo).getTime() - Date.now()) / 86400000);
-        certificateInfo = `certificate ${x509.fingerprint256.slice(0, 11)}…, ${daysLeft} days left`;
-        if (daysLeft < 365) {
+        const { fingerprint, daysLeft } = describe(certificate);
+        certificateInfo = MODE.chain
+            ? `certificate chain, root ${fingerprint.slice(0, 11)}…, ${daysLeft} days left`
+            : `certificate ${fingerprint.slice(0, 11)}…, ${daysLeft} days left`;
+        if (daysLeft > 0 && daysLeft < 365) {
             console.warn(`[!] ${CERTIFICATE_FILE} expires in ${daysLeft} days: plan a new key (docs/ota-updates.md)`);
         }
     } catch (error) {
-        fail(`${CERTIFICATE_FILE} is not a valid certificate (${error.message})`);
+        // reported by the problems above
     }
 }
+
+// chain mode: the app must take the signing certificate from the server. Single mode: it must not.
+const expectChainFlag = (label, value) => {
+    const on = value === true || value === 'true';
+    if (MODE.chain && !on) {
+        fail(`${label} must be true: ${CERTIFICATE_FILE} is a root, the signing certificate comes with the update`);
+    }
+    if (!MODE.chain && on) {
+        fail(`${label} must not be enabled with ${CERTIFICATE_FILE}`);
+    }
+};
 
 /* iOS ==================================================================== */
 const plist = withoutComments(read('ios/Xaman/Expo.plist'));
@@ -143,7 +189,7 @@ if (!sameMetadata(plistDict('EXUpdatesCodeSigningMetadata'))) {
 ['EXUpdatesConfigCodeSigningAllowUnsignedManifests', 'EXUpdatesCodeSigningAllowUnsignedManifests'].forEach((key) =>
     expectNotTrue(`iOS ${key}`, plistValue(key)),
 );
-expectNotTrue(
+expectChainFlag(
     'iOS EXUpdatesCodeSigningIncludeManifestResponseCertificateChain',
     plistValue('EXUpdatesCodeSigningIncludeManifestResponseCertificateChain'),
 );
@@ -204,8 +250,11 @@ if (!sameCertificate(metaData(`${UPDATES}.CODE_SIGNING_CERTIFICATE`))) {
 if (!sameMetadata(parseJson(metaData(`${UPDATES}.CODE_SIGNING_METADATA`)))) {
     fail(`Android CODE_SIGNING_METADATA must be ${JSON.stringify(SIGNING_METADATA)}`);
 }
-expectNotTrue('Android CODE_SIGNING_ALLOW_UNSIGNED_MANIFESTS', metaData(`${UPDATES}.CODE_SIGNING_ALLOW_UNSIGNED_MANIFESTS`));
 expectNotTrue(
+    'Android CODE_SIGNING_ALLOW_UNSIGNED_MANIFESTS',
+    metaData(`${UPDATES}.CODE_SIGNING_ALLOW_UNSIGNED_MANIFESTS`),
+);
+expectChainFlag(
     'Android CODE_SIGNING_INCLUDE_MANIFEST_RESPONSE_CERTIFICATE_CHAIN',
     metaData(`${UPDATES}.CODE_SIGNING_INCLUDE_MANIFEST_RESPONSE_CERTIFICATE_CHAIN`),
 );
