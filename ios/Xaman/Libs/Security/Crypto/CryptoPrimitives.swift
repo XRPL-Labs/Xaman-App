@@ -9,7 +9,8 @@
 //  exist on Android (android/app/src/main/java/libs/security/crypto/CryptoPrimitives.java).
 //
 //  CryptoKit, CommonCrypto and Security do the work; secp256k1 uses the libsecp256k1 copy of the Tangem SDK pod
-//  (Secp256k1.m); scrypt and Argon2id use the reference implementations in vendor/ (Kdf.c). Nothing here writes a log line, and no error text holds a parameter value.
+//  (Secp256k1.m); scrypt and Argon2id use the reference implementations in vendor/ (Kdf.c); UOV and SHAKE use the
+//  engine in Uov.c (vendor/pqov). Nothing here writes a log line, and no error text holds a parameter value.
 //  The vault cipher code (Crypto.swift, Vault/Cipher) is not used and not changed by this file.
 //
 
@@ -52,6 +53,20 @@ final class CryptoPrimitives: NSObject {
   static let argon2MaxParallelism = 16
   // the total work of one call: iterations x memoryKiB
   static let argon2MaxWork = 1_048_576
+  // UOV and SHAKE: the limits of the C engine (Uov.h)
+  static let uovMinM = Int(XAMAN_UOV_MIN_M)
+  static let uovMinV = Int(XAMAN_UOV_MIN_V)
+  static let uovGf16MaxM = Int(XAMAN_UOV_GF16_MAX_M)
+  static let uovGf16MaxV = Int(XAMAN_UOV_GF16_MAX_V)
+  static let uovGf256MaxM = Int(XAMAN_UOV_GF256_MAX_M)
+  static let uovGf256MaxV = Int(XAMAN_UOV_GF256_MAX_V)
+  static let uovMaxSaltBytes = Int(XAMAN_UOV_MAX_SALT_BYTES)
+  static let uovMinSecretSeedBytes = Int(XAMAN_UOV_MIN_SECRET_SEED_BYTES)
+  static let uovMaxSecretSeedBytes = Int(XAMAN_UOV_MAX_SECRET_SEED_BYTES)
+  static let uovPublicSeedBytes = Int(XAMAN_UOV_PUBLIC_SEED_BYTES)
+  static let uovMaxMemoryBytes = Int(XAMAN_UOV_MAX_MEMORY_BYTES)
+  static let uovMaxSignAttempts = Int(XAMAN_UOV_MAX_SIGN_ATTEMPTS)
+  static let xofMaxOutputBytes = Int(XAMAN_XOF_MAX_OUTPUT_BYTES)
 
   @objc static let errorDomain = "XamanCrypto"
 
@@ -142,6 +157,14 @@ final class CryptoPrimitives: NSObject {
       "signature": signature,
       "keyAgreement": ["x25519", "p256", "secp256k1"],
       "kem": kem,
+      "xof": ["shake128", "shake256"],
+      // UOV signatures with run-time parameters (docs/crypto-module.md, "UOV")
+      "uov": [
+        "fields": [16, 256],
+        "hash": ["shake128", "shake256"],
+        "expander": ["aes128ctr", "aes128ctr-4r"],
+        "keyForms": ["classic", "compressed"],
+      ] as [String: Any],
       // a signature of these algorithms is the same for the same key and data (RFC 6979);
       // Ed25519, P-256 and ML-DSA signatures of CryptoKit / Security are randomized
       "deterministicSignature": ["secp256k1"],
@@ -161,6 +184,19 @@ final class CryptoPrimitives: NSObject {
         "argon2MaxIterations": argon2MaxIterations,
         "argon2MaxParallelism": argon2MaxParallelism,
         "argon2MaxWork": argon2MaxWork,
+        "xofMaxOutputBytes": xofMaxOutputBytes,
+        "uovMinM": uovMinM,
+        "uovMinV": uovMinV,
+        "uovGf16MaxM": uovGf16MaxM,
+        "uovGf16MaxV": uovGf16MaxV,
+        "uovGf256MaxM": uovGf256MaxM,
+        "uovGf256MaxV": uovGf256MaxV,
+        "uovMaxSaltBytes": uovMaxSaltBytes,
+        "uovMinSecretSeedBytes": uovMinSecretSeedBytes,
+        "uovMaxSecretSeedBytes": uovMaxSecretSeedBytes,
+        "uovPublicSeedBytes": uovPublicSeedBytes,
+        "uovMaxMemoryBytes": uovMaxMemoryBytes,
+        "uovMaxSignAttempts": uovMaxSignAttempts,
       ] as [String: Any],
     ]
     return result as NSDictionary
@@ -169,6 +205,7 @@ final class CryptoPrimitives: NSObject {
   /// True for the operations that can take long: the module runs them on its own queue.
   @objc static func isHeavy(_ operation: String) -> Bool {
     return operation == "pbkdf2" || operation == "scrypt" || operation == "argon2id"
+      || operation == "uovPublicKey" || operation == "uovSign" || operation == "uovVerify"
   }
 
   /* Entry point ==================================================================== */
@@ -234,6 +271,14 @@ final class CryptoPrimitives: NSObject {
         return try kemEncapsulate(input)
       case "kemDecapsulate":
         return try kemDecapsulate(input)
+      case "xof":
+        return try xof(input)
+      case "uovPublicKey":
+        return try uovPublicKey(input)
+      case "uovSign":
+        return try uovSign(input)
+      case "uovVerify":
+        return try uovVerify(input)
       default:
         throw Failure(notSupported, "operation: not supported")
       }
@@ -327,6 +372,44 @@ final class CryptoPrimitives: NSObject {
         throw Failure(invalidInput, min == max ? "\(name): \(min) bytes are required" : "\(name): \(min) to \(max) bytes")
       }
       return value
+    }
+
+    /// A secret value (a seed, the input of xof). As `bytes`, but the decoded bytes are set to zero before a
+    /// refusal (a wrong length, a character that is not hex), and the hex decoder writes into the result with
+    /// no second buffer. The caller sets the result to zero after use. (The text of the value is a string of
+    /// JS and of the bridge: it cannot be set to zero.)
+    func secretBytes(_ name: String, _ min: Int, _ max: Int) throws -> Data {
+      var value = try decodeSecret(name, try text(name))
+      guard value.count >= min, value.count <= max else {
+        value.resetBytes(in: 0..<value.count)
+        throw Failure(invalidInput, min == max ? "\(name): \(min) bytes are required" : "\(name): \(min) to \(max) bytes")
+      }
+      return value
+    }
+
+    private func decodeSecret(_ name: String, _ value: String) throws -> Data {
+      if base64 {
+        return try decode(name, value)
+      }
+      let chars = Array(value.utf8)
+      guard chars.count % 2 == 0 else {
+        throw Failure(invalidInput, "\(name): not hex")
+      }
+      var out = Data(count: chars.count / 2)
+      let valid: Bool = out.withUnsafeMutableBytes { buffer in
+        for index in 0..<buffer.count {
+          guard let high = CryptoPrimitives.nibble(chars[2 * index]), let low = CryptoPrimitives.nibble(chars[2 * index + 1]) else {
+            return false
+          }
+          buffer[index] = (high << 4) | low
+        }
+        return true
+      }
+      guard valid else {
+        out.resetBytes(in: 0..<out.count)
+        throw Failure(invalidInput, "\(name): not hex")
+      }
+      return out
     }
 
     func optionalBytes(_ name: String, _ max: Int) throws -> Data {
@@ -1122,5 +1205,144 @@ enum PostQuantum {
     default:
       return false
     }
+  }
+}
+
+/* SHAKE and UOV (Uov.c) ==================================================================== */
+
+extension CryptoPrimitives {
+  /// SHAKE128 / SHAKE256 with an output length. The input and the output can be secrets (a seed rule of JS):
+  /// the decoded input and the output bytes are set to zero before the function returns.
+  fileprivate static func xof(_ input: Input) throws -> Any {
+    let bits: UInt32 = try input.choice("hash", nil, ["shake128", "shake256"]) == "shake128" ? 128 : 256
+    let length = try input.integer("length", 1, xofMaxOutputBytes)
+    var data = try input.secretBytes("data", 0, maxDataBytes)
+    var output = Data(count: length)
+    defer {
+      data.resetBytes(in: 0..<data.count)
+      output.resetBytes(in: 0..<output.count)
+    }
+    let status = data.withUnsafeBytes { bytes in
+      output.withUnsafeMutableBytes { out in
+        XamanXof(bits, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, out.bindMemory(to: UInt8.self).baseAddress, length)
+      }
+    }
+    try uovCheck(status, "xof")
+    return input.out(output)
+  }
+
+  /// The parameter set of a UOV call: the object `params` of the JS call. Every value is required; a value
+  /// outside the limits of the engine (Uov.h) is INVALID_INPUT.
+  fileprivate static func uovParameters(_ input: Input) throws -> (XamanUovParams, XamanUovSizes) {
+    guard let map = input.value("params") as? [String: Any] else {
+      throw Failure(invalidInput, "params: an object is required")
+    }
+    let values = try Input(map)
+    var params = XamanUovParams()
+    let field = try values.integer("field", 16, 256)
+    guard field == 16 || field == 256 else {
+      throw Failure(invalidInput, "params.field: 16 or 256")
+    }
+    params.field = UInt32(field)
+    let maxM = field == 16 ? uovGf16MaxM : uovGf256MaxM
+    let maxV = field == 16 ? uovGf16MaxV : uovGf256MaxV
+    params.m = UInt32(try values.integer("m", uovMinM, maxM))
+    params.n = UInt32(try values.integer("n", uovMinM + uovMinV, maxM + maxV))
+    params.hashBits = try values.choice("hash", nil, ["shake128", "shake256"]) == "shake128" ? 128 : 256
+    params.expanderRounds = try values.choice("expander", nil, ["aes128ctr", "aes128ctr-4r"]) == "aes128ctr" ? 10 : 4
+    params.saltBytes = UInt32(try values.integer("saltBytes", 0, uovMaxSaltBytes))
+    params.secretSeedBytes = UInt32(try values.integer("secretSeedBytes", uovMinSecretSeedBytes, uovMaxSecretSeedBytes))
+    params.publicSeedBytes = UInt32(try values.integer("publicSeedBytes", uovPublicSeedBytes, uovPublicSeedBytes))
+    params.compressedPublicKey = try values.choice("keyForm", nil, ["classic", "compressed"]) == "compressed" ? 1 : 0
+    // the engine has the last word: n - m, even values for GF(16), the memory of one call
+    var sizes = XamanUovSizes()
+    guard XamanUovCheck(&params, &sizes) == XAMAN_UOV_OK else {
+      throw Failure(invalidInput, "params: outside the limits")
+    }
+    return (params, sizes)
+  }
+
+  /// The result value of the engine as an error for JS.
+  fileprivate static func uovCheck(_ status: Int32, _ operation: String) throws {
+    switch status {
+    case XAMAN_UOV_OK:
+      return
+    case XAMAN_UOV_INVALID:
+      throw Failure(invalidInput, "\(operation): a parameter or a length is not valid")
+    case XAMAN_UOV_KEY_MISMATCH:
+      throw Failure(invalidKey, "publicKey: not the public key of the secret seed")
+    case XAMAN_UOV_NO_MEMORY:
+      throw Failure(operationFailed, "\(operation): not enough memory", osStatus: 12)
+    default:
+      throw Failure(operationFailed, "\(operation): failed", osStatus: status)
+    }
+  }
+
+  fileprivate static func uovPublicKey(_ input: Input) throws -> Any {
+    let (checked, sizes) = try uovParameters(input)
+    var params = checked
+    let seedLength = Int(params.secretSeedBytes)
+    var seed = try input.secretBytes("secretSeed", seedLength, seedLength)
+    defer { seed.resetBytes(in: 0..<seed.count) }
+    var publicKey = [UInt8](repeating: 0, count: sizes.publicKeyBytes)
+    let status = seed.withUnsafeBytes { seedBytes in
+      XamanUovPublicKey(&params, seedBytes.bindMemory(to: UInt8.self).baseAddress, seed.count, &publicKey, publicKey.count)
+    }
+    try uovCheck(status, "uovPublicKey")
+    return input.out(Data(publicKey))
+  }
+
+  /// A signature. The salt is new random bytes of the system for each call: no parameter of JS is a salt, and
+  /// this file has no function that takes one. (The tests with known answers call the C engine, XamanUovSign.)
+  fileprivate static func uovSign(_ input: Input) throws -> Any {
+    let (checked, sizes) = try uovParameters(input)
+    var params = checked
+    let seedLength = Int(params.secretSeedBytes)
+    var seed = try input.secretBytes("secretSeed", seedLength, seedLength)
+    defer { seed.resetBytes(in: 0..<seed.count) }
+    let message = try input.bytes("message")
+    let publicKey = input.has("publicKey") ? try input.bytes("publicKey", sizes.publicKeyBytes, sizes.publicKeyBytes) : Data()
+    let saltLength = Int(params.saltBytes)
+    let salt = saltLength == 0 ? Data() : try randomBytes(saltLength)
+    var signature = [UInt8](repeating: 0, count: sizes.signatureBytes)
+    let status = seed.withUnsafeBytes { seedBytes in
+      message.withUnsafeBytes { messageBytes in
+        salt.withUnsafeBytes { saltBytes in
+          publicKey.withUnsafeBytes { keyBytes in
+            XamanUovSign(&params,
+                         seedBytes.bindMemory(to: UInt8.self).baseAddress, seed.count,
+                         messageBytes.bindMemory(to: UInt8.self).baseAddress, message.count,
+                         saltBytes.bindMemory(to: UInt8.self).baseAddress, salt.count,
+                         publicKey.isEmpty ? nil : keyBytes.bindMemory(to: UInt8.self).baseAddress, publicKey.count,
+                         &signature, signature.count)
+          }
+        }
+      }
+    }
+    try uovCheck(status, "uovSign")
+    return input.out(Data(signature))
+  }
+
+  fileprivate static func uovVerify(_ input: Input) throws -> Any {
+    let (checked, sizes) = try uovParameters(input)
+    var params = checked
+    let publicKey = try input.bytes("publicKey", sizes.publicKeyBytes, sizes.publicKeyBytes)
+    let message = try input.bytes("message")
+    let signature = try input.bytes("signature")
+    let status = publicKey.withUnsafeBytes { keyBytes in
+      message.withUnsafeBytes { messageBytes in
+        signature.withUnsafeBytes { signatureBytes in
+          XamanUovVerify(&params,
+                         keyBytes.bindMemory(to: UInt8.self).baseAddress, publicKey.count,
+                         messageBytes.bindMemory(to: UInt8.self).baseAddress, message.count,
+                         signatureBytes.bindMemory(to: UInt8.self).baseAddress, signature.count)
+        }
+      }
+    }
+    if status == XAMAN_UOV_REJECTED {
+      return false
+    }
+    try uovCheck(status, "uovVerify")
+    return true
   }
 }

@@ -4,10 +4,11 @@ The native crypto module (`CryptoModule`) exports a set of crypto primitives to 
 limits, the same results and the same error values on iOS and Android.
 
 - JS: [`src/common/libs/cryptoPrimitives.ts`](../src/common/libs/cryptoPrimitives.ts)
-- iOS: `ios/Xaman/Libs/Security/Crypto/` (`CryptoPrimitives.swift`, `Secp256k1.m`, `Kdf.c` + `vendor/`, the
-  methods in `Crypto.m`)
-- Android: `android/app/src/main/java/libs/security/crypto/` (`CryptoPrimitives.java`, `EcdsaSignature.java`, the
-  methods in `CryptoModule.java`)
+- iOS: `ios/Xaman/Libs/Security/Crypto/` (`CryptoPrimitives.swift`, `Secp256k1.m`, `Kdf.c` + `vendor/`, `Uov.c` +
+  `vendor/pqov`, the methods in `Crypto.m`)
+- Android: `android/app/src/main/java/libs/security/crypto/` (`CryptoPrimitives.java`, `EcdsaSignature.java`,
+  `Uov.java`, the methods in `CryptoModule.java`) and `android/app/src/main/cpp/` (`libxamancrypto.so`: the UOV
+  engine, the same C source as on iOS)
 
 Nothing in the app uses these functions yet: they are there so that a feature can be built in JS and can change
 with an OTA update. Transaction signing stays in JS. The functions that the app used before (`sha1`, `sha256`,
@@ -26,7 +27,8 @@ with an OTA update. Transaction signing stays in JS. The functions that the app 
   key derivation call makes the worker thread / queue.
 - Keys that go through this API are in JS memory. For a key that must not leave the hardware, use the hardware-bound
   keys of the vault store ([vault-store.md](vault-store.md)).
-- Key derivation (`pbkdf2`, `scrypt`, `argon2id`) runs on its own serial thread (Android) / queue (iOS), one call at
+- Key derivation (`pbkdf2`, `scrypt`, `argon2id`) and the UOV functions (`uovPublicKey`, `uovSign`, `uovVerify`) run
+  on their own serial thread (Android) / queue (iOS), one call at
   a time; a call cannot be cancelled, so a running call holds up the key derivation calls after it. The limits on the
   total work of one call ("Limits") keep that time to seconds.
 - The other functions run one at a time on a second thread of the module (Android) / the method queue of the module
@@ -63,6 +65,11 @@ promise.
 | `keyAgreement` | `algorithm`, `privateKey`, `publicKey` | The shared secret (32 bytes) |
 | `kemEncapsulate` | `algorithm`, `publicKey` | `{ ciphertext, sharedSecret }` |
 | `kemDecapsulate` | `algorithm`, `privateKey`, `ciphertext` | The shared secret (32 bytes) |
+| `xof` | `hash` (`'shake128'` or `'shake256'`), `data`, `length` (1 to 1,048,576) | `length` bytes of SHAKE output |
+| `uovSecretSeed` | `params`, `master` (hex, 16 bytes or more) | The secret seed for that one parameter set (a JS rule on top of `xof`), see "UOV" |
+| `uovPublicKey` | `params`, `secretSeed` | The public key, see "UOV" |
+| `uovSign` | `params`, `secretSeed`, `message`, `publicKey?` | The signature |
+| `uovVerify` | `params`, `publicKey`, `message`, `signature` | `true` or `false` |
 
 `hash`: `'sha256'` or `'sha512'`.
 
@@ -108,6 +115,165 @@ promise.
 - `p256`, `secp256k1`: the 32-byte x coordinate of the shared point. A public key that is not on the curve is refused
   with `INVALID_KEY`.
 - The result is not a key: put it through `hkdf`.
+
+## UOV
+
+UOV (Unbalanced Oil and Vinegar) is a post-quantum signature scheme. The Xahau proposal for post-quantum
+transaction signatures (Xahau/xahaud pull request 892, not final) uses it with the parameter set OV(256,119,45)
+and a compressed public key: a secret seed of 32 bytes, a public key of 46,591 bytes, a signature of 135 bytes.
+
+The native part is an engine without a built-in parameter set: **JS gives the parameters with each call**. A
+parameter set, a key form, a seed or salt length, the rule that makes the seed, and all encodings (key type byte,
+address, `SigningPubKey`) are JS, so they can change with an OTA update. Native code can change only with a store
+build. The engine is the same C code on iOS and Android: the field arithmetic and the constant-time matrix
+functions of the `pqov` library (unchanged files), and a top level that has the sizes as run-time values
+(`Uov.c`; the library has them as compile-time macros).
+
+```ts
+import CryptoPrimitives, { UOV_PQOV_SETS } from '@common/libs/cryptoPrimitives';
+
+const params = { ...UOV_PQOV_SETS.OV_256_119_45, keyForm: 'compressed' };
+// = { field: 256, n: 119, m: 45, hash: 'shake256', expander: 'aes128ctr', saltBytes: 16,
+//     secretSeedBytes: 32, publicSeedBytes: 16, keyForm: 'compressed' }
+const secretSeed = await CryptoPrimitives.uovSecretSeed({ params, master });   // one seed, one parameter set
+const publicKey = await CryptoPrimitives.uovPublicKey({ params, secretSeed });
+const signature = await CryptoPrimitives.uovSign({ params, secretSeed, message, publicKey });
+const valid = await CryptoPrimitives.uovVerify({ params, publicKey, message, signature });
+```
+
+### Parameters
+
+Every value of `params` is required; the native code has no default.
+
+| Value | Meaning | Accepted |
+|---|---|---|
+| `field` | The field GF(16) or GF(256) | `16`, `256` |
+| `n` | Number of variables | `m` + 16 to `m` + the largest `v` |
+| `m` | Number of equations (= oil variables). `v = n − m` is the number of vinegar variables | GF(256): `m` 2 to 96, `v` 16 to 163. GF(16): `m` 2 to 64, `v` 16 to 96, the two even. Always `v` above `m` |
+| `hash` | The hash of the scheme | `'shake128'`, `'shake256'` |
+| `expander` | The expander of the public key: AES-128 in counter mode with 10 rounds, or with 4 rounds | `'aes128ctr'`, `'aes128ctr-4r'` |
+| `saltBytes` | Length of the salt of a signature | 0 to 64 |
+| `secretSeedBytes` | Length of the secret seed | 16 to 64 |
+| `publicSeedBytes` | Length of the public seed: the AES-128 key | 16 |
+| `keyForm` | `'classic'`: the public key is `P1 \| P2 \| P3`. `'compressed'`: the public key is `public seed \| P3` | `'classic'`, `'compressed'` |
+
+Sizes in bytes (`uovSizes(params)` in JS gives them; `b(x)` is `x` for GF(256) and `x / 2` for GF(16)):
+signature `b(n) + saltBytes`; classic public key `b(m) × n (n + 1) / 2`; compressed public key
+`publicSeedBytes + b(m) × m (m + 1) / 2`.
+
+The 4 parameter sets of `pqov` (round 3) are in JS as data, `UOV_PQOV_SETS`:
+
+| Set | Classic public key | Compressed public key | Signature |
+|---|---|---|---|
+| `OV_16_160_64` (GF(16), n 160, m 64) | 412,160 | 66,576 | 96 |
+| `OV_256_119_45` (the set of the Xahau proposal) | 321,300 | 46,591 | 135 |
+| `OV_256_193_72` | 1,347,912 | 189,232 | 209 |
+| `OV_256_259_96` | 3,232,320 | 446,992 | 275 |
+
+### One seed, one parameter set
+
+**A secret seed must be used with one parameter set only.** The key pair is a function of the seed only: the
+hash of the seed gives the public seed and the secret matrix `O`, and no parameter value goes into that hash
+(this is the rule of the library, and thus of a ledger that uses the library). A shorter SHAKE output is the start
+of a longer one. So the same seed with two parameter sets gives related secret keys:
+
+- Other `n` / `m`: the matrix `O` of the smaller set is a part of `O` of the larger one. When one of the two sets
+  is weak, its public key gives away a part of the secret key of the other.
+- Another `expander` or another field with the same `n` / `m`: the same secret oil space under two public maps.
+
+The native engine has no memory of seeds and cannot refuse this, and a different hash input in the native code
+would give other keys than the library and the ledger. So the rule is a rule for JS:
+
+- `uovSecretSeed({ params, master })` makes the seed for one parameter set from a master secret:
+  `SHAKE256("Xaman UOV secret seed v1" | 00 | canonical parameters | 00 | master)`, `secretSeedBytes` of output
+  (`master`: hex, 16 bytes or more). Every value of the parameter set is in the hash input (`uovCanonicalParams`),
+  the key form included, so another set always gets another seed.
+- A feature that gets the seed rule from a ledger specification uses that rule for that parameter set, and never
+  gives the same seed to a second set.
+- The master secret must come from the root secret of the user (mnemonic seed, family seed entropy), not from a
+  classic private key: a quantum computer can calculate that key from a public key that is in the ledger.
+
+The engine also refuses every set with `n − m` not above `m`: such a set is always broken (the secret oil space is
+found from the public key), and no real set has it. This is a necessary rule, not a sufficient one: JS chooses
+the set, and a set with `n − m` only a little above `m` is weak too.
+
+### The three functions
+
+- `uovPublicKey`: the key pair is a function of the secret seed only (no random value): the hash of the seed gives
+  the public seed and the secret matrix, the expander of the public seed gives `P1 | P2`, and `P3` is calculated
+  from them.
+- `uovSign`: the signature is `w | salt`.
+  - The salt is new random bytes of the system for each call (iOS: `SecRandomCopyBytes`, Android: `SecureRandom`).
+    JS cannot give a salt: the module has no function that takes one (the Swift and Java code make the salt and
+    give it to the C engine; the tests with known answers call the C engine). Two signatures of the same message
+    are different; the two are valid.
+  - The native code verifies the signature with the public key before it returns it. Without `publicKey` it
+    calculates the public key of the seed for that check (most of the time of a call). With `publicKey` (the result
+    of `uovPublicKey`, which JS can keep) it uses that key: a key that does not belong to the seed, or with which
+    the signature does not verify, rejects with `INVALID_KEY`. The public seed (compressed form) or `P1 | P2`
+    (classic form) of the key is compared with the one of the seed; `P3` is checked by the verification of the
+    signature, not by a comparison. A call never returns a signature that did not verify with the key in use.
+  - The vinegar values come from a hash of the message, the salt, the secret seed and a counter, as in the library.
+    A linear system without a solution gives a new try with the next counter value, at most 256 times; after that
+    the call rejects with `OPERATION_FAILED` (the chance that one try has no solution is about 1 in 255 for
+    GF(256) and 1 in 15 for GF(16)).
+- `uovVerify`: `false` for a signature that is not valid, also with the wrong length. A public key of the wrong
+  length rejects with `INVALID_INPUT`. Every byte string of the correct length is a public key.
+- `message` is at most 8 MiB (`maxDataBytes`). The scheme hashes the message with the salt; JS gives the bytes that
+  the specification signs (for example a prefix and a transaction, or their hash).
+
+### Times
+
+The engine alone (a small program with `Uov.c`, built with the compiler options of the app; median of 5 to 15
+runs), in ms, on an iPhone 12 (A14, iOS 27.2.1) and on a Pixel 5 (Snapdragon 765G, Android 14). "Slow core" is a
+Cortex-A55 at 1.8 GHz, the class of core of a low-cost phone; "fast core" is a Cortex-A76 at 2.4 GHz.
+
+| Set, compressed public key | Device | `uovPublicKey` | `uovSign` | `uovSign` with `publicKey` | `uovVerify` |
+|---|---|---|---|---|---|
+| OV(256,119,45) | iPhone 12 | 12 | 13 | 3 | 3 |
+| OV(256,119,45) | Pixel 5, fast core | 31 | 33 | 6 | 4 |
+| OV(256,119,45) | Pixel 5, slow core | 73 | 77 | 13 | 9 |
+| OV(16,160,64) | iPhone 12 | 11 | 11 | 4 | 3 |
+| OV(16,160,64) | Pixel 5, slow core | 53 | 55 | 13 | 10 |
+| OV(256,193,72) | iPhone 12 | 73 | 75 | 13 | 11 |
+| OV(256,193,72) | Pixel 5, slow core | 424 | 441 | 51 | 35 |
+| OV(256,259,96) | iPhone 12 | 224 | 230 | 32 | 26 |
+| OV(256,259,96) | Pixel 5, slow core | 1,324 | 1,362 | 122 | 85 |
+
+The 32-bit ARM build (`armeabi-v7a`) is about 2 times slower. A verification with a classic public key has no
+expander step: below 1 ms for OV(256,119,45). A call through the React Native bridge adds the conversion of the
+key to and from a hex or base64 string (about 93,000 characters for the compressed key of OV(256,119,45)).
+
+### What the native code keeps secret
+
+The secret seed goes from JS to the native code as the private key of every other signature function does. In
+the native code the secret-dependent work (the secret matrix, the vinegar values, the solution of the linear
+system) is done by the constant-time functions of the library. Before a call returns, the heap buffers with
+secret values are set to zero, and so is the stack that the call used: each API function with a secret is a
+thin wrapper around a function that is never inlined, and it sets 48 KB of stack below itself to zero after
+that function returns (the functions of the library and of SHAKE keep secret values in their frames). The Swift
+and Java code set their decoded copy of a secret to zero: the seed of `uovPublicKey` / `uovSign`, and the input
+and the output bytes of `xof` (the master secret and the new seed of `uovSecretSeed` go through `xof`), also
+when the value is refused (a wrong length, a character that is not hex). Not covered: the text of a secret and
+of a result in JS and in the bridge (a string cannot be set to zero), the buffer inside the base64 decoder of
+the system, and the string that the module makes for a result. The public key, the expander of the
+public key and a verification have no secret value. The retry after a linear system without a solution depends
+on the vinegar values (rejection sampling, as in the library). Constant time is a property of the source code
+of the library; the compiled code was not measured.
+
+### What a JS update must do before it uses a parameter set
+
+1. Read `getCapabilities()`: `uov` must be there (a native build before this engine does not have it; the
+   functions then reject with `NOT_SUPPORTED`), and the parameters must be inside `limits`.
+2. Run known answers of the final specification on the device: `uovPublicKey` of a known seed must give the known
+   public key, and `uovVerify` must accept a known signature. Then `uovSign` with that seed, and `uovVerify` of
+   the result (a signature has a random salt, so its bytes cannot be compared with a known answer through the
+   module). A device that fails does not get the key type.
+3. Keep the rule "one seed, one parameter set": make the seed with the rule of the specification for its set,
+   or with `uovSecretSeed`, and never give one seed to two parameter sets. A set that is not the set of the
+   specification gets its own seed.
+4. Choose the parameter set with care: the engine refuses only sets with `n − m` not above `m`. That rule is
+   necessary, not sufficient: a set with `n − m` only a little above `m`, or with small sizes, is weak too.
 
 ## Errors
 
@@ -166,10 +332,17 @@ When the native module does not have a function (a JS bundle on an older native 
   scrypt: true, argon2id: true,
   keyPair: [...], signature: [...], keyAgreement: ['x25519', 'p256', 'secp256k1'], kem: [...],
   deterministicSignature: [...],
+  xof: ['shake128', 'shake256'],
+  uov: { fields: [16, 256], hash: ['shake128', 'shake256'], expander: ['aes128ctr', 'aes128ctr-4r'],
+         keyForms: ['classic', 'compressed'] },
   limits: { maxDataBytes: 8388608, gcmIvMinBytes: 12, gcmIvMaxBytes: 64, kdfMaxOutputBytes: 1024,
             kdfMaxHashedBytes: 67108864, pbkdf2MaxIterations: 10000000, pbkdf2MaxWork: 10000000,
             scryptMaxMemoryBytes: 68157440, scryptMaxR: 64, scryptMaxP: 16, scryptMaxWork: 4194304,
-            argon2MaxMemoryKiB: 65536, argon2MaxIterations: 64, argon2MaxParallelism: 16, argon2MaxWork: 1048576 },
+            argon2MaxMemoryKiB: 65536, argon2MaxIterations: 64, argon2MaxParallelism: 16, argon2MaxWork: 1048576,
+            xofMaxOutputBytes: 1048576, uovMinM: 2, uovMinV: 16, uovGf16MaxM: 64, uovGf16MaxV: 96,
+            uovGf256MaxM: 96, uovGf256MaxV: 163, uovMaxSaltBytes: 64, uovMinSecretSeedBytes: 16,
+            uovMaxSecretSeedBytes: 64, uovPublicSeedBytes: 16, uovMaxMemoryBytes: 8388608,
+            uovMaxSignAttempts: 256 },
 }
 ```
 
@@ -183,7 +356,8 @@ What depends on the platform and OS version:
 | `deterministicSignature` | `secp256k1` | `secp256k1` | `ed25519`, `secp256k1` |
 
 All other values are the same on every device. A function for something that the capabilities do not name rejects
-with `NOT_SUPPORTED`.
+with `NOT_SUPPORTED`. `xof`, `uov` and the `uov...` limits are not there on a native build before the UOV engine;
+`capabilities.version` is 1 on the two.
 
 ## Limits
 
@@ -198,6 +372,9 @@ with `NOT_SUPPORTED`.
 | `scrypt` | `N` a power of 2; with `r = 1`, `N` below 65536 (RFC 7914: `N` is less than 2^(128 × r / 8)); `r` 1 to 64 (`scryptMaxR`); `p` 1 to 16 (`scryptMaxP`); memory: the three buffers of the algorithm together, `128 × r × N + 128 × r × p + 256 × r` bytes, at most 65 MiB (`scryptMaxMemoryBytes`); total work: `N × r × p` at most 4,194,304 (`scryptMaxWork`); salt bytes hashed: 4 × `r` × `p` × salt length at most 64 MiB (`kdfMaxHashedBytes`); `length` 1 to 1024 |
 | `argon2id` | `memoryKiB` from 8 × `parallelism` to 65536 (64 MiB); `iterations` 1 to 64; `parallelism` 1 to 16; total work: `iterations × memoryKiB` at most 1,048,576 (`argon2MaxWork`: 16 passes at 64 MiB); `salt` 8 bytes or more; `length` 4 to 1024 |
 | ML-DSA `context` | 255 bytes |
+| `xof` | `length` 1 to 1,048,576 (`xofMaxOutputBytes`) |
+| UOV `params` | GF(256): `m` 2 to 96, `n − m` 16 to 163. GF(16): `m` 2 to 64, `n − m` 16 to 96, the two even. `n − m` above `m` (not a value of `limits`: a fixed rule). `saltBytes` 0 to 64, `secretSeedBytes` 16 to 64, `publicSeedBytes` 16 (the `uov...` values of `limits`) |
+| UOV memory | The heap memory of one call is at most 8 MiB (`uovMaxMemoryBytes`); the largest parameter set inside the limits (GF(256), n 259, m 96) needs 4.8 MiB |
 
 The salt and the info also cost work: PBKDF2 hashes the whole salt once for each block of output, scrypt does the
 same for 4 × `r` × `p` blocks (its first step is a PBKDF2 with 128 × `r` × `p` bytes of output), and HKDF hashes
@@ -205,6 +382,12 @@ the whole `info` once for each block. A salt or info can be 8 MiB, so the bytes 
 limited: output blocks × length of the salt / info at most 64 MiB (`kdfMaxHashedBytes`). A salt of 16 to 64 bytes
 is 5 orders of magnitude below this limit with every parameter set; the largest salt for the largest scrypt setting
 (`r = 64, p = 16`) is 16 KiB, for `r = 8, p = 1` it is 2 MiB.
+
+The UOV limits are the sizes of the fixed buffers of the vendored matrix code (96 / 163 for GF(256) and 64 / 96 for
+GF(16) are the largest sets of the library) and of `Uov.c`; the C engine checks them again for every call, so no
+parameter value can make it read or write outside a buffer. `Uov.c` fails to compile when a limit of `Uov.h` is
+not the buffer size of the vendored code. The rule "`n − m` above `m`" is the one security rule of the engine;
+all other limits are there for the memory, not for the security of a set: JS chooses the set.
 
 A call above a limit rejects with `INVALID_INPUT` before any work starts. The work limits are there because a key
 derivation call cannot be cancelled and the calls run one at a time: the largest PBKDF2 call is 10,000,000 HMAC
@@ -243,6 +426,7 @@ result only: both platforms compute the lanes one after the other, so more lanes
 | P-256 | CryptoKit (keys, key agreement), Security (`SecKey`: sign, verify) | Platform provider (sign, key agreement), BouncyCastle (public key, verify) |
 | secp256k1 | libsecp256k1 | BouncyCastle |
 | ML-KEM, ML-DSA | CryptoKit (iOS 26 and later) | not available |
+| UOV, SHAKE | The engine `Uov.c` with the `pqov` code (`vendor/pqov`), compiled into the app | The same C source, in `libxamancrypto.so` (JNI: `Uov.java`) |
 | ECDSA signature forms (raw / strict DER) | the module | the module |
 
 Libraries:
@@ -253,6 +437,7 @@ Libraries:
 | BouncyCastle `bcprov-jdk18on` 1.76 | MIT | Already in the APK through expo-updates; `android/app/build.gradle` now names it as a direct dependency | No new library: pure Java, no native library (16 KB page size not affected). The APK grows by about 128 KiB, because R8 now keeps the BouncyCastle classes that the primitives use. Only the lightweight API is used; no security provider is registered |
 | scrypt reference implementation (Colin Percival / Tarsnap) | BSD 2-clause | **New, iOS only.** 3 source files of https://github.com/Tarsnap/scrypt at a fixed commit, unchanged, in `ios/Xaman/Libs/Security/Crypto/vendor/scrypt` | About 300 lines of C in the app binary. No pod, no framework |
 | Argon2 reference implementation (PHC winner) | CC0 1.0 or Apache 2.0 | **New, iOS only.** 13 source files of https://github.com/P-H-C/phc-winner-argon2 at a fixed commit, unchanged, in `.../vendor/argon2` | About 3,000 lines of C in the app binary. No pod, no framework |
+| pqov (UOV signatures) | CC0 or Apache-2.0 (one file comes from MIT code, see `vendor/README.md`) | **iOS and Android.** 19 source files of https://github.com/pqov/pqov at the commit that the Xahau proposal names, unchanged, in `.../vendor/pqov` | About 5,100 lines of C. iOS: in the app binary, no pod, no framework. Android: the first native library that the app module builds, `libxamancrypto.so` (C only, no C++ library, linked for 16 KB pages) |
 
 `ios/Xaman/Libs/Security/Crypto/vendor/README.md` has the commits, the licences, the SHA-256 of every vendored file
 and the two small headers that were written for the app.
@@ -264,6 +449,27 @@ changed). `scripts/crypto-vectors/check-kdf-symbols.sh` and the XCTest `testVend
 result: with `--object <Kdf.o>` every global symbol of the object must have the prefix or be one of the two entry
 functions (a new global function of a vendor update fails the check); for an app binary none of the plain names
 can be a global symbol. The script fails when it could not read the file or found no prefixed symbol.
+
+The UOV engine is one compilation unit too (`Uov.c`), with the prefix `xaman_uov_` for every global function of the
+vendored code (`UovSymbols.h`); `scripts/crypto-vectors/check-uov-symbols.sh` and the XCTest
+`testUovCodeHasPrefixedSymbols` check the result. `Uov.c` is compiled with `-O2 -fwrapv` in every build
+configuration (a Debug build has the speed of a Release build; `vendor/README.md` says why `-fwrapv`). The
+folders of the vendored files are `-iquote` paths: the files include each other by bare name (`config.h`,
+`params.h`), and such a path is searched before the header folders of the pods.
+
+**Android, why a native library and not a Java port:** the secret-dependent work must be the constant-time code of
+the library, and Java gives no such property (the JIT compiler, array bounds checks, no control over secret values
+in the heap); a port would also be a second engine to prove and to keep the same as the first one. With the native
+library the two platforms compile the same files. The cost: the app module builds C code for the first time (CMake
+through the Android Gradle plugin, NDK 28, for the 4 ABIs of the app; the CMake file reads the C files from the
+`ios/` folder), the JVM unit tests need the same code as a library for the build machine
+(`scripts/crypto-vectors/build-uov-host-library.sh`, made by the Gradle task `buildUovHostLibrary` before every
+unit test task of the app module: it needs a C compiler and the JNI headers of the JDK, and it puts its folder in
+front of `java.library.path` of the tests; on a machine without them the UOV tests skip with the line "UOV HOST
+LIBRARY MISSING" and all other unit tests run, and with `XAMAN_UOV_HOST_REQUIRED=1`, which the CI workflow sets,
+they fail), and the library must be linked for 16 KB pages (it is: the default of
+NDK 28, and the option is stated in the CMake file). The JVM tests run the host library, not the libraries of the
+APK: those are run by a Release app on an emulator (the pull request of this engine has the runs).
 
 Licence notices: the scrypt code is BSD 2-clause and the Argon2 code is CC0 1.0 / Apache 2.0. The BSD licence asks
 for its copyright notice in what is given with the binary; the notices are in `vendor/scrypt/COPYRIGHT` and
@@ -282,7 +488,9 @@ verification has no secret value, and the answer is then the same on every Andro
 | Vector files against Node | `src/common/libs/__tests__/cryptoVectors.test.ts` | The expected values agree with OpenSSL |
 | JS layer | `src/common/libs/__tests__/cryptoPrimitives.test.ts` | Parameters, results, error mapping, not imported by the app |
 | iOS against Android | `scripts/crypto-vectors/compare-outcomes.js` | The same outcome (result or error value) for every vector case |
-| iOS and Android, new keys | `testArtifactsOfTheOtherPlatform` / `artifactsOfTheOtherPlatform` | Each platform writes new signatures, ciphertexts and key agreements to a file; the other platform must accept them |
+| iOS and Android, new keys | `testArtifactsOfTheOtherPlatform` / `artifactsOfTheOtherPlatform` | Each platform writes new signatures, ciphertexts and key agreements to a file; the other platform must accept them. UOV: a signature of a new seed for each of the 4 sets |
+| UOV known answers | `scripts/crypto-vectors/vectors-uov.json`, read by `testUovKnownAnswerVectors` / `uovKnownAnswerVectors` | The 100 known answers of the `pqov` library for each of its 4 parameter sets, in the two public key forms (the response files have the SHA-256 that the library publishes); 200 cases that the library made for 4-round AES, SHAKE128, other sizes and other seed / salt lengths; SHAKE values; a refusal for every limit |
+| UOV engine on the build machine | `scripts/crypto-vectors/uov-host/run.sh` | All 100 cases of the 35 response files of the library, 3 cases of each and 5,000 random parameter sets under ASan + UBSan; the failure paths: every allocation of a call fails in turn, a sign loop without a solution, a public key with another `P3` |
 
 The Android JVM tests run AES, HMAC, SHA-2 and the P-256 private-key operations on the providers of the desktop
 JVM. The providers of Android are checked by a run of the same vector files through the native module in a Release

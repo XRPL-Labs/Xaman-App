@@ -8,6 +8,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import org.junit.Assume;
 import org.junit.Test;
 
 import java.io.File;
@@ -89,6 +90,11 @@ public class CryptoPrimitivesTest {
         return String.valueOf(value);
     }
 
+    /** The SHA-256 of the bytes of a hex value. */
+    private static String sha256Hex(String hex) throws Exception {
+        return Crypto.BytesToHex(MessageDigest.getInstance("SHA-256").digest(Crypto.HexToBytes(hex)));
+    }
+
     private static String shortHash(String text) throws Exception {
         byte[] hash = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
         return Crypto.BytesToHex(hash).substring(0, 16);
@@ -104,6 +110,9 @@ public class CryptoPrimitivesTest {
         for (Object groupObject : (List<Object>) file.get("groups")) {
             Map<String, Object> group = (Map<String, Object>) groupObject;
             String operation = (String) group.get("op");
+            if ("uovKat".equals(operation)) {
+                continue;   // the known answers of the UOV engine: uovKnownAnswerVectors
+            }
             Map<String, Object> common = (Map<String, Object>) group.get("common");
             for (Object caseObject : (List<Object>) group.get("cases")) {
                 Map<String, Object> entry = (Map<String, Object>) caseObject;
@@ -144,7 +153,7 @@ public class CryptoPrimitivesTest {
                     }
                 }
 
-                boolean isVerify = "verify".equals(operation);
+                boolean isVerify = "verify".equals(operation) || "uovVerify".equals(operation);
                 boolean failed = failure != null || (isVerify && Boolean.FALSE.equals(result));
                 switch (expect) {
                     case "valid":
@@ -152,6 +161,9 @@ public class CryptoPrimitivesTest {
                             problems.add(name + ": expected a result, got " + outcome);
                         } else if (expected != null && !canonical(expected).equals(canonical(result))) {
                             problems.add(name + ": wrong result");
+                        } else if (entry.get("rh") != null && !entry.get("rh").equals(sha256Hex((String) result))) {
+                            // a large result is in the file as its SHA-256
+                            problems.add(name + ": wrong result (hash)");
                         }
                         break;
                     case "invalid":
@@ -269,6 +281,18 @@ public class CryptoPrimitivesTest {
         Map<String, Object> gcm64 = (Map<String, Object>) perform("aesEncrypt", "mode", "gcm", "encoding", "base64", "key", key64, "iv", iv64, "data", data64);
         artifacts.add(artifact("aesDecrypt", new TreeMap<>(params("mode", "gcm", "encoding", "base64", "key", key64, "iv", iv64,
                 "data", gcm64.get("ciphertext"), "tag", gcm64.get("tag"))), data64));
+        // UOV: a new seed and a signature of this platform for each parameter set of the library (compressed public
+        // key; the classic form too for the set of the Xahau proposal). The salt is random.
+        for (int[] set : uovAvailable() ? UOV_SETS : new int[0][]) {
+            for (String keyForm : set[1] == 119 ? new String[] {"compressed", "classic"} : new String[] {"compressed"}) {
+                Map<String, Object> uovParams = uovParams(set[0], set[1], set[2], keyForm);
+                String seed = (String) perform("digest", "hash", "sha256", "data", data + ("classic".equals(keyForm) ? "0301" : "0302"));
+                String publicKey = (String) perform("uovPublicKey", "params", uovParams, "secretSeed", seed);
+                String signature = (String) perform("uovSign", "params", uovParams, "secretSeed", seed, "message", data);
+                artifacts.add(artifact("uovVerify", new TreeMap<>(params("params", new TreeMap<>(uovParams), "publicKey", publicKey,
+                        "message", data, "signature", signature)), true));
+            }
+        }
         return artifacts;
     }
 
@@ -598,6 +622,16 @@ public class CryptoPrimitivesTest {
         assertEquals(Arrays.asList("x25519", "ed25519", "p256", "secp256k1"), capabilities.get("keyPair"));
         assertEquals(Arrays.asList("ed25519", "p256", "secp256k1"), capabilities.get("signature"));
         assertEquals(Arrays.asList("x25519", "p256", "secp256k1"), capabilities.get("keyAgreement"));
+        assertEquals(Arrays.asList("shake128", "shake256"), capabilities.get("xof"));
+        Map<String, Object> uov = (Map<String, Object>) capabilities.get("uov");
+        assertEquals(Arrays.asList(16, 256), uov.get("fields"));
+        assertEquals(Arrays.asList("shake128", "shake256"), uov.get("hash"));
+        assertEquals(Arrays.asList("aes128ctr", "aes128ctr-4r"), uov.get("expander"));
+        assertEquals(Arrays.asList("classic", "compressed"), uov.get("keyForms"));
+        assertTrue(CryptoPrimitives.isHeavy("uovSign"));
+        assertTrue(CryptoPrimitives.isHeavy("uovPublicKey"));
+        assertTrue(CryptoPrimitives.isHeavy("uovVerify"));
+        assertFalse(CryptoPrimitives.isHeavy("xof"));
         assertTrue(((List<String>) capabilities.get("kem")).isEmpty());
         Map<String, Object> limits = (Map<String, Object>) capabilities.get("limits");
         assertEquals(CryptoPrimitives.MAX_DATA_BYTES, limits.get("maxDataBytes"));
@@ -673,6 +707,336 @@ public class CryptoPrimitivesTest {
         }
         // a normal key is not in the list (RFC 8032 test 1)
         assertFalse(CryptoPrimitives.isEd25519SmallOrder(Crypto.HexToBytes("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")));
+    }
+
+    /* UOV and SHAKE (the native engine; here the library for the machine of the test run) =============== */
+
+    // the 4 parameter sets of the pqov library: field, n, m
+    private static final int[][] UOV_SETS = {{16, 160, 64}, {256, 119, 45}, {256, 193, 72}, {256, 259, 96}};
+
+    private static Map<String, Object> uovParams(int field, int n, int m, String keyForm) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("field", field);
+        map.put("n", n);
+        map.put("m", m);
+        map.put("hash", "shake256");
+        map.put("expander", "aes128ctr");
+        map.put("saltBytes", 16);
+        map.put("secretSeedBytes", 32);
+        map.put("publicSeedBytes", 16);
+        map.put("keyForm", keyForm);
+        return map;
+    }
+
+    private static final String UOV_MISSING = "UOV HOST LIBRARY MISSING: libxamancrypto for this machine was not built "
+            + "(scripts/crypto-vectors/build-uov-host-library.sh needs a C compiler and the JNI headers of the JDK). "
+            + "The UOV unit tests are SKIPPED. Set XAMAN_UOV_HOST_REQUIRED=1 to make this a failure.";
+
+    /**
+     * True when the UOV engine can be loaded in this JVM. Without it: false and one clear line, or a test failure
+     * when XAMAN_UOV_HOST_REQUIRED is 1 (the CI run).
+     */
+    private static boolean uovAvailable() {
+        try {
+            Uov.load();
+            return true;
+        } catch (UnsatisfiedLinkError error) {
+            if ("1".equals(System.getenv("XAMAN_UOV_HOST_REQUIRED"))) {
+                fail(UOV_MISSING + " (" + error.getMessage() + ")");
+            }
+            System.out.println(UOV_MISSING);
+            return false;
+        }
+    }
+
+    /** For a test that is only about UOV: skips it (JUnit assumption) when the engine is not there. */
+    private static void requireUov() {
+        Assume.assumeTrue(UOV_MISSING, uovAvailable());
+    }
+
+    /** The parameter set of the JS API as the int[9] of the engine (Uov.java). */
+    private static int[] engineParams(Map<String, Object> uovParams) {
+        return new int[] {
+                ((Number) uovParams.get("field")).intValue(), ((Number) uovParams.get("n")).intValue(), ((Number) uovParams.get("m")).intValue(),
+                "shake128".equals(uovParams.get("hash")) ? 128 : 256, "aes128ctr".equals(uovParams.get("expander")) ? 10 : 4,
+                ((Number) uovParams.get("saltBytes")).intValue(), ((Number) uovParams.get("secretSeedBytes")).intValue(),
+                ((Number) uovParams.get("publicSeedBytes")).intValue(), "compressed".equals(uovParams.get("keyForm")) ? 1 : 0};
+    }
+
+    /**
+     * A signature with a given salt: a direct call of the engine. No method of the module takes a salt, so the
+     * tests with known answers go below the module. Returns the signature, or "status N" for a failure.
+     */
+    private static String engineSign(Map<String, Object> uovParams, String seed, String message, byte[] salt, String publicKey) {
+        Uov.load();
+        int[] values = engineParams(uovParams);
+        long[] sizes = new long[3];
+        if (Uov.nativeCheck(values, sizes) != Uov.OK) {
+            return "status " + Uov.INVALID;
+        }
+        byte[] signature = new byte[(int) sizes[1]];
+        int status = Uov.nativeSign(values, Crypto.HexToBytes(seed), Crypto.HexToBytes(message), salt,
+                publicKey == null ? null : Crypto.HexToBytes(publicKey), signature);
+        return status == Uov.OK ? Crypto.BytesToHex(signature) : "status " + status + " " + Crypto.BytesToHex(signature);
+    }
+
+    /**
+     * scripts/crypto-vectors/vectors-uov.json: the known answers of the pqov library (README.md there), the
+     * SHAKE values and the refusals. One line per case goes to build/crypto-outcomes/uov-android.txt (or
+     * $XAMAN_UOV_OUTCOMES) for compare-outcomes.js. $XAMAN_UOV_KAT_LIMIT: at most that number of cases of a group.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void uovKnownAnswerVectors() throws Exception {
+        requireUov();
+        Map<String, String> outcomes = new TreeMap<>();
+        List<String> problems = new ArrayList<>();
+        int generic = runVectors("vectors-uov.json", outcomes, problems);
+        assertTrue("SHAKE cases and refusals", generic > 200);
+
+        String limitText = System.getenv("XAMAN_UOV_KAT_LIMIT");
+        int limit = limitText == null || limitText.isEmpty() ? Integer.MAX_VALUE : Integer.parseInt(limitText);
+        // a limit makes the run shorter, never empty (5 cases of each group or more), and a run with a limit
+        // below the 100 cases of a set is a REDUCED RUN: it fails unless XAMAN_UOV_KAT_REDUCED_OK=1 allows it
+        assertTrue("XAMAN_UOV_KAT_LIMIT is below 5", limit >= 5);
+        boolean reduced = limit < 100;
+        if (reduced) {
+            System.out.println("UOV-VECTORS android: REDUCED RUN, XAMAN_UOV_KAT_LIMIT=" + limit + " (not all known answers)");
+            assertEquals("REDUCED RUN of the UOV known answers (XAMAN_UOV_KAT_LIMIT=" + limit + "): set XAMAN_UOV_KAT_REDUCED_OK=1 to allow it",
+                    "1", System.getenv("XAMAN_UOV_KAT_REDUCED_OK"));
+        }
+        String text = new String(Files.readAllBytes(repoFile("scripts/crypto-vectors/vectors-uov.json").toPath()), StandardCharsets.UTF_8);
+        Map<String, Object> file = (Map<String, Object>) MiniJson.parse(text);
+        int groups = 0;
+        int cases = 0;
+        for (Object groupObject : (List<Object>) file.get("groups")) {
+            Map<String, Object> group = (Map<String, Object>) groupObject;
+            if (!"uovKat".equals(group.get("op"))) {
+                continue;
+            }
+            groups++;
+            Map<String, Object> base = (Map<String, Object>) ((Map<String, Object>) group.get("common")).get("params");
+            int saltBytes = ((Number) base.get("saltBytes")).intValue();
+            for (Object form : (List<Object>) group.get("forms")) {
+                Map<String, Object> uovParams = new TreeMap<>(base);
+                uovParams.put("keyForm", form);
+                int index = 0;
+                for (Object caseObject : (List<Object>) group.get("cases")) {
+                    if (index++ >= limit) {
+                        break;
+                    }
+                    Map<String, Object> entry = (Map<String, Object>) caseObject;
+                    String name = group.get("source") + " | uovKat | " + entry.get("id") + " " + form;
+                    String seed = (String) entry.get("seed");
+                    String message = (String) entry.get("msg");
+                    String expected = (String) entry.get("sig");
+                    byte[] salt = Crypto.HexToBytes((String) entry.get("salt"));
+                    cases++;
+                    try {
+                        // the public key of the seed
+                        String publicKey = (String) perform("uovPublicKey", "params", uovParams, "secretSeed", seed);
+                        String keyHash = sha256Hex(publicKey);
+                        if (!keyHash.equals(((Map<String, Object>) entry.get("pk")).get(form))) {
+                            problems.add(name + ": wrong public key");
+                        }
+                        // the signature with the salt of the library, with and without the public key of the caller
+                        String signature = engineSign(uovParams, seed, message, salt, null);
+                        if (!expected.equals(signature)) {
+                            problems.add(name + ": wrong signature");
+                        }
+                        String withKey = engineSign(uovParams, seed, message, salt, publicKey);
+                        if (!expected.equals(withKey)) {
+                            problems.add(name + ": wrong signature (with the public key)");
+                        }
+                        // verify: the signature of the library, a changed signature, a changed message
+                        if (!Boolean.TRUE.equals(perform("uovVerify", "params", uovParams, "publicKey", publicKey, "message", message, "signature", expected))) {
+                            problems.add(name + ": the signature of the library is refused");
+                        }
+                        String changed = (expected.charAt(0) == '0' ? "1" : "0") + expected.substring(1);
+                        if (!Boolean.FALSE.equals(perform("uovVerify", "params", uovParams, "publicKey", publicKey, "message", message, "signature", changed))
+                                && ((Number) base.get("m")).intValue() > 4) {
+                            problems.add(name + ": a changed signature is accepted");
+                        }
+                        if (!Boolean.FALSE.equals(perform("uovVerify", "params", uovParams, "publicKey", publicKey, "message", message + "00", "signature", expected))
+                                && ((Number) base.get("m")).intValue() > 4) {
+                            problems.add(name + ": a changed message is accepted");
+                        }
+                        // the call of the module: a random salt, and a `salt` of the caller is not read
+                        if (index <= 3) {
+                            String random = (String) perform("uovSign", "params", uovParams, "secretSeed", seed, "message", message, "salt", entry.get("salt"));
+                            if (!Boolean.TRUE.equals(perform("uovVerify", "params", uovParams, "publicKey", publicKey, "message", message, "signature", random))) {
+                                problems.add(name + ": the signature of the module is refused");
+                            }
+                            if (saltBytes >= 8 && random.equals(expected)) {
+                                problems.add(name + ": the module used the salt of the caller");
+                            }
+                        }
+                        outcomes.put(name, "ok:" + shortHash(keyHash + signature));
+                    } catch (CryptoPrimitives.Failure failure) {
+                        outcomes.put(name, "err:" + failure.code);
+                        problems.add(name + ": " + failure.code + " " + failure.getMessage());
+                    }
+                }
+            }
+        }
+        String target = System.getenv("XAMAN_UOV_OUTCOMES");
+        File out = target != null && !target.isEmpty() ? new File(target) : new File("build/crypto-outcomes/uov-android.txt");
+        if (out.getAbsoluteFile().getParentFile() != null) {
+            out.getAbsoluteFile().getParentFile().mkdirs();
+        }
+        StringBuilder lines = new StringBuilder();
+        for (Map.Entry<String, String> entry : outcomes.entrySet()) {
+            lines.append(entry.getKey()).append('\t').append(entry.getValue()).append('\n');
+        }
+        Files.write(out.toPath(), lines.toString().getBytes(StandardCharsets.UTF_8));
+        System.out.println("UOV-VECTORS android: " + generic + " SHAKE and refusal cases, " + groups + " groups with " + cases
+                + " known-answer cases" + (reduced ? " (REDUCED RUN, XAMAN_UOV_KAT_LIMIT " + limit + ")" : "") + ", "
+                + problems.size() + " problems");
+        assertTrue("too few known-answer cases", cases >= 150);
+        assertEquals(problems.size() + " problems: " + problems, 0, problems.size());
+        // the 4 parameter sets of the library, the 6 build options and the 14 other sizes
+        assertEquals(24, groups);
+        // 4 sets x 100 cases x 2 key forms, and 23 group / key form pairs x 10 cases
+        if (limit >= 100) {
+            assertEquals(1030, cases);
+        }
+    }
+
+    /** The limits in the Java code are the limits of the C engine. */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void uovLimitsAreTheLimitsOfTheEngine() {
+        requireUov();
+        int[] engine = new int[CryptoPrimitives.UOV_LIMIT_VALUES.length];
+        assertEquals(Uov.OK, Uov.nativeLimits(engine));
+        assertArrayEquals(CryptoPrimitives.UOV_LIMIT_VALUES, engine);
+        assertEquals(CryptoPrimitives.UOV_LIMIT_VALUES.length, CryptoPrimitives.UOV_LIMIT_NAMES.size());
+        Map<String, Object> limits = (Map<String, Object>) CryptoPrimitives.capabilities(36, "16").get("limits");
+        for (int i = 0; i < engine.length; i++) {
+            assertEquals(CryptoPrimitives.UOV_LIMIT_NAMES.get(i), engine[i], limits.get(CryptoPrimitives.UOV_LIMIT_NAMES.get(i)));
+        }
+        // the largest set inside the limits fits in the memory limit, one step above each limit is refused
+        long[] sizes = new long[3];
+        assertEquals(Uov.OK, Uov.nativeCheck(new int[] {256, 259, 96, 256, 10, 64, 64, 16, 0}, sizes));
+        assertEquals(96L * (259 * 260 / 2), sizes[0]);
+        assertEquals(259 + 64, sizes[1]);
+        assertTrue(sizes[2] <= CryptoPrimitives.UOV_MAX_MEMORY_BYTES);
+        assertEquals(Uov.OK, Uov.nativeCheck(new int[] {16, 160, 64, 128, 4, 0, 16, 16, 1}, sizes));
+        assertEquals(16 + 32L * (64 * 65 / 2), sizes[0]);
+        assertEquals(80, sizes[1]);
+        assertEquals(Uov.INVALID, Uov.nativeCheck(new int[] {256, 260, 97, 256, 10, 16, 32, 16, 0}, sizes));
+        assertEquals(Uov.INVALID, Uov.nativeCheck(new int[] {256, 260, 96, 256, 10, 16, 32, 16, 0}, sizes));
+        assertEquals(Uov.INVALID, Uov.nativeCheck(new int[] {16, 162, 66, 256, 10, 16, 32, 16, 0}, sizes));
+        assertEquals(Uov.INVALID, Uov.nativeCheck(new int[] {256, 119, 45, 256, 10, 16, 32, 16}, sizes));
+        assertEquals(Uov.INVALID, Uov.nativeCheck(new int[] {256, -119, 45, 256, 10, 16, 32, 16, 0}, sizes));
+        assertEquals(Uov.INVALID, Uov.nativeCheck(null, sizes));
+        // not more vinegar than oil variables (v = m, v = m - 1) is refused; v = m + 1 is the first set
+        assertEquals(Uov.INVALID, Uov.nativeCheck(new int[] {256, 90, 45, 256, 10, 16, 32, 16, 1}, sizes));
+        assertEquals(Uov.INVALID, Uov.nativeCheck(new int[] {256, 89, 45, 256, 10, 16, 32, 16, 1}, sizes));
+        assertEquals(Uov.INVALID, Uov.nativeCheck(new int[] {16, 128, 64, 256, 10, 16, 32, 16, 1}, sizes));
+        assertEquals(Uov.INVALID, Uov.nativeCheck(new int[] {256, 192, 96, 256, 10, 16, 32, 16, 1}, sizes));
+        assertEquals(Uov.OK, Uov.nativeCheck(new int[] {256, 91, 45, 256, 10, 16, 32, 16, 1}, sizes));
+        // the JNI layer refuses null and wrong lengths with a result value, not with a crash
+        int[] ip = {256, 119, 45, 256, 10, 16, 32, 16, 1};
+        assertEquals(Uov.INVALID, Uov.nativePublicKey(ip, null, new byte[46591]));
+        assertEquals(Uov.INVALID, Uov.nativePublicKey(ip, new byte[32], new byte[46590]));
+        assertEquals(Uov.INVALID, Uov.nativePublicKey(ip, new byte[31], new byte[46591]));
+        assertEquals(Uov.INVALID, Uov.nativeSign(ip, new byte[32], new byte[1], new byte[15], null, new byte[135]));
+        assertEquals(Uov.INVALID, Uov.nativeSign(ip, new byte[32], new byte[1], new byte[16], null, new byte[134]));
+        assertEquals(Uov.INVALID, Uov.nativeSign(ip, new byte[32], null, new byte[16], null, new byte[135]));
+        assertEquals(Uov.INVALID, Uov.nativeVerify(ip, new byte[46590], new byte[1], new byte[135]));
+        assertEquals(Uov.REJECTED, Uov.nativeVerify(ip, new byte[46591], new byte[0], new byte[0]));
+        assertEquals(Uov.INVALID, Uov.nativeXof(512, new byte[1], new byte[32]));
+        assertEquals(Uov.INVALID, Uov.nativeXof(256, new byte[1], new byte[0]));
+        assertEquals(Uov.INVALID, Uov.nativeXof(256, null, new byte[32]));
+    }
+
+    /** New seeds: sign and verify for each set and key form, the two encodings, the error values. */
+    @Test
+    public void uovRoundTripsAndRefusals() throws Exception {
+        requireUov();
+        String message = "00112233445566778899aabbccddeeff";
+        for (int[] set : UOV_SETS) {
+            for (String keyForm : new String[] {"classic", "compressed"}) {
+                Map<String, Object> uovParams = uovParams(set[0], set[1], set[2], keyForm);
+                String label = set[0] + "," + set[1] + "," + set[2] + " " + keyForm;
+                String seed = (String) perform("digest", "hash", "sha256", "data", message + String.format("%02x", set[2]));
+                String publicKey = (String) perform("uovPublicKey", "params", uovParams, "secretSeed", seed);
+                String first = (String) perform("uovSign", "params", uovParams, "secretSeed", seed, "message", message);
+                String second = (String) perform("uovSign", "params", uovParams, "secretSeed", seed, "message", message, "publicKey", publicKey);
+                assertNotEquals(label + ": two signatures have two salts", first, second);
+                for (String signature : new String[] {first, second}) {
+                    assertEquals(label, Boolean.TRUE, perform("uovVerify", "params", uovParams, "publicKey", publicKey, "message", message, "signature", signature));
+                    assertEquals(label, Boolean.FALSE, perform("uovVerify", "params", uovParams, "publicKey", publicKey, "message", "", "signature", signature));
+                }
+                // a signature of the wrong length is `false`, not an error
+                assertEquals(label, Boolean.FALSE, perform("uovVerify", "params", uovParams, "publicKey", publicKey, "message", message, "signature", ""));
+                assertEquals(label, Boolean.FALSE, perform("uovVerify", "params", uovParams, "publicKey", publicKey, "message", message, "signature", first + "00"));
+                assertEquals(label, Boolean.FALSE, perform("uovVerify", "params", uovParams, "publicKey", publicKey, "message", message,
+                        "signature", first.substring(2)));
+                // an empty message
+                String empty = (String) perform("uovSign", "params", uovParams, "secretSeed", seed, "message", "");
+                assertEquals(label, Boolean.TRUE, perform("uovVerify", "params", uovParams, "publicKey", publicKey, "message", "", "signature", empty));
+                // the public key of another seed: sign refuses it, verify gives false
+                String otherSeed = (String) perform("digest", "hash", "sha256", "data", seed);
+                String otherKey = (String) perform("uovPublicKey", "params", uovParams, "secretSeed", otherSeed);
+                assertNotEquals(publicKey, otherKey);
+                assertEquals(label, CryptoPrimitives.INVALID_KEY, failure("uovSign", "params", uovParams, "secretSeed", seed, "message", message, "publicKey", otherKey));
+                assertEquals(label, Boolean.FALSE, perform("uovVerify", "params", uovParams, "publicKey", otherKey, "message", message, "signature", first));
+            }
+        }
+        // base64 gives the same bytes as hex
+        Map<String, Object> ip = uovParams(256, 119, 45, "compressed");
+        Base64.Encoder b64 = Base64.getEncoder();
+        String seed = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+        String publicKey = (String) perform("uovPublicKey", "params", ip, "secretSeed", seed);
+        assertEquals(46591 * 2, publicKey.length());
+        String publicKey64 = (String) perform("uovPublicKey", "params", ip, "encoding", "base64", "secretSeed", b64.encodeToString(Crypto.HexToBytes(seed)));
+        assertEquals(publicKey, Crypto.BytesToHex(Base64.getDecoder().decode(publicKey64)));
+        String signature64 = (String) perform("uovSign", "params", ip, "encoding", "base64", "secretSeed", b64.encodeToString(Crypto.HexToBytes(seed)),
+                "message", b64.encodeToString(Crypto.HexToBytes(message)));
+        assertEquals(135, Base64.getDecoder().decode(signature64).length);
+        assertEquals(Boolean.TRUE, perform("uovVerify", "params", ip, "publicKey", publicKey, "message", message,
+                "signature", Crypto.BytesToHex(Base64.getDecoder().decode(signature64))));
+        assertEquals("46b9dd2b0ba88d13233b3feb743eeb243fcd52ea62b81b82b50c27646ed5762f", perform("xof", "hash", "shake256", "data", "", "length", 32));
+        assertEquals("f5wrpOiPgn1hYEVQdgWFPtc7gJP277yI6xpurPpm7yY=", perform("xof", "hash", "shake128", "encoding", "base64", "data", "", "length", 32));
+        // the engine refuses a salt of the wrong length
+        assertEquals("status " + Uov.INVALID, engineSign(ip, seed, message, new byte[2], null).substring(0, 8));
+        // a public key with the correct public seed and another P3: no signature is given
+        byte[] otherP3 = Crypto.HexToBytes(publicKey);
+        for (int i = 16; i < otherP3.length; i++) {
+            // a different change for each byte (the same change for all bytes can leave the signature valid)
+            otherP3[i] ^= (byte) (((i * 31 + 7) & 0xff) | 1);
+        }
+        assertEquals(CryptoPrimitives.INVALID_KEY, failure("uovSign", "params", ip, "secretSeed", seed, "message", message,
+                "publicKey", Crypto.BytesToHex(otherP3)));
+        // the engine gives KEY_MISMATCH and a signature buffer of zero bytes
+        assertEquals("status " + Uov.KEY_MISMATCH + " " + repeat("00", 135), engineSign(ip, seed, message, new byte[16], Crypto.BytesToHex(otherP3)));
+        // a parameter set with v <= m is refused by the module
+        Map<String, Object> broken = uovParams(256, 90, 45, "compressed");
+        assertEquals(CryptoPrimitives.INVALID_INPUT, failure("uovPublicKey", "params", broken, "secretSeed", seed));
+        // a parameter set is an object with every value
+        assertEquals(CryptoPrimitives.INVALID_INPUT, failure("uovPublicKey", "secretSeed", seed));
+        assertEquals(CryptoPrimitives.INVALID_INPUT, failure("uovPublicKey", "params", "OV(256,119,45)", "secretSeed", seed));
+        Map<String, Object> noForm = uovParams(256, 119, 45, "compressed");
+        noForm.remove("keyForm");
+        assertEquals(CryptoPrimitives.INVALID_INPUT, failure("uovPublicKey", "params", noForm, "secretSeed", seed));
+        // the times of the set of the Xahau proposal on this machine (not a phone)
+        long start = System.nanoTime();
+        for (int i = 0; i < 5; i++) {
+            perform("uovPublicKey", "params", ip, "secretSeed", seed);
+        }
+        long afterKey = System.nanoTime();
+        for (int i = 0; i < 5; i++) {
+            perform("uovSign", "params", ip, "secretSeed", seed, "message", message);
+        }
+        long afterSign = System.nanoTime();
+        for (int i = 0; i < 5; i++) {
+            perform("uovVerify", "params", ip, "publicKey", publicKey, "message", message, "signature", "00" + repeat("00", 134));
+        }
+        long afterVerify = System.nanoTime();
+        System.out.println(String.format("UOV-TIMING android-jvm OV(256,119,45) compressed: publicKey %.1f ms, sign %.1f ms, verify %.1f ms",
+                (afterKey - start) / 5e6, (afterSign - afterKey) / 5e6, (afterVerify - afterSign) / 5e6));
     }
 
     /* The functions that the app uses today give the results of before ============================== */

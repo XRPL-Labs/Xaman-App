@@ -11,11 +11,17 @@
  *   - ECDSA with `hash: none` (Node has no call that signs or verifies a given digest),
  *   - ML-KEM and ML-DSA, and Argon2id (not in the Node version of the test runs; build-vectors.js checks the
  *     Argon2id values against Node 24 when it makes the files).
+ *
+ * scripts/crypto-vectors/vectors-uov.json (the UOV engine and SHAKE): the SHAKE values are checked against Node;
+ * Node has no UOV, so the UOV cases are checked for their form only. Their values come from the pqov library
+ * itself (build-uov-vectors.js checks the published SHA-256 of its response files).
  */
 
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+
+import { uovSizes } from '../cryptoPrimitives';
 
 type VectorCase = { id: string; p: Record<string, any>; x: 'valid' | 'invalid' | 'either'; r?: any; n?: string };
 type VectorGroup = { source: string; op: string; common: Record<string, any>; cases: VectorCase[] };
@@ -262,5 +268,82 @@ describe('crypto vector files', () => {
         expect(checked).toBeGreaterThan(3500);
         // the skipped cases: rules of this module, and ECDSA of a given digest
         expect(skipped).toBeLessThan(350);
+    });
+});
+
+describe('UOV vector file', () => {
+    const file = JSON.parse(fs.readFileSync(path.join(VECTOR_DIR, 'vectors-uov.json'), 'utf8'));
+    const { groups }: { groups: any[] } = file;
+    const katGroups = groups.filter((group) => group.op === 'uovKat');
+
+    it('has the known answers of the 4 parameter sets of pqov in the two public key forms', () => {
+        expect(file.pqovCommit).toBe('fac2ec1fe6d8ea508eab4b98eb5341e1eed930a4');
+        const published = katGroups.filter((group) => group.source.startsWith('pqov KAT '));
+        expect(published.map((group) => `${group.common.params.field},${group.common.params.n},${group.common.params.m}`)).toEqual([
+            '16,160,64',
+            '256,119,45',
+            '256,193,72',
+            '256,259,96',
+        ]);
+        for (const group of published) {
+            expect(group.forms).toEqual(['classic', 'compressed']);
+            expect(group.cases).toHaveLength(100);
+            expect(group.common.params).toMatchObject({ hash: 'shake256', expander: 'aes128ctr', saltBytes: 16, secretSeedBytes: 32 });
+        }
+        // the options and sizes without a published file: 4-round AES, SHAKE128, other n / m, other lengths
+        expect(katGroups).toHaveLength(24);
+        expect(katGroups.some((group) => group.common.params.expander === 'aes128ctr-4r')).toBe(true);
+        expect(katGroups.some((group) => group.common.params.hash === 'shake128')).toBe(true);
+        expect(katGroups.some((group) => group.common.params.saltBytes === 0)).toBe(true);
+        expect(katGroups.some((group) => group.common.params.secretSeedBytes === 64)).toBe(true);
+    });
+
+    it('has cases of the correct form', () => {
+        const names = new Set<string>();
+        for (const group of katGroups) {
+            const { params } = group.common;
+            const { signatureBytes } = uovSizes({ ...params, keyForm: 'compressed' });
+            for (const entry of group.cases) {
+                const name = `${group.source} | ${entry.id}`;
+                expect(names.has(name)).toBe(false);
+                names.add(name);
+                expect(entry.seed).toMatch(new RegExp(`^[0-9a-f]{${params.secretSeedBytes * 2}}$`));
+                expect(entry.sig).toMatch(new RegExp(`^[0-9a-f]{${signatureBytes * 2}}$`));
+                expect(entry.msg).toMatch(/^([0-9a-f]{2})+$/);
+                // a signature is w | salt
+                expect(entry.sig.endsWith(entry.salt)).toBe(true);
+                expect(entry.salt).toHaveLength(params.saltBytes * 2);
+                expect(Object.keys(entry.pk).sort()).toEqual([...group.forms].sort());
+                for (const form of group.forms) expect(entry.pk[form]).toMatch(/^[0-9a-f]{64}$/);
+            }
+        }
+        expect(names.size).toBe(600);
+        for (const group of groups.filter((entry) => entry.op !== 'uovKat')) {
+            for (const entry of group.cases) {
+                const name = `${group.source} | ${group.op} | ${entry.id}`;
+                expect(names.has(name)).toBe(false);
+                names.add(name);
+                expect(['valid', 'invalid']).toContain(entry.x);
+            }
+        }
+    });
+
+    it('has SHAKE values that agree with Node', () => {
+        let checked = 0;
+        for (const group of groups.filter((entry) => entry.op === 'xof' && entry.common.hash)) {
+            for (const entry of group.cases.filter((item: any) => item.x === 'valid')) {
+                const output = crypto.createHash(group.common.hash, { outputLength: entry.p.length }).update(hex(entry.p.data)).digest();
+                if (entry.rh) expect(crypto.createHash('sha256').update(output).digest('hex')).toBe(entry.rh);
+                else expect(output.toString('hex')).toBe(entry.r);
+                checked += 1;
+            }
+        }
+        expect(checked).toBe(148);
+    });
+
+    it('has a refusal for every limit of the parameters', () => {
+        const refusals = groups.find((group) => group.op === 'uovPublicKey' && group.source === 'module rule').cases;
+        expect(refusals.length).toBeGreaterThanOrEqual(30);
+        for (const entry of refusals) expect(entry).toMatchObject({ x: 'invalid', e: 'INVALID_INPUT' });
     });
 });

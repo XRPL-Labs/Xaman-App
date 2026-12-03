@@ -97,8 +97,8 @@ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(randomKeySync:(NSInteger)length) {
 // A failure rejects with code = the stable value (INVALID_INPUT, INVALID_KEY, NOT_SUPPORTED, DECRYPT_FAILED,
 // OPERATION_FAILED) and the NSError of CryptoPrimitives: its userInfo holds the native facts for JS.
 
-// One serial queue for the key derivation functions: they can take seconds, and the method queue of this
-// module also serves the hash calls of the app. Made at the first call.
+// One serial queue for the key derivation functions and the UOV functions: they can take seconds, and the
+// method queue of this module also serves the hash calls of the app. Made at the first call.
 static dispatch_queue_t XamanCryptoHeavyQueue(void) {
   static dispatch_queue_t queue;
   static dispatch_once_t once;
@@ -165,6 +165,10 @@ XAMAN_CRYPTO_PRIMITIVE(verify)
 XAMAN_CRYPTO_PRIMITIVE(keyAgreement)
 XAMAN_CRYPTO_PRIMITIVE(kemEncapsulate)
 XAMAN_CRYPTO_PRIMITIVE(kemDecapsulate)
+XAMAN_CRYPTO_PRIMITIVE(xof)
+XAMAN_CRYPTO_PRIMITIVE(uovPublicKey)
+XAMAN_CRYPTO_PRIMITIVE(uovSign)
+XAMAN_CRYPTO_PRIMITIVE(uovVerify)
 
 + (BOOL)requiresMainQueueSetup {
   return YES;

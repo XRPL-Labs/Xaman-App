@@ -64,6 +64,8 @@ import javax.crypto.spec.SecretKeySpec;
  * AES, HMAC, SHA-2 and the P-256 private-key operations (sign, key agreement) use the platform providers.
  * X25519, Ed25519, secp256k1, the ECDSA verification, HKDF, PBKDF2 and scrypt use the BouncyCastle lightweight
  * API (the library is already part of the app; no provider is registered). Argon2id uses BouncyCastle too.
+ * UOV and SHAKE use the native engine of {@link Uov} (C code, the same source as on iOS); the library is loaded
+ * at the first UOV or SHAKE call.
  *
  * Nothing here writes a log line, and no error text holds a parameter value.
  */
@@ -103,11 +105,34 @@ public final class CryptoPrimitives {
     public static final int ARGON2_MAX_PARALLELISM = 16;
     // the total work of one call: iterations x memoryKiB
     public static final long ARGON2_MAX_WORK = 1_048_576;
+    // UOV and SHAKE: the limits of the C engine (ios/Xaman/Libs/Security/Crypto/Uov.h). A unit test compares
+    // these values with the ones that the engine reports (Uov.nativeLimits), in the order of UOV_LIMIT_NAMES.
+    public static final int UOV_MIN_M = 2;
+    public static final int UOV_MIN_V = 16;
+    public static final int UOV_GF16_MAX_M = 64;
+    public static final int UOV_GF16_MAX_V = 96;
+    public static final int UOV_GF256_MAX_M = 96;
+    public static final int UOV_GF256_MAX_V = 163;
+    public static final int UOV_MAX_SALT_BYTES = 64;
+    public static final int UOV_MIN_SECRET_SEED_BYTES = 16;
+    public static final int UOV_MAX_SECRET_SEED_BYTES = 64;
+    public static final int UOV_PUBLIC_SEED_BYTES = 16;
+    public static final int UOV_MAX_MEMORY_BYTES = 8 * 1024 * 1024;
+    public static final int UOV_MAX_SIGN_ATTEMPTS = 256;
+    public static final int XOF_MAX_OUTPUT_BYTES = 1024 * 1024;
+    static final List<String> UOV_LIMIT_NAMES = Arrays.asList(
+            "uovMinM", "uovMinV", "uovGf16MaxM", "uovGf16MaxV", "uovGf256MaxM", "uovGf256MaxV", "uovMaxSaltBytes",
+            "uovMinSecretSeedBytes", "uovMaxSecretSeedBytes", "uovPublicSeedBytes", "uovMaxMemoryBytes",
+            "uovMaxSignAttempts", "xofMaxOutputBytes");
+    static final int[] UOV_LIMIT_VALUES = {
+            UOV_MIN_M, UOV_MIN_V, UOV_GF16_MAX_M, UOV_GF16_MAX_V, UOV_GF256_MAX_M, UOV_GF256_MAX_V, UOV_MAX_SALT_BYTES,
+            UOV_MIN_SECRET_SEED_BYTES, UOV_MAX_SECRET_SEED_BYTES, UOV_PUBLIC_SEED_BYTES, UOV_MAX_MEMORY_BYTES,
+            UOV_MAX_SIGN_ATTEMPTS, XOF_MAX_OUTPUT_BYTES};
 
     public static final List<String> OPERATIONS = Arrays.asList(
             "digest", "hmac", "aesEncrypt", "aesDecrypt", "pbkdf2", "hkdf", "scrypt", "argon2id",
             "generateKeyPair", "getPublicKey", "sign", "verify", "keyAgreement",
-            "kemEncapsulate", "kemDecapsulate");
+            "kemEncapsulate", "kemDecapsulate", "xof", "uovPublicKey", "uovSign", "uovVerify");
 
     /** A failure with a stable value for JS and the facts of the native error, when there is one. */
     public static final class Failure extends Exception {
@@ -170,6 +195,14 @@ public final class CryptoPrimitives {
         result.put("signature", Arrays.asList("ed25519", "p256", "secp256k1"));
         result.put("keyAgreement", Arrays.asList("x25519", "p256", "secp256k1"));
         result.put("kem", new ArrayList<String>());
+        result.put("xof", Arrays.asList("shake128", "shake256"));
+        // UOV signatures with run-time parameters (docs/crypto-module.md, "UOV")
+        Map<String, Object> uov = new LinkedHashMap<>();
+        uov.put("fields", Arrays.asList(16, 256));
+        uov.put("hash", Arrays.asList("shake128", "shake256"));
+        uov.put("expander", Arrays.asList("aes128ctr", "aes128ctr-4r"));
+        uov.put("keyForms", Arrays.asList("classic", "compressed"));
+        result.put("uov", uov);
         // a signature of these algorithms is the same for the same key and data (RFC 6979 / RFC 8032)
         result.put("deterministicSignature", Arrays.asList("ed25519", "secp256k1"));
         Map<String, Object> limits = new LinkedHashMap<>();
@@ -188,13 +221,18 @@ public final class CryptoPrimitives {
         limits.put("argon2MaxIterations", ARGON2_MAX_ITERATIONS);
         limits.put("argon2MaxParallelism", ARGON2_MAX_PARALLELISM);
         limits.put("argon2MaxWork", (double) ARGON2_MAX_WORK);
+        limits.put("xofMaxOutputBytes", XOF_MAX_OUTPUT_BYTES);
+        for (int i = 0; i < UOV_LIMIT_NAMES.size() - 1; i++) {
+            limits.put(UOV_LIMIT_NAMES.get(i), UOV_LIMIT_VALUES[i]);
+        }
         result.put("limits", limits);
         return result;
     }
 
     /** True for the operations that can take long: the module runs them on its own thread. */
     public static boolean isHeavy(String operation) {
-        return "pbkdf2".equals(operation) || "scrypt".equals(operation) || "argon2id".equals(operation);
+        return "pbkdf2".equals(operation) || "scrypt".equals(operation) || "argon2id".equals(operation)
+                || "uovPublicKey".equals(operation) || "uovSign".equals(operation) || "uovVerify".equals(operation);
     }
 
     /* Entry point ==================================================================== */
@@ -239,6 +277,14 @@ public final class CryptoPrimitives {
                 case "kemDecapsulate":
                     in.algorithm();
                     throw new Failure(NOT_SUPPORTED, "algorithm: not supported on this device");
+                case "xof":
+                    return xof(in);
+                case "uovPublicKey":
+                    return uovPublicKey(in);
+                case "uovSign":
+                    return uovSign(in);
+                case "uovVerify":
+                    return uovVerify(in);
                 default:
                     throw new Failure(NOT_SUPPORTED, "operation: not supported");
             }
@@ -246,6 +292,9 @@ public final class CryptoPrimitives {
             throw failure;
         } catch (OutOfMemoryError error) {
             throw new Failure(OPERATION_FAILED, operation + ": not enough memory", error);
+        } catch (UnsatisfiedLinkError error) {
+            // a build without libxamancrypto (the UOV engine and SHAKE)
+            throw new Failure(NOT_SUPPORTED, operation + ": not in this build", error);
         } catch (Exception error) {
             throw new Failure(OPERATION_FAILED, operation + ": failed", error);
         }
@@ -271,6 +320,16 @@ public final class CryptoPrimitives {
 
         boolean has(String name) {
             return params.get(name) != null;
+        }
+
+        /** An object inside the parameters (the parameter set of a UOV call). */
+        @SuppressWarnings("unchecked")
+        Input object(String name) throws Failure {
+            Object value = params.get(name);
+            if (!(value instanceof Map)) {
+                throw new Failure(INVALID_INPUT, name + ": an object is required");
+            }
+            return new Input((Map<String, Object>) value);
         }
 
         String text(String name) throws Failure {
@@ -342,6 +401,22 @@ public final class CryptoPrimitives {
             return value;
         }
 
+        /**
+         * A secret value (a seed, the input of xof). As bytes(), but the decoded bytes are set to zero before a
+         * refusal. The caller sets the result to zero after use. (The text of the value is a string of JS and of
+         * the bridge: it cannot be set to zero.)
+         */
+        byte[] secretBytes(String name, int min, int max) throws Failure {
+            byte[] value = decode(name, text(name));
+            if (value.length < min || value.length > max) {
+                Arrays.fill(value, (byte) 0);
+                throw new Failure(INVALID_INPUT, min == max
+                        ? name + ": " + min + " bytes are required"
+                        : name + ": " + min + " to " + max + " bytes");
+            }
+            return value;
+        }
+
         byte[] optionalBytes(String name, int max) throws Failure {
             return has(name) ? bytes(name, 0, max) : new byte[0];
         }
@@ -367,6 +442,8 @@ public final class CryptoPrimitives {
                 int high = nibble(value.charAt(i));
                 int low = nibble(value.charAt(i + 1));
                 if (high < 0 || low < 0) {
+                    // the bytes that are decoded so far can be a part of a secret
+                    Arrays.fill(out, (byte) 0);
                     throw new Failure(INVALID_INPUT, name + ": not hex");
                 }
                 out[i >> 1] = (byte) ((high << 4) | low);
@@ -891,5 +968,133 @@ public final class CryptoPrimitives {
             default:
                 throw new Failure(NOT_SUPPORTED, "algorithm: no key agreement with this algorithm on this device");
         }
+    }
+
+    /* SHAKE and UOV (the native engine, Uov.java) ==================================================== */
+
+    /**
+     * SHAKE128 / SHAKE256 with an output length. The input and the output can be secrets (a seed rule of JS): the
+     * decoded input and the output bytes are set to zero before the method returns.
+     */
+    private static Object xof(Input in) throws Failure {
+        int bits = "shake128".equals(in.choice("hash", null, "shake128", "shake256")) ? 128 : 256;
+        int length = in.integer("length", 1, XOF_MAX_OUTPUT_BYTES);
+        byte[] data = in.secretBytes("data", 0, MAX_DATA_BYTES);
+        byte[] out = null;
+        try {
+            out = new byte[length];
+            Uov.load();
+            uovCheck(Uov.nativeXof(bits, data, out), "xof");
+            return in.out(out);
+        } finally {
+            Arrays.fill(data, (byte) 0);
+            if (out != null) {
+                Arrays.fill(out, (byte) 0);
+            }
+        }
+    }
+
+    /** The parameter set of a UOV call and its sizes. */
+    private static final class UovParameters {
+        final int[] values = new int[9];
+        int publicKeyBytes;
+        int signatureBytes;
+    }
+
+    /**
+     * The object `params` of the JS call. Every value is required; a value outside the limits of the engine is
+     * INVALID_INPUT.
+     */
+    private static UovParameters uovParameters(Input in) throws Failure {
+        Input values = in.object("params");
+        UovParameters parameters = new UovParameters();
+        int field = values.integer("field", 16, 256);
+        if (field != 16 && field != 256) {
+            throw new Failure(INVALID_INPUT, "params.field: 16 or 256");
+        }
+        int maxM = field == 16 ? UOV_GF16_MAX_M : UOV_GF256_MAX_M;
+        int maxV = field == 16 ? UOV_GF16_MAX_V : UOV_GF256_MAX_V;
+        int m = values.integer("m", UOV_MIN_M, maxM);
+        int n = values.integer("n", UOV_MIN_M + UOV_MIN_V, maxM + maxV);
+        parameters.values[0] = field;
+        parameters.values[1] = n;
+        parameters.values[2] = m;
+        parameters.values[3] = "shake128".equals(values.choice("hash", null, "shake128", "shake256")) ? 128 : 256;
+        parameters.values[4] = "aes128ctr".equals(values.choice("expander", null, "aes128ctr", "aes128ctr-4r")) ? 10 : 4;
+        parameters.values[5] = values.integer("saltBytes", 0, UOV_MAX_SALT_BYTES);
+        parameters.values[6] = values.integer("secretSeedBytes", UOV_MIN_SECRET_SEED_BYTES, UOV_MAX_SECRET_SEED_BYTES);
+        parameters.values[7] = values.integer("publicSeedBytes", UOV_PUBLIC_SEED_BYTES, UOV_PUBLIC_SEED_BYTES);
+        parameters.values[8] = "compressed".equals(values.choice("keyForm", null, "classic", "compressed")) ? 1 : 0;
+        // the engine has the last word: n - m, even values for GF(16), the memory of one call
+        Uov.load();
+        long[] sizes = new long[3];
+        if (Uov.nativeCheck(parameters.values, sizes) != Uov.OK) {
+            throw new Failure(INVALID_INPUT, "params: outside the limits");
+        }
+        parameters.publicKeyBytes = (int) sizes[0];
+        parameters.signatureBytes = (int) sizes[1];
+        return parameters;
+    }
+
+    /** The result value of the engine as an error for JS. */
+    private static void uovCheck(int status, String operation) throws Failure {
+        switch (status) {
+            case Uov.OK:
+                return;
+            case Uov.INVALID:
+                throw new Failure(INVALID_INPUT, operation + ": a parameter or a length is not valid");
+            case Uov.KEY_MISMATCH:
+                throw new Failure(INVALID_KEY, "publicKey: not the public key of the secret seed");
+            case Uov.NO_MEMORY:
+                throw new Failure(OPERATION_FAILED, operation + ": not enough memory");
+            default:
+                throw new Failure(OPERATION_FAILED, operation + ": failed");
+        }
+    }
+
+    private static Object uovPublicKey(Input in) throws Failure {
+        UovParameters parameters = uovParameters(in);
+        byte[] seed = in.secretBytes("secretSeed", parameters.values[6], parameters.values[6]);
+        try {
+            // inside the try: this array can be megabytes, and a failure to get it must not leave the seed
+            byte[] publicKey = new byte[parameters.publicKeyBytes];
+            uovCheck(Uov.nativePublicKey(parameters.values, seed, publicKey), "uovPublicKey");
+            return in.out(publicKey);
+        } finally {
+            Arrays.fill(seed, (byte) 0);
+        }
+    }
+
+    /**
+     * A signature. The salt is new random bytes for each call: no parameter of JS is a salt, and this class has
+     * no method that takes one. (The tests with known answers call the engine, Uov.nativeSign.)
+     */
+    private static Object uovSign(Input in) throws Failure {
+        UovParameters parameters = uovParameters(in);
+        byte[] seed = in.secretBytes("secretSeed", parameters.values[6], parameters.values[6]);
+        try {
+            byte[] message = in.bytes("message");
+            byte[] publicKey = in.has("publicKey") ? in.bytes("publicKey", parameters.publicKeyBytes, parameters.publicKeyBytes) : null;
+            byte[] salt = new byte[parameters.values[5]];
+            new SecureRandom().nextBytes(salt);
+            byte[] signature = new byte[parameters.signatureBytes];
+            uovCheck(Uov.nativeSign(parameters.values, seed, message, salt, publicKey, signature), "uovSign");
+            return in.out(signature);
+        } finally {
+            Arrays.fill(seed, (byte) 0);
+        }
+    }
+
+    private static Object uovVerify(Input in) throws Failure {
+        UovParameters parameters = uovParameters(in);
+        byte[] publicKey = in.bytes("publicKey", parameters.publicKeyBytes, parameters.publicKeyBytes);
+        byte[] message = in.bytes("message");
+        byte[] signature = in.bytes("signature");
+        int status = Uov.nativeVerify(parameters.values, publicKey, message, signature);
+        if (status == Uov.REJECTED) {
+            return Boolean.FALSE;
+        }
+        uovCheck(status, "uovVerify");
+        return Boolean.TRUE;
     }
 }

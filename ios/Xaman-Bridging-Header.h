@@ -6,3 +6,5 @@
 #import "Xaman/Libs/Security/Crypto/Secp256k1.h"
 // scrypt and Argon2id for the crypto primitives
 #import "Xaman/Libs/Security/Crypto/Kdf.h"
+// UOV signatures and SHAKE for the crypto primitives
+#import "Xaman/Libs/Security/Crypto/Uov.h"

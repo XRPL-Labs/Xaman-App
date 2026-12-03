@@ -2,7 +2,8 @@
  * Crypto primitives of the native crypto module (docs/crypto-module.md).
  *
  * A thin, typed layer over NativeModules.CryptoModule: AES-256-GCM / CBC, SHA-2, HMAC, PBKDF2, HKDF, scrypt,
- * Argon2id, X25519, Ed25519, P-256, secp256k1 and, where the OS has them, ML-KEM and ML-DSA.
+ * Argon2id, X25519, Ed25519, P-256, secp256k1 and, where the OS has them, ML-KEM and ML-DSA; SHAKE and UOV
+ * signatures with parameters that JS gives (the native engine is the same C code on iOS and Android).
  * The same calls give the same results on iOS and Android; `getCapabilities()` tells what a device can do.
  *
  * Nothing in the app imports this file yet. Transaction signing stays in JS.
@@ -23,6 +24,30 @@ export type CryptoPostQuantumSignature = 'mldsa65' | 'mldsa87';
 export type CryptoKeyAlgorithm = CryptoCurve | CryptoKem | CryptoPostQuantumSignature;
 export type CryptoSignatureAlgorithm = 'ed25519' | 'p256' | 'secp256k1' | CryptoPostQuantumSignature;
 export type CryptoKeyAgreementAlgorithm = 'x25519' | 'p256' | 'secp256k1';
+export type CryptoXof = 'shake128' | 'shake256';
+
+/**
+ * The parameter set of a UOV (Unbalanced Oil and Vinegar) call. Every value is required: the native engine has
+ * no default and no built-in set, so that a set can change with a JS update. The limits are in
+ * `getCapabilities().limits` (uov...); a value outside them rejects with INVALID_INPUT.
+ */
+export type UovParams = {
+    // the field: GF(16) or GF(256)
+    field: 16 | 256;
+    // the number of variables
+    n: number;
+    // the number of equations (= oil variables); n - m is the number of vinegar variables, and it must be above m
+    m: number;
+    hash: CryptoXof;
+    // the expander of the public key: AES-128 in counter mode with 10 rounds, or with 4 rounds
+    expander: 'aes128ctr' | 'aes128ctr-4r';
+    saltBytes: number;
+    secretSeedBytes: number;
+    // the key of AES-128: 16
+    publicSeedBytes: number;
+    // classic: P1 | P2 | P3. compressed: public seed | P3.
+    keyForm: 'classic' | 'compressed';
+};
 
 export type CryptoErrorCode =
     // a parameter is missing or has the wrong type, encoding, length or value
@@ -98,6 +123,14 @@ export type CryptoCapabilities = {
     kem: CryptoKem[];
     // the algorithms that give the same signature for the same key and data
     deterministicSignature: CryptoSignatureAlgorithm[];
+    // not there on a native build before the UOV engine
+    xof?: CryptoXof[];
+    uov?: {
+        fields: (16 | 256)[];
+        hash: CryptoXof[];
+        expander: UovParams['expander'][];
+        keyForms: UovParams['keyForm'][];
+    };
     limits: {
         maxDataBytes: number;
         gcmIvMinBytes: number;
@@ -119,6 +152,23 @@ export type CryptoCapabilities = {
         argon2MaxParallelism: number;
         // iterations x memoryKiB
         argon2MaxWork: number;
+        // SHAKE and UOV: not there on a native build before the UOV engine
+        xofMaxOutputBytes?: number;
+        // m (equations) and v = n - m (vinegar variables); in GF(16) the two are even
+        uovMinM?: number;
+        uovMinV?: number;
+        uovGf16MaxM?: number;
+        uovGf16MaxV?: number;
+        uovGf256MaxM?: number;
+        uovGf256MaxV?: number;
+        uovMaxSaltBytes?: number;
+        uovMinSecretSeedBytes?: number;
+        uovMaxSecretSeedBytes?: number;
+        uovPublicSeedBytes?: number;
+        // the heap memory of one call
+        uovMaxMemoryBytes?: number;
+        // the number of vinegar vectors that one signature tries
+        uovMaxSignAttempts?: number;
     };
 };
 
@@ -160,6 +210,80 @@ export type VerifyParams = WithEncoding & {
     format?: 'raw' | 'der';
     context?: string;
 };
+
+/**
+ * The parameter sets of the pqov library (https://github.com/pqov/pqov, round 3), without the key form.
+ * OV_256_119_45 with `keyForm: 'compressed'` is the set of the Xahau proposal (xahaud pull request 892): a
+ * public key of 46,591 bytes and a signature of 135 bytes. Data only: the native code does not know these sets.
+ */
+const pqovSet = (field: 16 | 256, n: number, m: number): Omit<UovParams, 'keyForm'> => ({
+    field,
+    n,
+    m,
+    hash: 'shake256',
+    expander: 'aes128ctr',
+    saltBytes: 16,
+    secretSeedBytes: 32,
+    publicSeedBytes: 16,
+});
+export const UOV_PQOV_SETS = {
+    OV_16_160_64: pqovSet(16, 160, 64),
+    OV_256_119_45: pqovSet(256, 119, 45),
+    OV_256_193_72: pqovSet(256, 193, 72),
+    OV_256_259_96: pqovSet(256, 259, 96),
+};
+
+/** The sizes of a parameter set in bytes: public key (in its key form) and signature. */
+export const uovSizes = (params: UovParams): { publicKeyBytes: number; signatureBytes: number } => {
+    const bytes = (elements: number) => (params.field === 16 ? elements / 2 : elements);
+    const triangle = (size: number) => (size * (size + 1)) / 2;
+    const p3 = bytes(params.m) * triangle(params.m);
+    return {
+        publicKeyBytes:
+            params.keyForm === 'compressed' ? params.publicSeedBytes + p3 : bytes(params.m) * triangle(params.n),
+        signatureBytes: bytes(params.n) + params.saltBytes,
+    };
+};
+
+const UOV_HASHES: UovParams['hash'][] = ['shake128', 'shake256'];
+const UOV_EXPANDERS: UovParams['expander'][] = ['aes128ctr', 'aes128ctr-4r'];
+const UOV_KEY_FORMS: UovParams['keyForm'][] = ['classic', 'compressed'];
+
+/**
+ * The parameter set as one text, with every value in a fixed order: the input of `uovSecretSeed`.
+ * Two different parameter sets never give the same text: the numbers must be whole numbers of 0 or more (no
+ * text, no fraction), and `hash`, `expander`, `keyForm` must be one of the known values. Every other input
+ * throws INVALID_INPUT.
+ */
+export const uovCanonicalParams = (params: UovParams): string => {
+    const numbers = ['field', 'n', 'm', 'saltBytes', 'secretSeedBytes', 'publicSeedBytes'] as const;
+    const valid =
+        params !== null &&
+        typeof params === 'object' &&
+        numbers.every((name) => Number.isSafeInteger(params[name]) && params[name] >= 0) &&
+        UOV_HASHES.includes(params.hash) &&
+        UOV_EXPANDERS.includes(params.expander) &&
+        UOV_KEY_FORMS.includes(params.keyForm);
+    if (!valid) {
+        throw new CryptoPrimitiveError('INVALID_INPUT', 'uovCanonicalParams', 'params: not a complete parameter set', {
+            operation: 'uovCanonicalParams',
+        });
+    }
+    return [
+        `field=${params.field}`,
+        `n=${params.n}`,
+        `m=${params.m}`,
+        `hash=${params.hash}`,
+        `expander=${params.expander}`,
+        `saltBytes=${params.saltBytes}`,
+        `secretSeedBytes=${params.secretSeedBytes}`,
+        `publicSeedBytes=${params.publicSeedBytes}`,
+        `keyForm=${params.keyForm}`,
+    ].join(';');
+};
+
+// the first bytes of the hash input of `uovSecretSeed`; a change of the rule gets a new value
+const UOV_SEED_DOMAIN = 'Xaman UOV secret seed v1';
 
 /* Errors ==================================================================== */
 /**
@@ -316,6 +440,74 @@ const CryptoPrimitives = {
     kemDecapsulate: (
         params: WithEncoding & { algorithm: CryptoKem; privateKey: string; ciphertext: string },
     ): Promise<string> => call('kemDecapsulate', params),
+
+    /** SHAKE128 / SHAKE256: `length` bytes of output (1 to xofMaxOutputBytes of getCapabilities()). */
+    xof: (params: WithEncoding & { hash: CryptoXof; data: string; length: number }): Promise<string> =>
+        call('xof', params),
+
+    /**
+     * UOV: the secret seed for ONE parameter set, made from a master secret.
+     *
+     * Rule: one seed, one parameter set. A UOV key pair is a function of the seed only (no parameter value is in
+     * the hash of the seed, as in the pqov library). The same seed with two parameter sets gives related secret
+     * keys: one of the two keys can give away the other one. So a seed must never go to `uovPublicKey` /
+     * `uovSign` with more than one parameter set. This function gives a different seed for each parameter set:
+     *
+     *   SHAKE256( "Xaman UOV secret seed v1" | 00 | canonical parameters | 00 | master ), secretSeedBytes of output
+     *
+     * master: hex, 16 bytes or more (a root secret: never a classic private key, see docs/crypto-module.md).
+     * The result is hex. The rule that a ledger specification gives for its own parameter set comes in place of
+     * this function for that set.
+     */
+    uovSecretSeed: async (params: { params: UovParams; master: string }): Promise<string> => {
+        const values = params?.params;
+        const master = params?.master;
+        let canonical: string | undefined;
+        try {
+            canonical = uovCanonicalParams(values as UovParams);
+        } catch {
+            canonical = undefined;
+        }
+        if (canonical === undefined || typeof master !== 'string' || !/^([0-9a-fA-F]{2}){16,}$/.test(master)) {
+            throw new CryptoPrimitiveError(
+                'INVALID_INPUT',
+                'uovSecretSeed',
+                'params, master: a complete parameter set and a master secret of 16 bytes or more in hex are required',
+                { operation: 'uovSecretSeed' },
+            );
+        }
+        const set = values as UovParams;
+        const text = `${UOV_SEED_DOMAIN}\u0000${canonical}\u0000`;
+        const prefix = Array.from(text, (char) => char.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+        return call('xof', { hash: 'shake256', data: prefix + master.toLowerCase(), length: set.secretSeedBytes });
+    },
+
+    /**
+     * UOV: the public key of a secret seed, in the key form of the parameters. The key pair is a function of the
+     * seed only. Runs off the JS thread, on the thread of the key derivation functions.
+     * One seed, one parameter set: see `uovSecretSeed`.
+     */
+    uovPublicKey: (params: WithEncoding & { params: UovParams; secretSeed: string }): Promise<string> =>
+        call('uovPublicKey', params),
+
+    /**
+     * UOV: a signature of `message` (w | salt). The native code makes the salt from the random source of the
+     * system (JS cannot give one) and verifies the signature with the public key before it returns it.
+     * publicKey is optional: with it the native code does not calculate the public key again (that is most of
+     * the time of a signature); a key that does not belong to the seed rejects with INVALID_KEY.
+     * One seed, one parameter set: never give the same `secretSeed` with two parameter sets (see `uovSecretSeed`).
+     */
+    uovSign: (
+        params: WithEncoding & { params: UovParams; secretSeed: string; message: string; publicKey?: string },
+    ): Promise<string> => call('uovSign', params),
+
+    /**
+     * UOV: true or false. false also for a signature of the wrong length. A public key of the wrong length
+     * rejects with INVALID_INPUT.
+     */
+    uovVerify: (
+        params: WithEncoding & { params: UovParams; publicKey: string; message: string; signature: string },
+    ): Promise<boolean> => call('uovVerify', params),
 };
 
 /* Export ==================================================================== */

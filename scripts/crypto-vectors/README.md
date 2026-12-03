@@ -10,6 +10,11 @@ directory is part of the app.
 | `build-vectors.js` | Makes the two files from the Wycheproof files and the hand-written RFC / NIST cases |
 | `compare-outcomes.js` | Compares the outcome files of an iOS run and an Android run |
 | `check-kdf-symbols.sh` | Checks that an iOS binary has no global symbol of the vendored scrypt / Argon2 code without the prefix `xaman_kdf_` |
+| `vectors-uov.json` | 882 cases of the UOV engine and SHAKE, see "UOV" |
+| `build-uov-vectors.js` | Makes `vectors-uov.json` from the `pqov` library |
+| `uov-host/` | A check of the UOV engine on the build machine: all cases of the response files of the library, sanitizers, a fuzz program, the failure paths, a timing program |
+| `build-uov-host-library.sh` | Builds the UOV engine + its JNI layer for the build machine, for the Android JVM unit tests |
+| `check-uov-symbols.sh` | Checks that the object of `Uov.c` / an iOS binary has no global symbol of the vendored `pqov` code without the prefix `xaman_uov_` |
 
 ## Who reads the files
 
@@ -79,3 +84,43 @@ The same two test runs also exchange new keys: each one writes `artifacts-<platf
 (signatures, ciphertexts and key agreements of keys made in that run) and checks the file of the other platform when
 it is there. Run iOS, then Android, then iOS again: `peer-check-ios.txt` and `peer-check-android.txt` say how many
 artifacts of the other platform were accepted.
+
+## UOV
+
+`vectors-uov.json` holds the known answers of the UOV engine ([docs/crypto-module.md](../../docs/crypto-module.md),
+"UOV"). The readers are the two native tests (`testUovKnownAnswerVectors`, `uovKnownAnswerVectors`; outcome files
+`uov-ios.txt` / `uov-android.txt` for `compare-outcomes.js`) and `cryptoVectors.test.ts` (the form of the cases,
+and the SHAKE values against Node). `XAMAN_UOV_KAT_LIMIT=<n>` (5 or more) runs only the first n cases of each
+group: below 100 that is a reduced run, which prints "REDUCED RUN" and fails unless `XAMAN_UOV_KAT_REDUCED_OK=1`
+is set too. The programs of `uov-host/` are run by hand (`run.sh`), not by a test task.
+
+| Groups | Cases | Source |
+|---|---|---|
+| `uovKat`, "pqov KAT OV(...)" | 4 × 100 | The KAT program of the `pqov` library (`PQCgenKAT_sign`) for its 4 parameter sets. Each response file has the SHA-256 that the library publishes in its file `SHA256SUMS` (12 files: 4 sets × 3 key forms) |
+| `uovKat`, "pqov build option ..." | 6 × 10 | The same program, built with the options of the library that have no published file: 4-round AES, SHAKE128 |
+| `uovKat`, "pqov with sizes ..." | 14 × 10 | The same program from a scratch copy of the library whose `params.h` takes n, m, the field, the seed length and the salt length from `-D` macros (no other change): the set of the round before (256,112,44), the smallest and the largest values of the limits ((256,18,2), (256,193,96), (16,18,2), (16,130,64), ...), seeds of 16 / 48 / 64 bytes, salts of 0 / 1 / 8 / 24 / 64 bytes |
+| `xof` | 157 | SHAKE128 / SHAKE256 values of Node (OpenSSL), with the two FIPS 202 values of an empty input as a check of Node; the output limit |
+| `uovPublicKey`, `uovSign`, `uovVerify`, "module rule" | 125 | A refusal (`INVALID_INPUT`) for every limit of the parameters (a set with `n − m` not above `m` included) and for wrong lengths |
+
+A `uovKat` group is `{ source, op: "uovKat", common: { params }, forms, cases: [{ id, seed, msg, salt, sig, pk }] }`.
+For each key form in `forms`: `uovPublicKey(params + keyForm, seed)` has the SHA-256 `pk[form]`; a signature of
+`msg` with `salt` is `sig`; `uovVerify` accepts it. The salt is the last bytes of the signature of the library. The
+module has no function with a given salt (it makes a random one): for these cases the tests call the engine below
+the module (`XamanUovSign` of `Uov.h` on iOS, `Uov.nativeSign` on Android).
+
+A case of another group can have `rh` in place of `r`: the SHA-256 of the result bytes (1 MiB of SHAKE output).
+
+Licence of the source: `pqov` is CC0 or Apache-2.0.
+
+Make the file again (about 5 minutes; needs make, a C compiler and OpenSSL 3):
+
+```sh
+git clone https://github.com/pqov/pqov /tmp/pqov
+git -C /tmp/pqov checkout fac2ec1fe6d8ea508eab4b98eb5341e1eed930a4
+node scripts/crypto-vectors/build-uov-vectors.js /tmp/pqov --openssl "$(brew --prefix openssl@3)" --work /tmp/uov-work
+# the engine on this machine: every case of the 35 response files, sanitizers, fuzz, failure paths
+bash scripts/crypto-vectors/uov-host/run.sh /tmp/uov-work/kat
+```
+
+The script also checks that the vendored files (`ios/Xaman/Libs/Security/Crypto/vendor/pqov`) are byte for byte
+the files of the checkout.

@@ -125,6 +125,20 @@ android {
         versionName canonicalVersionName
         testBuildType System.getProperty('testBuildType', 'debug')
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        externalNativeBuild {
+            cmake {
+                // libxamancrypto is C code: it needs no C++ library
+                arguments '-DANDROID_STL=none'
+            }
+        }
+    }
+
+    // The native library of the app module: libxamancrypto.so, the UOV engine and SHAKE of the crypto
+    // primitives (docs/crypto-module.md, "UOV"). The C source is the one of the iOS app.
+    externalNativeBuild {
+        cmake {
+            path 'src/main/cpp/CMakeLists.txt'
+        }
     }
 
     bundle {
@@ -400,6 +414,39 @@ dependencies {
     // carries junit 4.12 (com.madgag.spongycastle:prov depends on it), so the release test APK
     // leaves JUnit out and uses the app's copy: proguard-e2e.pro keeps it there.
     androidTestImplementation 'junit:junit:4.12'
+}
+
+// The JVM unit tests of the crypto primitives (src/test/java/libs/security/crypto) run the UOV engine too.
+// It is C code, so the tests load it as a library for the machine of the build: the same sources as
+// libxamancrypto.so, made by scripts/crypto-vectors/build-uov-host-library.sh (it needs a C compiler and the
+// JNI headers of the JDK).
+// A machine without them still runs every other unit test: the build of the library can fail, and the UOV
+// tests then SKIP with a clear line. With XAMAN_UOV_HOST_REQUIRED=1 (the CI workflow sets it) a missing
+// library fails the UOV tests instead.
+def uovHostLibraryDir = new File(buildDir, 'uov-host')
+tasks.register('buildUovHostLibrary', Exec) {
+    def cryptoDir = new File(rootDir, '../ios/Xaman/Libs/Security/Crypto')
+    def script = new File(rootDir, '../scripts/crypto-vectors/build-uov-host-library.sh')
+    inputs.file(script)
+    inputs.file(new File(projectDir, 'src/main/cpp/xaman_crypto_jni.c'))
+    inputs.files(fileTree(cryptoDir) { include 'Uov.c', 'Uov.h', 'UovSymbols.h', 'vendor/pqov/**' })
+    outputs.dir(uovHostLibraryDir)
+    environment 'JAVA_HOME', System.getProperty('java.home')
+    commandLine 'bash', script.absolutePath, uovHostLibraryDir.absolutePath
+    ignoreExitValue true
+    doLast {
+        if (executionResult.get().exitValue != 0) {
+            logger.warn('UOV HOST LIBRARY NOT BUILT (no C compiler or no JNI headers?): the UOV unit tests will skip, '
+                    + 'or fail with XAMAN_UOV_HOST_REQUIRED=1. All other unit tests run.')
+            // no old library of an earlier build must be loaded in its place
+            delete fileTree(uovHostLibraryDir)
+        }
+    }
+}
+tasks.withType(Test).configureEach {
+    dependsOn 'buildUovHostLibrary'
+    // the folder of the host library first, then the library path that the tests had before
+    systemProperty 'java.library.path', [uovHostLibraryDir.absolutePath, System.getProperty('java.library.path')].findAll { it }.join(File.pathSeparator)
 }
 
 // Do not disable the minify*AndroidTest* tasks: with minifyEnabled they also dex the test APK,

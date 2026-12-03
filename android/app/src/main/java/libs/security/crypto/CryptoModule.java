@@ -102,10 +102,11 @@ public class CryptoModule extends ReactContextBaseJavaModule {
     }
 
     /* Crypto primitives (docs/crypto-module.md) ================================================= */
-    // Nothing below runs until JS calls one of these methods. The work is in CryptoPrimitives (pure Java).
+    // Nothing below runs until JS calls one of these methods. The work is in CryptoPrimitives (Java; the UOV
+    // engine and SHAKE are C code in libxamancrypto, loaded at the first call of one of them).
 
     // Two threads of this module, so that no call does its work on the thread that all native modules share:
-    // one for the key derivation functions (they can take seconds), one for all other primitives (an input of
+    // one for the key derivation and UOV functions (they can take seconds), one for all other primitives (an input of
     // megabytes takes milliseconds). Each is made at the first call and ends after 30 seconds without work.
     private static ThreadPoolExecutor heavyExecutor;
     private static ThreadPoolExecutor quickExecutor;
@@ -260,5 +261,25 @@ public class CryptoModule extends ReactContextBaseJavaModule {
     @ReactMethod
     public void kemDecapsulate(ReadableMap params, Promise promise) {
         primitive("kemDecapsulate", params, promise);
+    }
+
+    @ReactMethod
+    public void xof(ReadableMap params, Promise promise) {
+        primitive("xof", params, promise);
+    }
+
+    @ReactMethod
+    public void uovPublicKey(ReadableMap params, Promise promise) {
+        primitive("uovPublicKey", params, promise);
+    }
+
+    @ReactMethod
+    public void uovSign(ReadableMap params, Promise promise) {
+        primitive("uovSign", params, promise);
+    }
+
+    @ReactMethod
+    public void uovVerify(ReadableMap params, Promise promise) {
+        primitive("uovVerify", params, promise);
     }
 }
