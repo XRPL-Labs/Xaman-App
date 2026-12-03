@@ -16,6 +16,7 @@
 		5E589A110000000000C5E007 /* CryptoPrimitivesTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E589A110000000000C5E006 /* CryptoPrimitivesTest.swift */; };
 		A2021F7528E5C53000506772 /* CipherTest.m in Sources */ = {isa = PBXBuildFile; fileRef = A2021F7428E5C53000506772 /* CipherTest.m */; };
 		A2021F7728E6DF9700506772 /* VaultMangerTest.m in Sources */ = {isa = PBXBuildFile; fileRef = A2021F7628E6DF9700506772 /* VaultMangerTest.m */; };
+		5E588A110000000000C5E007 /* VaultStoreTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E588A110000000000C5E006 /* VaultStoreTest.swift */; };
 		A20B9293256FCE670066FECA /* Empty.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20B9292256FCE670066FECA /* Empty.swift */; };
 		A20C14202524C8A000686A2A /* AppUpdate.m in Sources */ = {isa = PBXBuildFile; fileRef = A20C141F2524C8A000686A2A /* AppUpdate.m */; };
 		A21FD5D928EDA7D900030EF0 /* PerformanceLogger.m in Sources */ = {isa = PBXBuildFile; fileRef = A21FD5D828EDA7D900030EF0 /* PerformanceLogger.m */; };
@@ -46,6 +47,8 @@
 		A2A9F3182885965C009AE778 /* UIView+Blur.m in Sources */ = {isa = PBXBuildFile; fileRef = A2A9F3172885965C009AE778 /* UIView+Blur.m */; };
 		A2A9F31E28859AF4009AE778 /* BlurEffectWithAmount.m in Sources */ = {isa = PBXBuildFile; fileRef = A2A9F31D28859AF4009AE778 /* BlurEffectWithAmount.m */; };
 		A2A9F32D28AA460D009AE778 /* VaultManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A2A9F32B28AA460D009AE778 /* VaultManager.m */; };
+		5E588A110000000000C5E002 /* VaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E588A110000000000C5E001 /* VaultStore.swift */; };
+		5E588A110000000000C5E004 /* VaultManager+Store.m in Sources */ = {isa = PBXBuildFile; fileRef = 5E588A110000000000C5E003 /* VaultManager+Store.m */; };
 		A2AFF12E243E79C30007005E /* Proxima Nova Alt Thin.otf in Resources */ = {isa = PBXBuildFile; fileRef = A2AFF10A243E79C30007005E /* Proxima Nova Alt Thin.otf */; };
 		A2AFF12F243E79C30007005E /* UbuntuMono-BoldItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A2AFF10B243E79C30007005E /* UbuntuMono-BoldItalic.ttf */; };
 		A2AFF130243E79C30007005E /* UbuntuMono-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A2AFF10C243E79C30007005E /* UbuntuMono-Bold.ttf */; };
@@ -115,6 +118,7 @@
 		5E589A110000000000C5E006 /* CryptoPrimitivesTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CryptoPrimitivesTest.swift; sourceTree = "<group>"; };
 		A2021F7428E5C53000506772 /* CipherTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CipherTest.m; sourceTree = "<group>"; };
 		A2021F7628E6DF9700506772 /* VaultMangerTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VaultMangerTest.m; sourceTree = "<group>"; };
+		5E588A110000000000C5E006 /* VaultStoreTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultStoreTest.swift; sourceTree = "<group>"; };
 		A20B9291256FCE670066FECA /* Xaman-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Xaman-Bridging-Header.h"; sourceTree = "<group>"; };
 		A20B9292256FCE670066FECA /* Empty.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Empty.swift; sourceTree = "<group>"; };
 		A20C141E2524C8A000686A2A /* AppUpdate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AppUpdate.h; sourceTree = "<group>"; };
@@ -168,6 +172,8 @@
 		A2A9F31D28859AF4009AE778 /* BlurEffectWithAmount.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BlurEffectWithAmount.m; sourceTree = "<group>"; };
 		A2A9F31F28859B0B009AE778 /* BlurEffectWithAmount.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BlurEffectWithAmount.h; sourceTree = "<group>"; };
 		A2A9F32B28AA460D009AE778 /* VaultManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = VaultManager.m; sourceTree = "<group>"; };
+		5E588A110000000000C5E001 /* VaultStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VaultStore.swift; path = Store/VaultStore.swift; sourceTree = "<group>"; };
+		5E588A110000000000C5E003 /* VaultManager+Store.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = "VaultManager+Store.m"; path = "Store/VaultManager+Store.m"; sourceTree = "<group>"; };
 		A2A9F32C28AA460D009AE778 /* VaultManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = VaultManager.h; sourceTree = "<group>"; };
 		A2AFF10A243E79C30007005E /* Proxima Nova Alt Thin.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Proxima Nova Alt Thin.otf"; sourceTree = "<group>"; };
 		A2AFF10B243E79C30007005E /* UbuntuMono-BoldItalic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "UbuntuMono-BoldItalic.ttf"; sourceTree = "<group>"; };
@@ -265,6 +271,7 @@
 				A2021F6828E591F300506772 /* XamanTests-Bridging-Header.h */,
 				A2021F7428E5C53000506772 /* CipherTest.m */,
 				A2021F7628E6DF9700506772 /* VaultMangerTest.m */,
+				5E588A110000000000C5E006 /* VaultStoreTest.swift */,
 				5EC0F1E12F00A10000C5E005 /* CaptureShieldViewTest.m */,
 				5E583A110000000000C5E001 /* AllowedHostsTest.m */,
 				5EC0F5852F10A10000C5E007 /* PasskeyTest.swift */,
@@ -497,6 +504,8 @@
 				A2A9F32E28AD15DE009AE778 /* Cipher */,
 				A2A9F32C28AA460D009AE778 /* VaultManager.h */,
 				A2A9F32B28AA460D009AE778 /* VaultManager.m */,
+				5E588A110000000000C5E001 /* VaultStore.swift */,
+				5E588A110000000000C5E003 /* VaultManager+Store.m */,
 			);
 			path = Vault;
 			sourceTree = "<group>";
@@ -1131,6 +1140,7 @@
 				A2021F6A28E591F300506772 /* CryptoTest.swift in Sources */,
 				5E589A110000000000C5E007 /* CryptoPrimitivesTest.swift in Sources */,
 				A2021F7728E6DF9700506772 /* VaultMangerTest.m in Sources */,
+				5E588A110000000000C5E007 /* VaultStoreTest.swift in Sources */,
 				5EC0F1E12F00A10000C5E006 /* CaptureShieldViewTest.m in Sources */,
 				5E583A110000000000C5E002 /* AllowedHostsTest.m in Sources */,
 				5EC0F5852F10A10000C5E008 /* PasskeyTest.swift in Sources */,
@@ -1159,6 +1169,8 @@
 				5E631A110000000000C5E004 /* Mldsa.c in Sources */,
 				A2AFF142243E79C30007005E /* Crypto.m in Sources */,
 				A2A9F32D28AA460D009AE778 /* VaultManager.m in Sources */,
+				5E588A110000000000C5E002 /* VaultStore.swift in Sources */,
+				5E588A110000000000C5E004 /* VaultManager+Store.m in Sources */,
 				A2ED1312252DC717002AFC09 /* InAppPurchase.m in Sources */,
 				A22A151728C0AAAF001A632E /* Keychain.m in Sources */,
 				A2AFF143243E79C30007005E /* DeviceUtils.m in Sources */,

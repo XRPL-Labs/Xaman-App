@@ -322,6 +322,9 @@ NSString *getRecoveryVaultName(NSString *vaultName)
 {
   // clear the entire keychain
   [Keychain clear];
+  // the secure key-value store and the hardware-bound keys of JS (docs/vault-store.md) go with the vaults:
+  // its items are of a class that the line above does not delete
+  [VaultStore clear];
 }
 
 + (void) wipeLocalDatastore

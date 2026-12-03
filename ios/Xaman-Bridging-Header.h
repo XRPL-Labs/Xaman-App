@@ -9,3 +9,6 @@
 // UOV signatures and SHAKE for the crypto primitives
 #import "Xaman/Libs/Security/Crypto/Uov.h"
 #import "Xaman/Libs/Security/Crypto/Mldsa.h"
+
+// the access group of the vault items, for the vault store (VaultStore.swift)
+#import "Xaman/Libs/Security/Vault/Storage/Keychain.h"

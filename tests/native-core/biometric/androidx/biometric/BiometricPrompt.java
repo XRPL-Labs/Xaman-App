@@ -6,7 +6,16 @@ public class BiometricPrompt {
     public static int count, failure;
     public static boolean autoSucceed = true;
     public static final java.util.List<BiometricPrompt> instances = new java.util.ArrayList<>();
-    public static class AuthenticationResult {}
+    public static final int AUTHENTICATION_RESULT_TYPE_UNKNOWN=-1, AUTHENTICATION_RESULT_TYPE_DEVICE_CREDENTIAL=1,
+        AUTHENTICATION_RESULT_TYPE_BIOMETRIC=2;
+    // how the fixture says that the user authenticated (UNKNOWN: what Android before 11 reports)
+    public static int resultType = AUTHENTICATION_RESULT_TYPE_BIOMETRIC;
+    public static class AuthenticationResult {
+        final int type;
+        public AuthenticationResult() { this(resultType); }
+        public AuthenticationResult(int type) { this.type=type; }
+        public int getAuthenticationType() { return type; }
+    }
     public static class AuthenticationCallback {
         public void onAuthenticationError(int code, CharSequence message) {}
         public void onAuthenticationSucceeded(AuthenticationResult result) {}

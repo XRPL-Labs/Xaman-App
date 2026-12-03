@@ -422,50 +422,84 @@ public final class CryptoPrimitives {
         }
 
         private byte[] decode(String name, String value) throws Failure {
-            if (base64) {
-                // standard base64 with padding: groups of 4 characters, = only at the end (the same rule on iOS)
-                if ((value.length() & 3) != 0 || !BASE64.matcher(value).matches()) {
-                    throw new Failure(INVALID_INPUT, name + ": not base64");
-                }
-                try {
-                    return Base64.getDecoder().decode(value);
-                } catch (IllegalArgumentException error) {
-                    throw new Failure(INVALID_INPUT, name + ": not base64");
-                }
-            }
-            int length = value.length();
-            if ((length & 1) != 0) {
-                throw new Failure(INVALID_INPUT, name + ": not hex");
-            }
-            byte[] out = new byte[length >> 1];
-            for (int i = 0; i < length; i += 2) {
-                int high = nibble(value.charAt(i));
-                int low = nibble(value.charAt(i + 1));
-                if (high < 0 || low < 0) {
-                    // the bytes that are decoded so far can be a part of a secret
-                    Arrays.fill(out, (byte) 0);
-                    throw new Failure(INVALID_INPUT, name + ": not hex");
-                }
-                out[i >> 1] = (byte) ((high << 4) | low);
+            byte[] out = decodeBinary(value, base64);
+            if (out == null) {
+                throw new Failure(INVALID_INPUT, name + (base64 ? ": not base64" : ": not hex"));
             }
             return out;
         }
 
-        private static int nibble(char c) {
-            if (c >= '0' && c <= '9') {
-                return c - '0';
-            }
-            if (c >= 'a' && c <= 'f') {
-                return c - 'a' + 10;
-            }
-            if (c >= 'A' && c <= 'F') {
-                return c - 'A' + 10;
-            }
-            return -1;
-        }
-
         String out(byte[] value) {
-            return base64 ? Base64.getEncoder().encodeToString(value) : Crypto.BytesToHex(value);
+            return encodeBinary(value, base64);
+        }
+    }
+
+    /* Binary values as text (also used by the vault store) ============================================ */
+
+    /** Hex (upper or lower case) or standard base64 with padding to bytes; null when the text is not that. */
+    public static byte[] decodeBinary(String value, boolean base64) {
+        if (value == null) {
+            return null;
+        }
+        if (base64) {
+            // groups of 4 characters, = only at the end (the same rule on iOS)
+            if ((value.length() & 3) != 0 || !BASE64.matcher(value).matches()) {
+                return null;
+            }
+            try {
+                return Base64.getDecoder().decode(value);
+            } catch (IllegalArgumentException error) {
+                return null;
+            }
+        }
+        int length = value.length();
+        if ((length & 1) != 0) {
+            return null;
+        }
+        byte[] out = new byte[length >> 1];
+        for (int i = 0; i < length; i += 2) {
+            int high = nibble(value.charAt(i));
+            int low = nibble(value.charAt(i + 1));
+            if (high < 0 || low < 0) {
+                // the bytes that are decoded so far can be a part of a secret
+                Arrays.fill(out, (byte) 0);
+                return null;
+            }
+            out[i >> 1] = (byte) ((high << 4) | low);
+        }
+        return out;
+    }
+
+    private static int nibble(char c) {
+        if (c >= '0' && c <= '9') {
+            return c - '0';
+        }
+        if (c >= 'a' && c <= 'f') {
+            return c - 'a' + 10;
+        }
+        if (c >= 'A' && c <= 'F') {
+            return c - 'A' + 10;
+        }
+        return -1;
+    }
+
+    /** Bytes to lower case hex or to standard base64 with padding. */
+    public static String encodeBinary(byte[] value, boolean base64) {
+        return base64 ? Base64.getEncoder().encodeToString(value) : Crypto.BytesToHex(value);
+    }
+
+    /** An ECDSA signature of a 256-bit curve in the other form (raw or der); null when it is not in the form `from`. */
+    public static byte[] convertEcdsaSignature(byte[] signature, String from, String to) {
+        BigInteger[] rs = EcdsaSignature.parse(signature, from);
+        return rs == null ? null : EcdsaSignature.encode(rs[0], rs[1], to);
+    }
+
+    /** True for the 65-byte uncompressed form of a point of P-256. */
+    public static boolean isP256PublicKey(byte[] publicKey) {
+        try {
+            return publicKey != null && point("p256", publicKey) != null;
+        } catch (Failure failure) {
+            return false;
         }
     }
 

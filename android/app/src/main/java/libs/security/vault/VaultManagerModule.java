@@ -10,6 +10,7 @@ import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
 import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.ReadableArray;
+import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.module.annotations.ReactModule;
 
@@ -25,6 +26,8 @@ import libs.security.providers.UniqueIdProvider;
 import libs.security.vault.cipher.Cipher;
 import libs.security.vault.exceptions.CryptoFailedException;
 import libs.security.vault.storage.Keychain;
+import libs.security.vault.store.VaultStoreAndroid;
+import libs.security.vault.store.VaultStoreBridge;
 
 @ReactModule(name = libs.security.vault.VaultManagerModule.NAME)
 public class VaultManagerModule extends ReactContextBaseJavaModule {
@@ -292,7 +295,13 @@ public class VaultManagerModule extends ReactContextBaseJavaModule {
      NOTE: this action cannot be undo and is permanent, used with caution
     */
     public void clearStorage() {
-        keychain.clear();
+        try {
+            keychain.clear();
+        } finally {
+            // The secure key-value store and the hardware-bound keys of JS (docs/vault-store.md) go with the
+            // vaults, also when the clear of the vaults throws: the error of that clear goes on to the caller.
+            clearVaultStore();
+        }
     }
 
     /**
@@ -561,6 +570,94 @@ public class VaultManagerModule extends ReactContextBaseJavaModule {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    //endregion
+
+    //region Vault store (docs/vault-store.md)
+    // A secure key-value store and hardware-bound keys for JS, in their own namespace: an own preferences file
+    // and Keystore aliases with the prefix app.xaman.vaultstore. Nothing here runs until JS calls a method.
+
+    private VaultStoreBridge vaultStoreBridge;
+
+    private synchronized VaultStoreBridge vaultStore() {
+        if (vaultStoreBridge == null) {
+            vaultStoreBridge = new VaultStoreBridge(getReactApplicationContext());
+        }
+        return vaultStoreBridge;
+    }
+
+    /*
+     * Never throws: a problem with the store must not stop the wipe of the vaults or the steps of the wipe that
+     * come after it (wipeLocalDatastore). When something of the store is left, the next call of the store
+     * tries again first, and storeGetInfo reports it (clearPending).
+     */
+    private void clearVaultStore() {
+        try {
+            VaultStoreAndroid.clearAll(getReactApplicationContext());
+        } catch (Throwable ignored) {
+            // clearAll catches its own failures; this is for an error outside it (no context)
+        }
+    }
+
+    @ReactMethod
+    public void storeGetInfo(Promise promise) {
+        vaultStore().getInfo(promise);
+    }
+
+    @ReactMethod
+    public void storeSetItem(String key, String value, ReadableMap options, Promise promise) {
+        vaultStore().setItem(key, value, options, promise);
+    }
+
+    @ReactMethod
+    public void storeGetItem(String key, ReadableMap options, Promise promise) {
+        vaultStore().getItem(key, options, promise);
+    }
+
+    @ReactMethod
+    public void storeRemoveItem(String key, Promise promise) {
+        vaultStore().removeItem(key, promise);
+    }
+
+    @ReactMethod
+    public void storeHasItem(String key, Promise promise) {
+        vaultStore().hasItem(key, promise);
+    }
+
+    @ReactMethod
+    public void storeListKeys(Promise promise) {
+        vaultStore().listKeys(promise);
+    }
+
+    @ReactMethod
+    public void hardwareKeyCreate(String keyId, ReadableMap options, Promise promise) {
+        vaultStore().createKey(keyId, options, promise);
+    }
+
+    @ReactMethod
+    public void hardwareKeyGetInfo(String keyId, Promise promise) {
+        vaultStore().keyInfo(keyId, promise);
+    }
+
+    @ReactMethod
+    public void hardwareKeySign(String keyId, String data, ReadableMap options, Promise promise) {
+        vaultStore().sign(keyId, data, options, promise);
+    }
+
+    @ReactMethod
+    public void hardwareKeyAgreement(String keyId, String publicKey, ReadableMap options, Promise promise) {
+        vaultStore().keyAgreement(keyId, publicKey, options, promise);
+    }
+
+    @ReactMethod
+    public void hardwareKeyDelete(String keyId, Promise promise) {
+        vaultStore().deleteKey(keyId, promise);
+    }
+
+    @ReactMethod
+    public void hardwareKeyList(Promise promise) {
+        vaultStore().listKeyIds(promise);
     }
 
     //endregion

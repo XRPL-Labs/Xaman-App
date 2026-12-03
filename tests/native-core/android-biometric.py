@@ -22,6 +22,16 @@ with tempfile.TemporaryDirectory(prefix="xaman-biometric-test-") as folder:
     target = folder / "libs/security/authentication/Biometric/BiometricModule.java"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(source)
+    # The flag for the prompt of the Activity, shared with the vault store: plain Java, the production file.
+    # (A baseline revision of before that file has no import of it; the fixture then gets the present file, so
+    # that Probe.java compiles.)
+    shared = "android/app/src/main/java/libs/security/authentication/SystemPrompt.java"
+    shared_source = (root / shared).read_text()
+    if args.source_ref:
+        found = subprocess.run(["git", "show", args.source_ref + ":" + shared], cwd=root, text=True, capture_output=True)
+        if found.returncode == 0:
+            shared_source = found.stdout
+    (folder / "libs/security/authentication/SystemPrompt.java").write_text(shared_source)
     java_home = Path(os.environ.get("JAVA_HOME", "/Library/Java/JavaVirtualMachines/jdk-17.jdk/Contents/Home"))
     javac = str(java_home / "bin/javac") if java_home.exists() else shutil.which("javac")
     java = str(java_home / "bin/java") if java_home.exists() else shutil.which("java")
@@ -56,7 +66,8 @@ with tempfile.TemporaryDirectory(prefix="xaman-biometric-test-") as folder:
         classpath = os.pathsep.join(map(str, [android_jar, *jars]))
         real = root / "android/app/src/main/java/libs/security/authentication/Biometric"
         options = ["-proc:none", "-classpath", classpath, "-d", str(folder / "android-classes"),
-                   str(real / "BiometricModule.java"), str(real / "SecurityProvider.java")]
+                   str(real / "BiometricModule.java"), str(real / "SecurityProvider.java"),
+                   str(real.parent / "SystemPrompt.java")]
         argfile = folder / "android-javac.args"
         argfile.write_text("\n".join(json.dumps(item) for item in options))
         subprocess.run([javac, "@" + str(argfile)], check=True, cwd=folder)
