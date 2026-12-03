@@ -37,6 +37,7 @@ const state = {
     request: undefined, // { uuid, url, multisign }
     signed: undefined, // { blob, txid, dispatchedResult, multisignAccount, json }
     kept: [], // multi signed copies of one transaction, to combine
+    outside: [], // signer accounts that are not in the app (issue 617)
 };
 
 const account = (name) => {
@@ -266,6 +267,60 @@ Then('I pick account {string} in the account list', { timeout: 90 * 1000 }, asyn
 Given('the review should say that none of my accounts can sign', { timeout: 60 * 1000 }, async () => {
     await waitForId('preflight-error-view', 30000);
     await waitForId('preflight-multi-sign-signers', 10000);
+});
+
+/* Many signers outside the app (issue 617) ==================================================================== */
+// accounts that are not in the app and not on the ledger: only their addresses are used
+Then('I prepare {int} signer accounts outside the app', async (count) => {
+    state.outside = Array.from({ length: count }, () => newAccount());
+});
+
+// The forced signers are the transaction Account (in the app, it can not sign for itself) and the accounts
+// outside the app: nobody in the app can sign, and the review names the accounts outside the app.
+Then(
+    'I create a multi sign request for account {string} with itself and the signers outside the app as forced signers',
+    { timeout: 60 * 1000 },
+    async (name) => createMultiSignRequest(name, [account(name), ...state.outside]),
+);
+
+// on screen: iOS at least 75 % visible; Android in the hierarchy dump (it only has what the user can see)
+const isOnScreen = async (testId, timeoutMs = 10000) => {
+    if (isAndroid()) {
+        return hasId(testId, timeoutMs);
+    }
+    try {
+        await waitFor(element(by.id(testId))).toBeVisible().withTimeout(timeoutMs);
+        return true;
+    } catch (e) {
+        return false;
+    }
+};
+
+const assertOnScreen = async (what, testId) => {
+    assert.equal(await isOnScreen(testId), true, `${what} is not on screen`);
+};
+
+Given('the add account button and the first signer outside the app should be on screen', async () => {
+    await assertOnScreen('the first signer outside the app', `recipient-${state.outside[0].address}`);
+    await assertOnScreen('the add account button', 'preflight-add-account');
+});
+
+Then('I scroll the account list of the stopped review to the end', { timeout: 5 * 60 * 1000 }, async () => {
+    const last = `recipient-${state.outside[state.outside.length - 1].address}`;
+    if (isAndroid()) {
+        for (let i = 0; i < 80 && !(await androidHasTestId(last)); i += 1) {
+            await androidSwipeTestId('preflight-accounts-list', 'up');
+            await sleep(500);
+        }
+        return;
+    }
+    await element(by.id('preflight-accounts-list')).scrollTo('bottom');
+});
+
+Given('the last signer outside the app and the add account button should be on screen', async () => {
+    const last = state.outside[state.outside.length - 1];
+    await assertOnScreen('the last signer outside the app', `recipient-${last.address}`);
+    await assertOnScreen('the add account button', 'preflight-add-account');
 });
 
 // Close asks "Close or Decline" for a request of an application: decline it, so nothing stays open.

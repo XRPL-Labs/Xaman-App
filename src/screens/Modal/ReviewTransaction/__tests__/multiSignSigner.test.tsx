@@ -13,6 +13,7 @@
  */
 import * as AccountLib from 'xrpl-accountlib';
 import { verify } from 'ripple-keypairs';
+import { Text } from 'react-native';
 import RNTangemSdk from 'tangem-sdk-react-native';
 
 import NetworkService from '@services/NetworkService';
@@ -66,6 +67,7 @@ jest.mock('@common/helpers/navigator', () => ({
 jest.mock('@components/General', () => ({
     Button: 'Button', Icon: 'Icon', Spacer: 'Spacer', InfoMessage: 'InfoMessage',
 }));
+jest.mock('@components/Modules/AccountElement', () => ({ AccountElement: 'AccountElement' }));
 jest.mock('@screens/Modal/ReviewTransaction/Shared', () => ({ ReviewHeader: 'ReviewHeader' }));
 jest.mock('@screens/Overlay/Vault/Methods', () => ({
     PasscodeMethod: 'PasscodeMethod', PassphraseMethod: 'PassphraseMethod', TangemMethod: 'TangemMethod',
@@ -671,17 +673,25 @@ describe('multi sign request that nobody in the app can sign: the review stops a
         }
         throw new Error('the review went on');
     };
+    // what the message says, in order: its texts and the addresses of its account blocks (issue 617)
     const screenText = (data: any) => {
         const step = new PreflightStep({});
         (step as any).context = { transaction: accountSet(), coreSettings: {} };
         step.state = { ...step.state, requiredAction: 'MULTI_SIGN_SIGNER' as any, requiredActionData: data };
-        const find = (node: any): any => {
-            if (Array.isArray(node)) return node.map(find).find(Boolean);
-            if (!node || typeof node !== 'object') return undefined;
-            if (node.type === 'InfoMessage') return node.props.label;
-            return find(node.props?.children);
+        const parts: string[] = [];
+        const walk = (node: any, inMessage: boolean): void => {
+            if (Array.isArray(node)) {
+                node.forEach((child) => walk(child, inMessage));
+                return;
+            }
+            if (!node || typeof node !== 'object') return;
+            const message = inMessage || node.props?.testID === 'preflight-accounts-message';
+            if (message && Array.isArray(node.props?.accounts)) parts.push(...node.props.accounts);
+            if (message && node.type === Text) parts.push([node.props.children].flat().join(''));
+            if (node.type !== Text) walk(node.props?.children, message);
         };
-        return find(step.render());
+        walk(step.render(), false);
+        return parts;
     };
 
     it('only A in the app, no forced signers, signer list known: names the signers', async () => {
@@ -690,10 +700,12 @@ describe('multi sign request that nobody in the app can sign: the review stops a
         expect(data).toStrictEqual({
             action: 'MULTI_SIGN_SIGNER', account: address('A'), signers: [address('S'), address('M')],
         });
-        expect(screenText(data)).toBe(
-            `This request can only be signed by \n\n${address('S')}\n${address('M')}\n\n` +
-                'This accounts are not present with signing access.',
-        );
+        expect(screenText(data)).toStrictEqual([
+            'This request can only be signed by',
+            address('S'),
+            address('M'),
+            'This accounts are not present with signing access.',
+        ]);
     });
 
     it('accounts in the app, none of them in the signer list: names the signers', async () => {
@@ -714,10 +726,11 @@ describe('multi sign request that nobody in the app can sign: the review stops a
         const data = await stopped({ accounts: [model('A')], multisign: true });
 
         expect(data).toStrictEqual({ action: 'MULTI_SIGN_SIGNER', account: address('A'), signers: [] });
-        expect(screenText(data)).toBe(
-            `This is a multi sign request for \n\n${address('A')}\n\n` +
-                'Only the signers of this account can sign it, and none of them is present with signing access.',
-        );
+        expect(screenText(data)).toStrictEqual([
+            'This is a multi sign request for',
+            address('A'),
+            'Only the signers of this account can sign it, and none of them is present with signing access.',
+        ]);
     });
 
     it('A has no signer list on the ledger: nobody can multi sign for it', async () => {
@@ -897,7 +910,7 @@ describe('issue 533: the signed blob of a Batch keeps an empty SigningPubKey whe
             }
         });
 
-        it('the id of the signed object is the hash of the blob, and the public key is that of the signer', async () => {
+        it('the id of the signed object is the hash of the blob, the public key is that of the signer', async () => {
             const result = await signRequest({
                 accounts: [model('A'), model(signer)], multisign: true, transaction: batch(), signerList: [signer],
             });
@@ -929,7 +942,7 @@ describe('issue 533: the signed blob of a Batch keeps an empty SigningPubKey whe
                 ...fields,
             } as any);
 
-        it('more inner signers, an inner account signs: its BatchSigner only, no SigningPubKey, no TxnSignature', async () => {
+        it('more inner signers, an inner account signs: only its BatchSigner, no SigningPubKey', async () => {
             const result = await signRequest({ accounts: [model(signer)], multisign: false, transaction: ownBatch() });
 
             expect(result.source).toBe(signer);
@@ -945,7 +958,7 @@ describe('issue 533: the signed blob of a Batch keeps an empty SigningPubKey whe
         });
     });
 
-    it('unchanged: the last stage, the Batch Account signs: a normal signed transaction with the BatchSigners', async () => {
+    it('unchanged: the last stage, the Batch Account signs: a normal transaction with the BatchSigners', async () => {
         const collected = [batchSignerOf('X'), batchSignerOf('M')];
         const result = await signRequest({
             accounts: [model('A')], multisign: false, transaction: batch({ BatchSigners: collected }),

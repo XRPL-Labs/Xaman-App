@@ -12,6 +12,7 @@ jest.mock('@common/helpers/navigator', () => ({ Navigator: { dismissModal: jest.
 jest.mock('@components/General', () => ({
     Button: 'Button', Icon: 'Icon', Spacer: 'Spacer', InfoMessage: 'InfoMessage',
 }));
+jest.mock('@components/Modules/AccountElement', () => ({ AccountElement: 'AccountElement' }));
 jest.mock('@screens/Modal/ReviewTransaction/Shared', () => ({ ReviewHeader: 'ReviewHeader' }));
 jest.mock('@services/NetworkService', () => ({
     __esModule: true, default: {

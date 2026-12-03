@@ -207,3 +207,22 @@ Feature: Multi sign: the accounts the review offers, and what the ledger says ab
         Given the review should say that none of my accounts can sign
         Then I close the stopped review and decline the request
         Given I should have 'home-tab-view'
+
+    # Issue 617: many accounts outside the app can sign. They show as account blocks in a list that scrolls;
+    # the icon, the text and the add account button stay on screen. A sign request takes at most 32 forced
+    # signers (platform API): A and 31 accounts outside the app.
+    Scenario Outline: A request that <count> accounts outside the app can sign shows them in a list that scrolls
+        Then I prepare <count> signer accounts outside the app
+        Then I create a multi sign request for account "A" with itself and the signers outside the app as forced signers
+        Then I open the sign request
+        Given the review should say that none of my accounts can sign
+        Given the add account button and the first signer outside the app should be on screen
+        Then I scroll the account list of the stopped review to the end
+        Given the last signer outside the app and the add account button should be on screen
+        Then I close the stopped review and decline the request
+        Given I should have 'home-tab-view'
+
+        Examples:
+            | count |
+            | 8     |
+            | 31    |
