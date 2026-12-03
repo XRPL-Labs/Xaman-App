@@ -1166,6 +1166,56 @@ const closeAndroidKeyboardOver = async (testId) => {
     return node ? closeImeOver(xml, node.bounds) : false;
 };
 
+// A screen that still moves in (a push, a sheet that opens) gives the place of an element at that
+// moment, and the tap then lands beside it: on the row next to it, or on nothing (a text field that
+// did not get the focus stayed empty, a button was not pressed). A fast machine reads the hierarchy
+// inside the animation, and a look of less than 400 ms before counts as the look of now (the cache
+// of androidDumpXml). So before a tap the place is read until two looks in a row give the same place.
+const SETTLE_LOOK_GAP_MS = 150;
+const SETTLE_MAX_LOOKS = 12;
+
+const targetBoundsIn = (xml, testId) => {
+    let node = null;
+    if (TAB_LABELS[testId]) {
+        node = pickTabNode(xml, testId);
+    } else if (FOOTER_LABELS[testId]) {
+        node = pickFooterNode(xml, testId) || pickNodeForTestId(xml, testId);
+    } else {
+        node = pickNodeForTestId(xml, testId);
+    }
+    return node ? node.bounds : null;
+};
+
+const sameBounds = (a, b) =>
+    (!a && !b) || (!!a && !!b && a.x1 === b.x1 && a.y1 === b.y1 && a.x2 === b.x2 && a.y2 === b.y2);
+
+const freshDumpXml = async () => {
+    cachedXml = '';
+    cachedAt = 0;
+    return androidDumpXml();
+};
+
+const settledDumpFor = async (testId) => {
+    // the look that a wait step just made is the first look, when there is one
+    let xml = cachedXml && Date.now() - cachedAt < 400 ? cachedXml : await freshDumpXml();
+    let last = targetBoundsIn(xml, testId);
+    let looks = 1;
+    for (; looks < SETTLE_MAX_LOOKS; looks += 1) {
+        await sleep(SETTLE_LOOK_GAP_MS);
+        xml = await freshDumpXml();
+        const now = targetBoundsIn(xml, testId);
+        if (sameBounds(now, last)) {
+            break;
+        }
+        last = now;
+    }
+    if (looks > 1) {
+        // eslint-disable-next-line no-console
+        console.error('[tapById] the place of', testId, 'changed between looks; settled after', looks + 1, 'looks');
+    }
+    return xml;
+};
+
 const clickByTestId = async (testId) => {
     const el = element(by.id(testId));
     if (device.getPlatform() !== 'android') {
@@ -1188,7 +1238,7 @@ const clickByTestId = async (testId) => {
         await tapBounds(bounds);
         return;
     }
-    let xml = await androidDumpXml();
+    let xml = await settledDumpFor(testId);
     if (await collapseAndroidStatusBar(xml)) {
         xml = await androidDumpXml();
     }
