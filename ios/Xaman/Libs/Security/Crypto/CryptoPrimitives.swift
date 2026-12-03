@@ -1478,7 +1478,7 @@ final class SecretBytes {
 }
 
 /// mldsaPublicKey, mldsaSign, mldsaVerify: the engine of Mldsa.c (the vendored mldsa-native library, portable C),
-/// with no platform code (iOS in this change; Android follows). Parameter sets 44, 65 and 87; plain ML-DSA, HashML-DSA (the caller gives the
+/// the same code as on Android. Parameter sets 44, 65 and 87; plain ML-DSA, HashML-DSA (the caller gives the
 /// digest) and external mu; deterministic or hedged. The engine checks every limit again, makes the random
 /// bytes of a hedged signature itself and verifies each new signature before it returns it.
 /// CryptoKit (PostQuantum above) stays the engine of `sign` / `verify` with mldsa65 / mldsa87 on iOS 26.

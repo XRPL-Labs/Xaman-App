@@ -5,7 +5,7 @@
 //  The ML-DSA engine of the crypto primitives (docs/crypto-module.md, "ML-DSA"): FIPS 204 signatures for the
 //  parameter sets ML-DSA-44, 65 and 87, the set chosen with each call.
 //
-//  One C source without platform code (iOS in this change; Android follows): Mldsa.c compiles the vendored
+//  One C source without platform code, for iOS and Android: Mldsa.c compiles the vendored
 //  mldsa-native library (vendor/mldsa-native,
 //  see vendor/README.md) as one compilation unit. No function here writes a log line or keeps state.
 //
@@ -19,9 +19,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// The test functions at the end of this file exist in a test build only: the host programs set
-// XAMAN_MLDSA_TEST_HOOKS; a DEBUG build of the iOS app (XamanTests runs one) gets it here. A Release build of
-// the iOS app does not have them. (Android follows: no build of the Android app may set the macro.)
+// The test functions at the end of this file exist in a test build only: the host programs and the host
+// library of the Android unit tests set XAMAN_MLDSA_TEST_HOOKS; a DEBUG build of the iOS app (XamanTests runs
+// one) gets it here. A Release build of the iOS app and every build of the Android app do not have them.
 #if !defined(XAMAN_MLDSA_TEST_HOOKS) && defined(__APPLE__) && defined(DEBUG) && DEBUG
 #define XAMAN_MLDSA_TEST_HOOKS 1
 #endif
@@ -133,13 +133,14 @@ int XamanMldsaVerify(const XamanMldsaRequest *request, const uint8_t *publicKey,
 const char *XamanMldsaEngine(void);
 
 /// NOT part of the engine: the platform layer gives this function, one for each platform, and the engine calls
-/// it for the 32 random bytes of a hedged signature. iOS: SecRandomCopyBytes (Crypto.m). Android follows
-/// (java.security.SecureRandom through its JNI layer). Returns 0 when `out` holds `length` new random
+/// it for the 32 random bytes of a hedged signature. iOS: SecRandomCopyBytes (Crypto.m). Android:
+/// java.security.SecureRandom through JNI (xaman_mldsa_jni.c). Returns 0 when `out` holds `length` new random
 /// bytes of the system generator, another value when it could not get them.
 int XamanMldsaPlatformRandom(uint8_t *out, size_t length);
 
 #if defined(XAMAN_MLDSA_TEST_HOOKS)
-/// TEST BUILDS ONLY (the host test programs, a DEBUG build of the iOS app). The same as XamanMldsaSign, with the 32 bytes `rnd` of the caller in place of new random bytes:
+/// TEST BUILDS ONLY (the host test programs, the host library of the Android unit tests, a DEBUG build of the
+/// iOS app). The same as XamanMldsaSign, with the 32 bytes `rnd` of the caller in place of new random bytes:
 /// for the known-answer vectors of the hedged variant. Not compiled into a Release build;
 /// scripts/crypto-vectors/check-mldsa-symbols.sh fails when a binary has it.
 int XamanMldsaSignWithRandomForTests(const XamanMldsaRequest *request, uint32_t keyForm, const uint8_t *key,

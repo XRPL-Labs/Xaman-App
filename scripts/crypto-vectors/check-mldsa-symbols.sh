@@ -18,8 +18,9 @@
 #       global symbols, is exit 2 (the check was not done), never a pass.
 #       --stripped: say so when the binary has no symbol table on purpose; then only the two texts are
 #       checked, and the output says that no symbol was checked.
-#       --test-build: the text of the test functions must be there (a Debug build of the iOS app, a host
-#       program with the test functions): proves that the check can find it.
+#       --test-build: the text of the test functions must be there (a Debug build of the iOS app, the host
+#       library of the Android unit tests, a host program with the test functions): proves that the check can
+#       find it.
 #
 # Exit 0: correct. Exit 1: a wrong symbol or a test function. Exit 2: the check could not be done (wrong file,
 # no readable symbols).

@@ -5,8 +5,8 @@
 //  The ML-DSA engine (Mldsa.h). One compilation unit for the vendored mldsa-native library: its files are
 //  compiled from here and are not members of the Xcode target.
 //  The vendored files are byte for byte the upstream files (vendor/README.md has the commit and the hashes).
-//  The file has no iOS code. iOS compiles it in this change (the app target); Android follows (the library
-//  libxamancrypto.so), after the decision of the owner.
+//  The file has no platform code: iOS compiles it into the app target, Android into libxamancrypto.so
+//  (android/app/src/main/cpp/CMakeLists.txt).
 //
 //  What this file adds to the library:
 //  - one entry per operation with the parameter set as a run-time value (the library has one function per set);
@@ -117,9 +117,9 @@ _Static_assert(MLD_DOMAIN_SEPARATION_MAX_BYTES >= 2 + XAMAN_MLDSA_MAX_CONTEXT_BY
 // largest set are 107,200 bytes: MLD_TOTAL_ALLOC_87_SIGN; scripts/crypto-vectors/mldsa-host/stack.c measures
 // the real depth and fails when it comes near this value). The engine clears this number of bytes below its
 // frame after each call with a secret. Only that test program sets another value (to measure the depth).
-// The depth depends on the optimization level: iOS compiles this file with -O2 in every build type (a
-// per-file flag in the Xcode project); an Android build must do the same. Do not remove that flag without a
-// new measurement.
+// The depth depends on the optimization level: iOS and Android compile this file with -O2 in every build
+// type (a per-file flag in the Xcode project, a compile option in CMakeLists.txt). Do not remove that flag
+// without a new measurement.
 #if !defined(XAMAN_MLDSA_STACK_SCRUB_BYTES)
 #define XAMAN_MLDSA_STACK_SCRUB_BYTES (192u * 1024u)
 #endif

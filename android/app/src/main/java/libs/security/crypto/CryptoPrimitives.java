@@ -132,7 +132,8 @@ public final class CryptoPrimitives {
     public static final List<String> OPERATIONS = Arrays.asList(
             "digest", "hmac", "aesEncrypt", "aesDecrypt", "pbkdf2", "hkdf", "scrypt", "argon2id",
             "generateKeyPair", "getPublicKey", "sign", "verify", "keyAgreement",
-            "kemEncapsulate", "kemDecapsulate", "xof", "uovPublicKey", "uovSign", "uovVerify");
+            "kemEncapsulate", "kemDecapsulate", "xof", "uovPublicKey", "uovSign", "uovVerify",
+            "mldsaPublicKey", "mldsaSign", "mldsaVerify");
 
     /** A failure with a stable value for JS and the facts of the native error, when there is one. */
     public static final class Failure extends Exception {
@@ -176,7 +177,10 @@ public final class CryptoPrimitives {
 
     /* Capabilities ==================================================================== */
 
-    /** What this build can do. ML-KEM and ML-DSA have no implementation on Android. */
+    /**
+     * What this build can do. ML-KEM has no implementation on Android. This call loads libxamancrypto.so (it asks
+     * the ML-DSA engine for its name): the library has no load-time code, so the load only maps the file.
+     */
     public static Map<String, Object> capabilities(int osApiLevel, String osVersion) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("version", 1);
@@ -225,6 +229,22 @@ public final class CryptoPrimitives {
         for (int i = 0; i < UOV_LIMIT_NAMES.size() - 1; i++) {
             limits.put(UOV_LIMIT_NAMES.get(i), UOV_LIMIT_VALUES[i]);
         }
+        // the ML-DSA engine (mldsaPublicKey, mldsaSign, mldsaVerify): libxamancrypto.so
+        if (Mldsa.available()) {
+            Map<String, Object> mldsa = new LinkedHashMap<>();
+            mldsa.put("engine", Mldsa.nativeEngine());
+            // the set of parameter names and options that this build knows: a later build has a higher number
+            mldsa.put("version", MLDSA_VERSION);
+            mldsa.put("parameterSets", Arrays.asList(44, 65, 87));
+            mldsa.put("keyForms", Arrays.asList("seed", "secretKey"));
+            mldsa.put("preHash", Arrays.asList(MLDSA_HASHES));
+            mldsa.put("externalMu", true);
+            mldsa.put("deterministic", true);
+            mldsa.put("hedged", true);
+            result.put("mldsa", mldsa);
+            limits.put("mldsaMaxContextBytes", Mldsa.MAX_CONTEXT_BYTES);
+            limits.put("mldsaMaxMessageBytes", Mldsa.MAX_MESSAGE_BYTES);
+        }
         result.put("limits", limits);
         return result;
     }
@@ -232,7 +252,8 @@ public final class CryptoPrimitives {
     /** True for the operations that can take long: the module runs them on its own thread. */
     public static boolean isHeavy(String operation) {
         return "pbkdf2".equals(operation) || "scrypt".equals(operation) || "argon2id".equals(operation)
-                || "uovPublicKey".equals(operation) || "uovSign".equals(operation) || "uovVerify".equals(operation);
+                || "uovPublicKey".equals(operation) || "uovSign".equals(operation) || "uovVerify".equals(operation)
+                || "mldsaPublicKey".equals(operation) || "mldsaSign".equals(operation) || "mldsaVerify".equals(operation);
     }
 
     /* Entry point ==================================================================== */
@@ -285,6 +306,14 @@ public final class CryptoPrimitives {
                     return uovSign(in);
                 case "uovVerify":
                     return uovVerify(in);
+                case "mldsaPublicKey":
+                case "mldsaSign":
+                case "mldsaVerify":
+                    if (!Mldsa.available()) {
+                        throw new Failure(NOT_SUPPORTED, "ML-DSA: not in this build");
+                    }
+                    return "mldsaPublicKey".equals(operation) ? mldsaPublicKey(in)
+                            : "mldsaSign".equals(operation) ? mldsaSign(in) : mldsaVerify(in);
                 default:
                     throw new Failure(NOT_SUPPORTED, "operation: not supported");
             }
@@ -419,6 +448,128 @@ public final class CryptoPrimitives {
 
         byte[] optionalBytes(String name, int max) throws Failure {
             return has(name) ? bytes(name, 0, max) : new byte[0];
+        }
+
+        /**
+         * Refuses a parameter name that this build does not know, and a null value. For the functions whose
+         * options select what is signed: a name of a later JS version (or a wrong spelling) must not be
+         * dropped without a sign, because the call would then sign or verify another form.
+         */
+        void allow(java.util.Set<String> names) throws Failure {
+            for (Map.Entry<String, Object> entry : params.entrySet()) {
+                if (!names.contains(entry.getKey())) {
+                    throw new Failure(INVALID_INPUT, "params: a parameter name that this version does not know");
+                }
+                if (entry.getValue() == null) {
+                    throw new Failure(INVALID_INPUT, entry.getKey() + ": null is not a value");
+                }
+            }
+        }
+
+        /** The length of the text of `count` bytes: 2 characters for a byte in hex, 4 for each 3 bytes in base64. */
+        private int encodedLength(int count) {
+            return base64 ? ((count + 2) / 3) * 4 : count * 2;
+        }
+
+        /**
+         * The same as bytes(name, min, max), with the limit checked on the length of the text before the text
+         * is decoded: a value above the limit costs no memory and no time.
+         */
+        byte[] boundedBytes(String name, int min, int max) throws Failure {
+            if (text(name).length() > encodedLength(max)) {
+                throw new Failure(INVALID_INPUT, min == max
+                        ? name + ": " + min + " bytes are required"
+                        : name + ": " + min + " to " + max + " bytes");
+            }
+            return bytes(name, min, max);
+        }
+
+        byte[] optionalBoundedBytes(String name, int max) throws Failure {
+            return has(name) ? boundedBytes(name, 0, max) : new byte[0];
+        }
+
+        /**
+         * A secret value of exactly `count` bytes, decoded straight into one array that the caller fills with
+         * zeros after use: no other array holds a copy. The text of the parameter itself is a string of JS and
+         * of the bridge, which this code cannot clear.
+         */
+        byte[] secret(String name, int count) throws Failure {
+            String value = text(name);
+            Failure failure = new Failure(INVALID_INPUT, name + ": " + count + " bytes are required");
+            if (value.length() != encodedLength(count)) {
+                throw failure;
+            }
+            byte[] out = new byte[count];
+            int written = 0;
+            boolean complete = false;
+            try {
+                if (base64) {
+                    // standard base64 with padding, the rule of decode()
+                    int group = 0;
+                    int filled = 0;
+                    int padding = 0;
+                    for (int i = 0; i < value.length(); i++) {
+                        char c = value.charAt(i);
+                        if (c == '=') {
+                            padding++;
+                            group <<= 6;
+                        } else {
+                            int six = sextet(c);
+                            if (padding != 0 || six < 0) {
+                                throw failure;
+                            }
+                            group = (group << 6) | six;
+                        }
+                        if (++filled == 4) {
+                            if (padding > 2) {
+                                throw failure;
+                            }
+                            for (int index = 0; index < 3 - padding; index++) {
+                                if (written >= count) {
+                                    throw failure;
+                                }
+                                out[written++] = (byte) (group >> (16 - 8 * index));
+                            }
+                            group = 0;
+                            filled = 0;
+                        }
+                    }
+                    if (filled != 0) {
+                        throw failure;
+                    }
+                } else {
+                    for (int i = 0; i < value.length(); i += 2) {
+                        int high = nibble(value.charAt(i));
+                        int low = nibble(value.charAt(i + 1));
+                        if (high < 0 || low < 0) {
+                            throw failure;
+                        }
+                        out[written++] = (byte) ((high << 4) | low);
+                    }
+                }
+                if (written != count) {
+                    throw failure;
+                }
+                complete = true;
+                return out;
+            } finally {
+                if (!complete) {
+                    Arrays.fill(out, (byte) 0);
+                }
+            }
+        }
+
+        private static int sextet(char c) {
+            if (c >= 'A' && c <= 'Z') {
+                return c - 'A';
+            }
+            if (c >= 'a' && c <= 'z') {
+                return c - 'a' + 26;
+            }
+            if (c >= '0' && c <= '9') {
+                return c - '0' + 52;
+            }
+            return c == '+' ? 62 : c == '/' ? 63 : -1;
         }
 
         private byte[] decode(String name, String value) throws Failure {
@@ -1130,5 +1281,144 @@ public final class CryptoPrimitives {
         }
         uovCheck(status, "uovVerify");
         return Boolean.TRUE;
+    }
+
+    /* ML-DSA engine (FIPS 204) ==================================================================== */
+
+    // mldsaPublicKey, mldsaSign, mldsaVerify: the engine of Mldsa.c (the vendored mldsa-native library, portable
+    // C) in libxamancrypto.so, the same code as on iOS. The engine checks every limit again, makes the random
+    // bytes of a hedged signature itself and verifies each new signature before it returns it.
+
+    static final int MLDSA_VERSION = 1;
+
+    /* The parameter names of version 1. Every other name is refused (Input.allow). */
+    private static final java.util.Set<String> MLDSA_KEY_NAMES = new java.util.HashSet<>(Arrays.asList(
+            "encoding", "parameterSet", "seed", "secretKey"));
+    private static final java.util.Set<String> MLDSA_SIGN_NAMES = new java.util.HashSet<>(Arrays.asList(
+            "encoding", "parameterSet", "seed", "secretKey", "data", "context", "preHash", "externalMu", "deterministic"));
+    private static final java.util.Set<String> MLDSA_VERIFY_NAMES = new java.util.HashSet<>(Arrays.asList(
+            "encoding", "parameterSet", "publicKey", "signature", "data", "context", "preHash", "externalMu"));
+
+    /** The pre-hash functions of FIPS 204; the number of a name in Mldsa.h is its index + 1. */
+    static final String[] MLDSA_HASHES = {
+            "sha224", "sha256", "sha384", "sha512", "sha512-224", "sha512-256",
+            "sha3-224", "sha3-256", "sha3-384", "sha3-512", "shake128", "shake256",
+    };
+
+    /** The parameter set and its sizes: {set, public key bytes, secret key bytes, signature bytes}. */
+    private static int[] mldsaSizes(Input in) throws Failure {
+        int set = in.integer("parameterSet", 0, 1000);
+        int[] sizes = new int[3];
+        if (Mldsa.nativeSizes(set, sizes) != Mldsa.OK) {
+            throw new Failure(INVALID_INPUT, "parameterSet: 44, 65 or 87");
+        }
+        return new int[]{set, sizes[0], sizes[1], sizes[2]};
+    }
+
+    /** What is signed: the mode, the pre-hash number, the context and the data. The same rules as on iOS. */
+    private static final class MldsaMessage {
+        int mode = Mldsa.MODE_PURE;
+        int preHash = 0;
+        byte[] context;
+        byte[] data;
+
+        MldsaMessage(Input in) throws Failure {
+            if (in.flag("externalMu", false)) {
+                // mu is the whole input of the signature: a context or a pre-hash has no place in this call
+                if (in.has("preHash")) {
+                    throw new Failure(INVALID_INPUT, "preHash: not with externalMu");
+                }
+                mode = Mldsa.MODE_EXTERNAL_MU;
+                context = in.optionalBoundedBytes("context", 0);
+                data = in.boundedBytes("data", Mldsa.MU_BYTES, Mldsa.MU_BYTES);
+                return;
+            }
+            context = in.optionalBoundedBytes("context", Mldsa.MAX_CONTEXT_BYTES);
+            if (in.has("preHash")) {
+                String name = in.choice("preHash", null, MLDSA_HASHES);
+                preHash = Arrays.asList(MLDSA_HASHES).indexOf(name) + 1;
+                mode = Mldsa.MODE_PREHASH;
+                int digestBytes = Mldsa.nativeDigestBytes(preHash);
+                data = in.boundedBytes("data", digestBytes, digestBytes);
+            } else {
+                data = in.boundedBytes("data", 0, Mldsa.MAX_MESSAGE_BYTES);
+            }
+        }
+    }
+
+    /** The signing key: `seed` (32 bytes) or `secretKey` (the expanded key of the set), exactly one of the two. */
+    private static byte[] mldsaKey(Input in, int[] sizes) throws Failure {
+        if (in.has("seed") == in.has("secretKey")) {
+            throw new Failure(INVALID_INPUT, "seed, secretKey: one of the two is required");
+        }
+        return in.has("seed") ? in.secret("seed", Mldsa.SEED_BYTES) : in.secret("secretKey", sizes[2]);
+    }
+
+    /** The error of a result value of the engine that is not OK. */
+    private static Failure mldsaFailure(String operation, int status) {
+        switch (status) {
+            case Mldsa.INVALID:
+                return new Failure(INVALID_INPUT, operation + ": a parameter is outside its limits");
+            case Mldsa.INVALID_KEY:
+                return new Failure(INVALID_KEY, "secretKey: not a valid key of this parameter set");
+            default:
+                return new Failure(OPERATION_FAILED, operation + ": failed");
+        }
+    }
+
+    private static Object mldsaPublicKey(Input in) throws Failure {
+        in.allow(MLDSA_KEY_NAMES);
+        int[] sizes = mldsaSizes(in);
+        byte[] key = mldsaKey(in, sizes);
+        try {
+            byte[] out = new byte[sizes[1]];
+            int status = Mldsa.nativePublicKey(sizes[0], in.has("seed") ? Mldsa.KEY_SEED : Mldsa.KEY_EXPANDED, key, out);
+            if (status != Mldsa.OK) {
+                throw mldsaFailure("mldsaPublicKey", status);
+            }
+            return in.out(out);
+        } finally {
+            Arrays.fill(key, (byte) 0);
+        }
+    }
+
+    private static Object mldsaSign(Input in) throws Failure {
+        in.allow(MLDSA_SIGN_NAMES);
+        int[] sizes = mldsaSizes(in);
+        boolean deterministic = in.flag("deterministic", false);
+        MldsaMessage message = new MldsaMessage(in);
+        byte[] key = mldsaKey(in, sizes);
+        try {
+            byte[] out = new byte[sizes[3]];
+            int status = Mldsa.nativeSign(sizes[0], message.mode, message.preHash, message.context, message.data,
+                    in.has("seed") ? Mldsa.KEY_SEED : Mldsa.KEY_EXPANDED, key, deterministic, out);
+            if (status != Mldsa.OK) {
+                throw mldsaFailure("mldsaSign", status);
+            }
+            return in.out(out);
+        } finally {
+            Arrays.fill(key, (byte) 0);
+        }
+    }
+
+    /**
+     * True or false. False also for a signature of the wrong length; an error for a parameter that is missing
+     * or outside its limits, a public key of the wrong length included.
+     */
+    private static Object mldsaVerify(Input in) throws Failure {
+        in.allow(MLDSA_VERIFY_NAMES);
+        int[] sizes = mldsaSizes(in);
+        MldsaMessage message = new MldsaMessage(in);
+        byte[] publicKey = in.boundedBytes("publicKey", sizes[1], sizes[1]);
+        byte[] signature = in.boundedBytes("signature", 0, MAX_DATA_BYTES);
+        int status = Mldsa.nativeVerify(sizes[0], message.mode, message.preHash, message.context, message.data,
+                publicKey, signature);
+        if (status == Mldsa.OK) {
+            return true;
+        }
+        if (status == Mldsa.REJECTED) {
+            return false;
+        }
+        throw mldsaFailure("mldsaVerify", status);
     }
 }

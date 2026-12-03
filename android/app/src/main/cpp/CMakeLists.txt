@@ -1,8 +1,9 @@
 # The native library of the app module: libxamancrypto.so (docs/crypto-module.md, "UOV").
 #
-# It holds the UOV engine and the SHAKE functions of the crypto primitives. The C source is the one that the
-# iOS app compiles (ios/Xaman/Libs/Security/Crypto/Uov.c + vendor/pqov): one copy for the two platforms.
-# xaman_crypto_jni.c is the JNI layer for libs.security.crypto.Uov.
+# It holds the UOV engine and the SHAKE functions of the crypto primitives, and the ML-DSA engine. The C source
+# is the one that the iOS app compiles (ios/Xaman/Libs/Security/Crypto/Uov.c + vendor/pqov, Mldsa.c +
+# vendor/mldsa-native): one copy for the two platforms.
+# xaman_crypto_jni.c is the JNI layer for libs.security.crypto.Uov, xaman_mldsa_jni.c the one for Mldsa.
 
 cmake_minimum_required(VERSION 3.13)
 project(xamancrypto C)
@@ -12,7 +13,13 @@ get_filename_component(XAMAN_CRYPTO_DIR
 
 add_library(xamancrypto SHARED
     xaman_crypto_jni.c
-    "${XAMAN_CRYPTO_DIR}/Uov.c")
+    "${XAMAN_CRYPTO_DIR}/Uov.c"
+    # The ML-DSA engine (docs/crypto-module.md, "ML-DSA"): Mldsa.c + vendor/mldsa-native, the file that iOS
+    # compiles; xaman_mldsa_jni.c is the JNI layer for libs.security.crypto.Mldsa. The engine includes
+    # MldsaConfig.h by name: the include directory below gives it. Its test functions are never in this library:
+    # nothing here sets the macro that turns them on. -O2 is also what its stack scrub is sized for.
+    xaman_mldsa_jni.c
+    "${XAMAN_CRYPTO_DIR}/Mldsa.c")
 
 # -iquote: the vendored files include each other by bare name ("config.h", "params.h"); these folders are
 # searched for such includes before every -I folder.

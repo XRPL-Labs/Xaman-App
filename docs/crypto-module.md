@@ -7,8 +7,8 @@ limits, the same results and the same error values on iOS and Android.
 - iOS: `ios/Xaman/Libs/Security/Crypto/` (`CryptoPrimitives.swift`, `Secp256k1.m`, `Kdf.c` + `vendor/`, `Uov.c` +
   `vendor/pqov`, `Mldsa.c` + `vendor/mldsa-native`, the methods in `Crypto.m`)
 - Android: `android/app/src/main/java/libs/security/crypto/` (`CryptoPrimitives.java`, `EcdsaSignature.java`,
-  `Uov.java`, the methods in `CryptoModule.java`) and `android/app/src/main/cpp/` (`libxamancrypto.so`: the UOV
-  engine, the same C source as on iOS)
+  `Uov.java`, `Mldsa.java`, the methods in `CryptoModule.java`) and `android/app/src/main/cpp/`
+  (`libxamancrypto.so`: the UOV engine and the ML-DSA engine, the same C sources as on iOS)
 
 Nothing in the app uses these functions yet: they are there so that a feature can be built in JS and can change
 with an OTA update. Transaction signing stays in JS. The functions that the app used before (`sha1`, `sha256`,
@@ -449,7 +449,7 @@ result only: both platforms compute the lanes one after the other, so more lanes
 | secp256k1 | libsecp256k1 | BouncyCastle |
 | ML-KEM, ML-DSA (`sign`, `verify`, `kem...`) | CryptoKit (iOS 26 and later) | not available |
 | UOV, SHAKE | The engine `Uov.c` with the `pqov` code (`vendor/pqov`), compiled into the app | The same C source, in `libxamancrypto.so` (JNI: `Uov.java`) |
-| ML-DSA engine (`mldsa...`) | mldsa-native (`vendor/mldsa-native`), through `Mldsa.c` | Not in this change (see "ML-DSA") |
+| ML-DSA engine (`mldsa...`) | mldsa-native (`vendor/mldsa-native`), through `Mldsa.c` | The same C files, in `libxamancrypto.so` (JNI: `Mldsa.java`) |
 | ECDSA signature forms (raw / strict DER) | the module | the module |
 
 Libraries:
@@ -461,7 +461,7 @@ Libraries:
 | scrypt reference implementation (Colin Percival / Tarsnap) | BSD 2-clause | **New, iOS only.** 3 source files of https://github.com/Tarsnap/scrypt at a fixed commit, unchanged, in `ios/Xaman/Libs/Security/Crypto/vendor/scrypt` | About 300 lines of C in the app binary. No pod, no framework |
 | Argon2 reference implementation (PHC winner) | CC0 1.0 or Apache 2.0 | **New, iOS only.** 13 source files of https://github.com/P-H-C/phc-winner-argon2 at a fixed commit, unchanged, in `.../vendor/argon2` | About 3,000 lines of C in the app binary. No pod, no framework |
 | pqov (UOV signatures) | CC0 or Apache-2.0 (one file comes from MIT code, see `vendor/README.md`) | **iOS and Android.** 19 source files of https://github.com/pqov/pqov at the commit that the Xahau proposal names, unchanged, in `.../vendor/pqov` | About 5,100 lines of C. iOS: in the app binary, no pod, no framework. Android: the first native library that the app module builds, `libxamancrypto.so` (C only, no C++ library, linked for 16 KB pages) |
-| mldsa-native (PQCA / Linux Foundation; a fork of the Dilithium reference implementation) | Apache-2.0 or ISC or MIT | **New.** iOS in this change; the Android library is planned with the same files. 35 source files and the licence file of https://github.com/pq-code-package/mldsa-native at the tag `v2.1.0`, unchanged, in `.../vendor/mldsa-native` | About 14,000 lines of C, compiled as one unit (`Mldsa.c`): about 130 KiB of code for the three sets. See "ML-DSA" |
+| mldsa-native (PQCA / Linux Foundation; a fork of the Dilithium reference implementation) | Apache-2.0 or ISC or MIT | **iOS and Android.** 35 source files and the licence file of https://github.com/pq-code-package/mldsa-native at the tag `v2.1.0`, unchanged, in `.../vendor/mldsa-native` | About 14,000 lines of C, compiled as one unit (`Mldsa.c`): about 130 KiB of code for the three sets. See "ML-DSA" |
 
 `ios/Xaman/Libs/Security/Crypto/vendor/README.md` has the commits, the licences, the SHA-256 of every vendored file
 and the two small headers that were written for the app.
@@ -490,7 +490,8 @@ through the Android Gradle plugin, NDK 28, for the 4 ABIs of the app; the CMake 
 (`scripts/crypto-vectors/build-uov-host-library.sh`, made by the Gradle task `buildUovHostLibrary` before every
 unit test task of the app module: it needs a C compiler and the JNI headers of the JDK, and it puts its folder in
 front of `java.library.path` of the tests; on a machine without them the UOV tests skip with the line "UOV HOST
-LIBRARY MISSING" and all other unit tests run, and with `XAMAN_UOV_HOST_REQUIRED=1`, which the CI workflow sets,
+LIBRARY MISSING", the ML-DSA tests skip with the line "ML-DSA HOST LIBRARY MISSING" and all other unit tests run,
+and with `XAMAN_UOV_HOST_REQUIRED=1`, which the CI workflow sets,
 they fail), and the library must be linked for 16 KB pages (it is: the default of
 NDK 28, and the option is stated in the CMake file). The JVM tests run the host library, not the libraries of the
 APK: those are run by a Release app on an emulator (the pull request of this engine has the runs).
@@ -510,11 +511,6 @@ verification has no secret value, and the answer is then the same on every Andro
 FIPS 204 signatures ("Dilithium") for the three parameter sets, on every OS version the app supports, with the
 options of the standard chosen by JS for each call. The functions are there so that a key type, an encoding and a
 signing rule can come later with an OTA update. Nothing in the app calls them.
-
-**Android is not in this change.** It needs a native library in the app module, and that needs the decision of
-the owner (issue 631, question 2). An Android build has no engine: `getCapabilities()` has no `mldsa` value and
-the three functions reject with `NOT_SUPPORTED`. The C engine is written for the two platforms (it has no iOS
-code), and the text below says "iOS" where a fact is true for iOS only.
 
 | | ML-DSA-44 | ML-DSA-65 | ML-DSA-87 |
 |---|---|---|---|
@@ -589,21 +585,39 @@ What a value does:
 
 The check is in two places. The JS layer (`mldsaCall` in `cryptoPrimitives.ts`) refuses before the native call;
 this is the check that every call of the three functions goes through. The native code has the same check
-(`Input.allow`), but it **depends on the bridge**: the old bridge gives a `null` to the native method as a null
+(`Input.allow` on iOS and on Android), but it **depends on the bridge**: the old bridge gives a `null` to the native method as a null
 object, and the native check refuses it; on the TurboModule path a `null` is taken out of the object before the
 native method gets it, and the native code then sees the same as for `undefined`. So do not call the native
 methods of the three functions directly: use `CryptoPrimitives.mldsa...`. Only the three ML-DSA functions have
 the name check; every other function of the module keeps each name that its JS sends.
 
+### Differences between iOS and Android
+
+The two platforms give the same result and the same `code` for the same call. Three facts are different:
+`error.native.osStatus` (the result value of the engine for an `OPERATION_FAILED`) is there on iOS only; the
+length of an encoded value is counted in UTF-8 bytes on iOS and in UTF-16 units on Android, so for text that is
+not ASCII the message of the `INVALID_INPUT` can be different (the code is the same); and an Android build
+without the native library answers `NOT_SUPPORTED` before it checks the parameter names.
+
 ### How it is built
 
-- **One engine without platform code** (iOS in this change; Android follows):
-  `ios/Xaman/Libs/Security/Crypto/Mldsa.c` + `Mldsa.h`. It compiles the
+- **One engine for both platforms:** `ios/Xaman/Libs/Security/Crypto/Mldsa.c` + `Mldsa.h`. It compiles the
   mldsa-native library three times (one time for each set) as one compilation unit and adds: one entry for each
   operation with the set as a run-time value, the checks of all limits before any buffer is read, the request
   for the random bytes, the verification of each new signature, and the wipe of secrets. iOS compiles the file
   into the app with the per-file flags `-O2` (every configuration: the stack use depends on it) and `-iquote`
-  of its directory.
+  of its directory. Android compiles the same file into `libxamancrypto.so`, with `-O2` for every build type.
+- **Android: in the native library of the app module, not a Java engine.** `Mldsa.c` and its JNI layer
+  (`xaman_mldsa_jni.c`, for `libs.security.crypto.Mldsa`) are two more source files of `libxamancrypto.so`,
+  the library of the UOV engine (`android/app/src/main/cpp/CMakeLists.txt`): no second library and no new
+  build step. The library is loaded at the first call of an engine or of `getCapabilities` (`Uov.load`): the
+  capabilities ask the ML-DSA engine for its name, so on Android `getCapabilities` is not pure Java from this
+  engine on. The library has no load-time code. With the two engines it is
+  178 KiB for arm64-v8a and 136 KiB for armeabi-v7a (the ML-DSA part is about 128 KiB / 94 KiB), has LOAD
+  segments with 16 KiB alignment, needs only libc, libm and libdl, and exports only its 12 JNI functions. The
+  JVM unit tests run the same sources as a library for the build machine (the Gradle task
+  `buildUovHostLibrary`), there with the test functions of the engine; `MldsaTestHooks` (test sources) is their
+  Java side.
 - **Why this library:** it is the implementation of the Post-Quantum Cryptography Alliance (used by AWS-LC, liboqs
   and Mbed TLS), kept up to date with the final FIPS 204, with the three licences above. Its API has every option
   that this module gives to JS (context, pre-hash with the 12 hash functions, external mu, the random bytes as a
@@ -617,16 +631,17 @@ the name check; every other function of the module keeps each name that its JS s
   implementation without the constant-time property).
 - **Portable C only.** The assembly backends of the library are not used: every CPU runs the same C code.
 - **Symbols:** the configuration (`MldsaConfig.h`) makes every function and table of the library `static`. The
-  6 functions of `Mldsa.h` are the only global symbols of the object. The engine needs one function from the
-  platform layer, `XamanMldsaPlatformRandom` (iOS: in `Crypto.m`).
+  6 functions of `Mldsa.h` are the only global symbols of the object; in the Android library they are hidden.
+  The engine needs one function from the platform layer, `XamanMldsaPlatformRandom` (iOS: in `Crypto.m`,
+  `SecRandomCopyBytes`; Android: in `xaman_mldsa_jni.c`, `java.security.SecureRandom`).
   `scripts/crypto-vectors/check-mldsa-symbols.sh` checks an object or a binary.
-- **Threads:** the three functions run on the queue of the long operations (iOS), never on the JS thread, the
-  UI thread or the method queue of the module. A call uses up to 200 KiB of stack and no heap memory in the
+- **Threads:** the three functions run on the queue (iOS) / thread (Android) of the long operations, never on
+  the JS thread, the UI thread, the method queue of the iOS module or the thread that all Android native
+  modules share. A call uses up to 200 KiB of stack and no heap memory in the
   engine.
 
-### Traps for a JNI layer of this engine
+### Traps for the JNI layer
 
-Found in the preparation of the Android part:
 
 - Do not use `_Thread_local` (or `__thread`) in a file of `libxamancrypto.so`. Below API 29 the compiler uses
   emulated thread-local storage, and the armeabi-v7a library then exports one more symbol
@@ -646,7 +661,8 @@ Found in the preparation of the Android part:
   and prints the margin. The residue check of the host looks for bytes of the seed and of the packed secret key
   after signatures in the three modes (message, pre-hash with context, external mu).
 - The iOS layer decodes `seed` and `secretKey` straight into memory that it clears after the call
-  (`SecretBytes`), and keeps that memory alive until the engine returns. The **text** of the parameter is a
+  (`SecretBytes`), and keeps that memory alive until the engine returns. The Android layer decodes them
+  straight into one `byte[]` that it fills with zeros after the call; the JNI layer wipes its own copy. The **text** of the parameter is a
   string of JS and of the bridge: native code cannot clear it. That is the same for a private key of today.
 - Constant time: the library has no secret-dependent branch or memory access by design (see "Why this library"),
   and the engine adds none: its own code touches secrets only with `memcpy` and the wipe. The app does **not**
@@ -655,7 +671,8 @@ Found in the preparation of the Android part:
 - No error text and no log line holds a parameter value.
 - **Test functions.** The known-answer cases of the hedged variant give their random bytes, and the key
   generation cases give the expanded key. The functions for that (`...ForTests` in `Mldsa.h`) exist only in a
-  build with `XAMAN_MLDSA_TEST_HOOKS`: the host programs and a DEBUG build of the iOS app. `src/common/libs/__tests__/mldsaEngine.test.ts` fails when a source has a test function
+  build with `XAMAN_MLDSA_TEST_HOOKS`: the host programs, the host library of the Android unit tests and a
+  DEBUG build of the iOS app. No build of the Android app has them. `src/common/libs/__tests__/mldsaEngine.test.ts` fails when a source has a test function
   outside those parts or when a build file of the app turns them on; `check-mldsa-symbols.sh --binary` fails when
   a Release binary has them; the XCTest `testMldsaSymbols`, run in the Release configuration, fails when the
   binary has one of the four functions.
@@ -685,6 +702,7 @@ Found in the preparation of the Android part:
 | UOV known answers | `scripts/crypto-vectors/vectors-uov.json`, read by `testUovKnownAnswerVectors` / `uovKnownAnswerVectors` | The 100 known answers of the `pqov` library for each of its 4 parameter sets, in the two public key forms (the response files have the SHA-256 that the library publishes); 200 cases that the library made for 4-round AES, SHAKE128, other sizes and other seed / salt lengths; SHAKE values; a refusal for every limit |
 | UOV engine on the build machine | `scripts/crypto-vectors/uov-host/run.sh` | All 100 cases of the 35 response files of the library, 3 cases of each and 5,000 random parameter sets under ASan + UBSan; the failure paths: every allocation of a call fails in turn, a sign loop without a solution, a public key with another `P3` |
 | ML-DSA engine, all official cases | `scripts/crypto-vectors/mldsa-host/run.sh` | The C code of the engine, built for the host: 1,335 NIST ACVP cases and 1,138 Wycheproof cases. They run through the object as an app build compiles it (no test functions: 1,927 results compared, 546 hedged signatures verified) and through a build with the test functions (all 2,473 compared), each also with ASan + UBSan. Then: the failure of the random source, a fuzz of the inputs with ASan + UBSan, stack depth and residue (the mode without the scrub fails when a wipe is missing; a copy of the engine without one wipe proves it), the symbols and the imports of the object (a fixed list; a copy with a second source of random bytes proves that the check fails), the vendored files against a new clone of the library, times |
+| ML-DSA engine, Android | `MldsaTest.java` (JVM, the host library) | The same `vectors-mldsa.json` with the same exact numbers, round trips of every option, refusals, unknown names, capabilities, a 512 KiB thread, artifacts for iOS and the check of the artifacts of iOS |
 | ML-DSA engine in the iOS app | `testMldsa...` in `CryptoPrimitivesTest.swift` | `vectors-mldsa.json` (491 of those cases, exact numbers), round trips of every option, refusals, unknown names, capabilities, the engine against CryptoKit (iOS 26 and later), the stack margin, artifacts for another platform. The tests also run in the Release configuration (`-configuration Release ENABLE_TESTABILITY=YES`): the parts that need a test function are inside `#if DEBUG`, and that run checks that the binary has no test function |
 | ML-DSA engine, files | `src/common/libs/__tests__/mldsaEngine.test.ts` | The SHA-256 and the exact numbers of cases of the vector file; the vendored files are the ones of the hash list; no test function can reach a shipped build; the parameter names of the JS check are the ones of the native check |
 | ML-DSA engine, JS layer | `src/common/libs/__tests__/cryptoPrimitives.test.ts` | Unknown names and `null` are refused without a native call; `undefined` is not sent |

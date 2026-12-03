@@ -71,8 +71,8 @@ checkout must be at that commit and without changes) and stops when one differs.
 ## mldsa-native (ML-DSA, FIPS 204)
 
 `../Mldsa.c` compiles the library as one compilation unit, three times (ML-DSA-44, 65, 87), and gives the app the
-functions of `../Mldsa.h`. The file has no iOS code: it is written to be the source of an Android library too
-(docs/crypto-module.md, "ML-DSA").
+functions of `../Mldsa.h`. The file has no platform code: the same file is a source of the Android library
+`libxamancrypto.so` (docs/crypto-module.md, "ML-DSA").
 
 | | |
 |---|---|
@@ -80,10 +80,10 @@ functions of `../Mldsa.h`. The file has no iOS code: it is written to be the sou
 | Licence | Apache-2.0 or ISC or MIT, at the user's option (`mldsa-native/LICENSE`, and the SPDX line of each file) |
 | Upstream files | `LICENSE`; `mldsa/mldsa_native.c` (the single compilation unit), `mldsa/mldsa_native.h`; all files of `mldsa/src/` and `mldsa/src/fips202/` (35 source files + `LICENSE` = 36 files). Not taken: the native backends (`mldsa/src/native`, `mldsa/src/fips202/native`: assembly for AArch64, x86_64, RISC-V, Armv8.1-M), `mldsa/mldsa_native_asm.S`, and `mldsa/mldsa_native_config.h` (the default configuration) |
 | Written for Xaman (NOT upstream) | `../MldsaConfig.h` (the configuration: three sets in one unit, every function `static`, no randomized API, portable C only), `../Mldsa.c`, `../Mldsa.h` |
-| Build | Per-file flags of `Mldsa.c` in the Xcode project: `-O2` in every configuration (the stack use of the engine depends on the optimization level, and its stack scrub is sized for `-O2`: do not remove the flag without a new measurement with `scripts/crypto-vectors/mldsa-host/run.sh`), and `-iquote` of the directory of `Mldsa.c` (the library includes `MldsaConfig.h` by name) |
+| Build | Per-file flags of `Mldsa.c` in the Xcode project: `-O2` in every configuration (the stack use of the engine depends on the optimization level, and its stack scrub is sized for `-O2`: do not remove the flag without a new measurement with `scripts/crypto-vectors/mldsa-host/run.sh`), and `-iquote` of the directory of `Mldsa.c` (the library includes `MldsaConfig.h` by name). Android: the compile options of `android/app/src/main/cpp/CMakeLists.txt` (`-O2` for every build type; its include directory gives `MldsaConfig.h`) |
 | Used | `keypair_internal`, `pk_from_sk`, `signature_internal`, `signature_pre_hash_internal`, `prepare_domain_separation_prefix`, `verify`, `verify_pre_hash_internal`, `verify_extmu` of each set |
 | Check | `scripts/crypto-vectors/check-mldsa-vendor.sh <clone>` checks that the tag points at the commit, and compares every vendored file with the commit in a real clone and with the list below; `scripts/crypto-vectors/mldsa-host/run.sh` makes the clone and runs it |
-| Needs from the app | One function of the platform layer: `XamanMldsaPlatformRandom` (iOS: `../Crypto.m`, `SecRandomCopyBytes`) |
+| Needs from the app | One function of the platform layer: `XamanMldsaPlatformRandom` (iOS: `../Crypto.m`, `SecRandomCopyBytes`; Android: `xaman_mldsa_jni.c`, `java.security.SecureRandom`) |
 
 To update: replace the files with the ones of the new commit, update the commit above and the list below, run
 `scripts/crypto-vectors/mldsa-host/run.sh` and the tests of the two platforms. Do not edit the files.

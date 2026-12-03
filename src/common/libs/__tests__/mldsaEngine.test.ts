@@ -269,12 +269,54 @@ describe('ML-DSA engine: no test function in a shipped build', () => {
         for (const parts of buildFiles) {
             if (!exists(...parts)) continue;
             checked += 1;
-            // the Android unit tests build the engine for the build machine with the test functions: that
-            // is the one place, in a task of its own (see android/app/build.gradle), never in the app library
-            const text = read(...parts).replace(/\/\/ mldsa-host-library-begin[\s\S]*?\/\/ mldsa-host-library-end/g, '');
-            expect(`${parts.join('/')}: ${/XAMAN_MLDSA_TEST_HOOKS/.test(text)}`).toBe(`${parts.join('/')}: false`);
+            expect(`${parts.join('/')}: ${/XAMAN_MLDSA_TEST_HOOKS/.test(read(...parts))}`).toBe(`${parts.join('/')}: false`);
         }
-        expect(checked).toBeGreaterThanOrEqual(3);
+        expect(checked).toBeGreaterThanOrEqual(5);
+        // The Android unit tests build the engine for the build machine WITH the test functions. That is the
+        // one script that sets the macro, and its output goes to the directory of the tests, not into the app.
+        const scripts = fs.readdirSync(path.join(ROOT, 'scripts', 'crypto-vectors')).filter((name) => name.endsWith('.sh'));
+        const setters = scripts.filter((name) => /-DXAMAN_MLDSA_TEST_HOOKS/.test(read('scripts', 'crypto-vectors', name)));
+        expect(setters).toEqual(['build-uov-host-library.sh']);
+        expect(read('android', 'app', 'build.gradle')).toContain('new File(buildDir, \'uov-host\')');
+    });
+
+    it('the Android module has no test function: they are in the test sources and in the host library only', () => {
+        const main = path.join('android', 'app', 'src', 'main');
+        const java = (file: string) => read(main, 'java', 'libs', 'security', 'crypto', file);
+        for (const file of ['Mldsa.java', 'CryptoPrimitives.java', 'CryptoModule.java']) {
+            const code = java(file).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+            expect(`${file}: ${/ForTests|TestHooks|WithRandom|nativeKeyPair/.test(code)}`).toBe(`${file}: false`);
+        }
+        expect(exists(main, 'java', 'libs', 'security', 'crypto', 'MldsaTestHooks.java')).toBe(false);
+        expect(exists('android', 'app', 'src', 'test', 'java', 'libs', 'security', 'crypto', 'MldsaTestHooks.java')).toBe(true);
+        // the JNI layer: the functions for the test class are inside the test-only part, and it has no
+        // thread-local variable (docs/crypto-module.md, "Traps for the JNI layer")
+        const jni = read(main, 'cpp', 'xaman_mldsa_jni.c');
+        expect(jni).toMatch(/Java_libs_security_crypto_MldsaTestHooks_/);
+        const { text, removed } = withoutTestParts(jni, /^#if defined\(XAMAN_MLDSA_TEST_HOOKS\)$/);
+        expect(removed).toBe(1);
+        const code = text.replace(/\/\/.*$/gm, '');
+        expect(code).not.toMatch(/MldsaTestHooks|ForTests/);
+        expect(code).not.toMatch(/_Thread_local|__thread/);
+        expect(code).toContain('java/security/SecureRandom');
+        // the library of the app: the two engines in one library, hidden symbols, 16 KB pages
+        const cmake = read(main, 'cpp', 'CMakeLists.txt');
+        expect(cmake).toContain('xaman_mldsa_jni.c');
+        expect(cmake).toContain('/Mldsa.c"');
+        expect(cmake.match(/add_library\(/g)).toHaveLength(1);
+        expect(cmake).toContain('-fvisibility=hidden');
+        expect(cmake).toContain('max-page-size=16384');
+        // the three functions have the name check, with the names of the JS check
+        const primitives = java('CryptoPrimitives.java');
+        expect(primitives.match(/in\.allow\(MLDSA_(KEY|SIGN|VERIFY)_NAMES\)/g)).toHaveLength(3);
+        expect(primitives.match(/\.allow\(/g)).toHaveLength(3);
+        const names = (constant: string) => {
+            const match = new RegExp(`${constant} = new java\\.util\\.HashSet<>\\(Arrays\\.asList\\(([^)]*)\\)`).exec(primitives);
+            return match ? [...match[1].matchAll(/"([A-Za-z]+)"/g)].map((item) => item[1]).sort() : [];
+        };
+        expect(names('MLDSA_KEY_NAMES')).toEqual([...MLDSA_PARAMETER_NAMES.mldsaPublicKey].sort());
+        expect(names('MLDSA_SIGN_NAMES')).toEqual([...MLDSA_PARAMETER_NAMES.mldsaSign].sort());
+        expect(names('MLDSA_VERIFY_NAMES')).toEqual([...MLDSA_PARAMETER_NAMES.mldsaVerify].sort());
     });
 
     it('the JS layer has no parameter for random bytes or for a test', () => {
