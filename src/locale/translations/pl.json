@@ -450,7 +450,15 @@
     "showAll": "Pokaż wszystkie aktywa",
     "deviceIsRootedWarning": "Wygląda na to, że to urządzenie jest zrootowane. Na zrootowanym urządzeniu inne aplikacje mogą odczytać dane chronione przez Xaman, w tym sekrety Twoich kont. Korzystasz z Xaman na tym urządzeniu na własne ryzyko.",
     "deviceIsJailBrokenWarning": "Wygląda na to, że na tym urządzeniu wykonano jailbreak. Na urządzeniu z jailbreakiem inne aplikacje mogą odczytać dane chronione przez Xaman, w tym sekrety Twoich kont. Korzystasz z Xaman na tym urządzeniu na własne ryzyko.",
-    "hiddenWhileScreenIsCaptured": "Ukryte podczas nagrywania lub udostępniania ekranu."
+    "hiddenWhileScreenIsCaptured": "Ukryte podczas nagrywania lub udostępniania ekranu.",
+    "updateNeededTitle": "Wymagana aktualizacja",
+    "updateNeededExplain": "Dane aplikacji Xaman na tym urządzeniu zapisała nowsza wersja aplikacji. Ta wersja nie może ich otworzyć. Twoje konta są bezpieczne: nic nie zostało zmienione ani usunięte.",
+    "updateNeededChecking": "Szukanie aktualizacji…",
+    "updateNeededRestarting": "Znaleziono aktualizację. Xaman uruchamia się teraz ponownie.",
+    "updateNeededNotAvailable": "Aktualizacja nie jest jeszcze dostępna. Spróbuj ponownie później lub zainstaluj najnowszą wersję aplikacji Xaman.",
+    "updateNeededCheckFailed": "Xaman nie mógł wyszukać aktualizacji. Sprawdź połączenie z internetem i spróbuj ponownie.",
+    "updateNeededInstallNewest": "Zainstaluj najnowszą wersję aplikacji Xaman, aby kontynuować.",
+    "updateNeededCloseAndOpen": "Aktualizacja jest na tym urządzeniu. Zamknij aplikację Xaman i otwórz ją ponownie."
   },
   "onboarding": {
     "slideOne_title": "Płatności i wezwania do zapłaty w sieci XRPL.",

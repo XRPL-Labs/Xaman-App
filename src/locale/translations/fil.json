@@ -450,7 +450,15 @@
     "showAll": "Ipinapakita ang lahat ng asset",
     "deviceIsRootedWarning": "Mukhang naka-root ang device na ito. Sa naka-root na device, maaaring mabasa ng ibang mga app ang data na pinoprotektahan ng Xaman, kabilang ang mga lihim ng iyong account. Gamitin ang Xaman sa device na ito sa sarili mong pananagutan.",
     "deviceIsJailBrokenWarning": "Mukhang naka-jailbreak ang device na ito. Sa naka-jailbreak na device, maaaring mabasa ng ibang mga app ang data na pinoprotektahan ng Xaman, kabilang ang mga lihim ng iyong account. Gamitin ang Xaman sa device na ito sa sarili mong pananagutan.",
-    "hiddenWhileScreenIsCaptured": "Nakatago habang nire-record o ibinabahagi ang iyong screen."
+    "hiddenWhileScreenIsCaptured": "Nakatago habang nire-record o ibinabahagi ang iyong screen.",
+    "updateNeededTitle": "Kailangan ng update",
+    "updateNeededExplain": "Ang data ng Xaman sa device na ito ay na-save ng mas bagong bersyon ng app. Hindi ito mabuksan ng bersyong ito. Ligtas ang iyong mga account: walang binago o inalis.",
+    "updateNeededChecking": "Hinahanap ang update…",
+    "updateNeededRestarting": "Nahanap ang update. Magre-restart na ang Xaman.",
+    "updateNeededNotAvailable": "Wala pang available na update. Subukang muli mamaya, o i-install ang pinakabagong bersyon ng Xaman.",
+    "updateNeededCheckFailed": "Hindi mahanap ng Xaman ang update. Suriin ang iyong koneksyon sa internet at subukang muli.",
+    "updateNeededInstallNewest": "I-install ang pinakabagong bersyon ng Xaman para magpatuloy.",
+    "updateNeededCloseAndOpen": "Nasa device na ito ang update. Isara ang Xaman at buksan itong muli."
   },
   "onboarding": {
     "slideOne_title": "Mga Pagbabayad at\r\nmga kahilingan sa pagbabayad\r\nsa XRP Ledger",

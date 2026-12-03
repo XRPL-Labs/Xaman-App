@@ -450,7 +450,15 @@
     "showAll": "Prikaz svih sredstava",
     "deviceIsRootedWarning": "Čini se da je ovaj uređaj rootan. Na rootanom uređaju druge aplikacije mogle bi čitati podatke koje Xaman štiti, uključujući tajne vaših računa. Xaman na ovom uređaju koristite na vlastitu odgovornost.",
     "deviceIsJailBrokenWarning": "Čini se da je na ovom uređaju napravljen jailbreak. Na uređaju s jailbreakom druge aplikacije mogle bi čitati podatke koje Xaman štiti, uključujući tajne vaših računa. Xaman na ovom uređaju koristite na vlastitu odgovornost.",
-    "hiddenWhileScreenIsCaptured": "Skriveno dok se vaš zaslon snima ili dijeli."
+    "hiddenWhileScreenIsCaptured": "Skriveno dok se vaš zaslon snima ili dijeli.",
+    "updateNeededTitle": "Potrebno je ažuriranje",
+    "updateNeededExplain": "Podatke aplikacije Xaman na ovom uređaju spremila je novija verzija aplikacije. Ova ih verzija ne može otvoriti. Vaši su računi sigurni: ništa nije promijenjeno ni uklonjeno.",
+    "updateNeededChecking": "Traženje ažuriranja…",
+    "updateNeededRestarting": "Ažuriranje je pronađeno. Xaman se sada ponovno pokreće.",
+    "updateNeededNotAvailable": "Ažuriranje još nije dostupno. Pokušajte ponovno kasnije ili instalirajte najnoviju verziju aplikacije Xaman.",
+    "updateNeededCheckFailed": "Xaman nije mogao potražiti ažuriranje. Provjerite internetsku vezu i pokušajte ponovno.",
+    "updateNeededInstallNewest": "Za nastavak instalirajte najnoviju verziju aplikacije Xaman.",
+    "updateNeededCloseAndOpen": "Ažuriranje je na ovom uređaju. Zatvorite Xaman i ponovno ga otvorite."
   },
   "onboarding": {
     "slideOne_title": "Plaćanja i zahtjevi za plaćanjem na XRPL",

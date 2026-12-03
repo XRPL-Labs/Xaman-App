@@ -450,7 +450,15 @@
     "showAll": "Montre tout jeton",
     "deviceIsRootedWarning": "Sanble aparèy sa a root. Sou yon aparèy ki root, lòt aplikasyon ka rive li done Xaman pwoteje yo, enkli sekrè kont ou yo. Itilize Xaman sou aparèy sa a sou pwòp risk ou.",
     "deviceIsJailBrokenWarning": "Sanble aparèy sa a jailbreak. Sou yon aparèy ki jailbreak, lòt aplikasyon ka rive li done Xaman pwoteje yo, enkli sekrè kont ou yo. Itilize Xaman sou aparèy sa a sou pwòp risk ou.",
-    "hiddenWhileScreenIsCaptured": "Kache pandan y ap anrejistre oswa pataje ekran ou."
+    "hiddenWhileScreenIsCaptured": "Kache pandan y ap anrejistre oswa pataje ekran ou.",
+    "updateNeededTitle": "Yon mizajou nesesè",
+    "updateNeededExplain": "Done Xaman sou aparèy sa a te anrejistre pa yon vèsyon pi nouvo nan aplikasyon an. Vèsyon sa a pa ka louvri yo. Kont ou yo an sekirite: anyen pa chanje ni efase.",
+    "updateNeededChecking": "N ap chèche mizajou a…",
+    "updateNeededRestarting": "Mizajou a jwenn. Xaman ap rekòmanse kounye a.",
+    "updateNeededNotAvailable": "Poko gen mizajou ki disponib. Eseye ankò pita, oswa enstale dènye vèsyon Xaman an.",
+    "updateNeededCheckFailed": "Xaman pa t ka chèche mizajou a. Tcheke koneksyon entènèt ou epi eseye ankò.",
+    "updateNeededInstallNewest": "Enstale dènye vèsyon Xaman an pou kontinye.",
+    "updateNeededCloseAndOpen": "Mizajou a sou aparèy sa a. Fèmen Xaman epi louvri l ankò."
   },
   "onboarding": {
     "slideOne_title": "Peman ak\r\ndemann peman\r\nsou Ledger XRP la",

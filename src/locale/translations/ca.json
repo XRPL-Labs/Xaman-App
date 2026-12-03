@@ -450,7 +450,15 @@
     "showAll": "Mostrant tots els actius",
     "deviceIsRootedWarning": "Sembla que aquest dispositiu està rootejat. En un dispositiu rootejat, altres aplicacions podrien llegir les dades que Xaman protegeix, incloses les claus privades dels teus comptes. Fes servir Xaman en aquest dispositiu sota la teva responsabilitat.",
     "deviceIsJailBrokenWarning": "Sembla que aquest dispositiu té jailbreak. En un dispositiu amb jailbreak, altres aplicacions podrien llegir les dades que Xaman protegeix, incloses les claus privades dels teus comptes. Fes servir Xaman en aquest dispositiu sota la teva responsabilitat.",
-    "hiddenWhileScreenIsCaptured": "Ocult mentre es grava o es comparteix la pantalla."
+    "hiddenWhileScreenIsCaptured": "Ocult mentre es grava o es comparteix la pantalla.",
+    "updateNeededTitle": "Cal una actualització",
+    "updateNeededExplain": "Les dades de Xaman en aquest dispositiu les va desar una versió més nova de l’aplicació. Aquesta versió no les pot obrir. Els teus comptes estan segurs: no s’ha canviat ni eliminat res.",
+    "updateNeededChecking": "S’està cercant l’actualització…",
+    "updateNeededRestarting": "S’ha trobat l’actualització. Xaman es reinicia ara.",
+    "updateNeededNotAvailable": "Encara no hi ha cap actualització disponible. Torna-ho a provar més tard o instal·la la versió més nova de Xaman.",
+    "updateNeededCheckFailed": "Xaman no ha pogut cercar l’actualització. Comprova la connexió a Internet i torna-ho a provar.",
+    "updateNeededInstallNewest": "Instal·la la versió més nova de Xaman per continuar.",
+    "updateNeededCloseAndOpen": "L’actualització és en aquest dispositiu. Tanca Xaman i torna’l a obrir."
   },
   "onboarding": {
     "slideOne_title": "Pagaments i sol·licituds de pagament a l'XRPL",

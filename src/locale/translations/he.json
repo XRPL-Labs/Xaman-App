@@ -450,7 +450,15 @@
     "showAll": "הצג את כל הנכסים",
     "deviceIsRootedWarning": "נראה שבמכשיר זה בוצע רוט (Root). במכשיר עם הרשאות רוט, אפליקציות אחרות עשויות לקרוא את הנתונים ש-Xaman מגן עליהם, כולל סודות החשבון שלך. השימוש ב-Xaman במכשיר זה הוא על אחריותך בלבד.",
     "deviceIsJailBrokenWarning": "נראה שמכשיר זה פרוץ (Jailbreak). במכשיר פרוץ, אפליקציות אחרות עשויות לקרוא את הנתונים ש-Xaman מגן עליהם, כולל סודות החשבון שלך. השימוש ב-Xaman במכשיר זה הוא על אחריותך בלבד.",
-    "hiddenWhileScreenIsCaptured": "מוסתר בזמן שהמסך שלך מוקלט או משותף."
+    "hiddenWhileScreenIsCaptured": "מוסתר בזמן שהמסך שלך מוקלט או משותף.",
+    "updateNeededTitle": "נדרש עדכון",
+    "updateNeededExplain": "הנתונים של Xaman במכשיר הזה נשמרו על ידי גרסה חדשה יותר של האפליקציה. הגרסה הזו לא יכולה לפתוח אותם. החשבונות שלך בטוחים: שום דבר לא שונה או הוסר.",
+    "updateNeededChecking": "מחפש את העדכון…",
+    "updateNeededRestarting": "העדכון נמצא. Xaman מופעל מחדש עכשיו.",
+    "updateNeededNotAvailable": "עדיין אין עדכון זמין. נסה שוב מאוחר יותר, או התקן את הגרסה החדשה ביותר של Xaman.",
+    "updateNeededCheckFailed": "Xaman לא הצליח לחפש את העדכון. בדוק את חיבור האינטרנט שלך ונסה שוב.",
+    "updateNeededInstallNewest": "התקן את הגרסה החדשה ביותר של Xaman כדי להמשיך.",
+    "updateNeededCloseAndOpen": "העדכון נמצא במכשיר הזה. סגור את Xaman ופתח אותו שוב."
   },
   "onboarding": {
     "slideOne_title": "תשלומים ו\r\nבקשות תשלום\r\nעל ספר החשבונות XRP",

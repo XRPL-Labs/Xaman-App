@@ -450,7 +450,15 @@
     "showAll": "Näita kõiki varasid",
     "deviceIsRootedWarning": "Näib, et see seade on ruuditud (root-õigustega). Ruuditud seadmes võivad teised rakendused lugeda andmeid, mida Xaman kaitseb, sealhulgas sinu konto saladusi. Kasuta Xamani selles seadmes omal vastutusel.",
     "deviceIsJailBrokenWarning": "Näib, et sellele seadmele on tehtud jailbreak. Jailbreak'iga seadmes võivad teised rakendused lugeda andmeid, mida Xaman kaitseb, sealhulgas sinu konto saladusi. Kasuta Xamani selles seadmes omal vastutusel.",
-    "hiddenWhileScreenIsCaptured": "Peidetud, kuni sinu ekraani salvestatakse või jagatakse."
+    "hiddenWhileScreenIsCaptured": "Peidetud, kuni sinu ekraani salvestatakse või jagatakse.",
+    "updateNeededTitle": "Vajalik on uuendus",
+    "updateNeededExplain": "Xamani andmed selles seadmes salvestas rakenduse uuem versioon. See versioon ei saa neid avada. Sinu kontod on kaitstud: midagi ei muudetud ega eemaldatud.",
+    "updateNeededChecking": "Uuenduse otsimine…",
+    "updateNeededRestarting": "Uuendus leitud. Xaman taaskäivitub nüüd.",
+    "updateNeededNotAvailable": "Uuendust pole veel saadaval. Proovi hiljem uuesti või installi Xamani uusim versioon.",
+    "updateNeededCheckFailed": "Xaman ei saanud uuendust otsida. Kontrolli internetiühendust ja proovi uuesti.",
+    "updateNeededInstallNewest": "Jätkamiseks installi Xamani uusim versioon.",
+    "updateNeededCloseAndOpen": "Uuendus on selles seadmes. Sulge Xaman ja ava see uuesti."
   },
   "onboarding": {
     "slideOne_title": "Maksed ja maksetaotlused XRP Ledgeris",

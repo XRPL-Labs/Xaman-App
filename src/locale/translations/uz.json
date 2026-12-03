@@ -450,7 +450,15 @@
     "showAll": "Barcha aktivlarni ko'rsatish",
     "deviceIsRootedWarning": "Bu qurilma root qilinganga o'xshaydi. Root qilingan qurilmada boshqa ilovalar Xaman himoya qiladigan ma'lumotlarni, jumladan hisob sirlaringizni o'qiy olishi mumkin. Bu qurilmada Xaman ilovasidan foydalanish xavfi o'z zimmangizda.",
     "deviceIsJailBrokenWarning": "Bu qurilma jailbreak qilinganga o'xshaydi. Jailbreak qilingan qurilmada boshqa ilovalar Xaman himoya qiladigan ma'lumotlarni, jumladan hisob sirlaringizni o'qiy olishi mumkin. Bu qurilmada Xaman ilovasidan foydalanish xavfi o'z zimmangizda.",
-    "hiddenWhileScreenIsCaptured": "Ekran yozib olinayotganda yoki ulashilayotganda yashiriladi."
+    "hiddenWhileScreenIsCaptured": "Ekran yozib olinayotganda yoki ulashilayotganda yashiriladi.",
+    "updateNeededTitle": "Yangilanish kerak",
+    "updateNeededExplain": "Ushbu qurilmadagi Xaman ma’lumotlari ilovaning yangiroq versiyasi tomonidan saqlangan. Bu versiya ularni ocha olmaydi. Hisoblaringiz xavfsiz: hech narsa o‘zgartirilmagan va o‘chirilmagan.",
+    "updateNeededChecking": "Yangilanish qidirilmoqda…",
+    "updateNeededRestarting": "Yangilanish topildi. Xaman hozir qayta ishga tushadi.",
+    "updateNeededNotAvailable": "Hozircha yangilanish mavjud emas. Keyinroq qayta urinib ko‘ring yoki Xaman ilovasining eng yangi versiyasini o‘rnating.",
+    "updateNeededCheckFailed": "Xaman yangilanishni qidira olmadi. Internet aloqangizni tekshiring va qayta urinib ko‘ring.",
+    "updateNeededInstallNewest": "Davom etish uchun Xaman ilovasining eng yangi versiyasini o‘rnating.",
+    "updateNeededCloseAndOpen": "Yangilanish ushbu qurilmada. Xaman ilovasini yoping va qayta oching."
   },
   "onboarding": {
     "slideOne_title": "To'lovlar va\r\nto'lov talablari\r\nXRP Ledger da",

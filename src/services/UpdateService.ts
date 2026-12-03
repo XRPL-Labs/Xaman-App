@@ -15,12 +15,16 @@
  *   "OTA updates:". Install tokens never do.
  * - Going back to the store version never leaves it "newer" than the updates (see exitDeveloperChannel),
  *   so a developer can install the same update again.
+ * - When the datastore is of a newer version of the app than the bundle that runs (an update with a schema
+ *   change went away), the app shows the update-needed screen in place of its first screen. That screen is a
+ *   healthy launch too, and it asks for the newest GA update at once (see onUpdateRequired).
  */
 
 import { NativeModules } from 'react-native';
 import * as Updates from 'expo-updates';
 
 import { IsDebugBuild, GetAppReadableVersion } from '@common/helpers/app';
+import Preferences from '@common/libs/preferences';
 import { fullAppVersion } from '@common/helpers/readableAppVersion';
 
 import CoreRepository from '@store/repositories/core';
@@ -62,6 +66,29 @@ interface RecoveryState {
     automatedTest: boolean;
 }
 
+/** What the update-needed screen gets back from a look for the update that opens the datastore again */
+export enum RequiredUpdateResult {
+    /** a new update is on the device: the app restarts into it */
+    Restarting = 'restarting',
+    /** the server has no newer update for this build (yet) */
+    NotAvailable = 'notAvailable',
+    /** the check or the download did not work (no network, server error, refused update) */
+    Failed = 'failed',
+    /** this build takes no over-the-air updates: only a newer build helps */
+    Disabled = 'disabled',
+    /** the update is on this device and no restart is made for it: it runs when the app is closed and opened again */
+    OnDevice = 'onDevice',
+}
+
+/** What the update-needed screen knows: the schema version of the datastore file and the highest one of this code */
+export interface RequiredUpdateContext {
+    fileSchemaVersion?: number;
+    codeSchemaVersion?: number;
+}
+
+/** What the automatic check downloaded ('rollback' = the signed directive to go back to the store version) */
+type FetchedUpdate = { kind: 'none' | 'rollback' } | { kind: 'update'; updateId: string | undefined };
+
 type Manifest = { id?: string; extra?: { xaman?: { otaId?: number; channel?: string } } } | undefined;
 
 // how the session log names each channel
@@ -80,6 +107,9 @@ type ExtraParams = {
     'ota-blocked': string | null;
     'ota-reverted': string | null;
     'ota-healthy': string | null;
+    // only from the update-needed screen: the datastore on this device is of a newer version than the bundle
+    'ota-schema-file': string | null;
+    'ota-schema-code': string | null;
 };
 
 /* Service  ==================================================================== */
@@ -87,6 +117,7 @@ class UpdateService {
     private logger: LoggerInstance;
     private queue: Promise<unknown>;
     private started: boolean;
+    private updateRequired: boolean;
     private healthyUpdateId: string | null;
     private revertedUpdateId: string | null;
 
@@ -94,6 +125,7 @@ class UpdateService {
         this.logger = LoggerService.createLogger('Update');
         this.queue = Promise.resolve();
         this.started = false;
+        this.updateRequired = false;
         this.healthyUpdateId = null;
         this.revertedUpdateId = null;
     }
@@ -164,6 +196,10 @@ class UpdateService {
             return;
         }
 
+        // A normal start: whatever the update-needed screen restarted the app for at an earlier time is over
+        // (see fetchRequiredUpdate). Without this, the same update could not restart the app a next time.
+        this.forgetRequiredRestart();
+
         const running = this.getRunningUpdate();
         const state = await this.getRecoveryState();
         const emergency = running.isEmergencyLaunch ? ': EMERGENCY LAUNCH, the update failed to start' : '';
@@ -204,6 +240,128 @@ class UpdateService {
     };
 
     /**
+     * The update-needed screen is up in place of the first screen: the datastore is of a newer version of the
+     * app than this bundle (Storage: DatastoreNewerThanCodeError), so nothing else of the app can start.
+     * The screen calls this when it is drawn (and so does the plain alert that stands in for it when the
+     * screen can not be shown).
+     *
+     * The bundle itself works (it started, saw the state and drew the screen), so this launch is healthy for
+     * the native watchdog, and at once: this is a screen that a user closes within seconds. Without it, a
+     * downloaded update that shows this screen would be reverted after a few launches and refused for good on
+     * this device, while the store version behind it can not open the datastore either.
+     * The server learns of the state from the checks of the screen (fetchRequiredUpdate), not from this.
+     * Nothing here needs the datastore.
+     */
+    onUpdateRequired = (): void => {
+        if (this.updateRequired) {
+            return;
+        }
+        this.updateRequired = true;
+
+        if (!this.isEnabled()) {
+            this.logger.debug('OTA updates: off in this build');
+            return;
+        }
+
+        const running = this.getRunningUpdate();
+        this.logger.warn(
+            `OTA updates: running ${this.describeRunning(running)}, store build ${running.runtimeVersion}: ` +
+                'the datastore is of a newer version of the app, an update is needed',
+        );
+
+        this.markHealthy();
+    };
+
+    /**
+     * For the update-needed screen: look for the newest GA update, download it, and restart into it.
+     *
+     * - The request tells the server the two schema versions, so that it can see devices in this state (the
+     *   healthy mark alone would hide them).
+     * - The app restarts once per update, and the device remembers which update that was (preferences: the
+     *   note has to survive the restart). expo-updates reports an update as new each time a fetch ends with
+     *   one that is newer than the bundle that runs, also when it is on the device already. So when the
+     *   restart does not start that update (its launch failed before, a damaged file), the same bundle would
+     *   look, "find" it and restart again, without end. The second time the answer is OnDevice: the update
+     *   runs when the user closes the app and opens it again, and the screen says so.
+     *   The note goes away when the restart call itself fails (no restart happened: the next look may try
+     *   again) and at every normal start of the app (onAppStarted).
+     * - A rollback directive is taken as always (it applies on the next start), but the store version is
+     *   never a reason to restart.
+     * - An automated test run never downloads a published update (as in onAppStarted).
+     * Never throws.
+     */
+    fetchRequiredUpdate = async (context: RequiredUpdateContext = {}): Promise<RequiredUpdateResult> => {
+        if (!this.isEnabled()) {
+            return RequiredUpdateResult.Disabled;
+        }
+
+        const state = await this.getRecoveryState();
+        if (state?.automatedTest) {
+            this.logger.debug('OTA updates: automated test run, no look for the needed update');
+            return RequiredUpdateResult.NotAvailable;
+        }
+
+        const version = (value?: number) => (Number.isInteger(value) ? String(value) : null);
+
+        let fetched: FetchedUpdate;
+        try {
+            fetched = await this.fetchGeneralUpdate({
+                'ota-schema-file': version(context.fileSchemaVersion),
+                'ota-schema-code': version(context.codeSchemaVersion),
+            });
+        } catch (error) {
+            this.logger.warn('OTA updates: the look for the needed update failed', error);
+            return RequiredUpdateResult.Failed;
+        }
+
+        if (fetched.kind !== 'update') {
+            return RequiredUpdateResult.NotAvailable;
+        }
+
+        // one restart per update
+        const { updateId } = fetched;
+        if (!updateId) {
+            // nothing to remember it by, so no restart: it runs when the app is closed and opened again
+            this.logger.warn('OTA updates: no restart for an update without an id; it runs from the next start');
+            return RequiredUpdateResult.OnDevice;
+        }
+        try {
+            if ((await Preferences.get(Preferences.keys.OTA_REQUIRED_RESTART_ID)) === updateId) {
+                this.logger.warn(
+                    `OTA updates: no second restart for update ${updateId}: the app restarted for it before ` +
+                        'and it did not start; it runs when the app is closed and opened again',
+                );
+                return RequiredUpdateResult.OnDevice;
+            }
+            await Preferences.set(Preferences.keys.OTA_REQUIRED_RESTART_ID, updateId);
+        } catch (error) {
+            // without the note of this restart a second one could follow: the update runs from the next start
+            this.logger.warn('OTA updates: no restart, the note of it could not be kept', error);
+            return RequiredUpdateResult.OnDevice;
+        }
+
+        try {
+            await this.reloadNow();
+            return RequiredUpdateResult.Restarting;
+        } catch (error) {
+            // No restart happened, so the note of it is not true: without it the next look may try again.
+            // The update is on the device and runs from the next start in any case.
+            this.logger.warn('OTA updates: the restart into the needed update failed', error);
+            await this.forgetRequiredRestart();
+            return RequiredUpdateResult.OnDevice;
+        }
+    };
+
+    /** Takes away the note of the update that the update-needed screen restarted the app for. Never throws. */
+    private forgetRequiredRestart = async (): Promise<void> => {
+        try {
+            await Preferences.del(Preferences.keys.OTA_REQUIRED_RESTART_ID);
+        } catch (error) {
+            this.logger.warn('OTA updates: the note of the restart could not be taken away', error);
+        }
+    };
+
+    /**
      * A test update still runs while developer mode is off (it was turned off offline, or the
      * app was killed meanwhile): leave it first. Otherwise the regular GA check.
      */
@@ -222,41 +380,51 @@ class UpdateService {
      * Look for a GA update (or a rollback to the store version) and download it.
      * It runs from the next cold start.
      */
-    checkAutomatically = (): Promise<boolean> => {
+    checkAutomatically = async (): Promise<boolean> => {
+        return (await this.fetchGeneralUpdate()).kind !== 'none';
+    };
+
+    /**
+     * The automatic check: what was downloaded, if anything. `request` adds parameters to this one request.
+     */
+    private fetchGeneralUpdate = (request: Partial<ExtraParams> = {}): Promise<FetchedUpdate> => {
         return this.enqueue(async () => {
-            await this.setRequestParams({});
+            await this.setRequestParams(request);
             const result = await Updates.checkForUpdateAsync();
 
             if (result.isRollBackToEmbedded) {
                 // a signed directive: back to the store version on the next cold start
                 this.logger.warn('OTA updates: rollback to the store version received; it applies on the next start');
                 await Updates.fetchUpdateAsync();
-                return true;
+                return { kind: 'rollback' };
             }
 
             if (!result.isAvailable) {
                 this.logger.debug('OTA updates: no new GA update');
-                return false;
+                return { kind: 'none' };
             }
 
             const offered = result.manifest as Manifest;
             if (this.channelOf(offered) !== UpdateChannel.General) {
                 this.logger.warn(`OTA updates: ignoring ${this.describeManifest(offered)}: not a GA update`);
-                return false;
+                return { kind: 'none' };
             }
 
             // reverted on this device before (also when re-issued under a new id): never again,
             // whatever the server says
             if (await this.isBlocked(offered)) {
                 this.logger.warn(`OTA updates: ignoring ${this.describeManifest(offered)}: reverted on this device before`);
-                return false;
+                return { kind: 'none' };
             }
 
             this.logger.debug(`OTA updates: downloading ${this.describeManifest(offered)}`);
             const fetched = await Updates.fetchUpdateAsync();
             await this.guard(fetched, [UpdateChannel.General]);
             this.logFetched(fetched);
-            return fetched.isNew;
+            if (!fetched.isNew) {
+                return { kind: 'none' };
+            }
+            return { kind: 'update', updateId: (fetched.manifest as Manifest)?.id };
         });
     };
 
@@ -447,6 +615,8 @@ class UpdateService {
             'ota-blocked': state?.blockedUpdateIds?.length ? state.blockedUpdateIds.join(',') : null,
             'ota-reverted': this.revertedUpdateId,
             'ota-healthy': this.healthyUpdateId,
+            'ota-schema-file': null,
+            'ota-schema-code': null,
             ...request,
         };
 

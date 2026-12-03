@@ -450,7 +450,15 @@
     "showAll": "Mostra tutti gli asset",
     "deviceIsRootedWarning": "Sembra che su questo dispositivo sia stato eseguito il root. Su un dispositivo con root, altre app potrebbero leggere i dati protetti da Xaman, incluse le chiavi segrete dei tuoi account. Usa Xaman su questo dispositivo a tuo rischio e pericolo.",
     "deviceIsJailBrokenWarning": "Sembra che su questo dispositivo sia stato eseguito il jailbreak. Su un dispositivo con jailbreak, altre app potrebbero leggere i dati protetti da Xaman, incluse le chiavi segrete dei tuoi account. Usa Xaman su questo dispositivo a tuo rischio e pericolo.",
-    "hiddenWhileScreenIsCaptured": "Nascosto durante la registrazione o la condivisione dello schermo."
+    "hiddenWhileScreenIsCaptured": "Nascosto durante la registrazione o la condivisione dello schermo.",
+    "updateNeededTitle": "Aggiornamento necessario",
+    "updateNeededExplain": "I dati di Xaman su questo dispositivo sono stati salvati da una versione più recente dell’app. Questa versione non può aprirli. I tuoi account sono al sicuro: nulla è stato modificato o rimosso.",
+    "updateNeededChecking": "Ricerca dell’aggiornamento…",
+    "updateNeededRestarting": "Aggiornamento trovato. Xaman si riavvia ora.",
+    "updateNeededNotAvailable": "Non è ancora disponibile alcun aggiornamento. Riprova più tardi oppure installa la versione più recente di Xaman.",
+    "updateNeededCheckFailed": "Xaman non ha potuto cercare l’aggiornamento. Controlla la connessione a Internet e riprova.",
+    "updateNeededInstallNewest": "Installa la versione più recente di Xaman per continuare.",
+    "updateNeededCloseAndOpen": "L’aggiornamento è su questo dispositivo. Chiudi Xaman e riaprilo."
   },
   "onboarding": {
     "slideOne_title": "Pagamenti e richieste di pagamento sul registro XRP",

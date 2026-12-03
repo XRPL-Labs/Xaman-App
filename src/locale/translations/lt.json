@@ -450,7 +450,15 @@
     "showAll": "Rodomas visas turtas",
     "deviceIsRootedWarning": "Panašu, kad šiame įrenginyje suteiktos root teisės. Įrenginyje su root teisėmis kitos programėlės gali perskaityti Xaman saugomus duomenis, įskaitant jūsų sąskaitų slaptus raktus. Naudokite Xaman šiame įrenginyje savo rizika.",
     "deviceIsJailBrokenWarning": "Panašu, kad šiame įrenginyje atliktas jailbreak. Įrenginyje su jailbreak kitos programėlės gali perskaityti Xaman saugomus duomenis, įskaitant jūsų sąskaitų slaptus raktus. Naudokite Xaman šiame įrenginyje savo rizika.",
-    "hiddenWhileScreenIsCaptured": "Paslėpta, kol jūsų ekranas įrašomas arba bendrinamas."
+    "hiddenWhileScreenIsCaptured": "Paslėpta, kol jūsų ekranas įrašomas arba bendrinamas.",
+    "updateNeededTitle": "Reikalingas atnaujinimas",
+    "updateNeededExplain": "Šiame įrenginyje esančius „Xaman“ duomenis išsaugojo naujesnė programėlės versija. Ši versija negali jų atidaryti. Jūsų paskyros saugios: niekas nepakeista ir nepašalinta.",
+    "updateNeededChecking": "Ieškoma atnaujinimo…",
+    "updateNeededRestarting": "Atnaujinimas rastas. „Xaman“ dabar paleidžiama iš naujo.",
+    "updateNeededNotAvailable": "Atnaujinimo dar nėra. Bandykite vėliau arba įdiekite naujausią „Xaman“ versiją.",
+    "updateNeededCheckFailed": "„Xaman“ nepavyko ieškoti atnaujinimo. Patikrinkite interneto ryšį ir bandykite dar kartą.",
+    "updateNeededInstallNewest": "Norėdami tęsti, įdiekite naujausią „Xaman“ versiją.",
+    "updateNeededCloseAndOpen": "Atnaujinimas yra šiame įrenginyje. Uždarykite „Xaman“ ir atidarykite iš naujo."
   },
   "onboarding": {
     "slideOne_title": "Mokėjimai ir\r\nmokėjimo prašymai\r\nXRP knygoje",

@@ -17,6 +17,8 @@ enum Keys {
     EXPERIMENTAL_SIMPLICITY_UI = 'EXPERIMENTAL_SIMPLICITY_UI',
     // vault entries holding degen-mode secret numbers, so startup can always clean them up
     DEGEN_VAULTS = 'DEGEN_VAULTS',
+    // the update that the update-needed screen restarted the app for (UpdateService.fetchRequiredUpdate)
+    OTA_REQUIRED_RESTART_ID = 'OTA_REQUIRED_RESTART_ID',
 }
 
 /* Lib ==================================================================== */

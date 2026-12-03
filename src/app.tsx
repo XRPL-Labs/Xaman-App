@@ -10,7 +10,7 @@ import messaging from '@react-native-firebase/messaging';
 import { Navigation } from 'react-native-navigation';
 
 // constants
-import { ErrorMessages } from '@common/constants';
+import { AppScreens, ErrorMessages } from '@common/constants';
 
 // helpers
 import { Prompt } from '@common/helpers/interface';
@@ -23,6 +23,7 @@ import {
     GetDeviceOSVersion,
     IsDeviceJailBroken,
     IsDeviceRooted,
+    HideLaunchSplash,
 } from '@common/helpers/device';
 
 import { SetFlagSecure, ExitApp, GetAppVersionCode, GetAppBuildNumber, IsDebugBuild } from '@common/helpers/app';
@@ -33,7 +34,7 @@ import CrashReporter from '@common/libs/crash';
 
 // Storage
 import { CoreRepository } from '@store/repositories';
-import DataStorage from '@store/storage';
+import DataStorage, { DatastoreNewerThanCodeError, isDatastoreNewerThanCodeError } from '@store/storage';
 
 // services
 import * as services from '@services';
@@ -64,6 +65,13 @@ class Application {
     }
 
     run() {
+        // The name of the update-needed screen is known from the first moment of every start, with nothing to
+        // show. After the app restarts itself into a new update from that screen (Updates.reloadAsync), Android
+        // starts the root screen that was up once more in the new JS context, before the app has registered a
+        // screen: a name that is not known there stops the app. The screen itself is registered when it is
+        // needed (showUpdateRequired).
+        Navigation.registerComponent(AppScreens.Global.UpdateRequired, () => () => null);
+
         // Listen for app launched event
         Navigation.events().registerAppLaunchedListener(() => {
             // start the app
@@ -115,6 +123,12 @@ class Application {
 
     // handle errors in app startup
     handleError = (exception: Error) => {
+        // The datastore is of a newer version of the app: its own screen, with no way to wipe or reset.
+        if (isDatastoreNewerThanCodeError(exception)) {
+            this.showUpdateRequired(exception);
+            return;
+        }
+
         // normalize error message
         const message = services.LoggerService.normalizeError(exception);
 
@@ -148,6 +162,64 @@ class Application {
         }
 
         services.LoggerService.logError('APP_STARTUP_ERROR', exception);
+    };
+
+    /**
+     * The datastore on this device is of a newer version of the app than this code (an over-the-air update
+     * with a newer datastore is gone, or an older build came over it). Nothing was opened and nothing is
+     * changed. Show the update-needed screen: it asks for the newest update and restarts into it.
+     *
+     * The datastore is closed here: only the device locale and the theme of the system are used, and the
+     * one screen is registered by itself (the other screens and the services need the datastore).
+     */
+    showUpdateRequired = (exception: DatastoreNewerThanCodeError) => {
+        CrashReporter.breadcrumb('boot update required');
+        services.LoggerService.logError('DATASTORE_NEWER_THAN_CODE', exception);
+
+        const show = async () => {
+            // the language and number format of the device (the saved choice is in the datastore)
+            const Localize = require('@locale').default;
+            await GetDeviceLocaleSettings()
+                .then((localeSettings: any) => Localize.setLocale(localeSettings.languageCode, localeSettings))
+                .catch(() => Localize.setLocale('en'));
+
+            // the colours of the system
+            services.StyleService.setTheme(Appearance.getColorScheme() === 'dark' ? 'dark' : 'light');
+
+            const UpdateRequired = require('@screens/Global/UpdateRequired').default;
+            Navigation.registerComponent(UpdateRequired.screenName, () => withSideSafeArea(UpdateRequired));
+
+            // The screen marks the launch as healthy for the over-the-air watchdog when it is drawn, and it
+            // asks for the update. Rejects when the screen can not be made the root.
+            await Navigator.startUpdateRequired({
+                fileSchemaVersion: exception.fileSchemaVersion,
+                codeSchemaVersion: exception.codeSchemaVersion,
+            });
+        };
+
+        show().catch((error) => {
+            // The screen could not be shown: say it in plain text, still with no way to wipe. The alert does
+            // what the screen does for itself: it takes the launch image of Android away (the alert would
+            // stay over it, and the image alone after it) and marks the launch as healthy. Its one button
+            // ends the app: the next start tries again.
+            this.logger.error('showUpdateRequired', error);
+            HideLaunchSplash();
+            services.UpdateService.onUpdateRequired();
+            // The screen asks for the update, with the state for the server. A bundle whose screen fails at
+            // every start would never get the update that repairs it: ask from here too. It answers on its
+            // own (a new update restarts the app) and nothing of it may reach the alert.
+            try {
+                services.UpdateService.fetchRequiredUpdate({
+                    fileSchemaVersion: exception.fileSchemaVersion,
+                    codeSchemaVersion: exception.codeSchemaVersion,
+                }).catch(() => undefined);
+            } catch {
+                // the alert comes in any case
+            }
+            Alert.alert('Update needed', ErrorMessages.storageNewerThanApp, [{ text: 'Quit', onPress: ExitApp }], {
+                cancelable: false,
+            });
+        });
     };
 
     /**

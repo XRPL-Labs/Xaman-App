@@ -450,7 +450,15 @@
     "showAll": "Kuonyesha mali zote",
     "deviceIsRootedWarning": "Kifaa hiki kinaonekana kuwa kimefanyiwa root. Kwenye kifaa kilichofanyiwa root, programu nyingine zinaweza kusoma data ambayo Xaman inalinda, ikiwemo siri za akaunti yako. Tumia Xaman kwenye kifaa hiki kwa hatari yako mwenyewe.",
     "deviceIsJailBrokenWarning": "Kifaa hiki kinaonekana kuwa kimefanyiwa jailbreak. Kwenye kifaa kilichofanyiwa jailbreak, programu nyingine zinaweza kusoma data ambayo Xaman inalinda, ikiwemo siri za akaunti yako. Tumia Xaman kwenye kifaa hiki kwa hatari yako mwenyewe.",
-    "hiddenWhileScreenIsCaptured": "Imefichwa wakati skrini yako inarekodiwa au kushirikiwa."
+    "hiddenWhileScreenIsCaptured": "Imefichwa wakati skrini yako inarekodiwa au kushirikiwa.",
+    "updateNeededTitle": "Sasisho linahitajika",
+    "updateNeededExplain": "Data ya Xaman kwenye kifaa hiki ilihifadhiwa na toleo jipya zaidi la programu. Toleo hili haliwezi kuifungua. Akaunti zako ziko salama: hakuna kilichobadilishwa wala kuondolewa.",
+    "updateNeededChecking": "Inatafuta sasisho…",
+    "updateNeededRestarting": "Sasisho limepatikana. Xaman inaanza upya sasa.",
+    "updateNeededNotAvailable": "Bado hakuna sasisho linalopatikana. Jaribu tena baadaye, au sakinisha toleo jipya zaidi la Xaman.",
+    "updateNeededCheckFailed": "Xaman haikuweza kutafuta sasisho. Angalia muunganisho wako wa intaneti na ujaribu tena.",
+    "updateNeededInstallNewest": "Sakinisha toleo jipya zaidi la Xaman ili kuendelea.",
+    "updateNeededCloseAndOpen": "Sasisho liko kwenye kifaa hiki. Funga Xaman kisha uifungue tena."
   },
   "onboarding": {
     "slideOne_title": "Malipo na\r\\maombi ya malipo\r\nkwenye ledger",

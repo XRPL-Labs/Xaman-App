@@ -450,7 +450,15 @@
     "showAll": "Viser alle aktiver",
     "deviceIsRootedWarning": "Denne enhed ser ud til at være rootet. På en rootet enhed kan andre apps muligvis læse de data, som Xaman beskytter, herunder dine kontohemmeligheder. Brug Xaman på denne enhed på egen risiko.",
     "deviceIsJailBrokenWarning": "Denne enhed ser ud til at være jailbreaket. På en jailbreaket enhed kan andre apps muligvis læse de data, som Xaman beskytter, herunder dine kontohemmeligheder. Brug Xaman på denne enhed på egen risiko.",
-    "hiddenWhileScreenIsCaptured": "Skjult, mens din skærm optages eller deles."
+    "hiddenWhileScreenIsCaptured": "Skjult, mens din skærm optages eller deles.",
+    "updateNeededTitle": "Opdatering påkrævet",
+    "updateNeededExplain": "Xamans data på denne enhed er gemt af en nyere version af appen. Denne version kan ikke åbne dem. Dine konti er sikre: intet er ændret eller fjernet.",
+    "updateNeededChecking": "Søger efter opdateringen…",
+    "updateNeededRestarting": "Opdatering fundet. Xaman genstarter nu.",
+    "updateNeededNotAvailable": "Der er endnu ingen opdatering tilgængelig. Prøv igen senere, eller installer den nyeste version af Xaman.",
+    "updateNeededCheckFailed": "Xaman kunne ikke søge efter opdateringen. Tjek din internetforbindelse, og prøv igen.",
+    "updateNeededInstallNewest": "Installer den nyeste version af Xaman for at fortsætte.",
+    "updateNeededCloseAndOpen": "Opdateringen er på denne enhed. Luk Xaman, og åbn den igen."
   },
   "onboarding": {
     "slideOne_title": "Betalinger og \r\nbetalingsanmodninger \r\npå XRP-ledger",

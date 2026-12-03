@@ -450,7 +450,15 @@
     "showAll": "Näytetään kaikki omaisuuserät",
     "deviceIsRootedWarning": "Tämä laite vaikuttaa olevan rootattu. Rootatussa laitteessa muut sovellukset voivat mahdollisesti lukea Xamanin suojaamia tietoja, mukaan lukien tilisi salaisuudet. Käytä Xamania tällä laitteella omalla vastuullasi.",
     "deviceIsJailBrokenWarning": "Tämä laite vaikuttaa olevan jailbreakattu. Jailbreakatussa laitteessa muut sovellukset voivat mahdollisesti lukea Xamanin suojaamia tietoja, mukaan lukien tilisi salaisuudet. Käytä Xamania tällä laitteella omalla vastuullasi.",
-    "hiddenWhileScreenIsCaptured": "Piilotettu, kun näyttöäsi tallennetaan tai jaetaan."
+    "hiddenWhileScreenIsCaptured": "Piilotettu, kun näyttöäsi tallennetaan tai jaetaan.",
+    "updateNeededTitle": "Päivitys tarvitaan",
+    "updateNeededExplain": "Xamanin tiedot tässä laitteessa on tallentanut sovelluksen uudempi versio. Tämä versio ei voi avata niitä. Tilisi ovat turvassa: mitään ei ole muutettu tai poistettu.",
+    "updateNeededChecking": "Etsitään päivitystä…",
+    "updateNeededRestarting": "Päivitys löytyi. Xaman käynnistyy nyt uudelleen.",
+    "updateNeededNotAvailable": "Päivitystä ei ole vielä saatavilla. Yritä myöhemmin uudelleen tai asenna Xamanin uusin versio.",
+    "updateNeededCheckFailed": "Xaman ei voinut etsiä päivitystä. Tarkista internetyhteytesi ja yritä uudelleen.",
+    "updateNeededInstallNewest": "Jatka asentamalla Xamanin uusin versio.",
+    "updateNeededCloseAndOpen": "Päivitys on tässä laitteessa. Sulje Xaman ja avaa se uudelleen."
   },
   "onboarding": {
     "slideOne_title": "Maksut ja\r\nmaksupyynnöt\r\nXRP Ledgerissä",

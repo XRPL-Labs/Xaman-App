@@ -450,7 +450,15 @@
     "showAll": "Rāda visus aktīvus",
     "deviceIsRootedWarning": "Šķiet, ka šai ierīcei ir root piekļuve. Ierīcē ar root piekļuvi citas lietotnes, iespējams, var nolasīt Xaman aizsargātos datus, tostarp jūsu kontu slepenās atslēgas. Izmantojiet Xaman šajā ierīcē uz savu risku.",
     "deviceIsJailBrokenWarning": "Šķiet, ka šai ierīcei ir veikts jailbreak. Ierīcē ar jailbreak citas lietotnes, iespējams, var nolasīt Xaman aizsargātos datus, tostarp jūsu kontu slepenās atslēgas. Izmantojiet Xaman šajā ierīcē uz savu risku.",
-    "hiddenWhileScreenIsCaptured": "Paslēpts, kamēr jūsu ekrāns tiek ierakstīts vai kopīgots."
+    "hiddenWhileScreenIsCaptured": "Paslēpts, kamēr jūsu ekrāns tiek ierakstīts vai kopīgots.",
+    "updateNeededTitle": "Nepieciešams atjauninājums",
+    "updateNeededExplain": "Xaman datus šajā ierīcē saglabāja jaunāka lietotnes versija. Šī versija tos nevar atvērt. Jūsu konti ir drošībā: nekas nav mainīts vai noņemts.",
+    "updateNeededChecking": "Meklē atjauninājumu…",
+    "updateNeededRestarting": "Atjauninājums atrasts. Xaman tagad tiek restartēts.",
+    "updateNeededNotAvailable": "Atjauninājums vēl nav pieejams. Mēģiniet vēlāk vai instalējiet jaunāko Xaman versiju.",
+    "updateNeededCheckFailed": "Xaman nevarēja meklēt atjauninājumu. Pārbaudiet interneta savienojumu un mēģiniet vēlreiz.",
+    "updateNeededInstallNewest": "Lai turpinātu, instalējiet jaunāko Xaman versiju.",
+    "updateNeededCloseAndOpen": "Atjauninājums ir šajā ierīcē. Aizveriet Xaman un atveriet to vēlreiz."
   },
   "onboarding": {
     "slideOne_title": "Maksājumu un maksājumu pieprasījumi par XRP virsgrāmatu",

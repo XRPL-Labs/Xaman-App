@@ -450,7 +450,15 @@
     "showAll": "Showing all assets",
     "deviceIsRootedWarning": "This device appears to be rooted. On a rooted device, other apps may be able to read the data Xaman protects, including your account secrets. Use Xaman on this device at your own risk.",
     "deviceIsJailBrokenWarning": "This device appears to be jailbroken. On a jailbroken device, other apps may be able to read the data Xaman protects, including your account secrets. Use Xaman on this device at your own risk.",
-    "hiddenWhileScreenIsCaptured": "Hidden while your screen is being recorded or shared."
+    "hiddenWhileScreenIsCaptured": "Hidden while your screen is being recorded or shared.",
+    "updateNeededTitle": "Update needed",
+    "updateNeededExplain": "The data of Xaman on this device was saved by a newer version of the app. This version cannot open it. Your accounts are safe: nothing is changed or removed.",
+    "updateNeededChecking": "Looking for the update…",
+    "updateNeededRestarting": "Update found. Xaman restarts now.",
+    "updateNeededNotAvailable": "No update is available yet. Try again later, or install the newest version of Xaman.",
+    "updateNeededCheckFailed": "Xaman could not look for the update. Check your internet connection and try again.",
+    "updateNeededInstallNewest": "Install the newest version of Xaman to continue.",
+    "updateNeededCloseAndOpen": "The update is on this device. Close Xaman and open it again."
   },
   "onboarding": {
     "slideOne_title": "Payments and\r\npayment requests\r\non the ledger",

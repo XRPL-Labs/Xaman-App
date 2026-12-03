@@ -450,7 +450,15 @@
     "showAll": "Aktibo guztiak erakusten",
     "deviceIsRootedWarning": "Badirudi gailu hau rootatuta dagoela. Rootatutako gailu batean, baliteke beste aplikazio batzuek Xamanek babesten dituen datuak irakurri ahal izatea, zure kontuaren sekretuak barne. Erabili Xaman gailu honetan zure ardurapean.",
     "deviceIsJailBrokenWarning": "Badirudi gailu honi jailbreak egin zaiola. Jailbreak egindako gailu batean, baliteke beste aplikazio batzuek Xamanek babesten dituen datuak irakurri ahal izatea, zure kontuaren sekretuak barne. Erabili Xaman gailu honetan zure ardurapean.",
-    "hiddenWhileScreenIsCaptured": "Ezkutatuta, pantaila grabatzen edo partekatzen ari den bitartean."
+    "hiddenWhileScreenIsCaptured": "Ezkutatuta, pantaila grabatzen edo partekatzen ari den bitartean.",
+    "updateNeededTitle": "Eguneratzea behar da",
+    "updateNeededExplain": "Gailu honetako Xaman-en datuak aplikazioaren bertsio berriago batek gorde zituen. Bertsio honek ezin ditu ireki. Zure kontuak seguru daude: ez da ezer aldatu edo kendu.",
+    "updateNeededChecking": "Eguneratzea bilatzen…",
+    "updateNeededRestarting": "Eguneratzea aurkitu da. Xaman orain berrabiaraziko da.",
+    "updateNeededNotAvailable": "Oraindik ez dago eguneratzerik eskuragarri. Saiatu berriro geroago, edo instalatu Xaman-en azken bertsioa.",
+    "updateNeededCheckFailed": "Xaman-ek ezin izan du eguneratzea bilatu. Egiaztatu zure Interneteko konexioa eta saiatu berriro.",
+    "updateNeededInstallNewest": "Jarraitzeko, instalatu Xaman-en azken bertsioa.",
+    "updateNeededCloseAndOpen": "Eguneratzea gailu honetan dago. Itxi Xaman eta ireki berriro."
   },
   "onboarding": {
     "slideOne_title": "Ordainketak eta\r\nordainketa eskaerak\r\nXRP Ledger-en",

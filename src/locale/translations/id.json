@@ -450,7 +450,15 @@
     "showAll": "Menampilkan semua aset",
     "deviceIsRootedWarning": "Perangkat ini tampaknya telah di-root. Pada perangkat yang di-root, aplikasi lain mungkin dapat membaca data yang dilindungi Xaman, termasuk rahasia akun Anda. Gunakan Xaman di perangkat ini dengan risiko Anda sendiri.",
     "deviceIsJailBrokenWarning": "Perangkat ini tampaknya telah di-jailbreak. Pada perangkat yang di-jailbreak, aplikasi lain mungkin dapat membaca data yang dilindungi Xaman, termasuk rahasia akun Anda. Gunakan Xaman di perangkat ini dengan risiko Anda sendiri.",
-    "hiddenWhileScreenIsCaptured": "Disembunyikan selama layar Anda direkam atau dibagikan."
+    "hiddenWhileScreenIsCaptured": "Disembunyikan selama layar Anda direkam atau dibagikan.",
+    "updateNeededTitle": "Pembaruan diperlukan",
+    "updateNeededExplain": "Data Xaman di perangkat ini disimpan oleh versi aplikasi yang lebih baru. Versi ini tidak dapat membukanya. Akun Anda aman: tidak ada yang diubah atau dihapus.",
+    "updateNeededChecking": "Mencari pembaruan…",
+    "updateNeededRestarting": "Pembaruan ditemukan. Xaman dimulai ulang sekarang.",
+    "updateNeededNotAvailable": "Belum ada pembaruan yang tersedia. Coba lagi nanti, atau instal versi terbaru Xaman.",
+    "updateNeededCheckFailed": "Xaman tidak dapat mencari pembaruan. Periksa koneksi internet Anda dan coba lagi.",
+    "updateNeededInstallNewest": "Instal versi terbaru Xaman untuk melanjutkan.",
+    "updateNeededCloseAndOpen": "Pembaruan ada di perangkat ini. Tutup Xaman lalu buka lagi."
   },
   "onboarding": {
     "slideOne_title": "Pembayaran dan permintaan pembayaran pada XRP Ledger",

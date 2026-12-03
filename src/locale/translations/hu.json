@@ -450,7 +450,15 @@
     "showAll": "Összes eszköz megjelenítése",
     "deviceIsRootedWarning": "Úgy tűnik, ez az eszköz rootolva van. Rootolt eszközön más alkalmazások hozzáférhetnek a Xaman által védett adatokhoz, beleértve a fiókok titkos kulcsait is. A Xaman használata ezen az eszközön saját felelősségre történik.",
     "deviceIsJailBrokenWarning": "Úgy tűnik, ezen az eszközön jailbreaket hajtottak végre. Jailbreakelt eszközön más alkalmazások hozzáférhetnek a Xaman által védett adatokhoz, beleértve a fiókok titkos kulcsait is. A Xaman használata ezen az eszközön saját felelősségre történik.",
-    "hiddenWhileScreenIsCaptured": "Rejtve, amíg a képernyőt rögzítik vagy megosztják."
+    "hiddenWhileScreenIsCaptured": "Rejtve, amíg a képernyőt rögzítik vagy megosztják.",
+    "updateNeededTitle": "Frissítés szükséges",
+    "updateNeededExplain": "A Xaman adatait ezen az eszközön az alkalmazás egy újabb verziója mentette. Ez a verzió nem tudja megnyitni őket. Fiókjai biztonságban vannak: semmi sem változott és semmi sem törlődött.",
+    "updateNeededChecking": "Frissítés keresése…",
+    "updateNeededRestarting": "A frissítés megvan. A Xaman most újraindul.",
+    "updateNeededNotAvailable": "Még nincs elérhető frissítés. Próbálja újra később, vagy telepítse a Xaman legújabb verzióját.",
+    "updateNeededCheckFailed": "A Xaman nem tudta megkeresni a frissítést. Ellenőrizze az internetkapcsolatot, és próbálja újra.",
+    "updateNeededInstallNewest": "A folytatáshoz telepítse a Xaman legújabb verzióját.",
+    "updateNeededCloseAndOpen": "A frissítés ezen az eszközön van. Zárja be a Xamant, majd nyissa meg újra."
   },
   "onboarding": {
     "slideOne_title": "Fizetések és\r\nfizetési kérések\r\na főkönyvön",

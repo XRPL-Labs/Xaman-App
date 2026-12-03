@@ -15,6 +15,11 @@ import { recoverPasscodeChange } from '@common/libs/passcodeChange';
 import { migrateDegenSecrets } from '@common/libs/degenSecrets';
 
 import { AppConfig } from '@common/constants';
+
+import { DatastoreNewerThanCodeError, isDatastoreNewerThanCodeError } from './errors';
+
+export { DatastoreNewerThanCodeError, isDatastoreNewerThanCodeError };
+
 /* Module ==================================================================== */
 export default class Storage {
     private readonly compactionThreshold: number;
@@ -43,6 +48,10 @@ export default class Storage {
                 try {
                     latestSchemaVersion = await this.runMigrations(config);
                 } catch (error) {
+                    // a datastore of a newer version of the app: the key is right, there is nothing to look for
+                    if (isDatastoreNewerThanCodeError(error)) {
+                        throw error;
+                    }
                     // the keychain may hold a second storage key: the one this datastore was made with
                     const otherKey = await this.findOtherEncryptionKey(config, error);
                     if (!otherKey) {
@@ -138,6 +147,17 @@ export default class Storage {
                 // sort schemas and get latest schema version
                 const sorted = sortBy(require('./models/schemas').default, [(v) => v.schemaVersion]);
                 const latest = sorted.slice(-1)[0];
+
+                // The file is of a newer version of the app (see DatastoreNewerThanCodeError). Stop before
+                // anything opens it: Realm refuses a schema version lower than the one in the file, and an
+                // attempt to open it still writes to the file.
+                if (currentVersion > latest.schemaVersion) {
+                    this.logger.error(
+                        `The datastore has schema version v${currentVersion}, this code knows v${latest.schemaVersion}`,
+                    );
+                    reject(new DatastoreNewerThanCodeError(currentVersion, latest.schemaVersion));
+                    return;
+                }
 
                 // no need to migrate anything just return
                 if (currentVersion === -1 || currentVersion >= latest.schemaVersion) {

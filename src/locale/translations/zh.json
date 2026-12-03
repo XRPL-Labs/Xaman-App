@@ -450,7 +450,15 @@
     "showAll": "显示所有资产",
     "deviceIsRootedWarning": "此设备似乎已被 Root。在已 Root 的设备上，其他应用可能能够读取 Xaman 保护的数据，包括您的账户密钥。在此设备上使用 Xaman 的风险由您自行承担。",
     "deviceIsJailBrokenWarning": "此设备似乎已越狱。在已越狱的设备上，其他应用可能能够读取 Xaman 保护的数据，包括您的账户密钥。在此设备上使用 Xaman 的风险由您自行承担。",
-    "hiddenWhileScreenIsCaptured": "屏幕被录制或共享期间将隐藏。"
+    "hiddenWhileScreenIsCaptured": "屏幕被录制或共享期间将隐藏。",
+    "updateNeededTitle": "需要更新",
+    "updateNeededExplain": "此设备上的 Xaman 数据由较新版本的应用保存，此版本无法打开。您的账户是安全的：没有任何内容被更改或删除。",
+    "updateNeededChecking": "正在查找更新…",
+    "updateNeededRestarting": "已找到更新。Xaman 现在重新启动。",
+    "updateNeededNotAvailable": "暂时没有可用的更新。请稍后重试，或安装最新版本的 Xaman。",
+    "updateNeededCheckFailed": "Xaman 无法查找更新。请检查您的网络连接后重试。",
+    "updateNeededInstallNewest": "请安装最新版本的 Xaman 以继续。",
+    "updateNeededCloseAndOpen": "更新已在此设备上。请关闭 Xaman 后重新打开。"
   },
   "onboarding": {
     "slideOne_title": "XRP分布式账本上的付款和付款请求",

@@ -450,7 +450,15 @@
     "showAll": "顯示所有資產",
     "deviceIsRootedWarning": "此裝置似乎已取得 Root 權限。在已 Root 的裝置上，其他應用程式可能可以讀取 Xaman 所保護的資料，包括您的帳戶私鑰。在此裝置上使用 Xaman 的風險須由您自行承擔。",
     "deviceIsJailBrokenWarning": "此裝置似乎已越獄（Jailbreak）。在已越獄的裝置上，其他應用程式可能可以讀取 Xaman 所保護的資料，包括您的帳戶私鑰。在此裝置上使用 Xaman 的風險須由您自行承擔。",
-    "hiddenWhileScreenIsCaptured": "螢幕錄製或分享期間將會隱藏。"
+    "hiddenWhileScreenIsCaptured": "螢幕錄製或分享期間將會隱藏。",
+    "updateNeededTitle": "需要更新",
+    "updateNeededExplain": "此裝置上的 Xaman 資料是由較新版本的 App 儲存的，此版本無法開啟。您的帳戶很安全：沒有任何內容被變更或移除。",
+    "updateNeededChecking": "正在尋找更新…",
+    "updateNeededRestarting": "已找到更新。Xaman 現在重新啟動。",
+    "updateNeededNotAvailable": "目前尚無可用的更新。請稍後再試一次，或安裝最新版本的 Xaman。",
+    "updateNeededCheckFailed": "Xaman 無法尋找更新。請檢查您的網路連線後再試一次。",
+    "updateNeededInstallNewest": "請安裝最新版本的 Xaman 以繼續。",
+    "updateNeededCloseAndOpen": "更新已在此裝置上。請關閉 Xaman 後再重新開啟。"
   },
   "onboarding": {
     "slideOne_title": "帳本上的\r\n付款與\r\n付款請求",

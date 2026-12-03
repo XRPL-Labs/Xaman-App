@@ -107,6 +107,7 @@ const screens = {
     Global: {
         Picker: 'app.global.Picker',
         Placeholder: 'app.global.Placeholder',
+        UpdateRequired: 'app.global.UpdateRequired',
     },
 } as const;
 

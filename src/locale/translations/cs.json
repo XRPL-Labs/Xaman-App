@@ -450,7 +450,15 @@
     "showAll": "Zobrazování všech aktiv",
     "deviceIsRootedWarning": "Toto zařízení je pravděpodobně rootnuté. Na rootnutém zařízení mohou jiné aplikace číst data, která Xaman chrání, včetně tajných klíčů k vašim účtům. Xaman na tomto zařízení používáte na vlastní riziko.",
     "deviceIsJailBrokenWarning": "Na tomto zařízení byl pravděpodobně proveden jailbreak. Na zařízení s jailbreakem mohou jiné aplikace číst data, která Xaman chrání, včetně tajných klíčů k vašim účtům. Xaman na tomto zařízení používáte na vlastní riziko.",
-    "hiddenWhileScreenIsCaptured": "Skryto během nahrávání nebo sdílení obrazovky."
+    "hiddenWhileScreenIsCaptured": "Skryto během nahrávání nebo sdílení obrazovky.",
+    "updateNeededTitle": "Je nutná aktualizace",
+    "updateNeededExplain": "Data aplikace Xaman v tomto zařízení uložila novější verze aplikace. Tato verze je nedokáže otevřít. Vaše účty jsou v bezpečí: nic se nezměnilo ani neodstranilo.",
+    "updateNeededChecking": "Hledání aktualizace…",
+    "updateNeededRestarting": "Aktualizace nalezena. Xaman se nyní restartuje.",
+    "updateNeededNotAvailable": "Zatím není k dispozici žádná aktualizace. Zkuste to později nebo nainstalujte nejnovější verzi aplikace Xaman.",
+    "updateNeededCheckFailed": "Xaman nemohl vyhledat aktualizaci. Zkontrolujte připojení k internetu a zkuste to znovu.",
+    "updateNeededInstallNewest": "Chcete-li pokračovat, nainstalujte nejnovější verzi aplikace Xaman.",
+    "updateNeededCloseAndOpen": "Aktualizace je v tomto zařízení. Zavřete Xaman a znovu jej otevřete."
   },
   "onboarding": {
     "slideOne_title": "Platby a požadavky na platbu v síti XRP",

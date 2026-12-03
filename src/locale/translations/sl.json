@@ -450,7 +450,15 @@
     "showAll": "Prikazovanje vseh sredstev",
     "deviceIsRootedWarning": "Videti je, da je ta naprava rootana. Na rootani napravi lahko druge aplikacije preberejo podatke, ki jih ščiti Xaman, vključno s skrivnostmi vaših računov. Xaman na tej napravi uporabljate na lastno odgovornost.",
     "deviceIsJailBrokenWarning": "Videti je, da je bil na tej napravi izveden jailbreak. Na napravi z jailbreakom lahko druge aplikacije preberejo podatke, ki jih ščiti Xaman, vključno s skrivnostmi vaših računov. Xaman na tej napravi uporabljate na lastno odgovornost.",
-    "hiddenWhileScreenIsCaptured": "Skrito, dokler se vaš zaslon snema ali deli."
+    "hiddenWhileScreenIsCaptured": "Skrito, dokler se vaš zaslon snema ali deli.",
+    "updateNeededTitle": "Potrebna je posodobitev",
+    "updateNeededExplain": "Podatke aplikacije Xaman v tej napravi je shranila novejša različica aplikacije. Ta različica jih ne more odpreti. Vaši računi so varni: nič ni spremenjeno ali odstranjeno.",
+    "updateNeededChecking": "Iskanje posodobitve…",
+    "updateNeededRestarting": "Posodobitev je najdena. Xaman se zdaj znova zažene.",
+    "updateNeededNotAvailable": "Posodobitev še ni na voljo. Poskusite znova pozneje ali namestite najnovejšo različico aplikacije Xaman.",
+    "updateNeededCheckFailed": "Xaman ni mogel poiskati posodobitve. Preverite internetno povezavo in poskusite znova.",
+    "updateNeededInstallNewest": "Za nadaljevanje namestite najnovejšo različico aplikacije Xaman.",
+    "updateNeededCloseAndOpen": "Posodobitev je v tej napravi. Zaprite Xaman in ga znova odprite."
   },
   "onboarding": {
     "slideOne_title": "Plačila in zahtevki za plačilo v XRP glavni knjigi",

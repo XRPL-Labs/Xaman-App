@@ -450,7 +450,15 @@
     "showAll": "Zobraziť všetky aktíva",
     "deviceIsRootedWarning": "Zdá sa, že toto zariadenie je rootnuté. Na rootnutom zariadení môžu iné aplikácie čítať údaje, ktoré Xaman chráni, vrátane secretov vašich účtov. Xaman na tomto zariadení používate na vlastné riziko.",
     "deviceIsJailBrokenWarning": "Zdá sa, že na tomto zariadení bol vykonaný jailbreak. Na zariadení s jailbreakom môžu iné aplikácie čítať údaje, ktoré Xaman chráni, vrátane secretov vašich účtov. Xaman na tomto zariadení používate na vlastné riziko.",
-    "hiddenWhileScreenIsCaptured": "Skryté počas nahrávania alebo zdieľania obrazovky."
+    "hiddenWhileScreenIsCaptured": "Skryté počas nahrávania alebo zdieľania obrazovky.",
+    "updateNeededTitle": "Je potrebná aktualizácia",
+    "updateNeededExplain": "Údaje aplikácie Xaman v tomto zariadení uložila novšia verzia aplikácie. Táto verzia ich nedokáže otvoriť. Vaše účty sú v bezpečí: nič sa nezmenilo ani neodstránilo.",
+    "updateNeededChecking": "Hľadá sa aktualizácia…",
+    "updateNeededRestarting": "Aktualizácia sa našla. Xaman sa teraz reštartuje.",
+    "updateNeededNotAvailable": "Zatiaľ nie je k dispozícii žiadna aktualizácia. Skúste to neskôr alebo nainštalujte najnovšiu verziu aplikácie Xaman.",
+    "updateNeededCheckFailed": "Xaman nemohol vyhľadať aktualizáciu. Skontrolujte pripojenie na internet a skúste to znova.",
+    "updateNeededInstallNewest": "Ak chcete pokračovať, nainštalujte najnovšiu verziu aplikácie Xaman.",
+    "updateNeededCloseAndOpen": "Aktualizácia je v tomto zariadení. Zatvorte Xaman a znova ho otvorte."
   },
   "onboarding": {
     "slideOne_title": "Platby a žiadosti o platby v účtovnej knihe XRP",

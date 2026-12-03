@@ -20,6 +20,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 
+const { highestSchemaVersion } = require('./schema-version');
+
 const ROOT = path.join(__dirname, '..', '..');
 const OTA_DIR = process.env.XAMAN_OTA_DIR || path.join(os.homedir(), 'xaman-ota');
 // the mode of this checkout (scripts/ota/check-config.js makes sure there is exactly one of the two files)
@@ -143,6 +145,9 @@ const main = async () => {
             bytes: fs.statSync(artifact).isDirectory() ? null : fs.statSync(artifact).size,
         },
         embeddedBundle: { sha256: sha256(bundle), bytes: bundle.length },
+        // The highest datastore schema version the embedded bundle knows. Devices go back to this bundle
+        // when an update is revoked: it can not open a datastore of a higher version (schema-version.js).
+        datastoreSchemaVersion: highestSchemaVersion(ROOT),
         // what this build trusts: its one code signing certificate ("single"), or a root whose signing
         // certificates come with every update ("chain"). The publish tooling picks the signing key by it.
         codeSigning: CHAIN_MODE ? 'chain' : 'single',
@@ -182,6 +187,7 @@ const main = async () => {
     fs.writeFileSync(outFile, `${JSON.stringify(record, null, 2)}\n`, { flag: 'wx', mode: 0o444 });
     console.log(`[✓] ${outFile}`);
     console.log(`    runtime ${runtime} (${platform}), commit ${record.gitCommit.slice(0, 12)}, fingerprint ${record.fingerprint.hash}`);
+    console.log(`    datastore schema version v${record.datastoreSchemaVersion}`);
     console.log(`    next, on the laptop: ota runtime:add ${runtime} ${platform}`);
 };
 

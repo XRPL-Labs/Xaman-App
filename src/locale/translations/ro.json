@@ -450,7 +450,15 @@
     "showAll": "Afișează toate activele",
     "deviceIsRootedWarning": "Acest dispozitiv pare să fie rootat. Pe un dispozitiv rootat, alte aplicații ar putea citi datele pe care Xaman le protejează, inclusiv cheile secrete ale conturilor dvs. Folosiți Xaman pe acest dispozitiv pe propria răspundere.",
     "deviceIsJailBrokenWarning": "Acest dispozitiv pare să aibă jailbreak. Pe un dispozitiv cu jailbreak, alte aplicații ar putea citi datele pe care Xaman le protejează, inclusiv cheile secrete ale conturilor dvs. Folosiți Xaman pe acest dispozitiv pe propria răspundere.",
-    "hiddenWhileScreenIsCaptured": "Ascuns cât timp ecranul dvs. este înregistrat sau partajat."
+    "hiddenWhileScreenIsCaptured": "Ascuns cât timp ecranul dvs. este înregistrat sau partajat.",
+    "updateNeededTitle": "Este necesară o actualizare",
+    "updateNeededExplain": "Datele Xaman de pe acest dispozitiv au fost salvate de o versiune mai nouă a aplicației. Această versiune nu le poate deschide. Conturile dvs. sunt în siguranță: nimic nu a fost modificat sau eliminat.",
+    "updateNeededChecking": "Se caută actualizarea…",
+    "updateNeededRestarting": "Actualizare găsită. Xaman repornește acum.",
+    "updateNeededNotAvailable": "Nu este disponibilă încă nicio actualizare. Încercați din nou mai târziu sau instalați cea mai nouă versiune Xaman.",
+    "updateNeededCheckFailed": "Xaman nu a putut căuta actualizarea. Verificați conexiunea la internet și încercați din nou.",
+    "updateNeededInstallNewest": "Instalați cea mai nouă versiune Xaman pentru a continua.",
+    "updateNeededCloseAndOpen": "Actualizarea este pe acest dispozitiv. Închideți Xaman și deschideți-l din nou."
   },
   "onboarding": {
     "slideOne_title": "Plăți și cereri\r\nde plată\r\nîn registru",

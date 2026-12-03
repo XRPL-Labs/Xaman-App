@@ -450,7 +450,15 @@
     "showAll": "Mostrar todos los activos",
     "deviceIsRootedWarning": "Este dispositivo parece estar rooteado. En un dispositivo rooteado, otras aplicaciones podrían leer los datos que Xaman protege, incluidos los secretos de tu cuenta. Usa Xaman en este dispositivo bajo tu propia responsabilidad.",
     "deviceIsJailBrokenWarning": "Este dispositivo parece tener jailbreak. En un dispositivo con jailbreak, otras aplicaciones podrían leer los datos que Xaman protege, incluidos los secretos de tu cuenta. Usa Xaman en este dispositivo bajo tu propia responsabilidad.",
-    "hiddenWhileScreenIsCaptured": "Oculto mientras se graba o se comparte la pantalla."
+    "hiddenWhileScreenIsCaptured": "Oculto mientras se graba o se comparte la pantalla.",
+    "updateNeededTitle": "Se necesita una actualización",
+    "updateNeededExplain": "Los datos de Xaman en este dispositivo los guardó una versión más reciente de la app. Esta versión no puede abrirlos. Tus cuentas están a salvo: no se ha cambiado ni eliminado nada.",
+    "updateNeededChecking": "Buscando la actualización…",
+    "updateNeededRestarting": "Actualización encontrada. Xaman se reinicia ahora.",
+    "updateNeededNotAvailable": "Todavía no hay ninguna actualización disponible. Inténtalo más tarde o instala la versión más reciente de Xaman.",
+    "updateNeededCheckFailed": "Xaman no ha podido buscar la actualización. Comprueba tu conexión a Internet e inténtalo de nuevo.",
+    "updateNeededInstallNewest": "Instala la versión más reciente de Xaman para continuar.",
+    "updateNeededCloseAndOpen": "La actualización está en este dispositivo. Cierra Xaman y vuelve a abrirlo."
   },
   "onboarding": {
     "slideOne_title": "Pagos y solicitudes de pago en el XRP ledger",

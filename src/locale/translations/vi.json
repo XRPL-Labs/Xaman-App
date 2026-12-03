@@ -450,7 +450,15 @@
     "showAll": "Hiển thị tất cả tài sản",
     "deviceIsRootedWarning": "Thiết bị này có vẻ đã bị root. Trên thiết bị đã root, các ứng dụng khác có thể đọc được dữ liệu mà Xaman bảo vệ, bao gồm cả khóa bí mật tài khoản của bạn. Bạn tự chịu rủi ro khi sử dụng Xaman trên thiết bị này.",
     "deviceIsJailBrokenWarning": "Thiết bị này có vẻ đã bị jailbreak. Trên thiết bị đã jailbreak, các ứng dụng khác có thể đọc được dữ liệu mà Xaman bảo vệ, bao gồm cả khóa bí mật tài khoản của bạn. Bạn tự chịu rủi ro khi sử dụng Xaman trên thiết bị này.",
-    "hiddenWhileScreenIsCaptured": "Bị ẩn trong khi màn hình đang được ghi hoặc chia sẻ."
+    "hiddenWhileScreenIsCaptured": "Bị ẩn trong khi màn hình đang được ghi hoặc chia sẻ.",
+    "updateNeededTitle": "Cần cập nhật",
+    "updateNeededExplain": "Dữ liệu của Xaman trên thiết bị này được lưu bởi một phiên bản ứng dụng mới hơn. Phiên bản này không thể mở dữ liệu đó. Tài khoản của bạn vẫn an toàn: không có gì bị thay đổi hay xóa.",
+    "updateNeededChecking": "Đang tìm bản cập nhật…",
+    "updateNeededRestarting": "Đã tìm thấy bản cập nhật. Xaman sẽ khởi động lại ngay.",
+    "updateNeededNotAvailable": "Chưa có bản cập nhật nào. Hãy thử lại sau hoặc cài đặt phiên bản Xaman mới nhất.",
+    "updateNeededCheckFailed": "Xaman không thể tìm bản cập nhật. Hãy kiểm tra kết nối internet và thử lại.",
+    "updateNeededInstallNewest": "Hãy cài đặt phiên bản Xaman mới nhất để tiếp tục.",
+    "updateNeededCloseAndOpen": "Bản cập nhật đã có trên thiết bị này. Hãy đóng Xaman rồi mở lại."
   },
   "onboarding": {
     "slideOne_title": "Thanh toán và\r\nyêu cầu thanh toán\r\ntrên Sổ cái XRP",

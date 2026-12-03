@@ -403,6 +403,42 @@ const Navigator = {
     },
 
     /**
+     * The update-needed screen as the only screen of the app. The datastore is closed in this state
+     * (see app.tsx, showUpdateRequired): nothing here may read it.
+     * Rejects when the screen can not be made the root, so that the caller can say it in another way.
+     */
+    startUpdateRequired(passProps: { fileSchemaVersion: number; codeSchemaVersion: number }): Promise<void> {
+        const defaultOptions = getDefaultOptions();
+        Navigation.setDefaultOptions(defaultOptions);
+
+        return new Promise<void>((resolve, reject) => {
+            InteractionManager.runAfterInteractions(() => {
+                try {
+                    Promise.resolve(
+                        Navigation.setRoot({
+                            root: {
+                                stack: {
+                                    id: AppScreens.Global.UpdateRequired,
+                                    children: [
+                                        {
+                                            component: {
+                                                name: AppScreens.Global.UpdateRequired,
+                                                passProps,
+                                            },
+                                        },
+                                    ],
+                                },
+                            },
+                        }),
+                    ).then(() => resolve(), reject);
+                } catch (error) {
+                    reject(error);
+                }
+            });
+        });
+    },
+
+    /**
      * Pushes a new screen to the navigation stack.
      *
      * @template P - Props type

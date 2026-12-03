@@ -450,7 +450,15 @@
     "showAll": "Afficher tous les actifs",
     "deviceIsRootedWarning": "Cet appareil semble être rooté. Sur un appareil rooté, d'autres applications pourraient lire les données protégées par Xaman, y compris les secrets de vos comptes. Utilisez Xaman sur cet appareil à vos risques et périls.",
     "deviceIsJailBrokenWarning": "Cet appareil semble être jailbreaké. Sur un appareil jailbreaké, d'autres applications pourraient lire les données protégées par Xaman, y compris les secrets de vos comptes. Utilisez Xaman sur cet appareil à vos risques et périls.",
-    "hiddenWhileScreenIsCaptured": "Masqué pendant l'enregistrement ou le partage de votre écran."
+    "hiddenWhileScreenIsCaptured": "Masqué pendant l'enregistrement ou le partage de votre écran.",
+    "updateNeededTitle": "Mise à jour nécessaire",
+    "updateNeededExplain": "Les données de Xaman sur cet appareil ont été enregistrées par une version plus récente de l’application. Cette version ne peut pas les ouvrir. Vos comptes sont en sécurité : rien n’est modifié ni supprimé.",
+    "updateNeededChecking": "Recherche de la mise à jour…",
+    "updateNeededRestarting": "Mise à jour trouvée. Xaman redémarre maintenant.",
+    "updateNeededNotAvailable": "Aucune mise à jour n’est encore disponible. Réessayez plus tard ou installez la dernière version de Xaman.",
+    "updateNeededCheckFailed": "Xaman n’a pas pu rechercher la mise à jour. Vérifiez votre connexion Internet et réessayez.",
+    "updateNeededInstallNewest": "Installez la dernière version de Xaman pour continuer.",
+    "updateNeededCloseAndOpen": "La mise à jour est sur cet appareil. Fermez Xaman et ouvrez-le à nouveau."
   },
   "onboarding": {
     "slideOne_title": "Les paiements et\r\nles demandes de paiement\r\nsur le XRP Ledger",

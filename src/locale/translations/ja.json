@@ -450,7 +450,15 @@
     "showAll": "すべての資産を表示",
     "deviceIsRootedWarning": "このデバイスはroot化されているようです。root化されたデバイスでは、アカウントシークレットを含め、Xamanが保護しているデータを他のアプリが読み取れる可能性があります。このデバイスでのXamanの使用は、ご自身の責任で行ってください。",
     "deviceIsJailBrokenWarning": "このデバイスは脱獄（ジェイルブレイク）されているようです。脱獄されたデバイスでは、アカウントシークレットを含め、Xamanが保護しているデータを他のアプリが読み取れる可能性があります。このデバイスでのXamanの使用は、ご自身の責任で行ってください。",
-    "hiddenWhileScreenIsCaptured": "画面の録画中・共有中は非表示になります。"
+    "hiddenWhileScreenIsCaptured": "画面の録画中・共有中は非表示になります。",
+    "updateNeededTitle": "アップデートが必要です",
+    "updateNeededExplain": "このデバイスの Xaman のデータは、より新しいバージョンのアプリで保存されました。このバージョンでは開けません。アカウントは安全です。何も変更・削除されていません。",
+    "updateNeededChecking": "アップデートを確認中…",
+    "updateNeededRestarting": "アップデートが見つかりました。Xaman を再起動します。",
+    "updateNeededNotAvailable": "利用できるアップデートはまだありません。後でもう一度お試しいただくか、Xaman の最新バージョンをインストールしてください。",
+    "updateNeededCheckFailed": "アップデートを確認できませんでした。インターネット接続を確認して、もう一度お試しください。",
+    "updateNeededInstallNewest": "続行するには、Xaman の最新バージョンをインストールしてください。",
+    "updateNeededCloseAndOpen": "アップデートはこのデバイスにあります。Xaman を閉じて、もう一度開いてください。"
   },
   "onboarding": {
     "slideOne_title": "XRPレジャーでの\r\n支払いと\r\n支払いリクエスト",
