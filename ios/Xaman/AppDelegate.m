@@ -1,5 +1,6 @@
 #import "AppDelegate.h"
 #import "Libs/Utils/DeviceUtils.h"
+#import "Libs/Utils/ScreenFacts/ScreenFactsLayoutRules.h"
 #import "SceneDelegate.h"
 #import "SecurityProvider.h"
 
@@ -76,6 +77,12 @@
 - (UIInterfaceOrientationMask)application:(UIApplication *)application
     supportedInterfaceOrientationsForWindow:(UIWindow *)window
 {
+  // JS can give the orientations (ScreenFactsModule.setLayoutRules, docs/screen-facts.md). Until it does, the rule
+  // is the one above.
+  UIInterfaceOrientationMask maskFromJS = [ScreenFactsLayoutRules orientationMask];
+  if (maskFromJS != 0) {
+    return maskFromJS;
+  }
   return [DeviceUtilsModule padLayoutSize].width > 0.0 ? UIInterfaceOrientationMaskAll : UIInterfaceOrientationMaskPortrait;
 }
 
@@ -147,6 +154,11 @@
     activity[@"UIApplicationLaunchOptionsUserActivityKey"] = userActivity;
     launchOptions[UIApplicationLaunchOptionsUserActivityDictionaryKey] = activity;
   }
+
+  // The bundle that runs is known from here: values that this bundle gave for the layout rules can apply
+  // (docs/screen-facts.md). With nothing stored this changes nothing.
+  [ScreenFactsLayoutRules launchIsKnown];
+  [ScreenFactsLayoutRules applyToScenes];
 
   // The window must belong to the scene before React Native Navigation reads it.
   RCTBridge *bridge = [[RCTBridge alloc] initWithDelegate:self launchOptions:launchOptions];

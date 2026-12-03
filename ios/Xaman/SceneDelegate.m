@@ -1,6 +1,7 @@
 #import "SceneDelegate.h"
 #import "AppDelegate.h"
 #import "Libs/Utils/DeviceUtils.h"
+#import "Libs/Utils/ScreenFacts/ScreenFactsLayoutRules.h"
 
 #import <React/RCTLinkingManager.h>
 
@@ -13,18 +14,22 @@
 // The minimum is only set while the window is not smaller than the layout: for a smaller window the system draws
 // the window at the minimum size but leaves the app in the smaller one, with a black area beside it.
 // Does nothing on an iPhone.
-- (void)keepPadWindowSize:(UIWindowScene *)windowScene
++ (void)keepPadWindowSize:(UIWindowScene *)windowScene
 {
+    // JS can give a side of the window size request (ScreenFactsModule.setLayoutRules, docs/screen-facts.md). A side
+    // that JS set before goes back to what the system gave, then the rule below runs, then a side that JS gives
+    // takes the place of the result. With nothing from JS these two calls change nothing.
+    [ScreenFactsLayoutRules restoreSceneSizeRestrictions:windowScene];
     CGSize padLayout = [DeviceUtilsModule padLayoutSize];
     UISceneSizeRestrictions *restrictions = windowScene.sizeRestrictions;
-    if (padLayout.width <= 0.0 || restrictions == nil) {
-        return;
+    if (padLayout.width > 0.0 && restrictions != nil) {
+        restrictions.maximumSize = padLayout;
+        CGSize now = windowScene.coordinateSpace.bounds.size;
+        if (now.width >= padLayout.width && now.height >= padLayout.height) {
+            restrictions.minimumSize = padLayout;
+        }
     }
-    restrictions.maximumSize = padLayout;
-    CGSize now = windowScene.coordinateSpace.bounds.size;
-    if (now.width >= padLayout.width && now.height >= padLayout.height) {
-        restrictions.minimumSize = padLayout;
-    }
+    [ScreenFactsLayoutRules applySceneSizeRestrictions:windowScene];
 }
 
 - (void)scene:(UIScene *)scene
@@ -36,7 +41,7 @@
     }
 
     UIWindowScene *windowScene = (UIWindowScene *)scene;
-    [self keepPadWindowSize:windowScene];
+    [SceneDelegate keepPadWindowSize:windowScene];
 
     // UIKit delivers touches to the scene delegate's window. Leaving this nil
     // puts a system window over the top of the screen.
@@ -76,7 +81,7 @@
 - (void)sceneDidBecomeActive:(UIScene *)scene
 {
     if ([scene isKindOfClass:[UIWindowScene class]]) {
-        [self keepPadWindowSize:(UIWindowScene *)scene];
+        [SceneDelegate keepPadWindowSize:(UIWindowScene *)scene];
     }
     AppDelegate *appDelegate = (AppDelegate *)UIApplication.sharedApplication.delegate;
     [appDelegate xamanUnblurAppSwitcher];

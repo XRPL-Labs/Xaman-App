@@ -1,4 +1,5 @@
 #import "DeviceUtils.h"
+#import "ScreenFacts/ScreenFactsLayoutRules.h"
 
 #include <sys/types.h>
 #include <sys/sysctl.h>
@@ -88,8 +89,14 @@ static const CGFloat XamanPadShortSideMin = 600.0;
   }
   CGSize screen = UIScreen.mainScreen.bounds.size;
   CGFloat shortSide = MIN(screen.width, screen.height);
-  if (shortSide < XamanPadShortSideMin) {
+  // JS can give the threshold and the size (ScreenFactsModule.setLayoutRules, docs/screen-facts.md). Until it does,
+  // the values are those of this file.
+  if (shortSide < [ScreenFactsLayoutRules padShortSideMinOr:XamanPadShortSideMin]) {
     return CGSizeZero;
+  }
+  CGSize sizeFromJS = CGSizeZero;
+  if ([ScreenFactsLayoutRules padLayoutSize:&sizeFromJS]) {
+    return sizeFromJS;
   }
   // The height has to fit on the screen in landscape too, so it is not more than the short side of the screen.
   // The sizes are those of iPhones: 430 x 932 (Pro Max), 390 x 844, and 375 wide for a lower screen.

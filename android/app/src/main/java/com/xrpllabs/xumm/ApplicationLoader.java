@@ -36,6 +36,7 @@ import libs.common.HTTPClientFactory;
 import libs.common.WebSocketHostFilter;
 import libs.common.XamanOta;
 import libs.utils.UtilsPackage;
+import libs.screenfacts.ScreenFactsPackage;
 import libs.ui.UIPackage;
 
 import java.util.List;
@@ -62,6 +63,7 @@ public class ApplicationLoader extends NavigationApplication {
                     List<ReactPackage> packages = new PackageList(this).getPackages();
                     // Local Libs
                     packages.add(new UtilsPackage());
+                    packages.add(new ScreenFactsPackage());
                     packages.add(new UIPackage());
                     packages.add(new LocalNotificationPackage());
                     packages.add(new CommonPackage());
