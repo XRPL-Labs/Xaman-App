@@ -364,6 +364,12 @@ dependencies {
     implementation 'com.google.firebase:firebase-crashlytics'
 
     implementation "androidx.biometric:biometric:1.1.0"
+    // Passkeys (libs/security/authentication/Passkey, docs/passkeys.md). Java and Kotlin only, no native library.
+    // 1.3.0 on purpose: 1.5.0 and later raise androidx.core. Only the callback API is used: the suspend API needs
+    // a newer kotlinx-coroutines than the 1.5.2 forced for the Tangem SDK.
+    implementation 'androidx.credentials:credentials:1.3.0'
+    // Android 9 to 13: Credential Manager through Google Play services
+    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
     implementation 'com.github.kenglxn.QRGen:android:2.6.0'
     // The app's native column uses public AH APIs; RNN keeps this same version implementation-only.
     implementation 'com.github.wix-playground:ahbottomnavigation:3.3.0'

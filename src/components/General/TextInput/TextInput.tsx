@@ -23,7 +23,7 @@ import { Props as ScanModalProps } from '@screens/Modal/Scan/types';
 
 import { AppStyles, AppSizes } from '@theme';
 import styles from './styles';
-import { noAutofillProps } from './noAutofill';
+import { noAutofillProps, secretNoAutofillProps } from './noAutofill';
 
 import Localize from '@locale';
 
@@ -162,7 +162,9 @@ class Input extends Component<Props, State> {
                         !multiline && secureTextEntry ? styles.nonMultilineSecureInput : undefined,
                     ]}
                     {...filteredProps}
-                    {...noAutofillProps}
+                    // A field that can hide its text (secureTextEntry given, true or false) holds a secret, also
+                    // while the user lets it show: the stronger guard.
+                    {...(secureTextEntry !== undefined ? secretNoAutofillProps : noAutofillProps)}
                 />
             </View>
         );

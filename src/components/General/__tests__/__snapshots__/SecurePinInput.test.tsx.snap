@@ -46,7 +46,7 @@ exports[`[SecurePinInput] renders correctly 1`] = `
     secureTextEntry={true}
     spellCheck={false}
     testID="pin-input"
-    textContentType="none"
+    textContentType="oneTimeCode"
     value=""
   />
   <View

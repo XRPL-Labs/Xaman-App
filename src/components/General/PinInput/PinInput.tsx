@@ -1,6 +1,6 @@
 /* eslint-disable no-trailing-spaces */
 
-import { noAutofillProps } from '../TextInput/noAutofill';
+import { secretNoAutofillProps } from '../TextInput/noAutofill';
 
 import React, { Component } from 'react';
 import {
@@ -267,7 +267,6 @@ class PinInput extends Component<Props, State> {
             <View style={styles.container}>
                 <TextInput
                     // eslint-disable-next-line react/jsx-props-no-spreading
-                    {...noAutofillProps}
                     ref={this.textInputRef}
                     testID="pin-input"
                     keyboardType="number-pad"
@@ -277,13 +276,14 @@ class PinInput extends Component<Props, State> {
                     maxLength={codeLength}
                     autoFocus={autoFocus}
                     value={code}
-                    autoCorrect={false}
-                    spellCheck={false}
                     disableFullscreenUI
                     secureTextEntry
                     caretHidden
                     // eslint-disable-next-line
                     {...props}
+                    // a passcode is a secret: last, so that no prop of a caller can take the guard away
+                    // eslint-disable-next-line react/jsx-props-no-spreading
+                    {...secretNoAutofillProps}
                 />
                 <View style={styles.containerPin}>{pins}</View>
             </View>

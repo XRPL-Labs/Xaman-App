@@ -63,6 +63,20 @@ ReactNative.NativeModules.DeviceUtilsModule = {
     hideLaunchSplash: jest.fn(),
 };
 
+// passkeys (src/common/libs/passkey.ts): a device without them, until a test says otherwise
+ReactNative.NativeModules.PasskeyModule = {
+    isSupported: jest.fn(() => Promise.resolve(false)),
+    isPrfSupported: jest.fn(() => Promise.resolve(false)),
+    isLargeBlobSupported: jest.fn(() => Promise.resolve(false)),
+    cancel: jest.fn(() => Promise.resolve('NOTHING_OPEN')),
+    create: jest.fn((requestJson: string, settings: any) =>
+        Promise.reject(Object.assign(new Error('NOT_SUPPORTED'), { code: 'NOT_SUPPORTED' })),
+    ),
+    get: jest.fn((requestJson: string, settings: any) =>
+        Promise.reject(Object.assign(new Error('NOT_SUPPORTED'), { code: 'NOT_SUPPORTED' })),
+    ),
+};
+
 // over-the-air update safety net (XamanOta): nothing blocked or reverted
 ReactNative.NativeModules.OtaRecoveryModule = {
     markHealthy: jest.fn(),

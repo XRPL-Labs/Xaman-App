@@ -51,6 +51,9 @@ struct FloatingTextField: View {
                         .scaleEffect(text.wrappedValue.isEmpty ? 1 : 0.76, anchor: .leading)
                     
                     textField
+                        // Xaman: a card code is no password for the system (no "Passwords" key, no proposal to
+                        // make or save one). See vendor/tangem/README.md.
+                        .textContentType(.oneTimeCode)
                         .keyboardType(.default)
                         .autocapitalization(.none)
                         .disableAutocorrection(true)

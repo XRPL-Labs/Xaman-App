@@ -4,7 +4,7 @@
     <SecurePinInput />
  *
  */
-import { noAutofillProps } from '../TextInput/noAutofill';
+import { secretNoAutofillProps } from '../TextInput/noAutofill';
 
 import React, { Component } from 'react';
 import {
@@ -403,15 +403,12 @@ class SecurePinInput extends Component<Props, State> {
                     {!virtualKeyboard && (
                         <TextInput
                     // eslint-disable-next-line react/jsx-props-no-spreading
-                    {...noAutofillProps}
                             ref={this.inputRef}
                             testID="pin-input"
                             returnKeyType="done"
                             keyboardType="number-pad"
                             accessible
                             onKeyPress={this.onKeyPress}
-                            autoCorrect={false}
-                            spellCheck={false}
                             disableFullscreenUI
                             secureTextEntry
                             caretHidden
@@ -419,6 +416,9 @@ class SecurePinInput extends Component<Props, State> {
                             maxLength={length}
                             // eslint-disable-next-line
                             {...props}
+                            // a passcode is a secret: last, so that no prop of a caller can take the guard away
+                            // eslint-disable-next-line react/jsx-props-no-spreading
+                            {...secretNoAutofillProps}
                         />
                     )}
                     <View

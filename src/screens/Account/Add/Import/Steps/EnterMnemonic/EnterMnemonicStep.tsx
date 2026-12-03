@@ -33,7 +33,7 @@ import {
     Spacer,
     Switch,
     Footer,
-    noAutofillProps,
+    secretNoAutofillProps,
 } from '@components/General';
 import { SensitiveAccessibilityView } from '@components/General/SensitiveAccessibilityView';
 
@@ -241,10 +241,7 @@ class EnterMnemonicStep extends Component<Props, State> {
                     })}`,
                     [
                         {
-                            text: curveChoiceButtonLabel(
-                                Localize.t('account.mnemonicCurveSecp'),
-                                picked.secp.address,
-                            ),
+                            text: curveChoiceButtonLabel(Localize.t('account.mnemonicCurveSecp'), picked.secp.address),
                             onPress: () => this.finishImport(picked.secp),
                         },
                         {
@@ -378,8 +375,7 @@ class EnterMnemonicStep extends Component<Props, State> {
         const { length, words } = this.state;
 
         if (newLength !== length) {
-            const nextWords =
-                newLength > length ? words.concat(Array(newLength - length)) : words.slice(0, newLength);
+            const nextWords = newLength > length ? words.concat(Array(newLength - length)) : words.slice(0, newLength);
             const nextState = { words: nextWords, length: newLength };
             if (this.canPrefillDebugEdMnemonic(nextState)) {
                 nextState.words = this.debugEdMnemonicWords();
@@ -438,8 +434,6 @@ class EnterMnemonicStep extends Component<Props, State> {
                         }}
                         autoCapitalize="none"
                         keyboardType={Platform.OS === 'android' ? 'visible-password' : 'default'}
-                        // eslint-disable-next-line react/jsx-props-no-spreading
-                        {...noAutofillProps}
                         value={value}
                         style={[styles.input, isActive && styles.inputActive]}
                         returnKeyType={i + 1 === length ? 'done' : 'next'}
@@ -460,6 +454,9 @@ class EnterMnemonicStep extends Component<Props, State> {
                                 activeRow: i,
                             });
                         }}
+                        // last, so that no prop above can take the guard away
+                        // eslint-disable-next-line react/jsx-props-no-spreading
+                        {...secretNoAutofillProps}
                     />
                 </TouchableOpacity>,
             );

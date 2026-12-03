@@ -13,6 +13,12 @@ No private keys, wallet data, credentials or application state are included.
   They are not claimed to be pristine JitPack downloads or rebuilt upstream binaries.
 - iOS SDK: **3.4.0**, exact cached CocoaPods source with the existing ActivityIndicatorView
   compatibility change. The local podspec is the original CocoaPods 3.4.0 specification.
+- No autofill for a card code. iOS: `UI/Views/Common/FloatingTextField.swift` (the access code and passcode
+  fields) has one more modifier, the text content type `oneTimeCode`, so that iOS shows no "Passwords" key and
+  makes no proposal to save a code. Android: the archive is unchanged; the app has its own copy of the two
+  code-entry layouts (`android/app/src/main/res/layout/pin_code_request_layout.xml` and
+  `pin_code_change_layout.xml`) with `android:importantForAutofill="noExcludeDescendants"`, and a test keeps
+  them equal to the layouts of the archive in everything else.
 
 `manifest.json` records sizes and SHA-256 for every SDK, metadata and licence file.
 Android `.module` and POM files were recovered from Gradle's cached published variants:
@@ -36,7 +42,7 @@ iOS 3.4.0's MIT licence and original source tag are recorded by the original Coc
 specification. The currently available upstream tag points to
 `d2ab30b513d1058d98069ae9d661120c113b78ec`; it has since redacted author/comments in
 many files. This snapshot preserves the earlier cached source and notices byte for byte,
-including the already applied Color-initializer fix. It does not replace it with rewritten
+including the already applied Color-initializer fix; the content type line above is the one later change. It does not replace it with rewritten
 upstream source.
 
 ## Build and recovery

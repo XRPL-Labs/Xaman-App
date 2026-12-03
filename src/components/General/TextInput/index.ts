@@ -1,3 +1,3 @@
 export { default as TextInput } from './TextInput';
-export { noAutofillProps } from './noAutofill';
+export { noAutofillProps, secretNoAutofillProps } from './noAutofill';
 

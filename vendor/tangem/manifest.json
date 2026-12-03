@@ -19,7 +19,8 @@
     "podspecChecksum": "d782fc8c55cb56ffdfcaf7081422e02b19f18334",
     "currentUpstreamTagCommit": "d2ab30b513d1058d98069ae9d661120c113b78ec",
     "existingChanges": [
-      "ActivityIndicatorView Color initializer has no default Color argument (existing iOS15 overload compatibility fix)."
+      "ActivityIndicatorView Color initializer has no default Color argument (existing iOS15 overload compatibility fix).",
+      "FloatingTextField (the access code and passcode fields) has the text content type oneTimeCode, so that iOS does not offer Passwords AutoFill for a card code."
     ]
   },
   "files": [
@@ -30,8 +31,8 @@
     },
     {
       "path": "vendor/tangem/README.md",
-      "bytes": 5434,
-      "sha256": "6eb31e892f57ba33e97e5a3d7db75a8dcde9fd81b7d371887a04d6c84e208fd3"
+      "bytes": 6073,
+      "sha256": "218c1f67aee9ce0576ac69b701924ddd1cb2be8dac7401f2469dd1da9f19c6f0"
     },
     {
       "path": "vendor/tangem/android/maven/com/github/tangem/tangem-sdk-android/android/3.7.2/android-3.7.2.aar",
@@ -1325,8 +1326,8 @@
     },
     {
       "path": "vendor/tangem/ios/TangemSdk/TangemSdk/TangemSdk/UI/Views/Common/FloatingTextField.swift",
-      "bytes": 2651,
-      "sha256": "8ec4edfca3ced260bf088b91126d5f348c8b3b04a4ac505bab1aa3246f17bca5"
+      "bytes": 2893,
+      "sha256": "0970cf7a93a0de8dd16353ea95e8cd7037c2690d0c4a3f9427419006da096a07"
     },
     {
       "path": "vendor/tangem/ios/TangemSdk/TangemSdk/TangemSdk/UI/Views/Common/FocusableTextField.swift",
