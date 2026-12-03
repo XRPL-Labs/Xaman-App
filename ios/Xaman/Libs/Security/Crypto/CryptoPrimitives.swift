@@ -10,7 +10,8 @@
 //
 //  CryptoKit, CommonCrypto and Security do the work; secp256k1 uses the libsecp256k1 copy of the Tangem SDK pod
 //  (Secp256k1.m); scrypt and Argon2id use the reference implementations in vendor/ (Kdf.c); UOV and SHAKE use the
-//  engine in Uov.c (vendor/pqov). Nothing here writes a log line, and no error text holds a parameter value.
+//  engine in Uov.c (vendor/pqov); the ML-DSA engine for all OS versions is Mldsa.c (vendor/mldsa-native).
+//  Nothing here writes a log line, and no error text holds a parameter value.
 //  The vault cipher code (Crypto.swift, Vault/Cipher) is not used and not changed by this file.
 //
 
@@ -168,6 +169,8 @@ final class CryptoPrimitives: NSObject {
       // a signature of these algorithms is the same for the same key and data (RFC 6979);
       // Ed25519, P-256 and ML-DSA signatures of CryptoKit / Security are randomized
       "deterministicSignature": ["secp256k1"],
+      // the ML-DSA engine (mldsaPublicKey, mldsaSign, mldsaVerify): the same on every OS version
+      "mldsa": Mldsa.capabilities,
       "limits": [
         "maxDataBytes": maxDataBytes,
         "gcmIvMinBytes": gcmIvMin,
@@ -197,6 +200,8 @@ final class CryptoPrimitives: NSObject {
         "uovPublicSeedBytes": uovPublicSeedBytes,
         "uovMaxMemoryBytes": uovMaxMemoryBytes,
         "uovMaxSignAttempts": uovMaxSignAttempts,
+        "mldsaMaxContextBytes": Int(XAMAN_MLDSA_MAX_CONTEXT_BYTES),
+        "mldsaMaxMessageBytes": Mldsa.maxMessageBytes,
       ] as [String: Any],
     ]
     return result as NSDictionary
@@ -206,6 +211,7 @@ final class CryptoPrimitives: NSObject {
   @objc static func isHeavy(_ operation: String) -> Bool {
     return operation == "pbkdf2" || operation == "scrypt" || operation == "argon2id"
       || operation == "uovPublicKey" || operation == "uovSign" || operation == "uovVerify"
+      || operation == "mldsaPublicKey" || operation == "mldsaSign" || operation == "mldsaVerify"
   }
 
   /* Entry point ==================================================================== */
@@ -279,6 +285,12 @@ final class CryptoPrimitives: NSObject {
         return try uovSign(input)
       case "uovVerify":
         return try uovVerify(input)
+      case "mldsaPublicKey":
+        return try Mldsa.publicKey(input)
+      case "mldsaSign":
+        return try Mldsa.sign(input)
+      case "mldsaVerify":
+        return try Mldsa.verify(input)
       default:
         throw Failure(notSupported, "operation: not supported")
       }
@@ -412,6 +424,89 @@ final class CryptoPrimitives: NSObject {
       return out
     }
 
+    /// The same as bytes(name, min, max), with the limit checked on the length of the text before the text
+    /// is decoded: a value above the limit costs no memory and no time.
+    func boundedBytes(_ name: String, _ min: Int, _ max: Int) throws -> Data {
+      let value = try text(name)
+      guard value.utf8.count <= CryptoPrimitives.encodedLength(max, base64: base64) else {
+        throw Failure(invalidInput, min == max ? "\(name): \(min) bytes are required" : "\(name): \(min) to \(max) bytes")
+      }
+      return try bytes(name, min, max)
+    }
+
+    func optionalBoundedBytes(_ name: String, _ max: Int) throws -> Data {
+      return has(name) ? try boundedBytes(name, 0, max) : Data()
+    }
+
+    /// Refuses a parameter name that this build does not know, and a null value. For the functions whose
+    /// options select what is signed: a name of a later JS version (or a wrong spelling) must not be dropped
+    /// without a sign, because the call would then sign or verify another form.
+    func allow(_ names: Set<String>) throws {
+      for (name, value) in params {
+        guard names.contains(name) else {
+          throw Failure(invalidInput, "params: a parameter name that this version does not know")
+        }
+        guard !(value is NSNull) else {
+          throw Failure(invalidInput, "\(name): null is not a value")
+        }
+      }
+    }
+
+    /// A secret value of exactly `count` bytes, decoded straight into memory that SecretBytes clears: no
+    /// Data and no array holds a copy (single values on the way are in registers or on the stack of this
+    /// function). The text of the parameter itself is a string of JS and of the bridge, which this code
+    /// cannot clear.
+    func secret(_ name: String, _ count: Int) throws -> SecretBytes {
+      let value = try text(name)
+      let failure = Failure(invalidInput, "\(name): \(count) bytes are required")
+      guard value.utf8.count == CryptoPrimitives.encodedLength(count, base64: base64) else { throw failure }
+      let secret = SecretBytes(count)
+      var written = 0
+      if base64 {
+        // standard base64 with padding, the rule of isBase64
+        var group: UInt32 = 0
+        var filled = 0
+        var padding = 0
+        for char in value.utf8 {
+          if char == 61 {
+            padding += 1
+            group <<= 6
+          } else {
+            guard padding == 0, let six = CryptoPrimitives.sextet(char) else { throw failure }
+            group = (group << 6) | UInt32(six)
+          }
+          filled += 1
+          if filled == 4 {
+            // the 3 bytes of the group go straight into the secret memory: no array holds them
+            guard padding <= 2, written + (3 - padding) <= count else { throw failure }
+            for index in 0..<(3 - padding) {
+              secret.pointer[written] = UInt8(truncatingIfNeeded: group >> UInt32(16 - 8 * index))
+              written += 1
+            }
+            group = 0
+            filled = 0
+          }
+        }
+        guard filled == 0 else { throw failure }
+      } else {
+        var high: UInt8?
+        for char in value.utf8 {
+          guard let nibble = CryptoPrimitives.nibble(char) else { throw failure }
+          if let first = high {
+            guard written < count else { throw failure }
+            secret.pointer[written] = (first << 4) | nibble
+            written += 1
+            high = nil
+          } else {
+            high = nibble
+          }
+        }
+        guard high == nil else { throw failure }
+      }
+      guard written == count else { throw failure }
+      return secret
+    }
+
     func optionalBytes(_ name: String, _ max: Int) throws -> Data {
       return has(name) ? try bytes(name, 0, max) : Data()
     }
@@ -452,6 +547,22 @@ final class CryptoPrimitives: NSObject {
     case 65...70: return char - 65 + 10
     default: return nil
     }
+  }
+
+  static func sextet(_ char: UInt8) -> UInt8? {
+    switch char {
+    case 65...90: return char - 65
+    case 97...122: return char - 97 + 26
+    case 48...57: return char - 48 + 52
+    case 43: return 62
+    case 47: return 63
+    default: return nil
+    }
+  }
+
+  /// The length of the text of `count` bytes: 2 characters for a byte in hex, 4 for each 3 bytes in base64.
+  static func encodedLength(_ count: Int, base64: Bool) -> Int {
+    return base64 ? ((count + 2) / 3) * 4 : count * 2
   }
 
   /// Standard base64 with padding: groups of 4 characters, `=` only at the end (the same rule on Android).
@@ -1345,4 +1456,241 @@ extension CryptoPrimitives {
     try uovCheck(status, "uovVerify")
     return true
   }
+}
+
+/* ML-DSA (FIPS 204), all OS versions ==================================================================== */
+
+/// Memory for a secret value: all zero before it is given back to the system.
+final class SecretBytes {
+  let pointer: UnsafeMutablePointer<UInt8>
+  let count: Int
+
+  init(_ count: Int) {
+    self.count = count
+    pointer = UnsafeMutablePointer<UInt8>.allocate(capacity: max(count, 1))
+    pointer.initialize(repeating: 0, count: max(count, 1))
+  }
+
+  deinit {
+    memset_s(pointer, count, 0, count)
+    pointer.deallocate()
+  }
+}
+
+/// mldsaPublicKey, mldsaSign, mldsaVerify: the engine of Mldsa.c (the vendored mldsa-native library, portable C),
+/// with no platform code (iOS in this change; Android follows). Parameter sets 44, 65 and 87; plain ML-DSA, HashML-DSA (the caller gives the
+/// digest) and external mu; deterministic or hedged. The engine checks every limit again, makes the random
+/// bytes of a hedged signature itself and verifies each new signature before it returns it.
+/// CryptoKit (PostQuantum above) stays the engine of `sign` / `verify` with mldsa65 / mldsa87 on iOS 26.
+enum Mldsa {
+  static let maxMessageBytes = Int(8 * 1024 * 1024)
+  static let version = 1
+
+  /* The parameter names of version 1. Every other name is refused (Input.allow). */
+  private static let keyNames: Set<String> = ["encoding", "parameterSet", "seed", "secretKey"]
+  private static let messageNames: Set<String> = ["data", "context", "preHash", "externalMu"]
+  private static let signNames = keyNames.union(messageNames).union(["deterministic"])
+  private static let verifyNames = messageNames.union(["encoding", "parameterSet", "publicKey", "signature"])
+
+  /// The pre-hash functions of FIPS 204 and their numbers in Mldsa.h, in the order of the capabilities.
+  static let hashes: [(name: String, number: UInt32)] = [
+    ("sha224", 1), ("sha256", 2), ("sha384", 3), ("sha512", 4), ("sha512-224", 5), ("sha512-256", 6),
+    ("sha3-224", 7), ("sha3-256", 8), ("sha3-384", 9), ("sha3-512", 10), ("shake128", 11), ("shake256", 12),
+  ]
+
+  static var capabilities: [String: Any] {
+    return [
+      "engine": String(cString: XamanMldsaEngine()),
+      // the set of parameter names and options that this build knows (docs/crypto-module.md, "ML-DSA"):
+      // a later build that knows more has a higher number
+      "version": Mldsa.version,
+      "parameterSets": [44, 65, 87],
+      "keyForms": ["seed", "secretKey"],
+      "preHash": hashes.map { $0.name },
+      "externalMu": true,
+      "deterministic": true,
+      "hedged": true,
+    ]
+  }
+
+  private typealias Failure = CryptoPrimitives.Failure
+
+  private static func sizes(_ input: CryptoPrimitives.Input) throws -> (set: UInt32, sizes: XamanMldsaSizes) {
+    let set = UInt32(try input.integer("parameterSet", 0, 1000))
+    var sizes = XamanMldsaSizes()
+    guard XamanMldsaGetSizes(set, &sizes) == XAMAN_MLDSA_OK else {
+      throw Failure(CryptoPrimitives.invalidInput, "parameterSet: 44, 65 or 87")
+    }
+    return (set, sizes)
+  }
+
+  /// The signing key: `seed` (32 bytes) or `secretKey` (the expanded key of the set), exactly one of the two.
+  private static func key(_ input: CryptoPrimitives.Input, _ sizes: XamanMldsaSizes) throws -> (form: UInt32, bytes: SecretBytes) {
+    let hasSeed = input.has("seed")
+    guard hasSeed != input.has("secretKey") else {
+      throw Failure(CryptoPrimitives.invalidInput, "seed, secretKey: one of the two is required")
+    }
+    if hasSeed {
+      return (UInt32(XAMAN_MLDSA_KEY_SEED), try input.secret("seed", Int(XAMAN_MLDSA_SEED_BYTES)))
+    }
+    return (UInt32(XAMAN_MLDSA_KEY_EXPANDED), try input.secret("secretKey", sizes.secretKeyBytes))
+  }
+
+  /// What is signed: the mode, the pre-hash number, the context and the data.
+  private struct Message {
+    var mode = UInt32(XAMAN_MLDSA_MODE_PURE)
+    var preHash: UInt32 = 0
+    var context = Data()
+    var data = Data()
+
+    init(_ input: CryptoPrimitives.Input) throws {
+      let externalMu = try input.flag("externalMu", false)
+      if externalMu {
+        // mu is the whole input of the signature: a context or a pre-hash has no place in this call
+        guard !input.has("preHash") else {
+          throw Failure(CryptoPrimitives.invalidInput, "preHash: not with externalMu")
+        }
+        mode = UInt32(XAMAN_MLDSA_MODE_EXTERNAL_MU)
+        context = try input.optionalBoundedBytes("context", 0)
+        data = try input.boundedBytes("data", Int(XAMAN_MLDSA_MU_BYTES), Int(XAMAN_MLDSA_MU_BYTES))
+        return
+      }
+      context = try input.optionalBoundedBytes("context", Int(XAMAN_MLDSA_MAX_CONTEXT_BYTES))
+      if input.has("preHash") {
+        let name = try input.choice("preHash", nil, Mldsa.hashes.map { $0.name })
+        preHash = Mldsa.hashes.first { $0.name == name }!.number
+        mode = UInt32(XAMAN_MLDSA_MODE_PREHASH)
+        let digestBytes = XamanMldsaDigestBytes(preHash)
+        data = try input.boundedBytes("data", digestBytes, digestBytes)
+      } else {
+        data = try input.boundedBytes("data", 0, Mldsa.maxMessageBytes)
+      }
+    }
+
+    /// Calls `body` with the request of Mldsa.h for this message.
+    func withRequest<T>(_ set: UInt32, _ body: (UnsafePointer<XamanMldsaRequest>) -> T) -> T {
+      return context.withUnsafeBytes { contextBytes in
+        data.withUnsafeBytes { dataBytes in
+          var request = XamanMldsaRequest()
+          request.parameterSet = set
+          request.mode = mode
+          request.preHash = preHash
+          request.context = contextBytes.bindMemory(to: UInt8.self).baseAddress
+          request.contextLength = context.count
+          request.message = dataBytes.bindMemory(to: UInt8.self).baseAddress
+          request.messageLength = data.count
+          return body(&request)
+        }
+      }
+    }
+  }
+
+  /// The error of a result value of the engine that is not XAMAN_MLDSA_OK.
+  private static func failure(_ operation: String, _ status: Int32) -> Failure {
+    switch status {
+    case XAMAN_MLDSA_INVALID:
+      return Failure(CryptoPrimitives.invalidInput, "\(operation): a parameter is outside its limits")
+    case XAMAN_MLDSA_INVALID_KEY:
+      return Failure(CryptoPrimitives.invalidKey, "secretKey: not a valid key of this parameter set")
+    default:
+      return Failure(CryptoPrimitives.operationFailed, "\(operation): failed", osStatus: status)
+    }
+  }
+
+  static func publicKey(_ input: CryptoPrimitives.Input) throws -> Any {
+    try input.allow(keyNames)
+    let (set, sizes) = try sizes(input)
+    let key = try key(input, sizes)
+    var output = [UInt8](repeating: 0, count: sizes.publicKeyBytes)
+    // the secret memory must live until the engine returns: SecretBytes wipes and frees it in deinit, and
+    // the language does not keep an object alive for a pointer that was read from it
+    let status = withExtendedLifetime(key.bytes) {
+      XamanMldsaPublicKey(set, key.form, key.bytes.pointer, key.bytes.count, &output, output.count)
+    }
+    guard status == XAMAN_MLDSA_OK else { throw failure("mldsaPublicKey", status) }
+    return input.out(Data(output))
+  }
+
+  static func sign(_ input: CryptoPrimitives.Input) throws -> Any {
+    try input.allow(signNames)
+    let (set, sizes) = try sizes(input)
+    let deterministic = try input.flag("deterministic", false)
+    let message = try Message(input)
+    let key = try key(input, sizes)
+    var output = [UInt8](repeating: 0, count: sizes.signatureBytes)
+    let status = withExtendedLifetime(key.bytes) {
+      message.withRequest(set) { request in
+        XamanMldsaSign(request, key.form, key.bytes.pointer, key.bytes.count, deterministic ? 1 : 0, &output, output.count)
+      }
+    }
+    guard status == XAMAN_MLDSA_OK else { throw failure("mldsaSign", status) }
+    return input.out(Data(output))
+  }
+
+  /// True or false. False also for a signature of the wrong length; an error for a parameter that is missing
+  /// or outside its limits, a public key of the wrong length included.
+  static func verify(_ input: CryptoPrimitives.Input) throws -> Any {
+    try input.allow(verifyNames)
+    let (set, sizes) = try sizes(input)
+    let message = try Message(input)
+    let publicKey = try input.boundedBytes("publicKey", sizes.publicKeyBytes, sizes.publicKeyBytes)
+    let signature = try input.boundedBytes("signature", 0, CryptoPrimitives.maxDataBytes)
+    let status = message.withRequest(set) { request in
+      publicKey.withUnsafeBytes { keyBytes in
+        signature.withUnsafeBytes { signatureBytes in
+          XamanMldsaVerify(request, keyBytes.bindMemory(to: UInt8.self).baseAddress, publicKey.count,
+                           signatureBytes.bindMemory(to: UInt8.self).baseAddress, signature.count)
+        }
+      }
+    }
+    switch status {
+    case XAMAN_MLDSA_OK: return true
+    case XAMAN_MLDSA_REJECTED: return false
+    default: throw failure("mldsaVerify", status)
+    }
+  }
+
+#if DEBUG
+  /* DEBUG builds only: for the known-answer tests (XamanTests). A Release build has none of this, and the
+     engine of a Release build has no function that takes random bytes or gives an expanded secret key. */
+
+  /// mldsaSign with the 32 random bytes `rnd` of the caller in place of new random bytes.
+  static func signWithRandomForTests(_ params: [String: Any], rnd: Data) throws -> String {
+    let input = try CryptoPrimitives.Input(params)
+    let (set, sizes) = try sizes(input)
+    let message = try Message(input)
+    let key = try key(input, sizes)
+    var output = [UInt8](repeating: 0, count: sizes.signatureBytes)
+    let status = withExtendedLifetime(key.bytes) {
+      message.withRequest(set) { request in
+        rnd.withUnsafeBytes { random in
+          XamanMldsaSignWithRandomForTests(request, key.form, key.bytes.pointer, key.bytes.count,
+                                           rnd.count == 32 ? random.bindMemory(to: UInt8.self).baseAddress : nil,
+                                           &output, output.count)
+        }
+      }
+    }
+    guard status == XAMAN_MLDSA_OK else { throw failure("mldsaSign", status).nsError(operation: "mldsaSign") }
+    return input.out(Data(output))
+  }
+
+  /// The expanded secret key of a seed (hex).
+  static func secretKeyForTests(parameterSet: UInt32, seed: Data) -> String? {
+    var sizes = XamanMldsaSizes()
+    guard XamanMldsaGetSizes(parameterSet, &sizes) == XAMAN_MLDSA_OK, seed.count == 32 else { return nil }
+    var publicKey = [UInt8](repeating: 0, count: sizes.publicKeyBytes)
+    var secretKey = [UInt8](repeating: 0, count: sizes.secretKeyBytes)
+    let status = seed.withUnsafeBytes { seedBytes in
+      XamanMldsaKeyPairForTests(parameterSet, seedBytes.bindMemory(to: UInt8.self).baseAddress, &publicKey, publicKey.count,
+                                &secretKey, secretKey.count)
+    }
+    return status == XAMAN_MLDSA_OK ? CryptoPrimitives.hex(Data(secretKey)) : nil
+  }
+
+  /// The stack bytes of one signature with a seed (without the scrub), and the bytes that the engine clears
+  /// below its frame after a call.
+  static func stackForTests(parameterSet: UInt32) -> (depth: Int, scrub: Int) {
+    return (XamanMldsaStackDepthForTests(parameterSet), XamanMldsaStackScrubBytesForTests())
+  }
+#endif
 }

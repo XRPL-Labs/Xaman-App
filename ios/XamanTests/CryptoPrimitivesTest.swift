@@ -988,3 +988,595 @@ class CryptoPrimitivesTest: XCTestCase {
     }
   }
 }
+
+/* ML-DSA engine (docs/crypto-module.md, "ML-DSA") ============================================================ */
+
+/// mldsaPublicKey, mldsaSign, mldsaVerify. The known-answer file is scripts/crypto-vectors/vectors-mldsa.json
+/// (a sample of the NIST ACVP and Wycheproof cases; scripts/crypto-vectors/mldsa-host/run.sh runs all of them
+/// through the same C code on the host). The Android tests read the same file. Each run writes one line per
+/// case to ios/build/crypto-outcomes/ios-mldsa.txt (or the directory of $XAMAN_CRYPTO_OUTCOMES).
+extension CryptoPrimitivesTest {
+  private static let mldsaSets: [(set: Int, publicKey: Int, secretKey: Int, signature: Int)] = [
+    (44, 1312, 2560, 2420), (65, 1952, 4032, 3309), (87, 2592, 4896, 4627),
+  ]
+
+  private func outcomesDirectory() -> URL {
+    let target = ProcessInfo.processInfo.environment["XAMAN_CRYPTO_OUTCOMES"] ?? ""
+    return target.isEmpty
+      ? CryptoPrimitivesTest.repoRoot.appendingPathComponent("ios/build/crypto-outcomes")
+      : URL(fileURLWithPath: target).deletingLastPathComponent()
+  }
+
+  private func sha256OfHex(_ hex: String) throws -> String {
+    return CryptoPrimitives.hex(Data(SHA256.hash(data: try Crypto.HexToData(hexString: hex))))
+  }
+
+  private func mldsaVectorGroups() throws -> [[String: Any]] {
+    let url = CryptoPrimitivesTest.repoRoot.appendingPathComponent("scripts/crypto-vectors/vectors-mldsa.json")
+    let file = try JSONSerialization.jsonObject(with: try Data(contentsOf: url)) as! [String: Any]
+    return file["groups"] as! [[String: Any]]
+  }
+
+  /// A seed with its expanded secret key and its public key, from the first NIST key generation case of the
+  /// set in the vector file: a key pair that every build can use (a build without the test functions cannot
+  /// make the expanded key of a seed).
+  private func mldsaKeyPair(_ set: Int) throws -> (seed: String, secretKey: String, publicKey: String) {
+    for group in try mldsaVectorGroups() where group["op"] as? String == "mldsaPublicKey" {
+      guard (group["common"] as! [String: Any])["parameterSet"] as? Int == set else { continue }
+      for entry in group["cases"] as! [[String: Any]] {
+        if let secretKey = entry["sk"] as? String {
+          return ((entry["p"] as! [String: Any])["seed"] as! String, secretKey, entry["r"] as! String)
+        }
+      }
+    }
+    throw NSError(domain: "test", code: 1, userInfo: [NSLocalizedDescriptionKey: "no key pair for ML-DSA-\(set) in the vector file"])
+  }
+
+  func testMldsaKnownAnswerVectors() throws {
+    var outcomes: [String: String] = [:]
+    var problems: [String] = []
+    var counts: [String: Int] = [:]
+    var hedgedWithRandom = 0
+    var hedgedVerified = 0
+    var secretKeys = 0
+    for group in try mldsaVectorGroups() {
+      let operation = group["op"] as! String
+      let common = group["common"] as! [String: Any]
+      for entry in group["cases"] as! [[String: Any]] {
+        var params = common
+        for (key, value) in entry["p"] as! [String: Any] { params[key] = value }
+        let expect = entry["x"] as! String
+        let name = "\(group["source"]!) | \(operation) | \(entry["id"]!)"
+        counts["\(operation) \(params["parameterSet"]!)", default: 0] += 1
+        counts["all", default: 0] += 1
+        if params["preHash"] != nil { counts["preHash", default: 0] += 1 }
+        if params["externalMu"] != nil { counts["externalMu", default: 0] += 1 }
+        if params["context"] != nil { counts["context", default: 0] += 1 }
+        if params["secretKey"] != nil { counts["secretKey", default: 0] += 1 }
+
+        var result: Any?
+        var code: String?
+        var errorText = ""
+        // true: a hedged case whose signature this build cannot compare (no test functions): verified only
+        var verifiedOnly = false
+        do {
+          if operation == "mldsaSign", entry["rnd"] != nil {
+            // The function of the app (new random bytes): another signature than the one of the case, and it
+            // verifies with the public key of the key. This part runs in every build.
+            let hedged = try perform(operation, params) as! String
+            var check = params
+            check["seed"] = nil; check["secretKey"] = nil; check["deterministic"] = nil
+            let keyParams = params.filter { ["parameterSet", "seed", "secretKey"].contains($0.key) }
+            check["publicKey"] = try perform("mldsaPublicKey", keyParams)
+            check["signature"] = hedged
+            let verified = try perform("mldsaVerify", check) as? Bool
+            if (try sha256OfHex(hedged)) == entry["rh"] as? String || verified != true {
+              problems.append("\(name): the hedged signature of the app function is not correct")
+            }
+            hedgedVerified += 1
+            result = hedged
+            verifiedOnly = true
+#if DEBUG
+            // a DEBUG build can also sign with the random bytes of the case: the signature of the case
+            let rnd = entry["rnd"] as! String
+            result = try Mldsa.signWithRandomForTests(params, rnd: try Crypto.HexToData(hexString: rnd))
+            hedgedWithRandom += 1
+            verifiedOnly = false
+#endif
+          } else {
+            result = try perform(operation, params)
+          }
+        } catch {
+          let info = (error as NSError).userInfo
+          code = info["code"] as? String ?? "?"
+          errorText = "\(error.localizedDescription) \(info["nativeMessage"] as? String ?? "")"
+        }
+        outcomes[name] = code.map { "err:\($0)" } ?? (verifiedOnly ? "ok:verified" : "ok:\(shortHash(canonical(result!)))")
+        if code != nil {
+          for value in params.values {
+            if let text = value as? String, text.count >= 16, errorText.contains(text) {
+              problems.append("\(name): the error text holds a parameter value")
+            }
+          }
+        }
+        let failed = code != nil || (operation == "mldsaVerify" && isFalse(result))
+        if expect == "valid" {
+          if failed {
+            problems.append("\(name): expected a result, got \(outcomes[name]!)")
+          } else if let expected = entry["r"], canonical(expected) != canonical(result!) {
+            problems.append("\(name): wrong result")
+          } else if !verifiedOnly, let expectedHash = entry["rh"] as? String, try sha256OfHex(result as! String) != expectedHash {
+            problems.append("\(name): wrong signature")
+          }
+          // the key pair of the file that every build can use: the expanded key gives the same public key
+          if let secretKey = entry["sk"] as? String {
+            let fromSecretKey = try perform("mldsaPublicKey", ["parameterSet": params["parameterSet"]!, "secretKey": secretKey]) as? String
+            let secretKeyHash = try sha256OfHex(secretKey)
+            if fromSecretKey != (result as? String) || secretKeyHash != entry["skh"] as? String {
+              problems.append("\(name): the expanded secret key of the file is not the key of the seed")
+            }
+          }
+#if DEBUG
+          // key generation: the expanded secret key too (the test function of a DEBUG build)
+          if let expectedHash = entry["skh"] as? String, let seed = params["seed"] as? String {
+            let secretKey = Mldsa.secretKeyForTests(parameterSet: UInt32(params["parameterSet"] as! Int), seed: try Crypto.HexToData(hexString: seed))
+            secretKeys += 1
+            let secretKeyHash = try secretKey.map { try sha256OfHex($0) }
+            if secretKeyHash != expectedHash {
+              problems.append("\(name): wrong expanded secret key")
+            } else {
+              let fromSecretKey = try perform("mldsaPublicKey", ["parameterSet": params["parameterSet"]!, "secretKey": secretKey!]) as? String
+              if fromSecretKey != (result as? String) {
+                problems.append("\(name): the public key of the expanded secret key is another key")
+              }
+            }
+          }
+#endif
+        } else {
+          if !failed {
+            problems.append("\(name): expected a refusal, got a result")
+          } else if code == CryptoPrimitives.operationFailed || code == CryptoPrimitives.notSupported {
+            problems.append("\(name): refused with \(code!)")
+          } else if let wanted = entry["e"] as? String, code != wanted {
+            problems.append("\(name): expected \(wanted), got \(outcomes[name]!)")
+          }
+        }
+      }
+    }
+    let out = outcomesDirectory().appendingPathComponent("ios-mldsa.txt")
+    try FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try outcomes.keys.sorted().map { "\($0)\t\(outcomes[$0]!)\n" }.joined().write(to: out, atomically: true, encoding: .utf8)
+
+    // the exact numbers of cases of the file (build-mldsa-vectors.js has the same numbers): a file that lost
+    // or got cases must fail here
+    let summary = counts.keys.sorted().map { "\($0)=\(counts[$0]!)" }.joined(separator: ", ")
+    print("MLDSA-VECTORS ios: \(summary); hedged: \(hedgedVerified) verified, \(hedgedWithRandom) also with the random bytes of the case; expanded secret keys: \(secretKeys); problems: \(problems.count)")
+    let expected: [String: Int] = [
+      "all": 491, "context": 131, "externalMu": 144, "preHash": 66, "secretKey": 90,
+      "mldsaPublicKey 44": 25, "mldsaPublicKey 65": 25, "mldsaPublicKey 87": 25,
+      "mldsaSign 44": 90, "mldsaSign 65": 90, "mldsaSign 87": 90,
+      "mldsaVerify 44": 48, "mldsaVerify 65": 48, "mldsaVerify 87": 50,
+    ]
+    XCTAssertEqual(counts, expected)
+    XCTAssertEqual(hedgedVerified, 102)
+#if DEBUG
+    XCTAssertEqual(hedgedWithRandom, 102)
+    XCTAssertEqual(secretKeys, 75)
+#else
+    // a build without the test functions: nothing of them ran
+    XCTAssertEqual(hedgedWithRandom, 0)
+    XCTAssertEqual(secretKeys, 0)
+#endif
+    XCTAssertEqual(problems.count, 0, "\(problems.count) problems: \(problems.prefix(10))")
+  }
+
+  func testMldsaRoundTripsOptionsAndEncodings() throws {
+    let message = "00112233445566778899aabbccddeeff"
+    let digest32 = try perform("digest", ["hash": "sha256", "data": message]) as! String
+    let digest64 = try perform("digest", ["hash": "sha512", "data": message]) as! String
+    let b64 = { (hex: String) in try Crypto.HexToData(hexString: hex).base64EncodedString() }
+    for (set, publicBytes, secretBytes, signatureBytes) in CryptoPrimitivesTest.mldsaSets {
+      let (seed, secretKey, expectedPublicKey) = try mldsaKeyPair(set)
+      let publicKey = try perform("mldsaPublicKey", ["parameterSet": set, "seed": seed]) as! String
+      XCTAssertEqual(publicKey, expectedPublicKey)
+      XCTAssertEqual(publicKey.count, publicBytes * 2, "\(set)")
+      XCTAssertEqual(secretKey.count, secretBytes * 2, "\(set)")
+      XCTAssertEqual(try perform("mldsaPublicKey", ["parameterSet": set, "secretKey": secretKey]) as? String, publicKey)
+#if DEBUG
+      XCTAssertEqual(Mldsa.secretKeyForTests(parameterSet: UInt32(set), seed: try Crypto.HexToData(hexString: seed)), secretKey)
+#endif
+
+      let options: [[String: Any]] = [
+        [:], ["context": "a1b2"], ["context": String(repeating: "5a", count: 255)],
+        ["preHash": "sha512", "data": digest64], ["preHash": "sha256", "data": digest32, "context": "00"],
+        ["preHash": "shake256", "data": digest64], ["externalMu": true, "data": digest64],
+      ]
+      for option in options {
+        let base: [String: Any] = ["parameterSet": set, "data": message].merging(option) { $1 }
+        // deterministic: the same signature for the seed and the expanded key, two times
+        let first = try perform("mldsaSign", base.merging(["seed": seed, "deterministic": true]) { $1 }) as! String
+        XCTAssertEqual(first.count, signatureBytes * 2)
+        XCTAssertEqual(try perform("mldsaSign", base.merging(["seed": seed, "deterministic": true]) { $1 }) as? String, first)
+        XCTAssertEqual(try perform("mldsaSign", base.merging(["secretKey": secretKey, "deterministic": true]) { $1 }) as? String, first)
+        // hedged (the default): another signature each time
+        let hedged = try perform("mldsaSign", base.merging(["seed": seed]) { $1 }) as! String
+        XCTAssertNotEqual(hedged, first)
+        XCTAssertNotEqual(try perform("mldsaSign", base.merging(["seed": seed]) { $1 }) as? String, hedged)
+        for signature in [first, hedged] {
+          let check = base.merging(["publicKey": publicKey, "signature": signature]) { $1 }
+          XCTAssertEqual(try perform("mldsaVerify", check) as? Bool, true, "\(set) \(option.keys)")
+          // changed data, changed signature, a signature of another length, another option: false
+          let data = check["data"] as! String
+          XCTAssertEqual(try perform("mldsaVerify", check.merging(["data": String(data.dropLast(2)) + (data.hasSuffix("00") ? "01" : "00")]) { $1 }) as? Bool, false)
+          XCTAssertEqual(try perform("mldsaVerify", check.merging(["signature": (signature.hasPrefix("0") ? "1" : "0") + signature.dropFirst()]) { $1 }) as? Bool, false)
+          XCTAssertEqual(try perform("mldsaVerify", check.merging(["signature": String(signature.dropLast(2))]) { $1 }) as? Bool, false)
+          XCTAssertEqual(try perform("mldsaVerify", check.merging(["signature": ""]) { $1 }) as? Bool, false)
+          if option["externalMu"] == nil {
+            XCTAssertEqual(try perform("mldsaVerify", check.merging(["context": "ff"]) { $1 }) as? Bool, false)
+          }
+        }
+        // a signature of one mode is not a signature of another mode
+        if option.isEmpty {
+          let other: [String: Any] = ["parameterSet": set, "publicKey": publicKey, "signature": first, "data": digest32, "preHash": "sha256"]
+          XCTAssertEqual(try perform("mldsaVerify", other) as? Bool, false)
+        }
+      }
+      // base64 gives the same bytes
+      let hexSignature = try perform("mldsaSign", ["parameterSet": set, "seed": seed, "data": message, "deterministic": true]) as! String
+      let base64Signature = try perform("mldsaSign", ["parameterSet": set, "encoding": "base64", "seed": try b64(seed), "data": try b64(message), "deterministic": true]) as! String
+      XCTAssertEqual(base64Signature, try b64(hexSignature))
+      XCTAssertEqual(try perform("mldsaSign", ["parameterSet": set, "encoding": "base64", "secretKey": try b64(secretKey), "data": try b64(message), "deterministic": true]) as? String, base64Signature)
+      XCTAssertEqual(try perform("mldsaVerify", ["parameterSet": set, "encoding": "base64", "publicKey": try b64(publicKey), "data": try b64(message), "signature": base64Signature]) as? Bool, true)
+      // upper case hex
+      XCTAssertEqual(try perform("mldsaPublicKey", ["parameterSet": set, "seed": seed.uppercased()]) as? String, publicKey)
+      // an empty message and the largest context
+      let empty = try perform("mldsaSign", ["parameterSet": set, "seed": seed, "data": ""]) as! String
+      XCTAssertEqual(try perform("mldsaVerify", ["parameterSet": set, "publicKey": publicKey, "data": "", "signature": empty]) as? Bool, true)
+    }
+  }
+
+  func testMldsaRefusals() throws {
+    let input = "INVALID_INPUT"
+    let (seed, secretKey, publicKey) = try mldsaKeyPair(44)
+    let data = "00ff"
+    let signature = try perform("mldsaSign", ["parameterSet": 44, "seed": seed, "data": data]) as! String
+    let sign: [String: Any] = ["parameterSet": 44, "seed": seed, "data": data]
+    let verify: [String: Any] = ["parameterSet": 44, "publicKey": publicKey, "data": data, "signature": signature]
+
+    // the parameter set
+    for set in [0, 43, 45, 64, 128, 1000, 1001, -44, 44.5] as [Any] {
+      XCTAssertEqual(failure("mldsaPublicKey", ["parameterSet": set, "seed": seed]), input, "\(set)")
+      XCTAssertEqual(failure("mldsaSign", sign.merging(["parameterSet": set]) { $1 }), input, "\(set)")
+      XCTAssertEqual(failure("mldsaVerify", verify.merging(["parameterSet": set]) { $1 }), input, "\(set)")
+    }
+    for set in ["44", "mldsa44", true, NSNull()] as [Any] {
+      // null: refused as a null value
+      XCTAssertEqual(failure("mldsaPublicKey", ["parameterSet": set, "seed": seed]), input, "\(set)")
+    }
+    XCTAssertEqual(failure("mldsaPublicKey", ["seed": seed]), input)
+
+    // the key: one of seed and secretKey, with the exact length
+    XCTAssertEqual(failure("mldsaPublicKey", ["parameterSet": 44]), input)
+    XCTAssertEqual(failure("mldsaPublicKey", ["parameterSet": 44, "seed": seed, "secretKey": secretKey]), input)
+    XCTAssertEqual(failure("mldsaSign", sign.merging(["secretKey": secretKey]) { $1 }), input)
+    for bad in ["", "11", String(repeating: "11", count: 31), String(repeating: "11", count: 33), String(repeating: "11", count: 64),
+                String(repeating: "zz", count: 32), String(repeating: "1", count: 63), secretKey] {
+      XCTAssertEqual(failure("mldsaPublicKey", ["parameterSet": 44, "seed": bad]), input, "\(bad.count)")
+      XCTAssertEqual(failure("mldsaSign", sign.merging(["seed": bad]) { $1 }), input, "\(bad.count)")
+    }
+    for bad in ["", seed, String(secretKey.dropLast(2)), secretKey + "00", String(repeating: "zz", count: 2560)] {
+      XCTAssertEqual(failure("mldsaPublicKey", ["parameterSet": 44, "secretKey": bad]), input, "\(bad.count)")
+    }
+    // the expanded key of another set has another length
+    XCTAssertEqual(failure("mldsaPublicKey", ["parameterSet": 65, "secretKey": secretKey]), input)
+    // an expanded key of the correct length that is not a key: INVALID_KEY
+    XCTAssertEqual(failure("mldsaPublicKey", ["parameterSet": 44, "secretKey": String(repeating: "ff", count: 2560)]), "INVALID_KEY")
+    XCTAssertEqual(failure("mldsaSign", ["parameterSet": 44, "data": data, "secretKey": String(repeating: "ff", count: 2560)]), "INVALID_KEY")
+    // a changed byte of tr (bytes 64 to 128 of the expanded key): INVALID_KEY
+    let chars = Array(secretKey)
+    let changed = String(chars[0..<200]) + (chars[200] == "0" ? "1" : "0") + String(chars[201...])
+    XCTAssertEqual(failure("mldsaSign", ["parameterSet": 44, "data": data, "secretKey": changed]), "INVALID_KEY")
+    // base64 of a wrong form
+    XCTAssertEqual(failure("mldsaPublicKey", ["parameterSet": 44, "encoding": "base64", "seed": String(repeating: "A", count: 43) + "*"]), input)
+    XCTAssertEqual(failure("mldsaPublicKey", ["parameterSet": 44, "encoding": "base64", "seed": String(repeating: "A", count: 42) + "=="]), input)
+    XCTAssertEqual(failure("mldsaPublicKey", ["parameterSet": 44, "encoding": "base64", "seed": "=" + String(repeating: "A", count: 43)]), input)
+    XCTAssertNoThrow(try perform("mldsaPublicKey", ["parameterSet": 44, "encoding": "base64", "seed": String(repeating: "A", count: 43) + "="]))
+
+    // the context: at most 255 bytes
+    XCTAssertEqual(failure("mldsaSign", sign.merging(["context": String(repeating: "5a", count: 256)]) { $1 }), input)
+    XCTAssertEqual(failure("mldsaVerify", verify.merging(["context": String(repeating: "5a", count: 256)]) { $1 }), input)
+    XCTAssertEqual(failure("mldsaSign", sign.merging(["context": String(repeating: "5a", count: 8 * 1024 * 1024)]) { $1 }), input)
+    XCTAssertEqual(failure("mldsaSign", sign.merging(["context": 5]) { $1 }), input)
+    // the message: at most 8 MiB
+    let large = String(repeating: "5a", count: 8 * 1024 * 1024)
+    XCTAssertNoThrow(try perform("mldsaSign", sign.merging(["data": large]) { $1 }))
+    XCTAssertEqual(failure("mldsaSign", sign.merging(["data": large + "5a"]) { $1 }), input)
+    XCTAssertEqual(failure("mldsaVerify", verify.merging(["data": large + "5a"]) { $1 }), input)
+    XCTAssertEqual(failure("mldsaSign", ["parameterSet": 44, "seed": seed]), input)
+    // pre-hash: a known name, and a digest of the length of the hash
+    for name in ["sha1", "none", "SHA256", "sha3", ""] {
+      XCTAssertEqual(failure("mldsaSign", sign.merging(["preHash": name, "data": seed]) { $1 }), input, name)
+    }
+    XCTAssertEqual(failure("mldsaSign", sign.merging(["preHash": 2, "data": seed]) { $1 }), input)
+    let lengths = ["sha224": 28, "sha256": 32, "sha384": 48, "sha512": 64, "sha512-224": 28, "sha512-256": 32,
+                   "sha3-224": 28, "sha3-256": 32, "sha3-384": 48, "sha3-512": 64, "shake128": 32, "shake256": 64]
+    let capabilities = (CryptoPrimitives.capabilities() as! [String: Any])["mldsa"] as! [String: Any]
+    XCTAssertEqual(Set(capabilities["preHash"] as! [String]), Set(lengths.keys))
+    for (name, length) in lengths {
+      let digest = String(repeating: "ab", count: length)
+      let made = try perform("mldsaSign", sign.merging(["preHash": name, "data": digest]) { $1 }) as! String
+      XCTAssertEqual(try perform("mldsaVerify", verify.merging(["preHash": name, "data": digest, "signature": made]) { $1 }) as? Bool, true, name)
+      for wrong in [length - 1, length + 1, 0] {
+        XCTAssertEqual(failure("mldsaSign", sign.merging(["preHash": name, "data": String(repeating: "ab", count: wrong)]) { $1 }), input, name)
+        XCTAssertEqual(failure("mldsaVerify", verify.merging(["preHash": name, "data": String(repeating: "ab", count: wrong)]) { $1 }), input, name)
+      }
+    }
+    // external mu: 64 bytes, no pre-hash, no context
+    let mu = String(repeating: "cd", count: 64)
+    XCTAssertNoThrow(try perform("mldsaSign", sign.merging(["externalMu": true, "data": mu, "context": ""]) { $1 }))
+    XCTAssertEqual(failure("mldsaSign", sign.merging(["externalMu": true, "data": String(mu.dropLast(2))]) { $1 }), input)
+    XCTAssertEqual(failure("mldsaSign", sign.merging(["externalMu": true, "data": mu, "context": "00"]) { $1 }), input)
+    XCTAssertEqual(failure("mldsaSign", sign.merging(["externalMu": true, "data": mu, "preHash": "sha512"]) { $1 }), input)
+    XCTAssertEqual(failure("mldsaVerify", verify.merging(["externalMu": true, "data": mu, "context": "00"]) { $1 }), input)
+    XCTAssertEqual(failure("mldsaSign", sign.merging(["externalMu": "yes", "data": mu]) { $1 }), input)
+    XCTAssertEqual(failure("mldsaSign", sign.merging(["deterministic": 1]) { $1 }), input)
+
+    // verify: the public key has the exact length; a signature above 8 MiB is refused
+    for bad in ["", String(publicKey.dropLast(2)), publicKey + "00"] {
+      XCTAssertEqual(failure("mldsaVerify", verify.merging(["publicKey": bad]) { $1 }), input)
+    }
+    XCTAssertEqual(failure("mldsaVerify", verify.merging(["parameterSet": 65]) { $1 }), input)
+    XCTAssertEqual(failure("mldsaVerify", verify.merging(["signature": large + "5a"]) { $1 }), input)
+    XCTAssertEqual(failure("mldsaVerify", ["parameterSet": 44, "publicKey": publicKey, "data": data]), input)
+    // a public key of the correct length that is random bytes: false, not an error
+    XCTAssertEqual(try perform("mldsaVerify", verify.merging(["publicKey": String(repeating: "ff", count: 1312)]) { $1 }) as? Bool, false)
+
+    // A parameter name that this build does not know is refused, never dropped: a wrong spelling or an option
+    // of a later version must not give a signature of another form. This also means that no caller can give
+    // the random bytes of a hedged signature: there is no name for them.
+    for name in ["rnd", "random", "randomness", "salt", "contex", "Context", "externalMU", "prehash", "hash", "algorithm", "privateKey", "message"] {
+      XCTAssertEqual(failure("mldsaSign", sign.merging([name: String(repeating: "00", count: 32)]) { $1 }), input, name)
+      XCTAssertEqual(failure("mldsaVerify", verify.merging([name: String(repeating: "00", count: 32)]) { $1 }), input, name)
+      XCTAssertEqual(failure("mldsaPublicKey", ["parameterSet": 44, "seed": seed, name: "00"]), input, name)
+    }
+    // the names of one function are not names of another one
+    XCTAssertEqual(failure("mldsaPublicKey", ["parameterSet": 44, "seed": seed, "data": data]), input)
+    XCTAssertEqual(failure("mldsaVerify", verify.merging(["deterministic": true]) { $1 }), input)
+    XCTAssertEqual(failure("mldsaVerify", verify.merging(["seed": seed]) { $1 }), input)
+    XCTAssertEqual(failure("mldsaSign", sign.merging(["publicKey": publicKey]) { $1 }), input)
+    // null is not "the option is not there": preHash null must not sign the data as a plain message
+    for name in ["preHash", "context", "externalMu", "deterministic", "encoding", "data"] {
+      XCTAssertEqual(failure("mldsaSign", sign.merging([name: NSNull()]) { $1 }), input, name)
+      XCTAssertEqual(failure("mldsaVerify", verify.merging([name: NSNull()]) { $1 }), input, name)
+    }
+    XCTAssertEqual(failure("mldsaPublicKey", ["parameterSet": 44, "seed": seed, "secretKey": NSNull()]), input)
+    // two hedged signatures of the same input are different
+    XCTAssertNotEqual(try perform("mldsaSign", sign) as? String, try perform("mldsaSign", sign) as? String)
+    // no error text holds the seed
+    do {
+      _ = try perform("mldsaSign", sign.merging(["context": String(repeating: "5a", count: 256)]) { $1 })
+      XCTFail("expected a refusal")
+    } catch {
+      XCTAssertFalse("\(error) \((error as NSError).userInfo)".contains(seed))
+    }
+  }
+
+  func testMldsaCapabilitiesAndQueue() throws {
+    let capabilities = CryptoPrimitives.capabilities() as! [String: Any]
+    let mldsa = try XCTUnwrap(capabilities["mldsa"] as? [String: Any])
+    XCTAssertEqual(mldsa["parameterSets"] as? [Int], [44, 65, 87])
+    XCTAssertEqual(mldsa["keyForms"] as? [String], ["seed", "secretKey"])
+    XCTAssertEqual(mldsa["engine"] as? String, "mldsa-native v2.1.0 (C)")
+    XCTAssertEqual(mldsa["version"] as? Int, 1)
+    XCTAssertEqual(mldsa["externalMu"] as? Bool, true)
+    XCTAssertEqual(mldsa["deterministic"] as? Bool, true)
+    XCTAssertEqual(mldsa["hedged"] as? Bool, true)
+    XCTAssertEqual((mldsa["preHash"] as? [String])?.count, 12)
+    XCTAssertEqual((capabilities["limits"] as? [String: Any])?["mldsaMaxContextBytes"] as? Int, 255)
+    XCTAssertEqual((capabilities["limits"] as? [String: Any])?["mldsaMaxMessageBytes"] as? Int, 8 * 1024 * 1024)
+    XCTAssertTrue(JSONSerialization.isValidJSONObject(capabilities))
+    // the lists of the functions of #589 are not changed by this engine
+    XCTAssertFalse((capabilities["signature"] as! [String]).contains("mldsa44"))
+    // the work is for the queue of the long operations, not for the method queue of the module
+    for operation in ["mldsaPublicKey", "mldsaSign", "mldsaVerify"] {
+      XCTAssertTrue(CryptoPrimitives.isHeavy(operation), operation)
+    }
+    // the React Native module has the three methods
+    let module: AnyClass = try XCTUnwrap(NSClassFromString("CryptoModule"))
+    for selector in ["mldsaPublicKey:resolver:rejecter:", "mldsaSign:resolver:rejecter:", "mldsaVerify:resolver:rejecter:"] {
+      XCTAssertTrue(module.instancesRespond(to: NSSelectorFromString(selector)), selector)
+    }
+  }
+
+  /// The engine on a thread of the size that a dispatch queue gives (512 KiB of stack): the largest set, with
+  /// the stack scrub of the engine.
+  func testMldsaOnASmallStack() throws {
+    let seed = String(repeating: "22", count: 32)
+    var signature: String?
+    var verified: Bool?
+    let thread = Thread {
+      signature = try? CryptoPrimitives.perform("mldsaSign", params: ["parameterSet": 87, "seed": seed, "data": "00"] as NSDictionary) as? String
+      if let signature = signature, let publicKey = try? CryptoPrimitives.perform("mldsaPublicKey", params: ["parameterSet": 87, "seed": seed] as NSDictionary) as? String {
+        verified = (try? CryptoPrimitives.perform("mldsaVerify", params: ["parameterSet": 87, "publicKey": publicKey, "data": "00", "signature": signature] as NSDictionary)) as? Bool
+      }
+    }
+    thread.stackSize = 512 * 1024
+    let done = expectation(description: "thread")
+    let observer = NotificationCenter.default.addObserver(forName: .NSThreadWillExit, object: thread, queue: nil) { _ in done.fulfill() }
+    thread.start()
+    wait(for: [done], timeout: 30)
+    NotificationCenter.default.removeObserver(observer)
+    XCTAssertEqual(signature?.count, 4627 * 2)
+    XCTAssertEqual(verified, true)
+  }
+
+  /// The global symbols of the engine: the functions of Mldsa.h, and none of the vendored library.
+  func testMldsaSymbols() {
+    let all = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
+    XCTAssertNotNil(dlsym(all, "XamanMldsaSign"))
+    XCTAssertNotNil(dlsym(all, "XamanMldsaVerify"))
+    XCTAssertNotNil(dlsym(all, "XamanMldsaPublicKey"))
+    XCTAssertNotNil(dlsym(all, "XamanMldsaPlatformRandom"))
+    let testFunctions = ["XamanMldsaSignWithRandomForTests", "XamanMldsaKeyPairForTests", "XamanMldsaStackScrubBytesForTests", "XamanMldsaStackDepthForTests"]
+#if DEBUG
+    // a DEBUG build has the test functions
+    for name in testFunctions { XCTAssertNotNil(dlsym(all, name), name) }
+#else
+    // a build without DEBUG (the Release configuration) has none of them
+    for name in testFunctions { XCTAssertNil(dlsym(all, name), name) }
+#endif
+    // every function of the library is static: these names are the ones that a build without `static` has
+    var names: [String] = []
+    for set in ["44", "65", "87"] {
+      for function in ["keypair_internal", "signature_internal", "verify_internal", "verify", "pk_from_sk", "signature_pre_hash_internal",
+                       "verify_pre_hash_internal", "verify_extmu", "prepare_domain_separation_prefix"] {
+        names.append("xaman_mldsa\(set)_\(function)")
+        names.append("PQCP_MLDSA_NATIVE_MLDSA\(set)_\(function)")
+      }
+    }
+    names += ["xaman_mldsa_keccakf1600_permute", "xaman_mldsa_shake256", "xaman_mldsa_ntt", "xaman_mldsa_zeroize", "randombytes"]
+    for name in names {
+      guard let address = dlsym(all, name) else { continue }
+      var info = Dl_info()
+      XCTAssertNotEqual(dladdr(address, &info), 0, name)
+      let image = info.dli_fname.map { String(cString: $0) } ?? "?"
+      XCTAssertFalse(image.hasSuffix("/Xaman") || image.contains("Xaman.debug.dylib"), "\(name) is a global symbol of the app binary (\(image))")
+    }
+  }
+
+  /// The engine against CryptoKit, on iOS 26 and later: the module has two implementations of ML-DSA-65 and
+  /// ML-DSA-87 (`sign` / `verify` with mldsa65 / mldsa87 = CryptoKit; `mldsaSign` / `mldsaVerify` = the
+  /// engine). The same seed gives the same public key, and each one accepts the signatures of the other one,
+  /// with and without a context.
+  func testMldsaEngineAgainstCryptoKit() throws {
+    guard CryptoPrimitives.hasPostQuantum else {
+      print("MLDSA-CRYPTOKIT ios: not run, CryptoKit has no ML-DSA before iOS 26")
+      return
+    }
+    var checks = 0
+    for (algorithm, set) in [("mldsa65", 65), ("mldsa87", 87)] {
+      for round in 0..<3 {
+        let seed = round == 0 ? try mldsaKeyPair(set).seed
+          : (try perform("generateKeyPair", ["algorithm": "x25519"]) as! [String: String])["privateKey"]!
+        let publicKey = try perform("mldsaPublicKey", ["parameterSet": set, "seed": seed]) as! String
+        XCTAssertEqual(try perform("getPublicKey", ["algorithm": algorithm, "privateKey": seed]) as? String, publicKey, algorithm)
+        for context in ["", "c0ffee", String(repeating: "5a", count: 255)] {
+          let data = "0a0b0c" + String(format: "%02x", round)
+          var engine: [String: Any] = ["parameterSet": set, "data": data]
+          var system: [String: Any] = ["algorithm": algorithm, "data": data]
+          if !context.isEmpty {
+            engine["context"] = context
+            system["context"] = context
+          }
+          // CryptoKit signs, the engine verifies
+          let fromSystem = try perform("sign", system.merging(["privateKey": seed]) { $1 }) as! String
+          XCTAssertEqual(try perform("mldsaVerify", engine.merging(["publicKey": publicKey, "signature": fromSystem]) { $1 }) as? Bool, true, "\(algorithm) \(context.count)")
+          // the engine signs (hedged and deterministic), CryptoKit verifies
+          for deterministic in [false, true] {
+            let fromEngine = try perform("mldsaSign", engine.merging(["seed": seed, "deterministic": deterministic]) { $1 }) as! String
+            XCTAssertEqual(try perform("verify", system.merging(["publicKey": publicKey, "signature": fromEngine]) { $1 }) as? Bool, true, "\(algorithm) \(context.count)")
+            // and not with another context
+            XCTAssertEqual(try perform("verify", system.merging(["publicKey": publicKey, "signature": fromEngine, "context": "ff"]) { $1 }) as? Bool, false)
+            checks += 1
+          }
+          XCTAssertEqual(try perform("mldsaVerify", engine.merging(["publicKey": publicKey, "signature": fromSystem, "context": "ff"]) { $1 }) as? Bool, false)
+          checks += 1
+        }
+      }
+    }
+    print("MLDSA-CRYPTOKIT ios: \(checks) signatures of one implementation accepted by the other one (ML-DSA-65 and 87, 3 seeds, 3 contexts)")
+    XCTAssertEqual(checks, 54)
+  }
+
+#if DEBUG
+  /// The stack of the engine in this build: one signature with a seed (the deepest operation) on a thread with
+  /// a painted stack, through the test function of the engine. The scrub of the engine must cover it with a
+  /// margin of 16 KiB or more. (The engine file has the per-file flag -O2 in every configuration.)
+  func testMldsaStackDepthAndScrub() {
+    var lines: [String] = []
+    for (set, _, _, _) in CryptoPrimitivesTest.mldsaSets {
+      let (depth, scrub) = Mldsa.stackForTests(parameterSet: UInt32(set))
+      lines.append("ML-DSA-\(set): \(depth) bytes, margin \(scrub - depth)")
+      XCTAssertGreaterThan(depth, 20_000, "\(set)")
+      XCTAssertEqual(scrub, 192 * 1024)
+      XCTAssertGreaterThanOrEqual(scrub - depth, 16 * 1024, "\(set)")
+    }
+    print("MLDSA-STACK ios: " + lines.joined(separator: "; ") + "; scrub 196608 bytes")
+  }
+#endif
+
+  /// Signatures of new seeds for every set and mode, for the other platform (artifacts-mldsa-ios.json next to
+  /// the outcome file), and the check of the file of Android when a run of the Android tests left it
+  /// (android/app/build/crypto-outcomes/artifacts-mldsa-android.json, or $XAMAN_CRYPTO_PEER_MLDSA_ARTIFACTS).
+  func testMldsaArtifactsOfTheOtherPlatform() throws {
+    var artifacts: [[String: Any]] = []
+    let digest = try perform("digest", ["hash": "sha512", "data": "0a0b0c"]) as! String
+    for (set, _, _, _) in CryptoPrimitivesTest.mldsaSets {
+      let seed = (try perform("generateKeyPair", ["algorithm": "x25519"]) as! [String: String])["privateKey"]!
+      let publicKey = try perform("mldsaPublicKey", ["parameterSet": set, "seed": seed]) as! String
+      let options: [[String: Any]] = [
+        ["data": "0a0b0c"], ["data": "0a0b0c", "context": "c0ffee"], ["data": digest, "preHash": "sha512", "context": "01"],
+        ["data": digest, "externalMu": true], ["data": "", "deterministic": true],
+      ]
+      for option in options {
+        let params: [String: Any] = ["parameterSet": set].merging(option) { $1 }
+        let signature = try perform("mldsaSign", params.merging(["seed": seed]) { $1 }) as! String
+        var check = params.merging(["publicKey": publicKey, "signature": signature]) { $1 }
+        check["deterministic"] = nil
+        artifacts.append(["op": "mldsaVerify", "params": check, "result": true])
+      }
+      // the same seed gives the same public key and the same deterministic signature on every platform
+      let fixed = String(repeating: String(format: "%02x", set), count: 32)
+      artifacts.append(["op": "mldsaPublicKey", "params": ["parameterSet": set, "seed": fixed],
+                        "result": try perform("mldsaPublicKey", ["parameterSet": set, "seed": fixed])])
+      let fixedParams: [String: Any] = ["parameterSet": set, "seed": fixed, "data": "0a0b0c", "context": "c0ffee", "deterministic": true]
+      artifacts.append(["op": "mldsaSign", "params": fixedParams, "result": try perform("mldsaSign", fixedParams)])
+    }
+    let directory = outcomesDirectory()
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try JSONSerialization.data(withJSONObject: artifacts, options: [.sortedKeys])
+      .write(to: directory.appendingPathComponent("artifacts-mldsa-ios.json"))
+
+    let peerPath = ProcessInfo.processInfo.environment["XAMAN_CRYPTO_PEER_MLDSA_ARTIFACTS"] ?? ""
+    let peer = peerPath.isEmpty
+      ? CryptoPrimitivesTest.repoRoot.appendingPathComponent("android/app/build/crypto-outcomes/artifacts-mldsa-android.json")
+      : URL(fileURLWithPath: peerPath)
+    guard let data = try? Data(contentsOf: peer) else {
+      print("MLDSA-PEER-CHECK ios: no file of the other platform at \(peer.path)")
+      return
+    }
+    var checked = 0
+    for artifact in try JSONSerialization.jsonObject(with: data) as! [[String: Any]] {
+      let result = try perform(artifact["op"] as! String, artifact["params"] as! [String: Any])
+      XCTAssertEqual(canonical(result), canonical(artifact["result"]!), "\(artifact["op"]!)")
+      checked += 1
+    }
+    XCTAssertGreaterThanOrEqual(checked, 21)
+    let summary = "MLDSA-PEER-CHECK ios: \(checked) artifacts of the other platform accepted"
+    print(summary)
+    try summary.write(to: directory.appendingPathComponent("peer-check-mldsa-ios.txt"), atomically: true, encoding: .utf8)
+  }
+
+  func testMldsaTimes() throws {
+    let seed = String(repeating: "33", count: 32)
+    var lines: [String] = []
+    for (set, _, _, _) in CryptoPrimitivesTest.mldsaSets {
+      let publicKey = try perform("mldsaPublicKey", ["parameterSet": set, "seed": seed]) as! String
+      let signature = try perform("mldsaSign", ["parameterSet": set, "seed": seed, "data": "00"]) as! String
+      func median(_ work: (Int) throws -> Void) rethrows -> Double {
+        var times: [Double] = []
+        for run in 0..<50 {
+          let start = CFAbsoluteTimeGetCurrent()
+          try work(run)
+          times.append((CFAbsoluteTimeGetCurrent() - start) * 1000)
+        }
+        return times.sorted()[25]
+      }
+      let key = try median { _ in _ = try perform("mldsaPublicKey", ["parameterSet": set, "seed": seed]) }
+      let sign = try median { run in _ = try perform("mldsaSign", ["parameterSet": set, "seed": seed, "data": String(format: "%04x", run)]) }
+      let verify = try median { _ in _ = try perform("mldsaVerify", ["parameterSet": set, "publicKey": publicKey, "data": "00", "signature": signature]) }
+      lines.append(String(format: "ML-DSA-%d: public key %.2f ms, sign %.2f ms, verify %.2f ms", set, key, sign, verify))
+    }
+    print("MLDSA-TIMES ios (median of 50, through CryptoPrimitives.perform): " + lines.joined(separator: "; "))
+  }
+}

@@ -8,3 +8,4 @@
 #import "Xaman/Libs/Security/Crypto/Kdf.h"
 // UOV signatures and SHAKE for the crypto primitives
 #import "Xaman/Libs/Security/Crypto/Uov.h"
+#import "Xaman/Libs/Security/Crypto/Mldsa.h"

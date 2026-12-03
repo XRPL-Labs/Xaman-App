@@ -445,6 +445,9 @@ tasks.register('buildUovHostLibrary', Exec) {
 }
 tasks.withType(Test).configureEach {
     dependsOn 'buildUovHostLibrary'
+    // The library is an input of the tests: a change of the C code must run them again. Without this line
+    // Gradle sees no changed class and reports the result of the old code as up to date.
+    inputs.files(fileTree(uovHostLibraryDir))
     // the folder of the host library first, then the library path that the tests had before
     systemProperty 'java.library.path', [uovHostLibraryDir.absolutePath, System.getProperty('java.library.path')].findAll { it }.join(File.pathSeparator)
 }

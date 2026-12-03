@@ -9,11 +9,14 @@ import { NativeModules } from 'react-native';
 import CryptoPrimitives, {
     CryptoPrimitiveError,
     CRYPTO_ERROR_CODES,
+    MLDSA_PARAMETER_NAMES,
     toCryptoErrorCode,
     UOV_PQOV_SETS,
     uovCanonicalParams,
     uovSizes,
 } from '../cryptoPrimitives';
+
+const CryptoPrimitivesNames = MLDSA_PARAMETER_NAMES as Record<string, string[]>;
 
 const OPERATIONS = [
     'digest',
@@ -35,6 +38,9 @@ const OPERATIONS = [
     'uovPublicKey',
     'uovSign',
     'uovVerify',
+    'mldsaPublicKey',
+    'mldsaSign',
+    'mldsaVerify',
 ];
 
 describe('CryptoPrimitives', () => {
@@ -63,7 +69,10 @@ describe('CryptoPrimitives', () => {
         for (const operation of OPERATIONS) {
             const native = jest.fn(() => Promise.resolve(`result of ${operation}`));
             install({ [operation]: native });
-            const params = { algorithm: 'p256', data: '00', encoding: 'hex' };
+            // the ML-DSA functions refuse a name that they do not know (see the tests below)
+            const params = operation.startsWith('mldsa')
+                ? { parameterSet: 44, encoding: 'hex' }
+                : { algorithm: 'p256', data: '00', encoding: 'hex' };
             // eslint-disable-next-line no-await-in-loop
             expect(await (CryptoPrimitives as any)[operation](params)).toBe(`result of ${operation}`);
             expect(native).toHaveBeenCalledTimes(1);
@@ -332,6 +341,112 @@ describe('CryptoPrimitives', () => {
         const missing = await rejection(CryptoPrimitives.uovSign(call));
         expect(missing.code).toBe('NOT_SUPPORTED');
         expect((await rejection(CryptoPrimitives.xof({ hash: 'shake256', data: '', length: 32 }))).code).toBe('NOT_SUPPORTED');
+    });
+
+    describe('ML-DSA: parameter names and null', () => {
+        const seed = '11'.repeat(32);
+        const calls = {
+            mldsaPublicKey: { parameterSet: 44, seed },
+            mldsaSign: { parameterSet: 44, seed, data: '00' },
+            mldsaVerify: { parameterSet: 44, publicKey: '00', data: '00', signature: '00' },
+        } as Record<string, Record<string, unknown>>;
+
+        it('refuses a name that this version does not know, without a native call', async () => {
+            for (const [operation, params] of Object.entries(calls)) {
+                const native = jest.fn(() => Promise.resolve('never'));
+                install({ [operation]: native });
+                for (const name of ['rnd', 'random', 'contex', 'Context', 'externalMU', 'prehash', 'hash', 'algorithm']) {
+                    // eslint-disable-next-line no-await-in-loop
+                    const error = await rejection((CryptoPrimitives as any)[operation]({ ...params, [name]: '00' }));
+                    expect(`${operation} ${name}: ${error.code}`).toBe(`${operation} ${name}: INVALID_INPUT`);
+                    expect(error).toBeInstanceOf(CryptoPrimitiveError);
+                    expect(error.operation).toBe(operation);
+                    // the text has no value of the call
+                    expect(error.message).not.toContain(seed);
+                }
+                expect(native).not.toHaveBeenCalled();
+            }
+            // the names of one function are not names of another one
+            install({ mldsaPublicKey: jest.fn(), mldsaVerify: jest.fn(), mldsaSign: jest.fn() });
+            const other = [
+                CryptoPrimitives.mldsaPublicKey({ ...calls.mldsaPublicKey, data: '00' } as any),
+                CryptoPrimitives.mldsaVerify({ ...calls.mldsaVerify, deterministic: true } as any),
+                CryptoPrimitives.mldsaVerify({ ...calls.mldsaVerify, seed } as any),
+                CryptoPrimitives.mldsaSign({ ...calls.mldsaSign, publicKey: '00' } as any),
+            ];
+            for (const promise of other) {
+                // eslint-disable-next-line no-await-in-loop
+                expect((await rejection(promise)).code).toBe('INVALID_INPUT');
+            }
+        });
+
+        it('refuses null for every name: null is not "the option is not there"', async () => {
+            for (const [operation, params] of Object.entries(calls)) {
+                const native = jest.fn(() => Promise.resolve('never'));
+                install({ [operation]: native });
+                expect(CryptoPrimitivesNames[operation].length).toBeGreaterThanOrEqual(4);
+                for (const name of CryptoPrimitivesNames[operation]) {
+                    // eslint-disable-next-line no-await-in-loop
+                    const error = await rejection((CryptoPrimitives as any)[operation]({ ...params, [name]: null }));
+                    expect(`${operation} ${name}: ${error.code}`).toBe(`${operation} ${name}: INVALID_INPUT`);
+                }
+                expect(native).not.toHaveBeenCalled();
+            }
+        });
+
+        it('takes undefined as "not there" and does not send it; sends every known name unchanged', async () => {
+            const native = jest.fn((received: Record<string, unknown>) =>
+                Promise.resolve(Object.keys(received).sort().join(',')),
+            );
+            install({ mldsaSign: native, mldsaVerify: native, mldsaPublicKey: native });
+            const withUndefined = {
+                ...calls.mldsaSign,
+                context: undefined,
+                preHash: undefined,
+                externalMu: undefined,
+                deterministic: undefined,
+            };
+            expect(await CryptoPrimitives.mldsaSign(withUndefined as any)).toBe('data,parameterSet,seed');
+            // also an unknown name that is undefined: it is not there
+            expect(await CryptoPrimitives.mldsaSign({ ...calls.mldsaSign, rnd: undefined } as any)).toBe(
+                'data,parameterSet,seed',
+            );
+            const all = {
+                encoding: 'hex',
+                parameterSet: 87,
+                secretKey: 'aa',
+                data: '00',
+                context: 'c0',
+                preHash: 'sha512',
+                externalMu: false,
+                deterministic: true,
+            };
+            await CryptoPrimitives.mldsaSign(all as any);
+            expect(native).toHaveBeenLastCalledWith(all);
+            const verify = {
+                encoding: 'base64',
+                parameterSet: 65,
+                publicKey: 'AA==',
+                signature: 'AA==',
+                data: '',
+                context: '',
+                preHash: 'shake256',
+                externalMu: false,
+            };
+            await CryptoPrimitives.mldsaVerify(verify as any);
+            expect(native).toHaveBeenLastCalledWith(verify);
+        });
+
+        it('refuses params that are not an object, and gives NOT_SUPPORTED without the engine', async () => {
+            install({ mldsaSign: jest.fn() });
+            for (const bad of [undefined, null, 'text', 5, ['a']]) {
+                // eslint-disable-next-line no-await-in-loop
+                expect((await rejection((CryptoPrimitives as any).mldsaSign(bad))).code).toBe('INVALID_INPUT');
+            }
+            // a build without the engine (Android before its part, an older build)
+            NativeModules.CryptoModule = { ...original };
+            expect((await rejection(CryptoPrimitives.mldsaSign(calls.mldsaSign as any))).code).toBe('NOT_SUPPORTED');
+        });
     });
 
     it('does not change the functions that the app uses today', () => {
