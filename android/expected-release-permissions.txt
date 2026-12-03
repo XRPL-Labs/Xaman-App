@@ -1,6 +1,5 @@
 # Every permission a Release APK may have (the merged manifest: the app and all libraries).
 # Checked against a built APK by scripts/check-apk-permissions.sh. Issue 591 has the reason for each line.
-android.permission.ACCESS_ADSERVICES_ATTRIBUTION
 android.permission.ACCESS_NETWORK_STATE
 android.permission.ACCESS_WIFI_STATE
 android.permission.CAMERA
@@ -15,7 +14,6 @@ android.permission.WAKE_LOCK
 com.anddoes.launcher.permission.UPDATE_COUNT
 com.android.vending.BILLING
 com.google.android.c2dm.permission.RECEIVE
-com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE
 com.htc.launcher.permission.READ_SETTINGS
 com.htc.launcher.permission.UPDATE_SHORTCUT
 com.huawei.android.launcher.permission.CHANGE_BADGE

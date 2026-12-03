@@ -35,8 +35,6 @@
     <uses-permission android:name="android.permission.NFC" />
     <!-- in-app purchase -->
     <uses-permission android:name="com.android.vending.BILLING" />
-    <!-- Google App measurement -->
-    <uses-permission android:name="com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE" />
     <!-- Update app notification badges -->
     <uses-permission android:name="com.sec.android.provider.badge.permission.READ" />
     <uses-permission android:name="com.sec.android.provider.badge.permission.WRITE" />
@@ -59,6 +57,9 @@
     <!-- No advertising ID. The Google Analytics libraries add these two lines. -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
+    <!-- No install source and no ad attribution in Google Analytics. Its libraries add these two lines. -->
+    <uses-permission android:name="com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
     <!-- No shared storage. expo-file-system adds these two lines; the app only uses its own directories. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />

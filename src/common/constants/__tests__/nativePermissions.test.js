@@ -21,6 +21,8 @@ const ANDROID_BLOCKED = [
     'android.permission.RECORD_AUDIO',
     'com.google.android.gms.permission.AD_ID',
     'android.permission.ACCESS_ADSERVICES_AD_ID',
+    'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
+    'android.permission.ACCESS_ADSERVICES_ATTRIBUTION',
     'android.permission.READ_EXTERNAL_STORAGE',
     'android.permission.WRITE_EXTERNAL_STORAGE',
 ];
@@ -38,7 +40,6 @@ const ANDROID_DECLARED = [
     'android.permission.ACCESS_WIFI_STATE',
     'android.permission.NFC',
     'com.android.vending.BILLING',
-    'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
     'com.sec.android.provider.badge.permission.READ',
     'com.sec.android.provider.badge.permission.WRITE',
     'com.htc.launcher.permission.READ_SETTINGS',
