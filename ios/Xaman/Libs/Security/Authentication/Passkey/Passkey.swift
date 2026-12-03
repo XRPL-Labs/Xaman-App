@@ -1030,15 +1030,53 @@ typealias PasskeyCompletion = (_ response: String?, _ code: String?, _ message: 
 // The promise of one create or get. It is answered once.
 final class PasskeyPending {
   fileprivate let completion: PasskeyCompletion
+  // the module instance that started the request: after a reload of JS only that instance ends it
+  private(set) weak var owner: AnyObject?
   private(set) var settled = false
   // set when the module itself ends the request (cancel(), the time limit): the error value JS gets
   fileprivate(set) var endCode: String?
   fileprivate var endMessage: String?
   // runs when the request has its answer (the owner lets go of the system objects)
   var onSettled: (() -> Void)?
+  // The timers of this request (time limit, close grace): stopped when the request has its answer. A stopped
+  // timer keeps its block until its time is over, so a block must not hold the request (use [weak pending]):
+  // then the request, its promise and the system objects are free at once.
+  private var timers: [DispatchWorkItem] = []
 
-  fileprivate init(completion: @escaping PasskeyCompletion) {
+  // Runs the task after the delay, unless the request has its answer by then. The task must not hold the request.
+  func later(_ delay: TimeInterval, _ task: @escaping () -> Void) {
+    guard !settled else {
+      return
+    }
+    let item = DispatchWorkItem(block: task)
+    timers.append(item)
+    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+  }
+
+  // The time limit of this request. `onTime` gets the request when the time is over and the request is still
+  // there. The timer does not hold the request: this function is the one place that makes that timer, so that
+  // the test of "a timer does not keep the request alive" runs the same code as the module.
+  func startTimeLimit(_ seconds: TimeInterval, onTime: @escaping (PasskeyPending) -> Void) {
+    later(seconds) { [weak self] in
+      guard let pending = self else {
+        return
+      }
+      onTime(pending)
+    }
+  }
+
+  fileprivate func stopTimers() {
+    timers.forEach { $0.cancel() }
+    timers.removeAll()
+  }
+
+  var timersWaiting: Int {
+    return timers.filter { !$0.isCancelled }.count
+  }
+
+  fileprivate init(completion: @escaping PasskeyCompletion, owner: AnyObject?) {
     self.completion = completion
+    self.owner = owner
   }
 
   fileprivate func settle() -> Bool {
@@ -1056,11 +1094,11 @@ final class PasskeyRequestSlot {
   private(set) var current: PasskeyPending?
 
   // nil: another request is open (IN_PROGRESS)
-  func begin(_ completion: @escaping PasskeyCompletion) -> PasskeyPending? {
+  func begin(_ completion: @escaping PasskeyCompletion, owner: AnyObject? = nil) -> PasskeyPending? {
     if current != nil {
       return nil
     }
-    let pending = PasskeyPending(completion: completion)
+    let pending = PasskeyPending(completion: completion, owner: owner)
     current = pending
     return pending
   }
@@ -1075,6 +1113,7 @@ final class PasskeyRequestSlot {
     if current === pending {
       current = nil
     }
+    pending.stopTimers()
     pending.onSettled?()
     pending.onSettled = nil
     // an error after the module asked for the end is that end (CANCELLED, TIMED_OUT), with the raw system values
@@ -1112,10 +1151,22 @@ final class PasskeyRequestSlot {
     pending.endCode = code
     pending.endMessage = message
     close()
-    later { [weak self] in
+    later { [weak self, weak pending] in
+      guard let pending = pending else {
+        return
+      }
       _ = self?.finish(pending, response: nil, code: code, message: message, native: nil)
     }
     return .ended
+  }
+
+  // The open request, when this module instance started it. After a reload of JS the old instance ends its own
+  // request only: a request that the new JS side has started by then is not touched.
+  func current(of owner: AnyObject) -> PasskeyPending? {
+    guard let pending = current, pending.owner === owner else {
+      return nil
+    }
+    return pending
   }
 }
 
@@ -1156,13 +1207,14 @@ final class PasskeyAuthorization: NSObject, ASAuthorizationControllerDelegate,
     plan: PasskeyExtensionPlan,
     preferImmediatelyAvailable: Bool,
     timeout: TimeInterval?,
+    owner: AnyObject?,
     completion: @escaping PasskeyCompletion
   ) {
     guard let window = keyWindow() else {
       completion(nil, PasskeyErrorCode.failed, "No window to show the passkey sheet in", nil)
       return
     }
-    guard let pending = slot.begin(completion) else {
+    guard let pending = slot.begin(completion, owner: owner) else {
       completion(nil, PasskeyErrorCode.inProgress, "Another passkey request is open", nil)
       return
     }
@@ -1189,7 +1241,7 @@ final class PasskeyAuthorization: NSObject, ASAuthorizationControllerDelegate,
 
     // the time limit of JS: for a sheet that stays open, and for a system that never answers
     if let timeout = timeout, timeout > 0 {
-      DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
+      pending.startTimeLimit(timeout) { pending in
         // its own request only: a newer request is not touched
         end(pending, code: PasskeyErrorCode.timedOut, message: "No answer within the time limit")
       }
@@ -1204,8 +1256,15 @@ final class PasskeyAuthorization: NSObject, ASAuthorizationControllerDelegate,
       code: code,
       message: message,
       close: { active?.controller?.cancel() },
-      later: { forcedEnd in DispatchQueue.main.asyncAfter(deadline: .now() + closeGrace, execute: forcedEnd) }
+      later: { forcedEnd in pending?.later(closeGrace, forcedEnd) }
     )
+  }
+
+  // A reload of JS ended the module instance `owner`. Its open request has nobody to answer: it is ended as by
+  // cancel(). The system is asked to close the sheet first; the controller and the slot are kept until the system
+  // answers, or 1 second (closeGrace). A call of the new JS side inside that time gets IN_PROGRESS.
+  static func abandon(owner: AnyObject) {
+    end(slot.current(of: owner), code: PasskeyErrorCode.cancelled, message: "The app reloaded")
   }
 
   private static func keyWindow() -> UIWindow? {
@@ -1459,6 +1518,19 @@ struct PasskeySettings: Equatable {
     }
   }
 
+  // The JS side of this module instance is gone (a reload): end the request that this instance started.
+  @objc static func invalidate(_ owner: AnyObject) {
+    guard #available(iOS 16.0, *) else {
+      return
+    }
+    let work = { PasskeyAuthorization.abandon(owner: owner) }
+    if Thread.isMainThread {
+      work()
+    } else {
+      DispatchQueue.main.async(execute: work)
+    }
+  }
+
   private static func fail(_ error: Error, _ completion: PasskeyCompletion) {
     if let failure = error as? PasskeyFailure {
       completion(nil, failure.code, failure.message, nil)
@@ -1469,7 +1541,12 @@ struct PasskeySettings: Equatable {
 
   // settings: { authenticators: "platform" (default) | "security-key" | "any", timeoutMs: number,
   //             unsupportedExtensions: "fail" (default) | "skip" }
-  @objc static func create(_ json: String, settings: [String: Any]?, completion: @escaping PasskeyCompletion) {
+  @objc static func create(
+    _ json: String,
+    settings: [String: Any]?,
+    owner: AnyObject?,
+    completion: @escaping PasskeyCompletion
+  ) {
     guard #available(iOS 16.0, *) else {
       completion(nil, PasskeyErrorCode.notSupported, "Passkeys need iOS 16 or later", nil)
       return
@@ -1513,13 +1590,19 @@ struct PasskeySettings: Equatable {
         plan: plan,
         preferImmediatelyAvailable: false,
         timeout: values.timeout,
+        owner: owner,
         completion: completion
       )
     }
   }
 
   // settings: as for create, and { preferImmediatelyAvailable: Bool }
-  @objc static func get(_ json: String, settings: [String: Any]?, completion: @escaping PasskeyCompletion) {
+  @objc static func get(
+    _ json: String,
+    settings: [String: Any]?,
+    owner: AnyObject?,
+    completion: @escaping PasskeyCompletion
+  ) {
     guard #available(iOS 16.0, *) else {
       completion(nil, PasskeyErrorCode.notSupported, "Passkeys need iOS 16 or later", nil)
       return
@@ -1556,6 +1639,7 @@ struct PasskeySettings: Equatable {
         // only a platform passkey can be "immediately available"
         preferImmediatelyAvailable: values.preferImmediatelyAvailable && values.authenticators == .platform,
         timeout: values.timeout,
+        owner: owner,
         completion: completion
       )
     }

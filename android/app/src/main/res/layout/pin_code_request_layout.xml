@@ -4,8 +4,8 @@
   vendor/tangem). It is that layout plus one attribute on the root: android:importantForAutofill. The fields for
   the access code and the passcode of a card are then no fields for autofill: a password manager is not given
   them, and does not offer to fill or to save a card code.
-  android/app/src/main/java/com/xrpllabs/xumm/__tests__/tangemCodeLayouts.test.ts fails when this file and the
-  layout of the SDK differ in anything else.
+  scripts/check-tangem-sdk.js (it runs in the Gradle build) fails when this file and the layout of the SDK differ
+  in anything else: the SDK looks up every id of the layout.
 -->
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"

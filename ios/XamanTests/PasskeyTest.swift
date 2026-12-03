@@ -537,6 +537,150 @@ class PasskeyTest: XCTestCase {
     XCTAssertEqual("NOTHING_OPEN", PasskeyEndResult.nothingOpen.rawValue)
   }
 
+  // A reload of JS: the old module instance ends the request it started, as cancel() does. The sheet is asked to
+  // close first; the request (and with it the controller) stays until the system answers or the grace time.
+  func testAModuleInstanceEndsItsOwnRequestAfterAReload() {
+    let slot = PasskeyRequestSlot()
+    let answers = Answers()
+    let oldModule = NSObject()
+    let newModule = NSObject()
+    let old = slot.begin(answers.completion("old"), owner: oldModule)!
+    XCTAssertTrue(slot.current(of: oldModule) === old)
+    XCTAssertNil(slot.current(of: newModule))
+
+    var closed = 0
+    var forcedEnd: (() -> Void)?
+    let result = slot.end(
+      slot.current(of: oldModule),
+      code: PasskeyErrorCode.cancelled,
+      message: "The app reloaded",
+      close: {
+        closed += 1
+        // the request is still open when the system is asked to close the sheet
+        XCTAssertFalse(old.settled)
+        XCTAssertTrue(slot.current === old)
+      },
+      later: { forcedEnd = $0 }
+    )
+    XCTAssertEqual(.ended, result)
+    XCTAssertEqual(1, closed)
+    // until the answer of the system (or the grace time) the new JS side gets IN_PROGRESS
+    XCTAssertNil(slot.begin(answers.completion("too early"), owner: newModule))
+
+    slot.finish(old, response: nil, code: PasskeyErrorCode.cancelled, message: "1001", native: ["tag": "raw"])
+    XCTAssertEqual(["old: - CANCELLED The app reloaded raw by the module on ?"], answers.list)
+    XCTAssertNil(slot.current)
+
+    // The new JS side starts a request. The old instance is torn down late, or again: the new request is not
+    // touched, and the grace timer of the old one finds a request with its answer.
+    let next = slot.begin(answers.completion("next"), owner: newModule)!
+    XCTAssertNil(slot.current(of: oldModule))
+    let late = slot.end(
+      slot.current(of: oldModule),
+      code: PasskeyErrorCode.cancelled,
+      message: "The app reloaded",
+      close: { XCTFail("the request of the new JS side must not be closed") },
+      later: { _ in XCTFail("no forced end") }
+    )
+    XCTAssertEqual(.nothingOpen, late)
+    forcedEnd?()
+    XCTAssertNil(next.endCode)
+    XCTAssertFalse(next.settled)
+    XCTAssertTrue(slot.current === next)
+    XCTAssertTrue(slot.current(of: newModule) === next)
+    XCTAssertEqual(1, answers.list.count)
+  }
+
+  // the time limit gives the request to its block when the time is over, and only while the request is open
+  func testTheTimeLimitOfARequest() {
+    let slot = PasskeyRequestSlot()
+    let pending = slot.begin({ _, _, _, _ in })!
+    let fired = expectation(description: "time limit")
+    pending.startTimeLimit(0.05) { request in
+      XCTAssertTrue(request === pending)
+      fired.fulfill()
+    }
+    wait(for: [fired], timeout: 5)
+    slot.finish(pending, response: "{}", code: nil, message: nil, native: nil)
+
+    let answered = slot.begin({ _, _, _, _ in })!
+    answered.startTimeLimit(0.05) { _ in XCTFail("the request has its answer") }
+    slot.finish(answered, response: "{}", code: nil, message: nil, native: nil)
+    let waited = expectation(description: "the time is over")
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { waited.fulfill() }
+    wait(for: [waited], timeout: 5)
+  }
+
+  // a request without a module instance (a test), and an instance that is gone, own nothing
+  func testARequestBelongsToTheInstanceThatStartedIt() {
+    let slot = PasskeyRequestSlot()
+    let pending = slot.begin({ _, _, _, _ in })!
+    XCTAssertNil(pending.owner)
+    XCTAssertNil(slot.current(of: NSObject()))
+    slot.finish(pending, response: "{}", code: nil, message: nil, native: nil)
+
+    var module: NSObject? = NSObject()
+    let owned = slot.begin({ _, _, _, _ in }, owner: module)!
+    XCTAssertTrue(slot.current(of: module!) === owned)
+    module = nil
+    // the request does not keep the module instance alive
+    XCTAssertNil(owned.owner)
+  }
+
+  // A stopped timer keeps its block until its time is over. The blocks must not hold the request: when the
+  // request has its answer, it and its promise are free at once, not at the end of the time limit.
+  func testTheTimersOfARequestDoNotKeepItAlive() {
+    final class Token {
+      let gone: () -> Void
+      init(_ gone: @escaping () -> Void) { self.gone = gone }
+      deinit { gone() }
+    }
+    let slot = PasskeyRequestSlot()
+    weak var weakPending: PasskeyPending?
+    var promiseReleased = false
+    autoreleasepool {
+      let token = Token { promiseReleased = true }
+      let pending = slot.begin({ _, _, _, _ in _ = token })!
+      weakPending = pending
+      // the time limit: the function that the module calls (PasskeyAuthorization.start)
+      pending.startTimeLimit(60) { _ in XCTFail("the time is not over") }
+      // the close grace of an end
+      slot.end(pending, code: PasskeyErrorCode.cancelled, message: "x", close: {}, later: { forcedEnd in pending.later(60, forcedEnd) })
+      XCTAssertEqual(2, pending.timersWaiting)
+      slot.finish(pending, response: nil, code: PasskeyErrorCode.cancelled, message: "1001", native: nil)
+    }
+    XCTAssertNil(weakPending, "the request is still alive: a timer block holds it")
+    XCTAssertTrue(promiseReleased)
+  }
+
+  // the timers of a request (time limit, close grace) are stopped when the request has its answer
+  func testTheTimersOfARequestStopWhenItHasItsAnswer() {
+    let slot = PasskeyRequestSlot()
+    let pending = slot.begin({ _, _, _, _ in })!
+    var fired = 0
+    pending.later(0.05) { fired += 1 }
+    pending.later(30) { fired += 1 }
+    XCTAssertEqual(2, pending.timersWaiting)
+
+    slot.finish(pending, response: "{}", code: nil, message: nil, native: nil)
+    XCTAssertEqual(0, pending.timersWaiting)
+    // a timer asked after the answer is not made
+    pending.later(0.01) { fired += 1 }
+    XCTAssertEqual(0, pending.timersWaiting)
+
+    let waited = expectation(description: "the time of the first timer is over")
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { waited.fulfill() }
+    wait(for: [waited], timeout: 5)
+    XCTAssertEqual(0, fired)
+
+    // a timer of an open request does fire
+    let open = slot.begin({ _, _, _, _ in })!
+    let done = expectation(description: "timer")
+    open.later(0.05) { done.fulfill() }
+    wait(for: [done], timeout: 5)
+    slot.finish(open, response: "{}", code: nil, message: nil, native: nil)
+  }
+
   // the time limit of an old request fires while a newer request is open: the newer one is not touched
   func testATimeLimitActsOnItsOwnRequestOnly() {
     let slot = PasskeyRequestSlot()
@@ -1097,7 +1241,7 @@ class PasskeyTest: XCTestCase {
     for (name, json, settings, expected) in creates {
       let done = expectation(description: name)
       waits.append(done)
-      Passkey.create(json, settings: settings) { response, code, _, native in
+      Passkey.create(json, settings: settings, owner: nil) { response, code, _, native in
         XCTAssertNil(response, name)
         XCTAssertNil(native, name)
         XCTAssertEqual(supported ? expected : PasskeyErrorCode.notSupported, code, name)
@@ -1113,7 +1257,7 @@ class PasskeyTest: XCTestCase {
     for (name, json, settings, expected) in gets {
       let done = expectation(description: name)
       waits.append(done)
-      Passkey.get(json, settings: settings) { response, code, _, native in
+      Passkey.get(json, settings: settings, owner: nil) { response, code, _, native in
         XCTAssertNil(response, name)
         XCTAssertNil(native, name)
         XCTAssertEqual(supported ? expected : PasskeyErrorCode.notSupported, code, name)

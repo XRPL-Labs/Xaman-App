@@ -44,6 +44,7 @@
 		5EC0F5852F10A10000C5E008 /* PasskeyTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5852F10A10000C5E007 /* PasskeyTest.swift */; };
 		5EC0F5852F10A10000C5E013 /* TextInputAutoFillGuard.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5852F10A10000C5E012 /* TextInputAutoFillGuard.m */; };
 		5EC0F5852F10A10000C5E016 /* TextInputAutoFillGuardTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5852F10A10000C5E015 /* TextInputAutoFillGuardTest.m */; };
+		5EC0F5852F10A10000C5E022 /* SwiftUITextFieldAutoFillTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5852F10A10000C5E021 /* SwiftUITextFieldAutoFillTest.swift */; };
 		A2A9F3182885965C009AE778 /* UIView+Blur.m in Sources */ = {isa = PBXBuildFile; fileRef = A2A9F3172885965C009AE778 /* UIView+Blur.m */; };
 		A2A9F31E28859AF4009AE778 /* BlurEffectWithAmount.m in Sources */ = {isa = PBXBuildFile; fileRef = A2A9F31D28859AF4009AE778 /* BlurEffectWithAmount.m */; };
 		A2A9F32D28AA460D009AE778 /* VaultManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A2A9F32B28AA460D009AE778 /* VaultManager.m */; };
@@ -171,6 +172,8 @@
 		5EC0F5852F10A10000C5E011 /* TextInputAutoFillGuard.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TextInputAutoFillGuard.h; sourceTree = "<group>"; };
 		5EC0F5852F10A10000C5E012 /* TextInputAutoFillGuard.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TextInputAutoFillGuard.m; sourceTree = "<group>"; };
 		5EC0F5852F10A10000C5E015 /* TextInputAutoFillGuardTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TextInputAutoFillGuardTest.m; sourceTree = "<group>"; };
+		5EC0F5852F10A10000C5E021 /* SwiftUITextFieldAutoFillTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftUITextFieldAutoFillTest.swift; sourceTree = "<group>"; };
+		5EC0F5852F10A10000C5E023 /* RecordingMenuBuilder.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RecordingMenuBuilder.h; sourceTree = "<group>"; };
 		A2A9F31628859650009AE778 /* UIView+Blur.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "UIView+Blur.h"; sourceTree = "<group>"; };
 		A2A9F3172885965C009AE778 /* UIView+Blur.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "UIView+Blur.m"; sourceTree = "<group>"; };
 		A2A9F31D28859AF4009AE778 /* BlurEffectWithAmount.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BlurEffectWithAmount.m; sourceTree = "<group>"; };
@@ -286,6 +289,8 @@
 				5E583A110000000000C5E001 /* AllowedHostsTest.m */,
 				5EC0F5852F10A10000C5E007 /* PasskeyTest.swift */,
 				5EC0F5852F10A10000C5E015 /* TextInputAutoFillGuardTest.m */,
+				5EC0F5852F10A10000C5E021 /* SwiftUITextFieldAutoFillTest.swift */,
+				5EC0F5852F10A10000C5E023 /* RecordingMenuBuilder.h */,
 			);
 			path = XamanTests;
 			sourceTree = "<group>";
@@ -1168,6 +1173,7 @@
 				5E583A110000000000C5E002 /* AllowedHostsTest.m in Sources */,
 				5EC0F5852F10A10000C5E008 /* PasskeyTest.swift in Sources */,
 				5EC0F5852F10A10000C5E016 /* TextInputAutoFillGuardTest.m in Sources */,
+				5EC0F5852F10A10000C5E022 /* SwiftUITextFieldAutoFillTest.swift in Sources */,
 				BDFF48F99E375F02C4E7E26D /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -247,6 +247,147 @@ public class PasskeyRequestSlotTest {
         assertEquals(0, planned.tasks.size());
     }
 
+    // the timers of a request (time limit, close grace) are stopped when the request has its answer
+    @Test
+    public void whatWaitsForARequestRunsOnceWhenItHasItsAnswer() {
+        PasskeyRequestSlot slot = new PasskeyRequestSlot();
+        final int[] stopped = {0, 0, 0};
+
+        PasskeyRequestSlot.Pending resolved = slot.begin(new Recorder());
+        resolved.whenSettled(() -> stopped[0]++);
+        resolved.whenSettled(() -> stopped[0]++);
+        assertEquals(0, stopped[0]);
+        slot.resolve(resolved, "{}");
+        assertEquals(2, stopped[0]);
+        // a second answer does not run them again
+        slot.reject(resolved, "FAILED", "late", null);
+        assertEquals(2, stopped[0]);
+
+        PasskeyRequestSlot.Pending rejected = slot.begin(new Recorder());
+        rejected.whenSettled(() -> stopped[1]++);
+        slot.reject(rejected, "CANCELLED", "closed", null);
+        assertEquals(1, stopped[1]);
+
+        // the forced end of a sheet that cannot be closed
+        PasskeyRequestSlot.Pending forced = slot.begin(new Recorder());
+        forced.whenSettled(() -> stopped[2]++);
+        slot.end(forced, "TIMED_OUT", "time", true, new Planned());
+        assertEquals(1, stopped[2]);
+        // asked after the answer: at once
+        forced.whenSettled(() -> stopped[2]++);
+        assertEquals(2, stopped[2]);
+
+        // one that fails does not stop the others, and the request still has its answer
+        Recorder recorder = new Recorder();
+        PasskeyRequestSlot.Pending pending = slot.begin(recorder);
+        final int[] ran = {0};
+        pending.whenSettled(() -> { throw new IllegalStateException("x"); });
+        pending.whenSettled(() -> ran[0]++);
+        assertTrue(slot.resolve(pending, "{}"));
+        assertEquals(1, ran[0]);
+        assertEquals(1, recorder.answers.size());
+        assertNull(slot.current());
+    }
+
+    // a reload of JS while a request is open, where the system can close its sheet (Android 14 and later)
+    @Test
+    public void aRequestOfAJsSideThatIsGoneIsEndedAtOnceWhenTheSheetCanBeClosed() {
+        PasskeyRequestSlot slot = new PasskeyRequestSlot();
+        Recorder old = new Recorder();
+        Closer closer = new Closer();
+        PasskeyRequestSlot.Pending pending = slot.begin(old);
+        pending.setCloser(closer);
+        final int[] timersStopped = {0};
+        pending.whenSettled(() -> timersStopped[0]++);
+
+        assertEquals(PasskeyRequestSlot.ENDED, slot.abandon(pending, "CANCELLED", "The app reloaded"));
+        assertEquals(1, closer.asked);
+        assertEquals(1, timersStopped[0]);
+        assertEquals("reject CANCELLED | The app reloaded | null | by the module", old.answers.get(0));
+        // the new JS side can start a request at once; a late answer of the old sheet reaches nothing
+        Recorder next = new Recorder();
+        PasskeyRequestSlot.Pending newer = slot.begin(next);
+        assertNotNull(newer);
+        assertFalse(slot.reject(pending, "CANCELLED", "android…TYPE_USER_CANCELED", "raw"));
+        assertFalse(slot.resolve(pending, "{\"late\":true}"));
+        assertEquals(1, old.answers.size());
+        assertEquals(0, next.answers.size());
+        assertSame(newer, slot.current());
+        // again, or with nothing open
+        assertEquals(PasskeyRequestSlot.NOTHING_OPEN, slot.abandon(pending, "CANCELLED", "x"));
+        assertEquals(PasskeyRequestSlot.NOTHING_OPEN, slot.abandon(null, "CANCELLED", "x"));
+    }
+
+    // the same on Android 9 to 13: the sheet cannot be closed, so the request stays the open one
+    @Test
+    public void aRequestOfAJsSideThatIsGoneStaysOpenWhenTheSheetCannotBeClosed() {
+        PasskeyRequestSlot slot = new PasskeyRequestSlot();
+        Recorder old = new Recorder();
+        PasskeyRequestSlot.Pending pending = slot.begin(old);
+
+        assertEquals(PasskeyRequestSlot.CANNOT_CLOSE, slot.abandon(pending, "CANCELLED", "The app reloaded"));
+        assertSame(pending, slot.current());
+        assertNull(pending.getEndCode());
+        assertEquals(0, old.answers.size());
+        // no second sheet over the first: the new JS side gets IN_PROGRESS
+        assertNull(slot.begin(new Recorder()));
+        // it can end the request with force ...
+        assertEquals(PasskeyRequestSlot.FORCED, slot.end(slot.current(), "CANCELLED", "Cancelled by the app", true, new Planned()));
+        assertNotNull(slot.begin(new Recorder()));
+    }
+
+    // ... or the sheet ends by itself and frees the slot
+    @Test
+    public void theSheetOfAJsSideThatIsGoneFreesTheSlotWhenItEnds() {
+        PasskeyRequestSlot slot = new PasskeyRequestSlot();
+        Recorder old = new Recorder();
+        PasskeyRequestSlot.Pending pending = slot.begin(old);
+        slot.abandon(pending, "CANCELLED", "The app reloaded");
+        assertTrue(slot.reject(pending, "CANCELLED", "android…TYPE_USER_CANCELED", "raw"));
+        assertNull(slot.current());
+        assertNotNull(slot.begin(new Recorder()));
+    }
+
+    // a reload of JS: the old module instance ends only the request that it started
+    @Test
+    public void aModuleInstanceEndsOnlyItsOwnRequestAfterAReload() {
+        PasskeyRequestSlot slot = new PasskeyRequestSlot();
+        Object oldModule = new Object();
+        Object newModule = new Object();
+        Recorder oldAnswers = new Recorder();
+        Closer oldCloser = new Closer();
+        PasskeyRequestSlot.Pending old = slot.begin(oldAnswers, oldModule);
+        old.setCloser(oldCloser);
+        assertSame(old, slot.currentOf(oldModule));
+        assertNull(slot.currentOf(newModule));
+        assertNull(slot.currentOf(null));
+
+        assertEquals(PasskeyRequestSlot.ENDED, slot.abandon(slot.currentOf(oldModule), "CANCELLED", "The app reloaded"));
+        assertEquals(1, oldCloser.asked);
+        assertEquals(1, oldAnswers.answers.size());
+
+        // the new JS side starts a request; the old instance is torn down late, or again
+        Recorder nextAnswers = new Recorder();
+        Closer nextCloser = new Closer();
+        PasskeyRequestSlot.Pending next = slot.begin(nextAnswers, newModule);
+        next.setCloser(nextCloser);
+        assertNull(slot.currentOf(oldModule));
+        assertEquals(PasskeyRequestSlot.NOTHING_OPEN, slot.abandon(slot.currentOf(oldModule), "CANCELLED", "The app reloaded"));
+        assertEquals(0, nextCloser.asked);
+        assertNull(next.getEndCode());
+        assertFalse(next.isSettled());
+        assertSame(next, slot.current());
+        assertSame(next, slot.currentOf(newModule));
+        assertEquals(0, nextAnswers.answers.size());
+
+        // a request without a module instance belongs to nobody
+        slot.resolve(next, "{}");
+        PasskeyRequestSlot.Pending plain = slot.begin(new Recorder());
+        assertNull(slot.currentOf(oldModule));
+        assertNull(slot.currentOf(null));
+        assertSame(plain, slot.current());
+    }
+
     @Test
     public void theTimeLimitIsKeptInsideSafeValues() {
         // no limit

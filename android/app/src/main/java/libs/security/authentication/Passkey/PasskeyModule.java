@@ -67,8 +67,9 @@ public class PasskeyModule extends ReactContextBaseJavaModule {
 
     private final ReactApplicationContext reactContext;
     private final Executor callbackExecutor = UiThreadUtil::runOnUiThread;
-    // the open request: one at a time, answered once
-    private final PasskeyRequestSlot slot = new PasskeyRequestSlot();
+    // The open request: one at a time, answered once. One for the app, not one per module instance: a reload of JS
+    // makes a new module, and a sheet of the old one can still be on the screen.
+    private static final PasskeyRequestSlot slot = new PasskeyRequestSlot();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     public PasskeyModule(ReactApplicationContext reactContext) {
@@ -128,7 +129,26 @@ public class PasskeyModule extends ReactContextBaseJavaModule {
      * slot is free; the sheet stays on the screen and a result that comes later is dropped.
      */
     private String end(PasskeyRequestSlot.Pending pending, String code, String message, boolean force) {
-        return slot.end(pending, code, message, force, task -> mainHandler.postDelayed(task, CLOSE_GRACE_MS));
+        return slot.end(pending, code, message, force, task -> later(pending, task, CLOSE_GRACE_MS));
+    }
+
+    /** A timer of one request. It is stopped when the request has its answer, so that it keeps nothing alive. */
+    private void later(final PasskeyRequestSlot.Pending pending, final Runnable task, long delayMs) {
+        mainHandler.postDelayed(task, delayMs);
+        pending.whenSettled(() -> mainHandler.removeCallbacks(task));
+    }
+
+    /**
+     * A reload of JS ends this module. The promise of an open request then has nobody to answer: where the system
+     * can close its sheet (Android 14 and later) it is closed and the request is ended now. On Android 9 to 13
+     * the sheet stays, and the request stays the open one until the sheet ends (the new JS gets IN_PROGRESS, and
+     * can end it with a forced cancel): no second sheet can start over the first.
+     */
+    @Override
+    public void invalidate() {
+        // only the request that this instance started: the new JS side can have one of its own by now
+        slot.abandon(slot.currentOf(this), PasskeyErrors.CANCELLED, "The app reloaded");
+        super.invalidate();
     }
 
     private static boolean flag(ReadableMap map, String key) {
@@ -150,9 +170,7 @@ public class PasskeyModule extends ReactContextBaseJavaModule {
             return;
         }
         final boolean force = flag(settings, "forceTimeout");
-        mainHandler.postDelayed(
-                () -> end(pending, PasskeyErrors.TIMED_OUT, "No answer within the time limit", force),
-                timeoutMs);
+        later(pending, () -> end(pending, PasskeyErrors.TIMED_OUT, "No answer within the time limit", force), timeoutMs);
     }
 
     /** The signal of one request, when the system can close its sheet on it (Android 14 and later); else null. */
@@ -232,7 +250,7 @@ public class PasskeyModule extends ReactContextBaseJavaModule {
             promise.reject(PasskeyErrors.FAILED, "No activity to show the passkey sheet in");
             return;
         }
-        final PasskeyRequestSlot.Pending request = slot.begin(answer(promise));
+        final PasskeyRequestSlot.Pending request = slot.begin(answer(promise), this);
         if (request == null) {
             promise.reject(PasskeyErrors.IN_PROGRESS, "Another passkey request is open");
             return;
@@ -301,7 +319,7 @@ public class PasskeyModule extends ReactContextBaseJavaModule {
             promise.reject(PasskeyErrors.FAILED, "No activity to show the passkey sheet in");
             return;
         }
-        final PasskeyRequestSlot.Pending request = slot.begin(answer(promise));
+        final PasskeyRequestSlot.Pending request = slot.begin(answer(promise), this);
         if (request == null) {
             promise.reject(PasskeyErrors.IN_PROGRESS, "Another passkey request is open");
             return;

@@ -11,6 +11,9 @@ on:
       - 'scripts/check-native-deps.sh'
       - 'android/build.gradle'
       - 'android/tangem-recovery.gradle'
+      # the app's copies of the two code-entry layouts of the SDK (compared with the archive by the check)
+      - 'android/app/src/main/res/layout/pin_code_request_layout.xml'
+      - 'android/app/src/main/res/layout/pin_code_change_layout.xml'
       - 'ios/Podfile'
       - 'ios/Podfile.lock'
       - 'package.json'

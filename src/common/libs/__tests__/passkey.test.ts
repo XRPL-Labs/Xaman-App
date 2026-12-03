@@ -575,7 +575,11 @@ describe('Passkey', () => {
 
     describe('cancel', () => {
         it('asks the native module to end the open request, and says what was done', async () => {
-            for (const value of Object.values(PasskeyCancelResults)) {
+            const ofNative = Object.values(PasskeyCancelResults).filter(
+                (value) => value !== PasskeyCancelResults.FAILED,
+            );
+            expect(ofNative).toEqual(['ENDED', 'FORCED', 'CANNOT_CLOSE', 'NOTHING_OPEN']);
+            for (const value of ofNative) {
                 native.cancel.mockResolvedValueOnce(value);
                 // eslint-disable-next-line no-await-in-loop
                 expect(await Passkey.cancel()).toBe(value);
@@ -598,20 +602,30 @@ describe('Passkey', () => {
             expect(native.cancel).toHaveBeenLastCalledWith({ force: true });
         });
 
-        it('is NOTHING_OPEN and does not reject: no module, no method, a failure, an unknown value', async () => {
+        it('is NOTHING_OPEN without the module: an app binary without it has no request', async () => {
             NativeModules.PasskeyModule = undefined;
             expect(await Passkey.cancel()).toBe(PasskeyCancelResults.NOTHING_OPEN);
+            expect(await Passkey.cancel({ force: true })).toBe(PasskeyCancelResults.NOTHING_OPEN);
+        });
+
+        // "nothing is open" must be a fact: a call that failed does not say it
+        it('is FAILED, and does not reject, when the call fails or gives a value this JS does not know', async () => {
             NativeModules.PasskeyModule = { ...native, cancel: undefined };
-            expect(await Passkey.cancel()).toBe(PasskeyCancelResults.NOTHING_OPEN);
+            expect(await Passkey.cancel()).toBe(PasskeyCancelResults.FAILED);
             NativeModules.PasskeyModule = native;
             native.cancel.mockRejectedValueOnce(new Error('boom'));
-            expect(await Passkey.cancel({ force: true })).toBe(PasskeyCancelResults.NOTHING_OPEN);
-            // a value this JS does not know
-            for (const value of [undefined, true, false, 'SOMETHING_NEW']) {
+            expect(await Passkey.cancel({ force: true })).toBe(PasskeyCancelResults.FAILED);
+            native.cancel.mockImplementationOnce(() => {
+                throw new Error('thrown at once');
+            });
+            expect(await Passkey.cancel()).toBe(PasskeyCancelResults.FAILED);
+            // the native modules never give FAILED themselves
+            for (const value of [undefined, null, true, false, 'SOMETHING_NEW', 'FAILED']) {
                 native.cancel.mockResolvedValueOnce(value);
                 // eslint-disable-next-line no-await-in-loop
-                expect(await Passkey.cancel()).toBe(PasskeyCancelResults.NOTHING_OPEN);
+                expect(await Passkey.cancel()).toBe(PasskeyCancelResults.FAILED);
             }
+            expect(PasskeyCancelResults.FAILED).not.toBe(PasskeyCancelResults.NOTHING_OPEN);
         });
     });
 

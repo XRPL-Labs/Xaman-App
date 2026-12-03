@@ -60,6 +60,9 @@ export enum PasskeyCancelResults {
     CANNOT_CLOSE = 'CANNOT_CLOSE',
     // no request is open
     NOTHING_OPEN = 'NOTHING_OPEN',
+    // The call to the native module failed, or it gave a value this JS does not know: whether a request is open
+    // is not known. (An app binary without the module has no request: that is NOTHING_OPEN.)
+    FAILED = 'FAILED',
 }
 
 export interface PasskeyCancelOptions {
@@ -792,23 +795,30 @@ export const Passkey = {
      *                 start. The sheet stays on the screen; what the user does in it after this is lost. For a
      *                 request that never answers.
      *   NOTHING_OPEN  no request is open
+     *   FAILED        the call failed: whether a request is open is not known
      * Never rejects.
      * Android: while the sheet is open React Native runs no JS timers, so call this from an event, or give the
      * request a time limit (timeoutMs, forceTimeout).
      */
     cancel: async (options?: PasskeyCancelOptions | null): Promise<PasskeyCancelResults> => {
+        let nativeModule;
         try {
-            const nativeModule = getNativeModule();
-            if (nativeModule && typeof nativeModule.cancel === 'function') {
-                const result = await nativeModule.cancel({ force: options?.force === true });
-                if (Object.values(PasskeyCancelResults).includes(result)) {
-                    return result;
-                }
+            nativeModule = getNativeModule();
+        } catch {
+            nativeModule = undefined;
+        }
+        if (!nativeModule) {
+            return PasskeyCancelResults.NOTHING_OPEN;
+        }
+        try {
+            const result = await nativeModule.cancel({ force: options?.force === true });
+            if (Object.values(PasskeyCancelResults).includes(result) && result !== PasskeyCancelResults.FAILED) {
+                return result;
             }
         } catch {
-            // ignore
+            // FAILED below
         }
-        return PasskeyCancelResults.NOTHING_OPEN;
+        return PasskeyCancelResults.FAILED;
     },
 
     /**

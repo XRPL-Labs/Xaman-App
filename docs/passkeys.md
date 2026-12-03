@@ -23,7 +23,8 @@ await Passkey.isLargeBlobSupported();  // boolean, never rejects
 const registration = await Passkey.create(creationOptions, { authenticators: 'platform' });
 const assertion = await Passkey.get(requestOptions, { preferImmediatelyAvailableCredentials: true });
 const done = await Passkey.cancel();   // ends the open request; that call rejects with CANCELLED
-                                       // 'ENDED' | 'CANNOT_CLOSE' | 'FORCED' | 'NOTHING_OPEN', never rejects
+                                       // 'ENDED' | 'CANNOT_CLOSE' | 'FORCED' | 'NOTHING_OPEN' | 'FAILED',
+                                       // never rejects
 await Passkey.cancel({ force: true }); // Android 9 to 13: end a request whose sheet the app cannot close
 ```
 
@@ -212,6 +213,25 @@ answered once.
 - After a forced end of a `create` a passkey can exist that JS did not get (the user confirmed in that last second).
   The server sees it only when the user uses it; a flow that ended a `create` this way should start over.
 
+A request has its own timers (the time limit, the 1 second after a close). They are stopped when the request has
+its answer, and they do not hold the request: the request and its promise are free at once, not at the end of a
+long time limit.
+
+A reload of JS (an over-the-air update that starts, a reload in development) ends the native module while a
+request can be open. The old JS side is gone, so nobody waits for the answer:
+
+- iOS: the module asks the system to close the sheet, as `cancel()` does. The request ends when the system
+  answers, or after 1 second. A call of the new JS side inside that time gets `IN_PROGRESS`.
+- Android 14 and later: the sheet is closed and the request is ended at once.
+- Android 9 to 13: the sheet cannot be closed. The request stays the open one until the user ends the sheet, so
+  that no second sheet can start over the first. (The open request is kept for the app, not for one module
+  instance.) So after a reload the JS side must be ready for `IN_PROGRESS` on its first request; it can end the
+  old request with `cancel({ force: true })`. A passkey that the user makes in the old sheet exists on the phone
+  and at the provider, and no JS side gets it.
+
+A module instance ends only the request that it started. When the old instance is torn down late and the new JS
+side has a request open by then, that new request is not touched.
+
 `cancel()` says what it did:
 
 | Value | Meaning | Where |
@@ -220,6 +240,7 @@ answered once.
 | `CANNOT_CLOSE` | A request is open and the app cannot close its sheet. Nothing was done: the request stays open until the user ends the sheet, and its real result reaches JS. | Android 9 to 13, `cancel()` without `force` |
 | `FORCED` | The open call was rejected with `CANCELLED` now, and the next request can start. The sheet stays on the screen. | Android 9 to 13, `cancel({ force: true })` |
 | `NOTHING_OPEN` | No request is open. | all |
+| `FAILED` | The call to the native module failed, or it gave a value this JS does not know: whether a request is open is not known. (An app binary without the module has no request: `NOTHING_OPEN`.) | all, made in JS |
 
 Android 9 to 13 is different: the sheet is the one of Google Play services, and the library gives the app no way
 to close it (`androidx.credentials` 1.3.0 looks at the cancellation signal only before it starts and before it
@@ -356,7 +377,7 @@ The guard has two parts:
 | Part | What it stops | Where |
 | --- | --- | --- |
 | Content type `oneTimeCode` on every secret field (`secretNoAutofillProps`) | The "Passwords" key that iOS puts above the keyboard of a secure text field. `textContentType: 'none'` does not stop it. With this type the field is no password field for iOS: no strong-password proposal, no "save password" question. What iOS can still offer on such a field is a one-time code (see below). | `src/components/General/TextInput/noAutofill.ts`; used by `PasswordInput`, `PinInput`, `SecurePinInput`, the secure `TextInput` (family seed) and the mnemonic word fields |
-| The "AutoFill" item taken out of the edit menu of every text input of the app (React Native fields: also the fields without a secret) | iOS 17 and later show "AutoFill" in the edit menu of an empty text field. Under it (seen on iOS 26.5, in a build without this guard): "Contact", "Credit Card", "Passwords" and "Scan Text". React Native has no prop for it. | `ios/Xaman/Libs/UI/TextInputAutoFillGuard` (the two text input classes of React Native get an edit menu method that removes the item) |
+| The "AutoFill" item taken out of the edit menu of every native text field of the app (also the fields without a secret) | iOS 17 and later show "AutoFill" in the edit menu of an empty text field. Under it (seen on iOS 26.5, in a build without this guard): "Contact", "Credit Card", "Passwords" and "Scan Text". React Native and SwiftUI have no setting for it. | `ios/Xaman/Libs/UI/TextInputAutoFillGuard`: the two text input classes of UIKit (`UITextField`, `UITextView`) get an edit menu method that removes the item. Every subclass has it: the text inputs of React Native, the SwiftUI fields of the Tangem SDK, a search field, the field of an alert |
 
 - Android: `importantForAutofill: 'noExcludeDescendants'` and `autoComplete: 'off'` on every field keep it out of
   the autofill framework and of Credential Manager (both were there before this change).
@@ -365,7 +386,7 @@ The guard has two parts:
 - `src/components/General/__tests__/secretFieldGuard.test.tsx` has the list of every secret field and of every
   other text field of the app. It fails when a secret field loses the guard or when a new text field is in no
   list. `ios/XamanTests/TextInputAutoFillGuardTest.m` checks the edit menu.
-- What the user loses with the edit-menu part, on every text field of the app (label, address, memo, tag, search,
+- What the user loses with the edit-menu part, on every native text field of the app (label, address, memo, tag, search,
   amount): the menu way to put in a value from a contact card ("Contact": name, phone, mail, address), a saved
   credit card, a saved password, and text read by the camera ("Scan Text"). Paste, Select and the other items
   stay. The app has no field for a contact value, a card or a password; "Scan Text" for an r-address is the one
@@ -376,7 +397,8 @@ The guard has two parts:
   still to check.
 - The screens of the Tangem SDK where the user types the access code or passcode of a card are not React Native
   fields. They have their own guard (see "The Tangem code screens").
-- xApps run in a web view; this guard is about the app's own fields.
+- The rule for the app's own screens is: no AutoFill at all. Not covered: a web view (xApps). The text fields of
+  a web page are not UIKit text fields, and the page decides about its own forms.
 
 What a run on a device showed (iOS 26.5 simulator, Settings → General → AutoFill & Passwords: "AutoFill
 Passwords and Passkeys" on, "Suggest Strong Passwords" on, three passkeys for `xaman.app` in Passwords, the
@@ -394,9 +416,16 @@ keyboard closed, the screen left):
 | Account label (no secret) | "AutoFill" in the edit menu | not there |
 | After each screen | no "save password" question, no strong-password proposal | the same |
 
+The edit-menu guard was first on the two React Native classes only; then "AutoFill" stayed on the SwiftUI fields
+of the Tangem screens. With the guard on the UIKit classes (iOS 26.5 simulator): no "AutoFill" item on the Tangem
+"Enter access code" and "Change access code" fields, on SwiftUI test fields (plain and secure), and on a React
+Native field (the account address).
+
 Not shown on a device: "Paste" in the edit menu of a guarded field (the clipboard of the simulator could not be
 set from outside; the XCTest shows that the guard removes the AutoFill item and nothing else). Not run on a real
-iPhone, and not on iOS below 26.5.
+iPhone, and not on iOS below 26.5: iOS 17 and iOS 18 have the "AutoFill" item too, and the fleet has no simulator
+for them, so the guard is not proven there (the class that SwiftUI puts behind a field can differ per iOS
+version; `SwiftUITextFieldAutoFillTest` is the test to run on such a runtime).
 
 A second run, for the one-time code (iOS 26.5 and iOS 27.2 simulator; in Passwords a login for `xaman.app` with
 a verification code; the same settings):
@@ -421,15 +450,24 @@ fields. They have their own guard:
 | Platform | Guard | Where |
 | --- | --- | --- |
 | iOS | The field of the SDK has the text content type `oneTimeCode` (one more modifier in the vendored source; the hash list has the new hash). | `vendor/tangem/ios/TangemSdk/TangemSdk/TangemSdk/UI/Views/Common/FloatingTextField.swift`, `vendor/tangem/manifest.json` |
-| Android | The app has its own copy of the two code-entry layouts of the SDK with `android:importantForAutofill="noExcludeDescendants"` on the root. A layout of the app takes the place of a library layout with the same name; the vendored archive is not changed. | `android/app/src/main/res/layout/pin_code_request_layout.xml`, `pin_code_change_layout.xml`; `android/app/src/main/java/com/xrpllabs/xumm/__tests__/tangemCodeLayouts.test.ts` keeps them equal to the layouts of the archive in everything else |
+| Android | The app has its own copy of the two code-entry layouts of the SDK with `android:importantForAutofill="noExcludeDescendants"` on the root. A layout of the app takes the place of a library layout with the same name; the vendored archive is not changed. | `android/app/src/main/res/layout/pin_code_request_layout.xml`, `pin_code_change_layout.xml` |
 
-A test build that shows these screens without a card gave (iOS 26.5 and 27.2 simulator; Android 16 emulator with
-the autofill service of Google, no account; a Samsung SM-M215F with Android 12 and the autofill service of Google
-with an account):
+Both guards are checked by `scripts/check-tangem-sdk.js`, which runs in the Gradle build, in `pod install` and in
+the Tangem workflow (also when one of the two layouts changes): each copy must be the layout of the archive, to
+the byte, plus that one attribute on the root (so every id and every view of the SDK is there: the SDK looks each
+id up when it shows the screen); the archive must have no other layout with a text field and no variant of these
+two in another folder, and it must be readable; the iOS field file must be there with
+`.textContentType(.oneTimeCode)` as the first modifier of the field (the hash list alone would not see a new
+snapshot without it); and no other file of the iOS SDK may make a text field.
+`scripts/tests/tangem-recovery.test.cjs` has the failure cases.
+
+A test build that shows these screens without a card gave (Android 16 emulator with the autofill service of
+Google, no account; a Samsung SM-M215F with Android 12 and the autofill service of Google with an account; the
+iOS simulators as named in the row):
 
 | Screen | Without the guard | With the guard |
 | --- | --- | --- |
-| iOS "Enter access code", "Change access code" (both fields): shown, focus, second tap, typed, "Continue" | the "Passwords" key above the keyboard; "AutoFill" in the edit menu. No "save password" question after "Continue" | no key above the keyboard, no question. "AutoFill" stays in the edit menu: the edit-menu guard is on React Native fields only |
+| iOS "Enter access code", "Change access code" (both fields): shown, focus, second tap, typed, "Continue" | iOS 26.5 and 27.2 simulator: the "Passwords" key above the keyboard; "AutoFill" in the edit menu. No "save password" question after "Continue" | The "Passwords" key: gone on the iOS 26.5 and the 27.2 simulator; no question. The "AutoFill" item: gone on the iOS 26.5 simulator (the guard on the UIKit classes; one run). On iOS 27.2 the unit test with real SwiftUI fields covers it, not a look at the screen |
 | Android access code dialog, change dialog | the fields are important for autofill, with the hint `passwordAuto`: they are in the view structure that a password manager gets | the fields are not important for autofill, as the app's own fields |
 | Samsung (Android 12): the same two dialogs, a code typed in every field, the dialog closed | the system opens an autofill session for the fields (the service of Google gets them). It showed no offer to fill and no question to save in this run | no autofill session, no offer, no question |
 
@@ -508,10 +546,11 @@ The relation `delegate_permission/common.get_login_creds` is what passkeys need.
 | --- | --- |
 | `src/common/libs/__tests__/passkey.test.ts` | The JS wrapper with a mock of the native module: validation, which authenticator, extensions, error values, the raw error and the JS rules, results, no native look-up at import. With a software authenticator: the results can be verified by a server (P-256 signature, PRF passed through). |
 | `ios/XamanTests/PasskeyTest.swift` | iOS: base64url, options, settings, which requests a call makes, what each OS version can do and the strict / lenient plan for the extensions, the security key request values, error mapping and the whole raw error, responses, the one-request state machine (answered once, cancel, time limit, a system that never answers, a late answer), the requests that end before the sheet. |
-| `ios/XamanTests/TextInputAutoFillGuardTest.m` | iOS: the edit menu of the app's text inputs has no "AutoFill" item. |
+| `ios/XamanTests/TextInputAutoFillGuardTest.m` | iOS: the edit menu of every native text field has no "AutoFill" item: the UIKit classes, the React Native classes, a search field, a secure field, the field of an alert; a subclass has no edit menu method of its own; a view that is no text field is not touched. |
+| `ios/XamanTests/SwiftUITextFieldAutoFillTest.swift` | iOS: a real SwiftUI `SecureField` and `TextField` on the screen (the Tangem code screens are SwiftUI). The `UITextField` that SwiftUI puts behind each uses the guarded edit menu method, not one of its own, and loses `UIMenuAutoFill`. Run on iOS 26.5 and 27.2. |
 | `android/app/src/test/.../PasskeyErrorsTest.java`, `PasskeyRequestSlotTest.java` | Android (JVM, `./gradlew :app:testDebugUnitTest`): the error value for every Credential Manager exception type and message; the one-request state machine. |
 | `src/components/General/__tests__/secretFieldGuard.test.tsx` | Render: the native field of each field component has the guard. Source scan: every text field element of the app, one JSX element at a time (also under another import name or the React Native namespace), must be in the list of secret fields or in the list of fields without a secret; a secret field has the guard as its last spread with no guarded prop after it; a new text field, a text field of another package, `require('react-native')` or a wrapper made from the React Native `TextInput` fails the test until the lists change on purpose. |
-| `android/app/src/main/java/com/xrpllabs/xumm/__tests__/tangemCodeLayouts.test.ts` | Android: the two code-entry layouts of the app are the layouts of the Tangem SDK archive plus the autofill attribute, and the archive has no other layout with a text field. |
+| `scripts/tests/tangem-recovery.test.cjs` (`node --test`), `android/.../__tests__/tangemCodeLayouts.test.ts` (Jest) | The checks of `scripts/check-tangem-sdk.js` for the Tangem code screens: a layout copy that loses an id, a view or the autofill attribute fails; a missing copy fails; the iOS code field without the content type fails, also with a manifest that matches. |
 | `android/.../Passkey/__tests__/passkeyErrors.test.ts` | The same table in Jest (compiles and runs `PasskeyErrors.java`), and: Java and JS have the same error values. |
 
 ### What ran on a device
@@ -562,6 +601,9 @@ Not run on a device:
 - Android 9 to 13: a late result that is a passkey (the user finishes the sheet after a forced end). The run on
   the Samsung had no passkey for the app, so the late result was a cancel; that a late result of any kind is
   dropped is in the JVM tests of the request slot.
+- A reload of JS with a request open, on a device: the rule is in the unit tests of the request slot (both
+  platforms); no device run made a reload under an open sheet. On iOS that includes: that the system sheet
+  closes when the module asks for it at a reload.
 - A system that never answers (iOS): the forced end is tested in the unit tests of the state machine; on the
   simulator the system always answered within the second.
 - iOS 15 to 18 and Android 8 (no simulator or emulator image for them on the build Mac); the "no passkey" rule
