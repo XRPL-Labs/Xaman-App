@@ -42,7 +42,8 @@
       ]
     },
     "ignorePatterns": [
-      "__generate.js"
+      "__generate.js",
+      "tests/fixtures/tangem-nfc-cli/"
     ],
     "rules": {
       "prettier/prettier": [0, {
