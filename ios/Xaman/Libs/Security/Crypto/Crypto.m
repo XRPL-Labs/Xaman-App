@@ -91,6 +91,81 @@ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(randomKeySync:(NSInteger)length) {
 }
 
 
+#pragma mark - Crypto primitives (docs/crypto-module.md)
+
+// Nothing below runs until JS calls one of these methods. The work is in CryptoPrimitives.swift.
+// A failure rejects with code = the stable value (INVALID_INPUT, INVALID_KEY, NOT_SUPPORTED, DECRYPT_FAILED,
+// OPERATION_FAILED) and the NSError of CryptoPrimitives: its userInfo holds the native facts for JS.
+
+// One serial queue for the key derivation functions: they can take seconds, and the method queue of this
+// module also serves the hash calls of the app. Made at the first call.
+static dispatch_queue_t XamanCryptoHeavyQueue(void) {
+  static dispatch_queue_t queue;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    queue = dispatch_queue_create("app.xaman.crypto.kdf", DISPATCH_QUEUE_SERIAL);
+  });
+  return queue;
+}
+
+static void XamanCryptoPerform(NSString *operation, NSDictionary *params,
+                               RCTPromiseResolveBlock resolve, RCTPromiseRejectBlock reject) {
+  // A call from JS with an argument missing (the JS layer refuses that; a direct call of the native method can
+  // do it) arrives with shifted arguments: the blocks can be nil and params can be a block. Nothing to answer.
+  if (resolve == nil || reject == nil) {
+    return;
+  }
+  if (params != nil && ![params isKindOfClass:[NSDictionary class]]) {
+    params = nil;
+  }
+  dispatch_block_t work = ^{
+    NSError *error = nil;
+    id result = [CryptoPrimitives perform:operation params:params error:&error];
+    if (result == nil || error != nil) {
+      NSString *code = [error.userInfo[@"code"] isKindOfClass:[NSString class]] ? error.userInfo[@"code"] : @"OPERATION_FAILED";
+      reject(code, error.localizedDescription ?: @"failed", error);
+    } else {
+      resolve(result);
+    }
+  };
+  if ([CryptoPrimitives isHeavy:operation]) {
+    dispatch_async(XamanCryptoHeavyQueue(), work);
+  } else {
+    work();
+  }
+}
+
+RCT_EXPORT_METHOD(getCapabilities:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject) {
+  if (resolve == nil) {
+    return;
+  }
+  resolve([CryptoPrimitives capabilities]);
+}
+
+#define XAMAN_CRYPTO_PRIMITIVE(name)                                                   \
+  RCT_EXPORT_METHOD(name:(NSDictionary *)params                                        \
+                    resolver:(RCTPromiseResolveBlock)resolve                           \
+                    rejecter:(RCTPromiseRejectBlock)reject) {                          \
+    XamanCryptoPerform(@#name, params, resolve, reject);                               \
+  }
+
+XAMAN_CRYPTO_PRIMITIVE(digest)
+XAMAN_CRYPTO_PRIMITIVE(hmac)
+XAMAN_CRYPTO_PRIMITIVE(aesEncrypt)
+XAMAN_CRYPTO_PRIMITIVE(aesDecrypt)
+XAMAN_CRYPTO_PRIMITIVE(pbkdf2)
+XAMAN_CRYPTO_PRIMITIVE(hkdf)
+XAMAN_CRYPTO_PRIMITIVE(scrypt)
+XAMAN_CRYPTO_PRIMITIVE(argon2id)
+XAMAN_CRYPTO_PRIMITIVE(generateKeyPair)
+XAMAN_CRYPTO_PRIMITIVE(getPublicKey)
+XAMAN_CRYPTO_PRIMITIVE(sign)
+XAMAN_CRYPTO_PRIMITIVE(verify)
+XAMAN_CRYPTO_PRIMITIVE(keyAgreement)
+XAMAN_CRYPTO_PRIMITIVE(kemEncapsulate)
+XAMAN_CRYPTO_PRIMITIVE(kemDecapsulate)
+
 + (BOOL)requiresMainQueueSetup {
   return YES;
 }

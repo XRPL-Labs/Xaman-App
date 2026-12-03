@@ -374,6 +374,12 @@ dependencies {
     implementation 'com.google.android.gms:play-services-base:18.4.0'
     implementation 'com.google.android.material:material:1.12.0'
     
+    // Crypto primitives for JS (libs/security/crypto/CryptoPrimitives.java) use the BouncyCastle lightweight API.
+    // The app already carries this exact library through expo-updates (see the substitution below): this line
+    // states the direct use and adds no new library. The APK grows by about 128 KiB all the same: R8 now keeps
+    // the BouncyCastle classes that the primitives use, which it removed before.
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.76'
+
     // Older coroutines so Tangem SDK works
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.5.2'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.5.2'
