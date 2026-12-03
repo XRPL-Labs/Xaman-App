@@ -11,7 +11,6 @@ import { AccountModel, TrustLineModel } from '@store/models';
 import { OfferCreate } from '@common/libs/ledger/transactions';
 
 import { AmountText, InfoMessage } from '@components/General';
-import { AccountElement } from '@components/Modules';
 
 import { FormatDate } from '@common/utils/date';
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
@@ -23,6 +22,7 @@ import { AppStyles } from '@theme';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import AmountIssuer, { currencyCodesWithMoreIssuers } from './AmountIssuer';
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
     transaction: OfferCreate;
@@ -112,18 +112,25 @@ class OfferCreateTemplate extends Component<Props, State> {
     render() {
         const { transaction } = this.props;
         const { isLoadingIssuerFee, issuerFee, warning } = this.state;
+        // the same currency code from two issuers: two different tokens that look the same
+        const sameCodeOtherIssuer = currencyCodesWithMoreIssuers([transaction.TakerGets, transaction.TakerPays]);
 
         return (
             <>
-                <Text style={styles.label}>{Localize.t('global.issuer')}</Text>
-                <AccountElement
-                    address={transaction.TakerGets!.issuer || transaction.TakerPays!.issuer}
-                    containerStyle={[styles.contentBox, styles.addressContainer]}
-                />
-
                 {warning && (
                     <View style={AppStyles.paddingBottomSml}>
                         <InfoMessage type="warning" label={warning} />
+                    </View>
+                )}
+
+                {sameCodeOtherIssuer.length > 0 && (
+                    <View testID="amount-same-code-warning" style={AppStyles.paddingBottomSml}>
+                        <InfoMessage
+                            type="warning"
+                            label={Localize.t('payload.sameCurrencyCodeDifferentIssuers', {
+                                currency: sameCodeOtherIssuer.join(', '),
+                            })}
+                        />
                     </View>
                 )}
 
@@ -135,6 +142,7 @@ class OfferCreateTemplate extends Component<Props, State> {
                         style={styles.amount}
                         immutable
                     />
+                    <AmountIssuer row="takergets" issuer={transaction.TakerGets!.issuer} />
                 </View>
 
                 <Text style={styles.label}>
@@ -149,6 +157,7 @@ class OfferCreateTemplate extends Component<Props, State> {
                         style={styles.amount}
                         immutable
                     />
+                    <AmountIssuer row="takerpays" issuer={transaction.TakerPays!.issuer} />
                 </View>
 
                 <Text style={styles.label}>{Localize.t('global.issuerFee')}</Text>
