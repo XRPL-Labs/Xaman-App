@@ -18,6 +18,11 @@ import { NativeModules } from 'react-native';
 
 /* Types ==================================================================== */
 export type CryptoEncoding = 'hex' | 'base64';
+
+// Random bytes for one call (the limit of crypto.getRandomValues). The native code of both platforms has the same
+// value as a constant (limits.randomMaxBytes of the capabilities shows it); this file does not read it from
+// there, because the blocking function cannot wait for a promise.
+const RANDOM_MAX_BYTES = 65536;
 export type CryptoHash = 'sha256' | 'sha512';
 export type CryptoCurve = 'x25519' | 'ed25519' | 'p256' | 'secp256k1';
 export type CryptoKem = 'mlkem768' | 'mlkem1024';
@@ -135,6 +140,8 @@ export type CryptoCapabilities = {
     hkdf: CryptoHash[];
     scrypt: boolean;
     argon2id: boolean;
+    // randomBytes / randomBytesSync. Not in the answer of a native build of before these functions.
+    random?: boolean;
     keyPair: CryptoKeyAlgorithm[];
     signature: CryptoSignatureAlgorithm[];
     keyAgreement: CryptoKeyAgreementAlgorithm[];
@@ -169,6 +176,8 @@ export type CryptoCapabilities = {
         gcmIvMinBytes: number;
         gcmIvMaxBytes: number;
         kdfMaxOutputBytes: number;
+        // not in the answer of a native build of before randomBytes
+        randomMaxBytes?: number;
         // output blocks x length of the salt (pbkdf2, scrypt: 4 x r x p blocks) or of the info (hkdf)
         kdfMaxHashedBytes: number;
         pbkdf2MaxIterations: number;
@@ -462,6 +471,47 @@ const CryptoPrimitives = {
      */
     getCapabilities: (): Promise<CryptoCapabilities> => call('getCapabilities'),
 
+    /**
+     * Random bytes of the system generator (iOS: SecRandomCopyBytes; Android: SecureRandom of the default
+     * provider). length: 0 to 65536. Use it for an IV, a salt, a nonce or key material.
+     */
+    randomBytes: (params: WithEncoding & { length: number }): Promise<string> => call('randomBytes', params),
+
+    /**
+     * The blocking form of randomBytes: the same bytes, without a promise. It holds the JS thread for the time
+     * of the native call (microseconds for a few bytes). INVALID_INPUT for a length or encoding that is not
+     * valid, NOT_SUPPORTED on a native build without the method, OPERATION_FAILED when the generator failed.
+     */
+    randomBytesSync: (length: number, encoding: CryptoEncoding = 'hex'): string => {
+        const operation = 'randomBytesSync';
+        if (typeof length !== 'number' || !Number.isInteger(length) || length < 0 || length > RANDOM_MAX_BYTES) {
+            throw new CryptoPrimitiveError('INVALID_INPUT', operation, `length: a whole number from 0 to ${RANDOM_MAX_BYTES}`, {
+                operation,
+            });
+        }
+        if (encoding !== 'hex' && encoding !== 'base64') {
+            throw new CryptoPrimitiveError('INVALID_INPUT', operation, 'encoding: not a known value', { operation });
+        }
+        const CryptoModule = NativeModules.CryptoModule as unknown as Record<string, any> | undefined;
+        if (!CryptoModule || typeof CryptoModule.randomBytesSync !== 'function') {
+            throw new CryptoPrimitiveError('NOT_SUPPORTED', operation, `${operation}: not in this version of the app`, {
+                operation,
+            });
+        }
+        let text: unknown;
+        try {
+            text = CryptoModule.randomBytesSync(length, encoding);
+        } catch (error: any) {
+            throw new CryptoPrimitiveError('OPERATION_FAILED', operation, `${operation}: failed`, { operation });
+        }
+        // the native method gives null when the generator failed: never take a short answer for random bytes
+        const expected = encoding === 'hex' ? length * 2 : Math.ceil(length / 3) * 4;
+        if (typeof text !== 'string' || text.length !== expected) {
+            throw new CryptoPrimitiveError('OPERATION_FAILED', operation, `${operation}: failed`, { operation });
+        }
+        return text;
+    },
+
     /** SHA-256 / SHA-512 of binary data. */
     digest: (params: WithEncoding & { hash: CryptoHash; data: string }): Promise<string> => call('digest', params),
 
@@ -471,7 +521,7 @@ const CryptoPrimitives = {
 
     /**
      * AES-256. gcm: iv of 12 to 64 bytes (use 12), 16-byte tag, optional aad. cbc: 16-byte iv, PKCS#7 padding.
-     * The caller makes the iv: never use an iv twice with the same key.
+     * The caller makes the iv (randomBytes gives one): never use an iv twice with the same key.
      */
     aesEncrypt: (params: AesGcmEncryptParams | AesCbcEncryptParams): Promise<AesEncryptResult> =>
         call('aesEncrypt', params),

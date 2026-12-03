@@ -98,6 +98,12 @@ export interface CryptoModuleInterface extends NativeModule {
     randomKeySync: (length: number) => string;
 
     /**
+     * Random bytes of the system generator, as hex or base64 text (docs/crypto-module.md). Blocking.
+     * null when a parameter is not valid or the generator failed. Not in native builds of before this method.
+     */
+    randomBytesSync?: (length: number, encoding: 'hex' | 'base64') => string | null;
+
+    /**
      * Asynchronously generates a random key of the specified length and returns it as a Promise of a hexadecimal string in uppercase.
      * @param length The length of the random key to generate.
      * @returns A Promise that resolves to the generated random key as a hexadecimal string in uppercase.

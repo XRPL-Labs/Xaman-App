@@ -10,9 +10,10 @@ limits, the same results and the same error values on iOS and Android.
   `Uov.java`, `Mldsa.java`, the methods in `CryptoModule.java`) and `android/app/src/main/cpp/`
   (`libxamancrypto.so`: the UOV engine and the ML-DSA engine, the same C sources as on iOS)
 
-Nothing in the app uses these functions yet: they are there so that a feature can be built in JS and can change
-with an OTA update. Transaction signing stays in JS. The functions that the app used before (`sha1`, `sha256`,
-`sha512`, `hmac256`, `randomKey`, `randomKeySync`) and the vault cipher code are not changed.
+The app uses one of these functions: `randomBytesSync` gives the bytes of `crypto.getRandomValues` ("Random
+bytes"). Nothing in the app uses the other functions yet: they are there so that a feature can be built in JS and
+can change with an OTA update. Transaction signing stays in JS. The functions that the app used before (`sha1`,
+`sha256`, `sha512`, `hmac256`, `randomKey`, `randomKeySync`) and the vault cipher code are not changed.
 
 ## Rules
 
@@ -48,6 +49,8 @@ promise.
 | Function | Parameters | Result |
 |---|---|---|
 | `getCapabilities()` | none | See "Capabilities" |
+| `randomBytes` | `length` (0 to 65536) | The random bytes |
+| `randomBytesSync(length, encoding?)` | not an object: `length` (0 to 65536), `encoding` (`'hex'` default) | The random bytes, without a promise; see "Random bytes" |
 | `digest` | `hash`, `data` | The hash |
 | `hmac` | `hash`, `key` (1 byte or more), `data` | The MAC (full length) |
 | `aesEncrypt` | `mode: 'gcm'`, `key` (32 bytes), `iv` (12 to 64 bytes), `data`, `aad?` | `{ ciphertext, tag }` (16-byte tag) |
@@ -75,6 +78,45 @@ promise.
 | `mldsaVerify` | `parameterSet`, `publicKey`, `data`, `signature`, `context?`, `preHash?`, `externalMu?` | `true` or `false` |
 
 `hash`: `'sha256'` or `'sha512'`.
+
+### Random bytes
+
+`randomBytes` and `randomBytesSync` give bytes of the system generator: `SecRandomCopyBytes` on iOS (the status is
+checked), a new `java.security.SecureRandom` of the default provider on Android (no seed is set, and not
+`getInstanceStrong`, which can block). Use them for an IV, a salt, a nonce or key material. One call gives at most
+65536 bytes (`limits.randomMaxBytes`, the limit of `crypto.getRandomValues`).
+
+`randomBytesSync` is the blocking form: it holds the JS thread for the time of the native call (microseconds for a
+few bytes) and is not available in a remote JS debugger. The JS function throws a `CryptoPrimitiveError`:
+`INVALID_INPUT` for a length or encoding that is not valid, `NOT_SUPPORTED` on a native build without the method,
+`OPERATION_FAILED` when the generator failed. The native method gives `null` for a length or an encoding that is
+not valid and for a failure of the generator, never a shorter or empty text for a length above 0, and the JS
+function checks the length of the text again.
+
+Call the native method `CryptoModule.randomBytesSync` only through the JS function or as `global.ts` does: with
+exactly two values, a number and a text. The platforms differ for other calls, and the native code cannot change
+after a store build:
+
+- A value of another type (`'16'`, `true`, `null` for the length; a number for the encoding): iOS gives `null`;
+  on Android React Native throws a JS error before the method runs (its parameters have the types `double` and
+  `String`).
+- One argument: Android throws a JS error. A Release build of React Native on iOS does not check the number of
+  arguments: the encoding is then not defined, and three arguments stop the app.
+
+The limit of 65536 bytes is a constant in the native code of each platform and in the two JS files that call it
+(`cryptoPrimitives.ts`, `randomValues.ts`); `limits.randomMaxBytes` shows the native value. `random` and
+`limits.randomMaxBytes` are not in the capabilities of a native build of before these functions.
+
+The system generator has no test hook in a Release build: on Android the source is a parameter of a method that
+only the unit test calls (a test fails when the class gets a static field that can change), on iOS the status seam
+is compiled in Debug builds only.
+
+`crypto.getRandomValues` of the app ([`global.ts`](../global.ts), the function is in
+[`randomValues.ts`](../src/common/libs/randomValues.ts)) takes its bytes from `randomBytesSync(length, 'hex')`, and
+from `randomKeySync` (the same generator) on a native build that does not have the method. Every library that
+makes an account, a key, a nonce or an id gets its random bytes from that function. The method is chosen by what
+the native module has, never by a failure: when the native answer is not hex text of exactly the bytes that were
+asked for, the function throws and the array of the caller is not changed.
 
 ### Keys
 
@@ -337,12 +379,14 @@ When the native module does not have a function (a JS bundle on an older native 
   aes: ['gcm', 'cbc'],
   pbkdf2: ['sha256', 'sha512'], hkdf: ['sha256', 'sha512'],
   scrypt: true, argon2id: true,
+  random: true,                      // randomBytes / randomBytesSync
   keyPair: [...], signature: [...], keyAgreement: ['x25519', 'p256', 'secp256k1'], kem: [...],
   deterministicSignature: [...],
   xof: ['shake128', 'shake256'],
   uov: { fields: [16, 256], hash: ['shake128', 'shake256'], expander: ['aes128ctr', 'aes128ctr-4r'],
          keyForms: ['classic', 'compressed'] },
   limits: { maxDataBytes: 8388608, gcmIvMinBytes: 12, gcmIvMaxBytes: 64, kdfMaxOutputBytes: 1024,
+            randomMaxBytes: 65536,
             kdfMaxHashedBytes: 67108864, pbkdf2MaxIterations: 10000000, pbkdf2MaxWork: 10000000,
             scryptMaxMemoryBytes: 68157440, scryptMaxR: 64, scryptMaxP: 16, scryptMaxWork: 4194304,
             argon2MaxMemoryKiB: 65536, argon2MaxIterations: 64, argon2MaxParallelism: 16, argon2MaxWork: 1048576,
@@ -385,6 +429,7 @@ with `NOT_SUPPORTED`. `xof`, `uov` and the `uov...` limits are not there on a na
 | Limit | Value |
 |---|---|
 | Every binary parameter | 8 MiB (`maxDataBytes`) |
+| `randomBytes`, `randomBytesSync` | `length` 0 to 65536 (`randomMaxBytes`) |
 | AES key | 32 bytes (AES-256 only) |
 | AES-GCM `iv` | 12 to 64 bytes; `tag` 16 bytes |
 | AES-CBC `iv` | 16 bytes |
@@ -437,6 +482,7 @@ result only: both platforms compute the lanes one after the other, so more lanes
 
 | Primitive | iOS | Android |
 |---|---|---|
+| Random bytes | Security (`SecRandomCopyBytes`) | Platform provider (`SecureRandom`) |
 | SHA-2, HMAC | CryptoKit | Platform provider (`MessageDigest`, `Mac`) |
 | AES-GCM | CryptoKit | Platform provider (`Cipher`) |
 | AES-CBC | CommonCrypto; the PKCS#7 check is in the module | Platform provider (`Cipher`) |
@@ -696,7 +742,8 @@ without the native library answers `NOT_SUPPORTED` before it checks the paramete
 | iOS | `ios/XamanTests/CryptoPrimitivesTest.swift` | The vectors, round trips with new keys, refusals, error facts, capabilities, signature forms |
 | Android (JVM) | `android/app/src/test/java/libs/security/crypto/CryptoPrimitivesTest.java` | The same |
 | Vector files against Node | `src/common/libs/__tests__/cryptoVectors.test.ts` | The expected values agree with OpenSSL |
-| JS layer | `src/common/libs/__tests__/cryptoPrimitives.test.ts` | Parameters, results, error mapping, not imported by the app |
+| JS layer | `src/common/libs/__tests__/cryptoPrimitives.test.ts` | Parameters, results, error mapping, `randomBytesSync` checks; imported by no file of the app |
+| `crypto.getRandomValues` | `src/common/libs/__tests__/globalRandom.test.ts` (and `randomValues.test.ts` for the function itself) | `global.ts` takes the bytes from `randomBytesSync`, from `randomKeySync` on an older native build, and from no other method after a failure; secret numbers, family seed and mnemonic are made from exactly the native bytes |
 | iOS against Android | `scripts/crypto-vectors/compare-outcomes.js` | The same outcome (result or error value) for every vector case |
 | iOS and Android, new keys | `testArtifactsOfTheOtherPlatform` / `artifactsOfTheOtherPlatform` | Each platform writes new signatures, ciphertexts and key agreements to a file; the other platform must accept them. UOV: a signature of a new seed for each of the 4 sets |
 | UOV known answers | `scripts/crypto-vectors/vectors-uov.json`, read by `testUovKnownAnswerVectors` / `uovKnownAnswerVectors` | The 100 known answers of the `pqov` library for each of its 4 parameter sets, in the two public key forms (the response files have the SHA-256 that the library publishes); 200 cases that the library made for 4-round AES, SHAKE128, other sizes and other seed / salt lengths; SHAKE values; a refusal for every limit |

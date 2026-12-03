@@ -41,6 +41,7 @@ import java.security.spec.ECPublicKeySpec;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,6 +87,8 @@ public final class CryptoPrimitives {
     public static final int GCM_IV_MAX = 64;
     public static final int GCM_TAG_BYTES = 16;
     public static final int KDF_MAX_OUTPUT = 1024;
+    // random bytes for one call: the limit of crypto.getRandomValues (WebCrypto)
+    public static final int RANDOM_MAX_BYTES = 65536;
     // The salt (pbkdf2, scrypt) or the info (hkdf) is hashed again for each block of output. The bytes of it
     // that one call hashes in total: output blocks x length of the salt / info. 64 MiB.
     public static final long KDF_MAX_HASHED_BYTES = 64L * 1024 * 1024;
@@ -130,7 +133,7 @@ public final class CryptoPrimitives {
             UOV_MAX_SIGN_ATTEMPTS, XOF_MAX_OUTPUT_BYTES};
 
     public static final List<String> OPERATIONS = Arrays.asList(
-            "digest", "hmac", "aesEncrypt", "aesDecrypt", "pbkdf2", "hkdf", "scrypt", "argon2id",
+            "randomBytes", "digest", "hmac", "aesEncrypt", "aesDecrypt", "pbkdf2", "hkdf", "scrypt", "argon2id",
             "generateKeyPair", "getPublicKey", "sign", "verify", "keyAgreement",
             "kemEncapsulate", "kemDecapsulate", "xof", "uovPublicKey", "uovSign", "uovVerify",
             "mldsaPublicKey", "mldsaSign", "mldsaVerify");
@@ -195,6 +198,7 @@ public final class CryptoPrimitives {
         result.put("hkdf", Arrays.asList("sha256", "sha512"));
         result.put("scrypt", true);
         result.put("argon2id", true);
+        result.put("random", true);
         result.put("keyPair", Arrays.asList("x25519", "ed25519", "p256", "secp256k1"));
         result.put("signature", Arrays.asList("ed25519", "p256", "secp256k1"));
         result.put("keyAgreement", Arrays.asList("x25519", "p256", "secp256k1"));
@@ -214,6 +218,7 @@ public final class CryptoPrimitives {
         limits.put("gcmIvMinBytes", GCM_IV_MIN);
         limits.put("gcmIvMaxBytes", GCM_IV_MAX);
         limits.put("kdfMaxOutputBytes", KDF_MAX_OUTPUT);
+        limits.put("randomMaxBytes", RANDOM_MAX_BYTES);
         limits.put("kdfMaxHashedBytes", (double) KDF_MAX_HASHED_BYTES);
         limits.put("pbkdf2MaxIterations", PBKDF2_MAX_ITERATIONS);
         limits.put("pbkdf2MaxWork", (double) PBKDF2_MAX_WORK);
@@ -268,6 +273,8 @@ public final class CryptoPrimitives {
         Input in = new Input(params);
         try {
             switch (operation == null ? "" : operation) {
+                case "randomBytes":
+                    return in.out(randomBytes(in.integer("length", 0, RANDOM_MAX_BYTES)));
                 case "digest":
                     return in.out(digest(in.hash(), in.bytes("data")));
                 case "hmac":
@@ -730,6 +737,57 @@ public final class CryptoPrimitives {
             return in.out(cipher.doFinal(data));
         } catch (Exception error) {
             throw new Failure(DECRYPT_FAILED, "aesDecrypt: the padding is not correct", error);
+        }
+    }
+
+    /* Random bytes ==================================================================== */
+
+    /** Fills an array with random bytes. */
+    interface RandomSource {
+        void fill(byte[] bytes) throws Exception;
+    }
+
+    /**
+     * Bytes of the system generator: a new SecureRandom of the default provider for each call, with no seed
+     * (not getInstanceStrong: it gives no better bytes and can block). A failure is an error, never a short
+     * or empty result. This is the only path of the app: no field or setter can give it another source.
+     */
+    static byte[] randomBytes(int count) throws Failure {
+        return randomBytes(count, bytes -> new SecureRandom().nextBytes(bytes));
+    }
+
+    /** The same with the source as a parameter: only the unit tests call this, with a source that fails. */
+    static byte[] randomBytes(int count, RandomSource source) throws Failure {
+        if (count < 0 || count > RANDOM_MAX_BYTES) {
+            throw new Failure(INVALID_INPUT, "length: 0 to " + RANDOM_MAX_BYTES + " is required");
+        }
+        byte[] bytes = new byte[count];
+        try {
+            source.fill(bytes);
+        } catch (Exception error) {
+            throw new Failure(OPERATION_FAILED, "randomBytes: failed", error);
+        }
+        return bytes;
+    }
+
+    /**
+     * The blocking form, for the native module: the bytes as text (hex or base64), or null for a parameter
+     * that is not valid and for a failure of the generator. Never a shorter or empty text for a length above 0.
+     * An encoding of null is the default (hex).
+     */
+    static String randomBytesTextOrNull(Object length, Object encoding) {
+        try {
+            HashMap<String, Object> values = new HashMap<>();
+            if (length != null) {
+                values.put("length", length);
+            }
+            if (encoding != null) {
+                values.put("encoding", encoding);
+            }
+            Object result = perform("randomBytes", values);
+            return result instanceof String ? (String) result : null;
+        } catch (Throwable error) {
+            return null;
         }
     }
 

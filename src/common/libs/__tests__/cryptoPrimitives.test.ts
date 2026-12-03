@@ -34,6 +34,7 @@ const OPERATIONS = [
     'keyAgreement',
     'kemEncapsulate',
     'kemDecapsulate',
+    'randomBytes',
     'xof',
     'uovPublicKey',
     'uovSign',
@@ -64,8 +65,11 @@ describe('CryptoPrimitives', () => {
     };
 
     it('has one function for each native operation, and gives the params and the result unchanged', async () => {
-        // uovSecretSeed is a JS rule on top of the native xof
-        expect(Object.keys(CryptoPrimitives).sort()).toEqual([...OPERATIONS, 'getCapabilities', 'uovSecretSeed'].sort());
+        // randomBytesSync is the one function that does not give a Promise (it has its own test); uovSecretSeed
+        // is a JS rule on top of the native xof
+        expect(Object.keys(CryptoPrimitives).sort()).toEqual(
+            [...OPERATIONS, 'getCapabilities', 'randomBytesSync', 'uovSecretSeed'].sort(),
+        );
         for (const operation of OPERATIONS) {
             const native = jest.fn(() => Promise.resolve(`result of ${operation}`));
             install({ [operation]: native });
@@ -116,7 +120,9 @@ describe('CryptoPrimitives', () => {
     });
 
     it('refuses a call without the params object for every function that has params', async () => {
-        const names = Object.keys(CryptoPrimitives).filter((name) => name !== 'getCapabilities');
+        const names = Object.keys(CryptoPrimitives).filter(
+            (name) => name !== 'getCapabilities' && name !== 'randomBytesSync',
+        );
         expect(names.length).toBeGreaterThan(10);
         const mocks: Record<string, jest.Mock> = {};
         names.forEach((name) => {
@@ -229,6 +235,60 @@ describe('CryptoPrimitives', () => {
         }
         expect(toCryptoErrorCode({})).toBe('OPERATION_FAILED');
         expect(toCryptoErrorCode({ code: '-1' })).toBe('OPERATION_FAILED');
+    });
+
+    it('randomBytes: the params go to the native method', async () => {
+        const native = jest.fn(() => Promise.resolve('00ff'));
+        install({ randomBytes: native });
+        expect(await CryptoPrimitives.randomBytes({ length: 2 })).toBe('00ff');
+        expect(native).toHaveBeenCalledWith({ length: 2 });
+    });
+
+    it('randomBytesSync: checks the parameters and the answer of the native method', () => {
+        const failure = (call: () => any): CryptoPrimitiveError => {
+            try {
+                call();
+            } catch (error: any) {
+                return error;
+            }
+            throw new Error('the call did not throw');
+        };
+        const native = jest.fn((length: number, encoding: string) =>
+            encoding === 'hex' ? 'ab'.repeat(length) : Buffer.alloc(length, 0xab).toString('base64'),
+        );
+        install({ randomBytesSync: native });
+        expect(CryptoPrimitives.randomBytesSync(0)).toBe('');
+        expect(CryptoPrimitives.randomBytesSync(3)).toBe('ababab');
+        expect(native).toHaveBeenLastCalledWith(3, 'hex');
+        expect(CryptoPrimitives.randomBytesSync(4, 'base64')).toBe('q6urqw==');
+        expect(CryptoPrimitives.randomBytesSync(65536).length).toBe(131072);
+
+        // parameters that are not valid: no native call
+        native.mockClear();
+        for (const length of [-1, 1.5, 65537, NaN, Infinity, '16', null, undefined, true]) {
+            const error = failure(() => CryptoPrimitives.randomBytesSync(length as any));
+            expect(error.code).toBe('INVALID_INPUT');
+            expect(error.operation).toBe('randomBytesSync');
+        }
+        expect(failure(() => CryptoPrimitives.randomBytesSync(16, 'utf8' as any)).code).toBe('INVALID_INPUT');
+        expect(native).not.toHaveBeenCalled();
+
+        // the native method gives null (the generator failed), or an answer that is too short, or it throws:
+        // an error, never fewer bytes
+        for (const answer of [null, undefined, '', 'abab', 5, {}]) {
+            install({ randomBytesSync: jest.fn(() => answer) });
+            expect(failure(() => CryptoPrimitives.randomBytesSync(16)).code).toBe('OPERATION_FAILED');
+        }
+        install({
+            randomBytesSync: jest.fn(() => {
+                throw new Error('bridge');
+            }),
+        });
+        expect(failure(() => CryptoPrimitives.randomBytesSync(16)).code).toBe('OPERATION_FAILED');
+
+        // a native build of before the method
+        NativeModules.CryptoModule = { ...original };
+        expect(failure(() => CryptoPrimitives.randomBytesSync(16)).code).toBe('NOT_SUPPORTED');
     });
 
     it('has the parameter sets of the pqov library as data, with their sizes', () => {

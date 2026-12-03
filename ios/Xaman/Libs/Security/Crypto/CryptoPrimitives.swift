@@ -35,6 +35,8 @@ final class CryptoPrimitives: NSObject {
   static let gcmIvMax = 64
   static let gcmTagBytes = 16
   static let kdfMaxOutput = 1024
+  // random bytes for one call: the limit of crypto.getRandomValues (WebCrypto)
+  static let randomMaxBytes = 65536
   // The salt (pbkdf2, scrypt) or the info (hkdf) is hashed again for each block of output. The bytes of it
   // that one call hashes in total: output blocks x length of the salt / info. 64 MiB.
   static let kdfMaxHashedBytes = 64 * 1024 * 1024
@@ -154,6 +156,7 @@ final class CryptoPrimitives: NSObject {
       "hkdf": ["sha256", "sha512"],
       "scrypt": true,
       "argon2id": true,
+      "random": true,
       "keyPair": keyPair,
       "signature": signature,
       "keyAgreement": ["x25519", "p256", "secp256k1"],
@@ -176,6 +179,7 @@ final class CryptoPrimitives: NSObject {
         "gcmIvMinBytes": gcmIvMin,
         "gcmIvMaxBytes": gcmIvMax,
         "kdfMaxOutputBytes": kdfMaxOutput,
+        "randomMaxBytes": randomMaxBytes,
         "kdfMaxHashedBytes": kdfMaxHashedBytes,
         "pbkdf2MaxIterations": pbkdf2MaxIterations,
         "pbkdf2MaxWork": pbkdf2MaxWork,
@@ -242,6 +246,8 @@ final class CryptoPrimitives: NSObject {
       }
       let input = try Input(params)
       switch operation {
+      case "randomBytes":
+        return input.out(try randomBytes(try input.integer("length", 0, randomMaxBytes)))
       case "digest":
         let hash = try input.hash()
         return input.out(digest(hash, try input.bytes("data")))
@@ -683,6 +689,50 @@ final class CryptoPrimitives: NSObject {
     return Data(output.prefix(moved))
   }
 
+  /* Random bytes ==================================================================== */
+
+  #if DEBUG
+  /// Test seam (Debug builds only): the status that the system generator gives.
+  static var randomStatusForTests: OSStatus?
+  #endif
+
+  /// Bytes of the system generator (SecRandomCopyBytes). The status is checked: a failure is an error with the
+  /// status, never a short or empty result. The key generation of this file takes its bytes here too.
+  static func randomBytes(_ count: Int) throws -> Data {
+    guard count >= 0, count <= randomMaxBytes else {
+      throw Failure(invalidInput, "length: 0 to \(randomMaxBytes) is required")
+    }
+    var bytes = [UInt8](repeating: 0, count: count)
+    var status = SecRandomCopyBytes(kSecRandomDefault, count, &bytes)
+    #if DEBUG
+    if let forced = randomStatusForTests {
+      status = forced
+    }
+    #endif
+    guard status == errSecSuccess else {
+      throw Failure(operationFailed, "randomBytes: failed", osStatus: status)
+    }
+    return Data(bytes)
+  }
+
+  /// The blocking form, for the native module: the bytes as text (hex or base64), or nil for a parameter that
+  /// is not valid and for a failure of the generator. Never a shorter or empty text for a length above 0.
+  /// An encoding of nil / null is the default (hex).
+  @objc(randomBytesTextOrNil:encoding:)
+  static func randomBytesTextOrNil(_ length: Any?, encoding: Any?) -> NSString? {
+    let params = NSMutableDictionary()
+    if let length = length, !(length is NSNull) {
+      params["length"] = length
+    }
+    if let encoding = encoding, !(encoding is NSNull) {
+      params["encoding"] = encoding
+    }
+    guard let text = (try? perform("randomBytes", params: params)) as? NSString else {
+      return nil
+    }
+    return text
+  }
+
   /* Key derivation ==================================================================== */
 
   private static func pbkdf2(_ input: Input) throws -> Any {
@@ -882,15 +932,6 @@ final class CryptoPrimitives: NSObject {
       }
       return try PostQuantum.publicKey(algorithm, privateKey)
     }
-  }
-
-  private static func randomBytes(_ count: Int) throws -> Data {
-    var bytes = [UInt8](repeating: 0, count: count)
-    let status = SecRandomCopyBytes(kSecRandomDefault, count, &bytes)
-    guard status == errSecSuccess else {
-      throw Failure(operationFailed, "random: failed", osStatus: status)
-    }
-    return Data(bytes)
   }
 
   private static func generateKeyPair(_ input: Input) throws -> Any {
