@@ -55,6 +55,7 @@ const MAX_VALUE_BYTES = 512;
 // An advertisement is small. 13 bytes is what an Android phone can send next to a 128 bit service UUID (measured,
 // docs/bluetooth-le.md); the limit is the same on iOS so that one name works on both.
 const MAX_LOCAL_NAME_BYTES = 13;
+const MAX_HOLD_NEW_CONNECTIONS_MS = 10000;
 const MAX_SCAN_UUIDS = 8;
 const MAX_CHARACTERISTICS = 16;
 const MAX_DEVICE_ID_LENGTH = 64;
@@ -267,6 +268,15 @@ export interface BluetoothLeAdvertiseOptions {
     // goes out as service data of serviceUuid (scan response). `name` of a scan result reads both.
     // PUBLIC: every device near can read it. No account address and no name of the user by default.
     localName?: string;
+    // Android only (iOS does not need it and ignores it). 0 or not given: off.
+    // Android 14 ends a link 1 second after it was made when the central made no request yet. With this option
+    // the module holds every new link for this time (ms, 10 000 at most), so that the first request of a
+    // central can come later than that second. A link that made a request stays as always; a link that made
+    // none is let go after this time.
+    // THE COST: before the first request the module cannot tell a central of this app from another Bluetooth
+    // LE link of the phone (a watch, a stranger near). Each of them is held for this time. Use it only while
+    // the user is in the screen of the exchange, and stop the advertisement when the screen goes.
+    holdNewConnectionsMs?: number;
 }
 
 export interface BluetoothLeEvents {
@@ -1272,6 +1282,18 @@ const BluetoothLe = {
             checked.localName = options.localName;
             // Android sends the name as bytes (service data)
             checked.localNameHex = Buffer.from(options.localName, 'utf8').toString('hex').toUpperCase();
+        }
+        if (options.holdNewConnectionsMs !== undefined) {
+            if (
+                !Number.isInteger(options.holdNewConnectionsMs) ||
+                options.holdNewConnectionsMs < 0 ||
+                options.holdNewConnectionsMs > MAX_HOLD_NEW_CONNECTIONS_MS
+            ) {
+                throw invalid(`holdNewConnectionsMs is a whole number, 0 to ${MAX_HOLD_NEW_CONNECTIONS_MS}`);
+            }
+            if (options.holdNewConnectionsMs > 0) {
+                checked.holdNewConnectionsMs = options.holdNewConnectionsMs;
+            }
         }
         await startCall((module) => module.startAdvertising(checked));
     },

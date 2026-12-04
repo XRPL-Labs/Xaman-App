@@ -281,11 +281,29 @@ On such a device:
 | --- | --- |
 | `addService({ uuid, characteristics: [{ uuid, properties, value? }] })` | Adds a service to the GATT server of the phone. |
 | `removeAllServices()` | Takes the services of the module out. |
-| `startAdvertising({ serviceUuid, localName })` | Advertises, connectable, until `stopAdvertising()` or the end. |
+| `startAdvertising({ serviceUuid, localName, holdNewConnectionsMs })` | Advertises, connectable, until `stopAdvertising()` or the end. |
 | `stopAdvertising()` | `true` when an advertisement was going. |
 | `respond(requestId, { status, value })` | The answer to a `readRequest` or a `writeRequest`. |
 | `notify({ service, characteristic }, value, { centralId })` | `{ sent }`: the number of centrals it went to. |
 
+- `holdNewConnectionsMs` (Android only, default 0 = off, 10 000 at most; iOS does not need it and ignores it).
+  Android 14 ends a link 1.0 second after it was made when the central made no request yet (see "Differences
+  between the platforms"). With this option the module takes hold of every new link at once, for this time at
+  most, while the advertisement is on. A link that makes a request in that time is a central as always and
+  keeps its hold; a link that makes none loses the hold at the end of the time, or before it with
+  `stopAdvertising()`, `removeAllServices()`, `stopAll()` and every other end (the app to the background,
+  Bluetooth off). A hold is one GATT client object of the app on that link; nothing is sent on it. JS gets no
+  event for a link before its first request, with or without the option. **After the time:** when the module
+  lets go of the hold and no other app uses the link, Android ends the link about 1 second later (measured on
+  Android 14 and on Android 12; Android 12 without the option kept such a link). So give the option a time
+  that is longer than the longest wait of the central before its first request. A link that comes again
+  while the advertisement is on gets a new hold. **The cost:** before the first request the module
+  cannot tell a central of the app from another Bluetooth LE link of the phone (the watch of the user that
+  connects in that moment, a stranger near), so each of them is held for that time (8 at the same time at
+  most). A stranger with 8 addresses can use all 8 places: a real central that comes then is as without the
+  option until a place is free. Without the option such a link gets nothing. Use it only for an advertisement that the user started
+  for an exchange, and stop the advertisement when the exchange is done. Off, the module does what it did
+  before the option was there: no code of it runs.
 - `properties`: `read`, `write`, `writeWithoutResponse`, `notify`, `indicate`. A characteristic with `value`
   has a fixed value: the native side answers its reads, JS gets no `readRequest`.
 - A read of another characteristic comes as `readRequest`. JS answers with the WHOLE value; the native side
@@ -400,6 +418,8 @@ All limits of the module in one place. The numbers are the same on both platform
 | One value (read, write, respond) | 512 bytes | `VALUE_TOO_LONG` |
 | A write without response, a notification | one packet: `mtu - 3` / `maxUpdateLength` bytes | `VALUE_TOO_LONG` with `native.maxLength` |
 | `localName` | 13 bytes (UTF-8) | `INVALID_OPTIONS` |
+| `holdNewConnectionsMs` (Android) | a whole number, 0 to 10 000 ms | `INVALID_OPTIONS` |
+| New links that are held before their first request (Android, with `holdNewConnectionsMs`) | 8 at the same time; each for the time of the option | no hold for more links (they are as without the option) |
 | A name in a scan result | 64 characters | cut |
 | `deviceId` / `centralId` given by JS | 64 characters | `INVALID_VALUE` |
 | Service UUIDs of a scan | 1 to 8 | `INVALID_OPTIONS` |
@@ -526,7 +546,7 @@ The same call with the same input gives the same result on both platforms, with 
 | A call of a connection that ran out of time | the calls are answered at once; `connectionState` (`timeout`) comes when iOS reported the end (2 seconds at most), and a `connect` before it gets `BUSY` | everything at once |
 | `sent` of `notify` | the centrals that listened | the centrals for which the stack reported "sent" |
 | A long write of a central | the OS collects the parts and gives them in one go | the module collects the parts: 64 parts, 10 seconds, no empty part |
-| The link to a central that makes no request | iOS decides | Android 14 (Pixel 5, measured) ends a link that only a GATT server uses 1.0 second after it was made, and an Android central then makes it again and again with no word to its app. The module holds the link from the first request of the central. Android 12 (Samsung M21) kept such a link |
+| The link to a central that makes no request | iOS decides | Android 14 (Pixel 5, measured) ends a link that only a GATT server uses 1.0 second after it was made, and an Android central then makes it again and again with no word to its app. The module holds the link from the first request of the central; with `holdNewConnectionsMs` of `startAdvertising` it holds a new link from its start, for that time. Android 12 (Samsung M21) kept such a link |
 | The name in an advertisement | local name | service data (see above) |
 | `canAdvertise` | `null`, or `true` after the first use of the peripheral role | `true` / `false` while Bluetooth is on |
 | A scan that the OS cannot do | — | `scanStopped` with `failed` after `startScan` answered |
@@ -575,6 +595,22 @@ The same call with the same input gives the same result on both platforms, with 
     advice, `BluetoothGattServer.connect(device, false)`, has no transport parameter: for an iPhone as central
     the Pixel then tried a classic Bluetooth connection, which ran out of time after 5 seconds and came back
     as "the central disconnected" while the LE link was alive;
+  - a hold is not ended with `disconnect()` + `close()` at the moment the module lets go of it: `BluetoothGatt`
+    registers its client with the Bluetooth service, and before the answer both calls do nothing
+    (`if (mService == null || mClientIf == 0) return`); the client then connects with no object left that ends
+    it, and the link is held for as long as the app lives. In the source of Android 12, 13 and the first
+    Android 14; a later Android 14 and Android 15 end such a client themselves ("Client registration completed
+    after closed"). Seen on a Pixel 5 (Android 14, patch level 2023-11); not on a Samsung M21 (Android 12),
+    which ended the client itself. A hold is ended only after the first `onConnectionStateChange` of its
+    client; a release before that is done at that word (`BluetoothLeHold`, with JVM tests). This is also the
+    end of the hold of a central (a central that makes a request and leaves in the same moment);
+  - with `holdNewConnectionsMs` (and only then) the server callback tells the core each new link while the
+    advertisement is on, with its device object (the module keeps nothing of a new link), and the core takes
+    the same hold on it at once (only a hold that was made is counted): for the time of the option, for 8
+    links at most, not for a device of the central role. The hold becomes the hold of the central at its first
+    request; it is let go at the end of the time, at the end of the link, when the advertisement ends
+    (`stopAdvertising()`, also an advertisement that did not start), when the server closes and at every
+    stop. The device is still not a central: no event, no state for JS;
   - at the end the module lets go of each hold and the server ends the link to each central
     (`cancelConnection`) before `close()`;
   - the server is closed when the module has no service any more (`removeAllServices()`, an `addService`
@@ -671,6 +707,12 @@ goes over the link). The line for it is on tracking issue 632.
   before it, its Bluetooth stack ends the link 1.0 second after it was made (measured on a Pixel 5), and the
   link comes and goes under the central app. A request that falls in such a gap gets no answer: `TIMEOUT`
   after 10 or 30 seconds, and the connection ends.
+- A peripheral whose central cannot do that (it shows a screen first, or it is not our app): start the
+  advertisement with `holdNewConnectionsMs`, with a time longer than the wait of the central before its first
+  request (a central that makes no request in that time loses the link about 1 second after it). Know its cost (see "Peripheral role"): every
+  new Bluetooth LE link of the phone is held for that time, also one that is not for the app. Only for an
+  advertisement that the user started, and stop it when the exchange is done. The option is in the native
+  code from the store build that has it; JS can start to use it, or stop, with an update of the JS.
 - A call that rejects with `TIMEOUT` on a connection: that connection is gone (`connectionState` `timeout`).
   Connect again (iOS: after the event; before it the connect gets `BUSY`).
 - `scanFull`: stop the scan and start a new one. Never wait for ever on one scan.
@@ -689,7 +731,7 @@ goes over the link). The line for it is on tracking issue 632.
 | jest `bluetoothLe.test.ts` | The wrapper: dormant, `isSupported()`, each "not supported" reason for every call (also a binary without the module), the stop calls that resolve, `stopAll()` without `await` and a start after it (the listener stays), the filter for names (direction, no-width and control characters), the contract with the native sources (every event name, and every key that the wrapper reads, is in the Java and Swift sources; no state outside the module object), options and values, the error mapping (iOS and Android facts), events, the native listener, never a raw native error; the native sources have no pairing, bonding, "encryption required" or device-list call | `npx jest src/common/libs/__tests__/bluetoothLe` |
 | jest `nativePermissions.test.js` | The permission lists of both platforms: the three new Android permissions, no location and no old Bluetooth permission, `neverForLocation`, `required="false"`, the iOS purpose string word for word, no background mode | `npx jest src/common/constants/__tests__/nativePermissions` |
 | XCTest `BluetoothLeTest` | iOS: the rules (`BluetoothLe.swift`) with a fake of Core Bluetooth, of the app state and of the clock: nothing made before a call needs it, the gate (every call, for each "not supported" reason and each permission status: the right error or, for a stop call, "nothing was going"; no manager, no observer, no timer, no event; the list of calls is read from the class so that a new call cannot miss the gate), an operation without an answer ends the connection and a late answer is never the answer of the next call, the scan limits (2 events then 1 each 250 ms, 256 devices), the limits for one central (8 open requests, 200 writes without response a second), the life of a read value, the limits of connections and services, the permission rules, scan, connection, the operation queue and its time limits, the peripheral role (requests, long read, long write, the answer time limit, notifications), the end rule (every open call answered one time, the order of the events, nothing left), reload, two module objects. Also hex, UUIDs, error facts. Not covered: `BluetoothLeCoreCentral` / `BluetoothLeCorePeripheral`, the adapter to Core Bluetooth; it needs two phones. | `xcodebuild test … -only-testing:XamanTests/BluetoothLeTest` |
-| JVM `libs.bluetoothle.*` | Android: the rules (`BluetoothLeCore`) with a fake host: the same list as iOS (the gate for every call: `osVersion`, `noHardware`, a phone that gives no answer, no permission: no call to the stack), which device is a central (a link without a request is nothing; a central from its first request; a device that was connected before the server; no hold for a device of the central role; the server closes when nothing is offered), a long write (empty part, 65th part, 10 seconds, two centrals, a central that leaves in the middle), the permission question (its answer is used after a stop; a cancelled request is not a refusal), an exception inside the core (counted, the call ends), which Android versions are supported (API 26 to 30 = `osVersion`, `BluetoothLeCodec.unsupportedReason`), and the Android cases: status 133, `close()` after each end, one operation / notification / `addService` at a time, the MTU limit of a write without response, a stack that refuses or throws, a long write in parts, the subscription descriptor, a central that leaves, a scan that fails after its start, calls from many threads at the same time. The fake writes down every use of the stack on another thread than the module's. Not covered: `BluetoothLeModule`, the adapter to `android.bluetooth`; it needs two phones. | `cd android && ./gradlew :app:testDebugUnitTest --tests 'libs.bluetoothle.*'` |
+| JVM `libs.bluetoothle.*` | Android: the rules (`BluetoothLeCore`) with a fake host: the same list as iOS (the gate for every call: `osVersion`, `noHardware`, a phone that gives no answer, no permission: no call to the stack), which device is a central (a link without a request is nothing; a central from its first request; a device that was connected before the server; no hold for a device of the central role; the hold of a new link with `holdNewConnectionsMs` (off: the host is not asked and nothing is held; on: its time, 8 links at most, a request in the time, the end of the link, of the advertisement, of the server, and a stop); the server closes when nothing is offered), a long write (empty part, 65th part, 10 seconds, two centrals, a central that leaves in the middle), the permission question (its answer is used after a stop; a cancelled request is not a refusal), an exception inside the core (counted, the call ends), which Android versions are supported (API 26 to 30 = `osVersion`, `BluetoothLeCodec.unsupportedReason`), and the Android cases: status 133, `close()` after each end, one operation / notification / `addService` at a time, the MTU limit of a write without response, a stack that refuses or throws, a long write in parts, the subscription descriptor, a central that leaves, a scan that fails after its start, calls from many threads at the same time. The fake writes down every use of the stack on another thread than the module's. Not covered: `BluetoothLeModule`, the adapter to `android.bluetooth`; it needs two phones. | `cd android && ./gradlew :app:testDebugUnitTest --tests 'libs.bluetoothle.*'` |
 
 Every XCTest and JVM test ends with a check of its own: no call is left without an answer (a call that a test
 leaves open on purpose is named in the test). Every JVM test also ends with: no exception was caught inside
@@ -700,7 +742,7 @@ Not covered by unit tests, and what covers it:
 
 | Code | Why no unit test | What covers it |
 | --- | --- | --- |
-| `BluetoothLeModule.java` (the adapter to `android.bluetooth`, the permission question, the lifecycle listeners) | it is calls into the Android framework | Its rules with logic are in plain Java with JVM tests: the list of device objects (`BluetoothLeDeviceList`), "refused for good" (`BluetoothLeCodec.permissionBlocked`), which Android version is supported. jest reads the file ("the code next to the OS") and fails when one of these is taken out: the identity check in every callback of a connection and of the server, no central from a new link, the permission question through the result registry, no connect without a scan, the device list at each scan start. The runs on real phones (below) |
+| `BluetoothLeModule.java` (the adapter to `android.bluetooth`, the permission question, the lifecycle listeners) | it is calls into the Android framework | Its rules with logic are in plain Java with JVM tests: the list of device objects (`BluetoothLeDeviceList`), the end of a hold (`BluetoothLeHold`), "refused for good" (`BluetoothLeCodec.permissionBlocked`), which Android version is supported. jest reads the file ("the code next to the OS") and fails when one of these is taken out: the identity check in every callback of a connection and of the server, no central from a new link, the permission question through the result registry, no connect without a scan, the device list at each scan start. The runs on real phones (below) |
 | `BluetoothLeCoreCentral` / `BluetoothLeCorePeripheral` (`BluetoothLeDriver.swift`) | it is calls into Core Bluetooth | The list of device objects is `BluetoothLeDeviceList` (XCTest). jest reads the file: no connect without a scan, the device list at each scan start, the limit of the central list, the work that is done when Bluetooth is on again. The XCTest for the attribute permissions. The runs on real phones |
 | `BluetoothLeModule.m` | it passes each call on | the XCTest that the module makes nothing when it is made; the contract test |
 
@@ -823,6 +865,34 @@ a permission question to the record).
 | Scan with `allowDuplicates`, 6 seconds, one advertiser | both directions | 17 events (iPhone 12 scans) and 22 events (Samsung scans) for the device; the limit for 6 seconds is 26 |
 | Fault cases | Samsung M21 + iPhone 12 | Bluetooth off on the Samsung peripheral; the app of the iPhone peripheral stopped; the Samsung central to the background; the Samsung peripheral to the background; Bluetooth off at the start and with work going; the app to the background with work going: the same events and errors as in the first round, every call answered, `internalErrors` 0 |
 | What a stranger can read | see "Security" | |
+
+### Done: 2026-12-04, the option `holdNewConnectionsMs`
+
+Commit `37d2ca961`. The test app with its own application id (the module files are the files of the commit,
+SHA-256 compared). Pixel 5 (Android 14) and Samsung M21 (Android 12). The central connects, discovers and
+then makes no request for a time. The stack log of the peripheral gives the times.
+
+| Check | Peripheral, central | Result |
+| --- | --- | --- |
+| Without the option, no request for 10 seconds | Pixel 5, Samsung M21 | As before: the stack of the Pixel ended the link 6 times in the 10 seconds, 1.0 second after it was made (the first time, with the discovery on it: 1.8 seconds) (`idle_timeout=1`, `l2c_link_timeout`); the Samsung made it again each time. No event for JS |
+| Option 10 000 ms, first request after 8 seconds | Pixel 5, Samsung M21 | The hold was there 28 ms after the link (`idle_timeout=65535, is_active=1`). No end of the link in the 8 seconds. The read worked (74 ms). `centralConnection` came at that read, not before |
+| Option 5000 ms, no request for 10 seconds | Pixel 5, Samsung M21 | Hold after 27 ms; let go 5.002 seconds later (`idle_timeout=1`); the stack ended the link 1.0 second after that. The Samsung made the link again 0.7 seconds later, and the new link got a new hold (33 ms). The read after the 10 seconds worked. No event for JS before the read |
+| Option 5000 ms, no request for 8 seconds | Samsung M21, Pixel 5 | The link ended 6.2 seconds after it was made (the 5 seconds of the hold and 1 more): the central got `connectionState` `disconnected`, `remote`, and its read got `NOT_CONNECTED`. No event for JS on the Samsung. (Android 12 without the option kept such a link for 10 seconds: with the option the link of a central that makes no request ends after the time) |
+| The normal pair run with the option on (5000 ms) | both directions, each also at MTU 23 | 4 of 4 passed |
+
+The end of a hold that is let go at once (`BluetoothLeHold`). Test apps in which every hold of a new link is
+let go in the same call that made it (the worst case), one with the end of a hold as it was before
+(`disconnect()` + `close()` at once), one with `BluetoothLeHold`. The stack log of the Pixel shows a hold as
+`idle_timeout=65535, is_active=1` and its end as `idle_timeout=1, is_active=0`.
+
+| Check | Peripheral, central | Result |
+| --- | --- | --- |
+| The end as it was before | Pixel 5 (Android 14, patch level 2023-11), Samsung M21 | 2 of 3 holds were never ended: the link stayed held while the app ran, and the read of the central after 3 seconds worked on a link that the module had let go. 1 of 3 ended after 4 ms (the answer of the Bluetooth service came before the call) |
+| With `BluetoothLeHold` | Pixel 5, Samsung M21 | 4 of 4 holds ended 4 to 5 ms after the client connected; the stack ended the link after that; a central that then made a request got its hold as a central |
+| The end as it was before | Samsung M21 (Android 12), Pixel 5 | 4 of 4 holds ended by the phone itself (`unregisterClient` 20 to 50 ms after `registerClient` in its Bluetooth log): this phone does not have the fault |
+
+Not done for the option: an iPhone as central or peripheral (iOS has no code for it); a link of another app at
+the moment of the advertisement (a watch); 8 links at the same time.
 
 ### Not done
 

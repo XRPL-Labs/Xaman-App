@@ -762,12 +762,28 @@ describe('BluetoothLe', () => {
                     'serviceUuid',
                     'localName',
                     'localNameHex',
+                    'holdNewConnectionsMs',
                 ]),
             );
             reads.forEach((key) => {
                 const there = new RegExp(`\\b${key}\\b`).test(sent) || new RegExp(`\\b${key}\\b`).test(checks);
                 expect(`${key}: ${there ? 'sent' : 'not sent by the wrapper'}`).toBe(`${key}: sent`);
             });
+        });
+
+        it('holdNewConnectionsMs: one limit in JS and Java, off by default, and not read on iOS', () => {
+            const jsLimit = /const MAX_HOLD_NEW_CONNECTIONS_MS = (\d+);/.exec(wrapper)?.[1];
+            const javaLimit = /int MAX_HOLD_NEW_CONNECTIONS_MS = (\d+);/.exec(java)?.[1];
+            expect(jsLimit).toBe('10000');
+            expect(javaLimit).toBe(jsLimit);
+            // the native side refuses what the wrapper refuses (a direct call cannot pass 1.9 or "5000")
+            expect(javaModule).toMatch(
+                /options\.getType\("holdNewConnectionsMs"\) == ReadableType\.Number\s+\? BluetoothLeCodec\.wholeNumber\(options\.getDouble\("holdNewConnectionsMs"\), BluetoothLeCore\.MAX_HOLD_NEW_CONNECTIONS_MS\)\s+: -1;/,
+            );
+            expect(java).toMatch(/if \(holdMs < 0 \|\| holdMs > MAX_HOLD_NEW_CONNECTIONS_MS\) \{\s+fail\(id, "INVALID_OPTIONS"/);
+            // iOS keeps a link that has no request: no code for the option there
+            expect(swift).not.toMatch(/holdNewConnections/);
+            expect(read('ios/Xaman/Libs/Common/BluetoothLE/BluetoothLeDriver.swift')).not.toMatch(/holdNewConnections/);
         });
 
         it('every fact of a failure that the wrapper reads is a fact that a native side gives', () => {
@@ -877,8 +893,38 @@ describe('BluetoothLe', () => {
                 const callbacks = overrides(javaModule, 'private final class ServerCallback', '    /* Methods for JS');
                 const connection = callbacks.find((callback) => /onConnectionStateChange/.test(callback)) || '';
                 expect(connection).not.toMatch(/remember\(/);
-                expect(connection).not.toMatch(/onCentralConnection\([^)]*true\)/);
+                expect(connection).not.toMatch(/onCentralConnection\(.*, true\)/);
+                // A new link is told to the core in ONE case: an advertisement with holdNewConnectionsMs is on.
+                // The core then holds it for a short time; it is a central only from its first request. The
+                // device object goes with the call: the module keeps nothing of a new link.
+                expect(connection.match(/core\.onNewLink\(/g)).toEqual(['core.onNewLink(']);
+                expect(connection).toMatch(
+                    /else if \(newState == BluetoothProfile\.STATE_CONNECTED && watchNewLinks\) \{[^}]*core\.onNewLink\(device\.getAddress\(\), device\);\s+\}/,
+                );
+                expect(javaModule).not.toMatch(/newLinks/);
+                // the switch is off when the module starts, and only the core moves it
+                expect(javaModule).toMatch(/private volatile boolean watchNewLinks;/);
+                expect(javaModule.match(/watchNewLinks = /g)).toEqual(['watchNewLinks = ']);
+                // the core takes the word only while the option is on, and counts only a hold that was made
+                expect(java).toMatch(/public void onNewLink\([\s\S]{0,200}if \(holdNewMs > 0\) \{\s+holdNewLink\(deviceId, link\);/);
+                expect(java).toMatch(/if \(!host\.holdNewLink\(deviceId, link\)\) \{\s+return;/);
                 expect(callbacks.find((callback) => /onMtuChanged/.test(callback))).not.toMatch(/remember\(/);
+            });
+
+            it('Android: a hold is not ended before the stack knows its client', () => {
+                // BluetoothGatt.disconnect() and close() do nothing before the client is registered, and the
+                // client then connects with nothing left that ends it (BluetoothLeHold has the rule and the
+                // JVM tests). The module ends a hold only through it.
+                const code = javaModule.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+                const release = code.slice(code.indexOf('public void releaseCentral('), code.indexOf('public void watchNewLinks('));
+                expect(release).toMatch(/holds\.remove\(centralId\);[\s\S]*hold\.state\.release\(\);/);
+                expect(release).not.toMatch(/\.disconnect\(\)|\.close\(\)/);
+                const hold = code.slice(code.indexOf('private final class Hold extends BluetoothGattCallback'), code.indexOf('public boolean sendResponse('));
+                expect(hold).toMatch(/state\.onState\(client\(gatt\), newState == BluetoothProfile\.STATE_DISCONNECTED\)/);
+                expect(hold).not.toMatch(/gatt\.(disconnect|close)\(\)/);
+                // one place makes a hold, and it is in the list before the stack can answer
+                expect(code.match(/\.connectGatt\(/g)?.length).toBe(2);
+                expect(code).toMatch(/holds\.put\(centralId, hold\);\s+BluetoothGatt gatt = device\.connectGatt\(/);
             });
 
             it('Android: the permission question does not use the one listener of the activity', () => {
@@ -1401,6 +1447,31 @@ describe('BluetoothLe', () => {
             await BluetoothLe.startAdvertising({ serviceUuid: SERVICE });
             expect(native.startAdvertising).toHaveBeenLastCalledWith({ serviceUuid: SERVICE });
             expect(await BluetoothLe.stopAdvertising()).toBe(true);
+        });
+
+        it('holds new connections only when the caller asks for it (holdNewConnectionsMs)', async () => {
+            const bad: any[] = [-1, 0.5, 10001, '5000', null, NaN, Infinity, true];
+            for (const value of bad) {
+                // eslint-disable-next-line no-await-in-loop
+                await expectCode(
+                    BluetoothLe.startAdvertising({ serviceUuid: SERVICE, holdNewConnectionsMs: value }),
+                    BluetoothLeErrors.INVALID_OPTIONS,
+                );
+            }
+            expect(native.startAdvertising).not.toHaveBeenCalled();
+
+            // off: the native side gets no option at all (the behaviour of before)
+            await BluetoothLe.startAdvertising({ serviceUuid: SERVICE, holdNewConnectionsMs: 0 });
+            expect(native.startAdvertising).toHaveBeenLastCalledWith({ serviceUuid: SERVICE });
+            await BluetoothLe.startAdvertising({ serviceUuid: SERVICE, holdNewConnectionsMs: 1 });
+            expect(native.startAdvertising).toHaveBeenLastCalledWith({ serviceUuid: SERVICE, holdNewConnectionsMs: 1 });
+            await BluetoothLe.startAdvertising({ serviceUuid: SERVICE, localName: 'Xaman-2', holdNewConnectionsMs: 10000 });
+            expect(native.startAdvertising).toHaveBeenLastCalledWith({
+                serviceUuid: SERVICE,
+                localName: 'Xaman-2',
+                localNameHex: '58616D616E2D32',
+                holdNewConnectionsMs: 10000,
+            });
         });
 
         it('gives the requests of a central and takes the answers', async () => {

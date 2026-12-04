@@ -142,7 +142,10 @@ public class BluetoothLeModule extends ReactContextBaseJavaModule implements Blu
     private volatile ServerCallback serverCallback;
     private final Map<String, BluetoothDevice> centrals = new ConcurrentHashMap<>();
     // the hold of this app on the link of each central (see holdCentral)
-    private final Map<String, BluetoothGatt> holds = new ConcurrentHashMap<>();
+    private final Map<String, Hold> holds = new ConcurrentHashMap<>();
+    // Only while an advertisement with holdNewConnectionsMs is on: the server callback tells each new link to
+    // the core (with its device object; nothing of a new link is kept here).
+    private volatile boolean watchNewLinks;
     @Nullable
     private volatile AdvertiseCallback advertiseCallback;
 
@@ -1138,35 +1141,89 @@ public class BluetoothLeModule extends ReactContextBaseJavaModule implements Blu
      */
     @Override
     public void holdCentral(final String centralId) {
-        BluetoothDevice device = centrals.get(centralId);
+        hold(centralId, centrals.get(centralId));
+    }
+
+    /** The same hold for a link that made no request yet (holdNewConnectionsMs): the core passes the device on. */
+    @Override
+    public boolean holdNewLink(String deviceId, Object link) {
+        return link instanceof BluetoothDevice && hold(deviceId, (BluetoothDevice) link);
+    }
+
+    /** true: this device has a hold now (made here, or there already). */
+    private boolean hold(String centralId, @Nullable BluetoothDevice device) {
         final Handler target;
         synchronized (threadLock) {
             target = handler;
         }
-        if (device == null || holds.containsKey(centralId)) {
-            return;
+        if (device == null) {
+            return false;
         }
-        BluetoothGatt hold = device.connectGatt(
-                getReactApplicationContext(), false, new BluetoothGattCallback() {
-                    @Override
-                    public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
-                        // the link ended (the server callback tells the core), or the hold could not be made
-                        if (newState == BluetoothProfile.STATE_DISCONNECTED && holds.remove(centralId, gatt)) {
-                            gatt.close();
-                        }
-                    }
-                }, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, target);
-        if (hold != null) {
-            holds.put(centralId, hold);
+        if (holds.containsKey(centralId)) {
+            return true;
         }
+        Hold hold = new Hold(centralId);
+        // in the list before the stack can answer: its answer takes the hold out of the list
+        holds.put(centralId, hold);
+        BluetoothGatt gatt = device.connectGatt(
+                getReactApplicationContext(), false, hold, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, target);
+        if (gatt == null) {
+            holds.remove(centralId, hold);
+            return false;
+        }
+        hold.state.made(client(gatt));
+        return true;
     }
 
     @Override
     public void releaseCentral(String centralId) {
-        BluetoothGatt hold = holds.remove(centralId);
+        Hold hold = holds.remove(centralId);
         if (hold != null) {
-            hold.disconnect();
-            hold.close();
+            // not disconnect() + close() here: see BluetoothLeHold
+            hold.state.release();
+        }
+    }
+
+    @Override
+    public void watchNewLinks(boolean on) {
+        watchNewLinks = on;
+    }
+
+    private static BluetoothLeHold.Client client(final BluetoothGatt gatt) {
+        return new BluetoothLeHold.Client() {
+            @Override
+            public void disconnect() {
+                gatt.disconnect();
+            }
+
+            @Override
+            public void close() {
+                gatt.close();
+            }
+        };
+    }
+
+    /** The GATT client object of one hold, and its end (BluetoothLeHold). */
+    private final class Hold extends BluetoothGattCallback {
+        final String centralId;
+        final BluetoothLeHold state = new BluetoothLeHold();
+
+        Hold(String centralId) {
+            this.centralId = centralId;
+        }
+
+        @Override
+        public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
+            // the link ended (the server callback tells the core), the hold could not be made, or the module
+            // let go of the hold before the stack knew its client
+            try {
+                if (state.onState(client(gatt), newState == BluetoothProfile.STATE_DISCONNECTED)) {
+                    holds.remove(centralId, this);
+                }
+            } catch (Throwable e) {
+                // the permission went, or the Bluetooth service: the client is gone with it
+                holds.remove(centralId, this);
+            }
         }
     }
 
@@ -1228,6 +1285,10 @@ public class BluetoothLeModule extends ReactContextBaseJavaModule implements Blu
             if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 core.onCentralConnection(device.getAddress(), false);
                 centrals.remove(device.getAddress());
+            } else if (newState == BluetoothProfile.STATE_CONNECTED && watchNewLinks) {
+                // An advertisement with holdNewConnectionsMs is on: the core holds this link for a short time.
+                // Still not a central, and nothing of it is kept here.
+                core.onNewLink(device.getAddress(), device);
             }
         }
 
@@ -1418,7 +1479,14 @@ public class BluetoothLeModule extends ReactContextBaseJavaModule implements Blu
         // the name as bytes: JS made them (UTF-8)
         String nameHex = options != null && options.hasKey("localNameHex") && options.getType("localNameHex") == ReadableType.String
                 ? options.getString("localNameHex") : null;
-        core.startAdvertising(text(uuid), nameHex, reply(promise));
+        // not there: off. Not a whole number of 0 to the limit: -1, which the core refuses (as JS does)
+        int holdMs = 0;
+        if (options != null && options.hasKey("holdNewConnectionsMs")) {
+            holdMs = options.getType("holdNewConnectionsMs") == ReadableType.Number
+                    ? BluetoothLeCodec.wholeNumber(options.getDouble("holdNewConnectionsMs"), BluetoothLeCore.MAX_HOLD_NEW_CONNECTIONS_MS)
+                    : -1;
+        }
+        core.startAdvertising(text(uuid), nameHex, holdMs, reply(promise));
     }
 
     @ReactMethod

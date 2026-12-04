@@ -40,6 +40,18 @@ public class BluetoothLeCodecTest {
     }
 
     @Test
+    public void anOptionThatIsAWholeNumber() {
+        assertEquals(0, BluetoothLeCodec.wholeNumber(0, 10000));
+        assertEquals(1, BluetoothLeCodec.wholeNumber(1, 10000));
+        assertEquals(10000, BluetoothLeCodec.wholeNumber(10000, 10000));
+        // what Number.isInteger and the range check of the wrapper refuse
+        for (double bad : new double[]{-1, -0.5, 0.5, 1.9, 9999.999, 10001, 1e12, Double.NaN,
+                Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.MAX_VALUE}) {
+            assertEquals(String.valueOf(bad), -1, BluetoothLeCodec.wholeNumber(bad, 10000));
+        }
+    }
+
+    @Test
     public void hex() {
         assertArrayEquals(new byte[]{0x0A, 0x0B}, BluetoothLeCodec.fromHex("0a0B"));
         assertArrayEquals(new byte[0], BluetoothLeCodec.fromHex(""));

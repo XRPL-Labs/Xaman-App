@@ -71,6 +71,19 @@ public final class BluetoothLeCodec {
         return !granted && answered && !rationaleAfter && (rationaleBefore || !shown);
     }
 
+    /**
+     * An option that is a whole number of 0 to max: the number, or -1 for everything else (a part of a number,
+     * a negative number, a number above max, "not a number", infinite). The same rule as Number.isInteger and
+     * the range check in bluetoothLe.ts.
+     */
+    public static int wholeNumber(double value, int max) {
+        // "not a number" is not equal to itself, and an infinite value is out of the range
+        if (value != Math.rint(value) || value < 0 || value > max) {
+            return -1;
+        }
+        return (int) value;
+    }
+
     public static boolean isResponseStatus(int status) {
         return status == 0x00 || status == 0x02 || status == 0x03 || status == 0x06 || status == 0x07
                 || status == 0x0D || status == 0x0E;
