@@ -57,6 +57,12 @@ therefore supplies a stable phone model for the app process: its natural width i
 cover display. It can differ from the physical cover width on other fold models. The native process retains the
 model across Activity recreation and JavaScript reload.
 
+On the stock Pixel Fold a start on the inner screen gives a model of 420.6 × 841 dp, and the cover window is
+411 × 797 dp. A full window that is a little narrower than the model therefore fills its width: the column is scaled
+by the width (0.977), not by the height (0.948), which left an empty 34 px strip at the left of the cover screen
+(issue #648). The rule only applies when the height fit is less than the width fit but at least 90 % of it; the inner
+screen, the turned inner screen, split panes, much shorter windows and every regular phone keep their frame.
+
 The Activity's `attachBaseContext` configuration override changes only font scale and locale. Copying the complete
 startup configuration also pins screen size, orientation and window bounds. In the native control, the real decor
 and Application reached portrait and then the inner display while the Activity still reported the original

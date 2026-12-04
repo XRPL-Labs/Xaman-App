@@ -14,6 +14,9 @@ export type AndroidWindowFrame = {
     logicalWidth?: number;
 };
 
+/** The shortest window, as part of the width-scaled model height, that still fills its width. */
+const FILL_WIDTH_MIN_HEIGHT = 0.9;
+
 const positive = (value: unknown): value is number => {
     return typeof value === 'number' && Number.isFinite(value) && value > 0;
 };
@@ -70,8 +73,17 @@ export const androidWindowFrame = (
             logicalLeft: 0, logicalTop: 0, logicalWidth: viewWidth, logicalHeight: viewHeight,
         };
     }
-    const fit = Math.min(1, viewWidth / layout.width, windowHeight / layout.height);
-    const width = Math.min(viewWidth, layout.width, Math.floor(layout.width * fit * density + 1e-6) / density);
+    const widthFit = viewWidth / layout.width;
+    const heightFit = windowHeight / layout.height;
+    // A full window a little narrower than the model fills its width (#648): after a start on the
+    // inner screen of a Pixel Fold the model is 420.6 x 841 dp and the cover window 411 x 797 dp.
+    // The height fit (0.948) left an empty strip at the left; the width fit (0.977) leaves the
+    // content 3% shorter in logical height. Much shorter windows keep the height fit.
+    const fillWidth = widthFit < 1 && heightFit < widthFit && heightFit >= widthFit * FILL_WIDTH_MIN_HEIGHT;
+    const fit = fillWidth ? widthFit : Math.min(1, widthFit, heightFit);
+    const width = fillWidth
+        ? viewWidth
+        : Math.min(viewWidth, layout.width, Math.floor(layout.width * fit * density + 1e-6) / density);
     if (!positive(width)) return undefined;
     const scale = width / layout.width;
     const left = Math.max(0, viewWidth - width);

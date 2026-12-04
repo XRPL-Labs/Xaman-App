@@ -252,6 +252,78 @@ describe('mounted Android screen on fold and resize', () => {
     });
 });
 
+describe('Pixel Fold cover screen after a start on the inner screen (#648)', () => {
+    // The model of a start on the inner screen: half of 2208 px wide, 2208 px high.
+    const MODEL = { width: 2208 / 2 / 2.625, height: 2208 / 2.625 };
+    const PF_COVER = { width: 1080 / 2.625, height: 2092 / 2.625 };
+    const PF_INNER_LETTERBOX = { width: 1380 / 2.625, height: 1840 / 2.625 };
+    const PF_TURNED = { width: 1840 / 2.625, height: 2208 / 2.625 };
+    const oldFit = (view: { width: number }, window: { height: number }, layout: typeof MODEL) => Math.min(
+        1, view.width / layout.width, window.height / layout.height,
+    );
+
+    it('fills the whole cover width: no empty strip at the left', () => {
+        const view = { width: PF_COVER.width, height: PF_COVER.height - 56 };
+        const frame = androidWindowFrame(view, PF_COVER, MODEL, 2.625)!;
+        expect(frame.left).toBe(0);
+        expect(frame.width * 2.625).toBe(1080);
+        expect(frame.scale).toBeCloseTo(1080 / 1104);
+        expect(frame.logicalHeight * frame.scale).toBeCloseTo(view.height);
+        // the scaled content keeps its place: centre compensation as before
+        expect(frame.logicalLeft + (MODEL.width - frame.width) / 2).toBeCloseTo(0);
+        expect(frame.logicalTop + (frame.logicalHeight - frame.height) / 2).toBeCloseTo(0);
+    });
+
+    it('was the height fit before: 34 px strip, 0.948 scale', () => {
+        const view = { width: PF_COVER.width, height: PF_COVER.height - 56 };
+        expect(Math.round((PF_COVER.width - MODEL.width * oldFit(view, PF_COVER, MODEL)) * 2.625)).toBe(34);
+    });
+
+    it.each([
+        ['inner screen (portrait letterbox)', PF_INNER_LETTERBOX],
+        ['turned inner screen', PF_TURNED],
+        ['narrow resized window', { width: 240, height: 400 }],
+        ['regular phone', MODEL],
+    ])('keeps the old frame on the %s', (name, window) => {
+        const view = { width: window.width, height: window.height - 56 };
+        const frame = androidWindowFrame(view, window, MODEL, 2.625)!;
+        const fit = oldFit(view, window, MODEL);
+        const width = Math.min(view.width, MODEL.width, Math.floor(MODEL.width * fit * 2.625 + 1e-6) / 2.625);
+        expect(frame.width).toBeCloseTo(width, 6);
+        expect(frame.left).toBeCloseTo(Math.max(0, Math.round(view.width * 2.625) / 2.625 - width), 6);
+    });
+
+    it('keeps the old frame on a cover screen that matches the model (cold start on the cover)', () => {
+        const view = { width: PF_COVER.width, height: PF_COVER.height - 56 };
+        expect(androidWindowFrame(view, PF_COVER, PF_COVER, 2.625)).toEqual({
+            left: 0, width: PF_COVER.width, height: view.height, scale: 1,
+            logicalLeft: 0, logicalTop: 0, logicalHeight: view.height,
+        });
+    });
+
+    it('publishes the full window width to the native tab bar and gives no free area', () => {
+        // the mocked AppSizes model is COVER (884 x 2208 px); a window 2% narrower and 5% lower
+        device.supportsAndroidWindowLayout = true;
+        device.androidFoldLayout = COVER;
+        const window = { width: 866 / 2.625, height: 2100 / 2.625 };
+        (Dimensions.get as jest.Mock).mockReturnValue(window);
+        const Content = () => (
+            <AndroidWindowSurroundContext.Consumer>
+                {(value) => React.createElement('CoverContent', { surround: value })}
+            </AndroidWindowSurroundContext.Consumer>
+        );
+        const Wrapped = withAndroidWindowLayout(Content);
+        let tree: renderer.ReactTestRenderer;
+        act(() => { tree = renderer.create(<Wrapped />); });
+        expect(device.setAndroidWindowColumnWidth).toHaveBeenLastCalledWith(window.width);
+        const { surround } = tree!.root.findByType('CoverContent' as any).props;
+        expect(surround.left).toBe(0);
+        expect(surround.scale).toBeCloseTo(866 / 884);
+        expect(tree!.root.findAllByType('ExtraPanel' as any)).toHaveLength(0);
+        act(() => tree!.unmount());
+    });
+});
+
 describe('scaled ordinary Android surround', () => {
     it('provides scale metadata when the column fills a narrow ordinary window', () => {
         device.supportsAndroidWindowLayout = true;
