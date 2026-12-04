@@ -61,6 +61,9 @@ export default class Button extends Component<Props> {
         numberOfLines: 2,
     };
 
+    // this button loads now, or has loaded before: see the name of the button in render()
+    private hasBeenBusy = false;
+
     shouldComponentUpdate(nextProps: Props) {
         return !isEqual(nextProps, this.props);
     }
@@ -202,10 +205,23 @@ export default class Button extends Component<Props> {
         // Keep a native disabled host. A plain View reports enabled=true, so
         // e2e wait-for-enabled passed while Confirm still ignored presses
         // (ToS version not posted yet).
+        // Android: React Native writes the description of a view (its name, then "busy") only when that text is
+        // not empty. A text button has no name of its own: a screen reader reads its text. While it loads, the
+        // text is not there and the description is "busy" alone, and after the loading nothing takes "busy" away
+        // (an empty description is never written). So a text button that loads, or has loaded, gets its label
+        // as its name: "Send, busy" while it loads, then "Send". A button that never loads is not changed.
+        if (isLoading) {
+            this.hasBeenBusy = true;
+        }
+        const nameOfLoadedButton = label && this.hasBeenBusy ? label : undefined;
+
         const touchableProps = {
             testID,
             // a button that only shows an icon is named after what the icon does
-            accessibilityLabel: accessibilityLabel ?? (!label && !children ? IconAccessibilityLabel(icon) : undefined),
+            accessibilityLabel:
+                accessibilityLabel ??
+                nameOfLoadedButton ??
+                (!label && !children ? IconAccessibilityLabel(icon) : undefined),
             activeOpacity,
             hitSlop,
         };

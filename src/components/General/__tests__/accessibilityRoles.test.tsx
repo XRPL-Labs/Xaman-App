@@ -48,6 +48,43 @@ describe('[accessibility] shared controls', () => {
         expect(touchable(selected)[0].props.accessibilityState).toMatchObject({ selected: true });
     });
 
+    it('Button: a text button that loads has its label as its name, and keeps it after the loading', () => {
+        // Android writes a description only when it is not empty: without a name the description of a button
+        // that loaded stays "busy". With the name it is "Send, busy", then "Send".
+        const tree = renderer.create(<Button label="Send" onPress={jest.fn()} />);
+        expect(touchable(tree)[0].props.accessibilityLabel).toBeUndefined();
+
+        act(() => tree.update(<Button label="Send" isLoading onPress={jest.fn()} />));
+        expect(touchable(tree)[0].props.accessibilityLabel).toBe('Send');
+        expect(touchable(tree)[0].props.accessibilityState).toMatchObject({ busy: true });
+
+        act(() => tree.update(<Button label="Send" onPress={jest.fn()} />));
+        expect(touchable(tree)[0].props.accessibilityLabel).toBe('Send');
+        expect(touchable(tree)[0].props.accessibilityState).toMatchObject({ busy: false });
+
+        // the label of that moment, not the one of the loading
+        act(() => tree.update(<Button label="Send again" onPress={jest.fn()} />));
+        expect(touchable(tree)[0].props.accessibilityLabel).toBe('Send again');
+
+        // a button that starts in the loading state
+        const born = renderer.create(<Button label="Verify" isLoading onPress={jest.fn()} />);
+        expect(touchable(born)[0].props.accessibilityLabel).toBe('Verify');
+        act(() => born.update(<Button label="Verify" onPress={jest.fn()} />));
+        expect(touchable(born)[0].props.accessibilityLabel).toBe('Verify');
+
+        // a name of the caller stays the name
+        const named = renderer.create(
+            <Button label="Send" accessibilityLabel="Send the payment" isLoading onPress={jest.fn()} />,
+        );
+        expect(touchable(named)[0].props.accessibilityLabel).toBe('Send the payment');
+        act(() => named.update(<Button label="Send" accessibilityLabel="Send the payment" onPress={jest.fn()} />));
+        expect(touchable(named)[0].props.accessibilityLabel).toBe('Send the payment');
+
+        // an icon button keeps the name of its icon
+        const icon = renderer.create(<Button icon="IconChevronLeft" isLoading onPress={jest.fn()} />);
+        expect(touchable(icon)[0].props.accessibilityLabel).toBe('Back');
+    });
+
     it('Header: the title is a heading, an icon button is named, a side without action is no button', () => {
         const tree = renderer.create(
             <Header

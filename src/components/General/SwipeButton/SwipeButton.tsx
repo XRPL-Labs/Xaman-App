@@ -277,9 +277,14 @@ class SwipeButton extends Component<Props, State> {
         const { label, accessibilityLabel, isDisabled, isLoading, secondary, testID, style, color } = this.props;
         const { screenReaderEnabled, labelColor, iconColor } = this.state;
 
+        // The loading view and the swipe view have their own `key`, so each is a new native view. Without it
+        // React Native keeps the native view of the loading state for the swipe: on Android its state
+        // (disabled, busy) is never taken away (a state that is not given is not written), so the swipe
+        // had the description "busy" and was "not enabled" for UI tests and accessibility services.
         if (isLoading) {
             return (
                 <View
+                    key="loading"
                     style={[
                         styles.container,
                         secondary && styles.containerSecondary,
@@ -330,6 +335,7 @@ class SwipeButton extends Component<Props, State> {
 
         return (
             <View
+                key="swipe"
                 style={[
                     styles.container,
                     secondary ? styles.containerSecondary : {},

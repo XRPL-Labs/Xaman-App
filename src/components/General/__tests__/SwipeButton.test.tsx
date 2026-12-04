@@ -163,3 +163,29 @@ describe('[SwipeButton] without a screen reader', () => {
         expect(remove).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('[SwipeButton] loading, without a screen reader', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    // the `key` of the outer view: React makes a new native view when it changes
+    const outerKey = (tree: ReactTestRenderer) => (tree.root.findAllByType(View)[0] as any)._fiber.key;
+
+    it('the swipe after the loading is a new view: no state of the loading view stays on it', async () => {
+        const { tree } = await render(false, { isLoading: true });
+        const loading = tree.root.findAllByType(View)[0];
+        expect(loading.props.accessibilityState).toEqual({ disabled: true, busy: true });
+        expect(loading.props.accessibilityLabel).toBe('Accept');
+        const loadingKey = outerKey(tree);
+
+        await act(async () => {
+            tree.update(<SwipeButton testID="accept-button" label="Slide to accept" onSwipeSuccess={jest.fn()} />);
+            await flush();
+        });
+        const swipe = tree.root.findAllByType(View)[0];
+        expect(swipe.props.accessibilityState).toBeUndefined();
+        expect(outerKey(tree)).toBeTruthy();
+        expect(outerKey(tree)).not.toBe(loadingKey);
+    });
+});
