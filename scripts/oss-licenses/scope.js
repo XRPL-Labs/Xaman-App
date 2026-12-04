@@ -9,9 +9,9 @@
  *               when we declare it too (scope.json "android.usedByOthers"). Not shown.
  *
  * "We declare it ourselves" is read from the files where we declare it:
- *   npm      package.json "dependencies". Only the copy at the top of node_modules: another copy deeper in the tree
- *            is there for a dependency. A package that the app code imports and package.json does not name (the
- *            polyfills of node-libs-browser, xrpl-client of xrpl-accountlib) is the dependency of a dependency.
+ *   npm      package.json "dependencies", and the packages that the app code imports (an import is explicit use, also
+ *            of a package that package.json does not name: the polyfills of node-libs-browser, xrpl-client). Only
+ *            the copy at the top of node_modules: another copy deeper in the tree is there for a dependency.
  *   pods     the DEPENDENCIES of ios/Podfile.lock (the Podfile and the autolinked native modules), not the lines of
  *            scope.json "declaredForBuildSettings" (an exact line: `Firebase/Auth` is not the line `Firebase`). A pod
  *            inside an npm package has the scope of that package.
@@ -98,10 +98,12 @@ const lockClosure = (lock, roots) => {
 };
 
 /**
- * The npm side. `declared` is the list of package names that we name ourselves.
- * Returns { scopeOf: (packagePath) → scope, declaredInBase: [names] }.
+ * The npm side. `declared` is the list of package names that we name ourselves (package.json and imports);
+ * `inPackageJson` the names of package.json "dependencies" (default: `declared`).
+ * Returns { scopeOf: (packagePath) → scope, declaredInBase: [package.json names that the base brings] }.
+ * An imported package that package.json does not name and that the base brings is base, with no entry needed.
  */
-const npmScopes = ({ lock, scope, declared }) => {
+const npmScopes = ({ lock, scope, declared, inPackageJson = declared }) => {
     const base = lockClosure(
         lock,
         scope.base.npm.roots.map((name) => `node_modules/${name}`),
@@ -115,14 +117,15 @@ const npmScopes = ({ lock, scope, declared }) => {
         }
         return 'transitive';
     };
-    const declaredInBase = declared.filter(
+    const declaredInBase = inPackageJson.filter(
         (name) => !scope.base.npm.roots.includes(name) && base.has(`node_modules/${name}`),
     );
     return { scopeOf, declaredInBase };
 };
 
-/** The names that we name ourselves on the npm side: package.json "dependencies". */
-const declaredNpmNames = ({ packageJson }) => Object.keys(packageJson.dependencies || {}).sort(compareText);
+/** The names that we name ourselves on the npm side: package.json "dependencies" and what the app code imports. */
+const declaredNpmNames = ({ packageJson, imports = [] }) =>
+    [...new Set([...Object.keys(packageJson.dependencies || {}), ...imports.map(packageNameOf)])].sort(compareText);
 
 /* pods ==================================================================== */
 
@@ -428,6 +431,7 @@ const classify = (records, inputs) => {
         lock: inputs.lock,
         scope,
         declared: declaredNpmNames(inputs),
+        inPackageJson: declaredNpmNames({ packageJson: inputs.packageJson }),
     });
     npm.declaredInBase
         .filter((name) => !(scope.base.npm.declaredToo || {})[name])

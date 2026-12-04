@@ -841,6 +841,7 @@ const scopeRecords = (root, records, state, manual, problems, noNoticeBefore) =>
         scope,
         lock: readJson(root, 'package-lock.json').packages,
         packageJson: readJson(root, 'package.json'),
+        imports: state.imports,
         podLock: fs.readFileSync(path.join(root, 'ios/Podfile.lock'), 'utf8'),
         podPackages: pods,
         androidGraph: { direct: state.android.direct || [], edges: state.android.edges || {} },

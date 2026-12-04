@@ -32,14 +32,15 @@ The generator collects everything that ships (above), and then gives each compon
 
 | Scope | What | Shown |
 |---|---|---|
-| direct | What we declare ourselves: `package.json` "dependencies" (the copy at the top of `node_modules`), the DEPENDENCIES of `ios/Podfile.lock`, the first-level dependencies of `:app` (`android/app/build.gradle`), Maven modules whose POM is in `vendor/`, and the components of `manual.json` (code in this repository, fonts, icons, data). A local pod or Gradle project of an npm package is that package (one row) | yes, when its licence asks for a notice |
+| direct | What we declare or use ourselves: `package.json` "dependencies" and the packages that the app code imports (the copy at the top of `node_modules`), the DEPENDENCIES of `ios/Podfile.lock`, the first-level dependencies of `:app` (`android/app/build.gradle`), Maven modules whose POM is in `vendor/`, and the components of `manual.json` (code in this repository, fonts, icons, data). A local pod or Gradle project of an npm package is that package (one row) | yes, when its licence asks for a notice |
 | base | React Native and what it needs: `scope.json` "base" (the npm roots `react`, `react-native` with their dependencies and optional dependencies, not their peers; the pods whose podspec is in `node_modules/react-native`; the Android modules that React Native declares for its local AAR), with every dependency of these | no |
 | transitive | What a dependency brings: dependencies of dependencies, the notices inside the Google libraries, the Podfile lines only for a build setting (`scope.json` "declaredForBuildSettings"), a Gradle line that another module of the classpath declares too (`scope.json` "android.usedByOthers", with what declares it), and a `manual.json` entry with `"scope": "transitive"` (code inside a binary of another party) | no |
 
 The tie rule: what the base brings is base, also when we declare it too. `node scripts/oss-licenses.js report` lists
 the first-level Android modules of `:app` that are base through this rule. A `package.json`
 dependency that the React Native base brings too must be in `scope.json` "base.npm.declaredToo" with its reason:
-the check fails otherwise, so that nobody hides a dependency of ours by chance. An entry of `scope.json` that names
+the check fails otherwise, so that nobody hides a dependency of ours by chance. A package that the app code imports,
+that `package.json` does not name and that the base brings is base: not listed, no entry needed. An entry of `scope.json` that names
 something that is no longer there (not in the lock file, not on the classpath, not declared) fails the check too.
 
 Then the licence: a direct component is not listed when its licence asks for no notice when the app is given out as

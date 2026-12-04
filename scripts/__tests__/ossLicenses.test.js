@@ -1816,6 +1816,14 @@ describe('the list of this repository', () => {
     it('shows what the app adds, and not React Native, the dependencies of dependencies or the build tools (issue 678)', () => {
         const names = data.components.map((component) => component.n);
         const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+        // the packages that the app code imports and package.json does not name: an import is explicit use
+        ['buffer', 'events', 'expo-asset', 'process', 'xrpl-client', 'xrpl-secret-numbers'].forEach((name) => {
+            expect([name, Object.keys(packageJson.dependencies).includes(name), names.includes(name)]).toEqual([
+                name,
+                false,
+                true,
+            ]);
+        });
         // every dependency of package.json that ships is in it, except React Native itself
         ['realm', 'tangem-sdk-react-native', 'expo-updates', 'xrpl-accountlib', '@react-native-firebase/app'].forEach(
             (name) => {
@@ -1959,8 +1967,18 @@ describe('the scope: only what the app adds (issue 678)', () => {
             expect(scopeOfPath('node_modules/nested')).toBe('transitive');
         });
 
-        it('a package that the code imports and package.json does not name is not ours', () => {
+        it('a package that the app code imports is ours, also when package.json does not name it', () => {
             expect(scopeOf.declaredNpmNames({ packageJson: { dependencies: { ours: '2' } } })).toEqual(['ours']);
+            expect(
+                scopeOf.declaredNpmNames({
+                    packageJson: { dependencies: { ours: '2' } },
+                    imports: ['dep-of-ours', 'lodash/get', '@scope/name/file', 'ours'],
+                }),
+            ).toEqual(['@scope/name', 'dep-of-ours', 'lodash', 'ours']);
+            const withImport = scopeOf.npmScopes({ lock: LOCK, scope: SCOPE, declared: ['ours', 'dep-of-ours'] });
+            expect(withImport.scopeOf('node_modules/dep-of-ours')).toBe('direct');
+            // the copy deeper in the tree is still there for the dependency
+            expect(withImport.scopeOf('node_modules/ours/node_modules/nested')).toBe('transitive');
         });
 
         it('finds a package the way Node does: the nearest node_modules first', () => {
@@ -2325,6 +2343,44 @@ describe('the scope: only what the app adds (issue 678)', () => {
             expect(run(['check', '--root', dir]).status).toBe(0);
         });
 
+        it('a new import of a package that package.json does not name fails the check until generate lists it', () => {
+            const dir = project();
+            // dep-of-ours ships already (ours needs it) and is not listed; the app code now imports it
+            expect(namesOf(dir)).toEqual(['ours']);
+            write(dir, {
+                'src/app.ts': 'import ours from "ours";\nimport { helper } from "dep-of-ours/lib/helper";\n',
+            });
+            const fast = run(['check', '--root', dir]);
+            expect(fast.status).toBe(1);
+            expect(fast.stderr).toContain('the app code has other imports from packages (new: dep-of-ours/lib/helper)');
+            expect(fast.stderr).toContain('Run: node scripts/oss-licenses.js generate --only js');
+            // the strict check makes everything again from the same inputs: it fails on the committed list too
+            const strict = run([
+                'check',
+                '--strict',
+                '--root',
+                dir,
+                '--maps',
+                path.join(dir, 'maps'),
+                '--classpath',
+                path.join(dir, 'classpath.json'),
+            ]);
+            expect(strict.status).toBe(1);
+            expect(strict.stderr).toContain('the committed list is not what the generator gives');
+            expect(generateIn(dir).status).toBe(0);
+            expect(namesOf(dir)).toEqual(['dep-of-ours', 'ours']);
+            expect(run(['check', '--root', dir]).status).toBe(0);
+        });
+
+        it('a new import of a package that React Native brings: generate, then the check passes and it is not listed', () => {
+            const dir = project();
+            write(dir, { 'src/app.ts': 'import ours from "ours";\nimport base from "base-dep";\n' });
+            expect(generateIn(dir).status).toBe(0);
+            expect(namesOf(dir)).toEqual(['ours']);
+            const result = run(['check', '--root', dir]);
+            expect([result.status, result.stderr]).toEqual([0, '']);
+        });
+
         it('a new vendored library in manual.json fails the check until the list is made again', () => {
             const dir = project();
             write(dir, {
@@ -2465,6 +2521,42 @@ describe('the scope: the rules of the audit of PR 681 (issue 678)', () => {
         ]);
         scope.base.npm.declaredToo.debug = 'React Native ships it without our line';
         expect(scopeOf.classify([record], inputs).problems).toEqual([]);
+    });
+
+    it('an import of a package that React Native brings, not named in package.json, is base with no problem', () => {
+        const scope = {
+            base: {
+                npm: { roots: ['react-native'], declaredToo: {} },
+                pods: { npmPackages: ['react-native'], names: [] },
+                maven: { roots: [] },
+            },
+            android: { usedByOthers: {} },
+            declaredForBuildSettings: { pods: [] },
+        };
+        const inputs = {
+            root: makeDir(),
+            scope,
+            lock: {
+                'node_modules/react-native': { dependencies: { invariant: '2', debug: '4' } },
+                'node_modules/invariant': {},
+                'node_modules/debug': {},
+            },
+            packageJson: { dependencies: { 'react-native': '0.74.2', debug: '4' } },
+            imports: ['invariant', 'debug'],
+            podLock: 'PODS:\n\nDEPENDENCIES:\n',
+            androidGraph: { direct: [], edges: {} },
+        };
+        const records = [
+            { id: 'npm:invariant', name: 'invariant', kind: 'npm', path: 'node_modules/invariant' },
+            { id: 'npm:debug', name: 'debug', kind: 'npm', path: 'node_modules/debug' },
+        ];
+        const result = scopeOf.classify(records, inputs);
+        expect(result.records.map((record) => [record.name, record.scope])).toEqual([
+            ['invariant', 'base'],
+            ['debug', 'base'],
+        ]);
+        // only the package.json name asks for declaredToo
+        expect(result.problems.map((problem) => problem.id)).toEqual(['npm:debug']);
     });
 
     it('reads a licence expression with nested parentheses: AND needs every part, OR one (L1)', () => {
