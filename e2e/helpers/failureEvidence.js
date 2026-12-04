@@ -5,7 +5,10 @@
 //   tap-notes.txt    Android: the last taps and whether the screen reacted (androidTapCheck.js);
 //   ui.xml           Android: the UI hierarchy at the moment of the failure;
 //   device.txt       Android: keyboard and window focus state;
-//   logcat.txt       Android: the last lines of the device log;
+//   logcat.txt       Android: the last lines of the device log (all processes; some seconds);
+//   logcat-app.txt   Android: the log lines of the app, of its WebView and of what the system did to their
+//                    processes, for the last minutes. A page in a WebView loads long before the step that
+//                    waits for it runs out of time, and logcat.txt does not go back that far;
 //   simulator-log.txt  iOS: the last lines of the app's log on the simulator.
 // The runner copies this folder out of the throwaway clone (scripts/e2e/run-throwaway.sh).
 //
@@ -18,12 +21,15 @@ const {
     mkdirSync,
     openSync,
     readdirSync,
+    readFileSync,
     readSync,
+    rmSync,
     statSync,
     writeFileSync,
 } = require('fs');
 const path = require('path');
 const { androidSerial } = require('./androidSerial');
+const { APP_ID, appLogLines } = require('./appLog');
 const { artifactsDir, stepShotDir, currentStepIndex, sanitize } = require('./artifacts');
 const { recentTapNotes } = require('./androidTapCheck');
 const { laterFailureNote } = require('./storyNotes');
@@ -86,6 +92,29 @@ const simulatorLogTail = () => {
     return buffer.toString('utf8').split('\n').slice(-LOG_LINES_KEPT).join('\n');
 };
 
+// The whole log buffer of the device goes to a file first (it can be tens of MB: too much for a pipe buffer),
+// then only the lines of appLogLines() stay.
+const appLog = (dir) => {
+    const full = path.join(dir, 'logcat-full.tmp');
+    try {
+        const fd = openSync(full, 'w');
+        try {
+            execFileSync('adb', ['-s', androidSerial(), 'logcat', '-d', '-v', 'threadtime'], {
+                timeout: 30000,
+                stdio: ['ignore', fd, 'ignore'],
+            });
+        } finally {
+            closeSync(fd);
+        }
+        const pids = attempt(() => adb(['shell', 'pidof', APP_ID]))
+            .split(/\s+/)
+            .filter((pid) => /^\d+$/.test(pid));
+        return `${appLogLines(readFileSync(full, 'utf8'), pids)}\n`;
+    } finally {
+        rmSync(full, { force: true });
+    }
+};
+
 /**
  * @param scenario `{ name, uri, line, message, willBeRetried, after }`; `after` is the first scenario of
  * this run that failed in every attempt (`{ name, where }`), when there is one
@@ -144,6 +173,7 @@ const saveFailureEvidence = async (scenario, android) => {
                 path.join(dir, 'logcat.txt'),
                 attempt(() => adb(['logcat', '-d', '-t', String(LOG_LINES_KEPT)], 10000)),
             );
+            writeFileSync(path.join(dir, 'logcat-app.txt'), attempt(() => appLog(dir)));
         } else if (process.env.E2E_IOS_DEVICE) {
             // a physical iPhone: the screen as WebDriverAgent sees it (the accessibility tree)
             // eslint-disable-next-line global-require

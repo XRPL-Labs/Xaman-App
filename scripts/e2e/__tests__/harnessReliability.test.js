@@ -475,6 +475,80 @@ describe('a tap, and the wait of the step after it', () => {
     });
 });
 
+describe('failure evidence: the log of the app and its WebView', () => {
+    // eslint-disable-next-line global-require
+    const { appLogLines } = require('../../../e2e/helpers/appLog');
+
+    // lines of a real run (Android 16 emulator), shortened
+    const at = (time, pid, tag, text) => `12-04 ${time}  ${pid}  ${pid} I ${tag}: ${text}`;
+    const START_APP = at('12:17:50.000', ' 667', 'ActivityManager', 'Start proc 5056:com.xrpllabs.xumm/u0a213 for top');
+    const APP = at('12:17:55.000', '5056', 'ReactNativeJS', 'Running "Xaman"');
+    const APP_OTHER_TAG = at('12:17:56.016', '5056', 'SomeTagOfTheApp', 'a line of the app process');
+    const DRIVER = at('12:17:57.000', '5056', 'DetoxWSClient', 'Received action (a line of the test driver)');
+    const DRIVER_DUMP = at('12:17:57.100', '5056', 'AccessibilityNodeInfoDumper', 'Skipping invisible child');
+    const START_RENDERER = at(
+        '12:17:56.037',
+        ' 667',
+        'ActivityManager',
+        'Start proc 5715:com.google.android.webview:sandboxed_process0:0/u0i1 for  {com.xrpllabs.xumm/org.chromium}',
+    );
+    const RENDERER = at('12:17:56.051', '5715', 'OtherTag', 'a line of the page process of the WebView');
+    const CHROMIUM = at('12:17:56.124', '9999', 'chromium', '[WARNING:viz_main_impl.cc(85)] a WebView tag');
+    const KILLED = at('11:35:07.445', ' 671', 'ActivityManager', 'Killing 5000:android.process.acore/u0a94 (adj 905)');
+    const DIALER = at('11:35:07.300', '2987', 'DialerRestVvmCarrierService', 'not about the app');
+    const RESOLV = at('11:35:07.382', ' 457', 'resolv  ', 'GetAddrInfoHandler::run: {100 786532}');
+    const OTHER_START = at('11:35:01.000', ' 667', 'ActivityManager', 'Start proc 7000:com.google.android.dialer/u0a1');
+    const OTHER_PROCESS = at('11:35:02.000', '7000', 'Dialer', 'a process of another app');
+
+    it('keeps the lines of the app, of the processes started for it, and the WebView and process tags', () => {
+        const log = [
+            '--------- beginning of main',
+            START_APP,
+            APP,
+            APP_OTHER_TAG,
+            DRIVER,
+            DRIVER_DUMP,
+            DIALER,
+            START_RENDERER,
+            RENDERER,
+            CHROMIUM,
+            RESOLV,
+            OTHER_START,
+            OTHER_PROCESS,
+            KILLED,
+        ].join('\n');
+        expect(appLogLines(log).split('\n')).toEqual([
+            START_APP,
+            APP,
+            APP_OTHER_TAG,
+            START_RENDERER,
+            RENDERER,
+            CHROMIUM,
+            OTHER_START,
+            KILLED,
+        ]);
+    });
+
+    it('keeps the lines of a pid that is given (an app that the system started before the log began)', () => {
+        const log = [APP_OTHER_TAG, DIALER].join('\n');
+        expect(appLogLines(log)).toBe('');
+        expect(appLogLines(log, ['5056'])).toBe(APP_OTHER_TAG);
+    });
+
+    it('keeps the last lines only', () => {
+        const many = Array.from({ length: 50 }, (_, i) => APP.replace('Running', `line ${i}`));
+        const kept = appLogLines(many.join('\n'), [], 10).split('\n');
+        expect(kept).toHaveLength(10);
+        expect(kept[0]).toContain('line 40');
+        expect(kept[9]).toContain('line 49');
+    });
+
+    it('does not fail on text that is not a log', () => {
+        expect(appLogLines('not available: adb: no devices')).toBe('');
+        expect(appLogLines('')).toBe('');
+    });
+});
+
 describe('faults on purpose', () => {
     // eslint-disable-next-line global-require
     const { parseDropTap, shouldDrop, shouldFail } = require('../../../e2e/helpers/faultInjection');
