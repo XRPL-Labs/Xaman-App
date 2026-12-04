@@ -127,6 +127,7 @@ Feature: Generate Account
         Then I tap my account in the list
         Given I should have 'account-settings-screen'
         Then I tap 'change-password-button'
+        Given I should have 'account-change-passphrase-view'
         Then I enter my passphrase in 'current-passphrase-input'
         Then I enter my new passphrase in 'new-passphrase-input'
         Then I enter my new passphrase in 'new-confirm-passphrase-input'

@@ -8,6 +8,7 @@ const { getCurrentTestPasscode } = require('./testCredentials');
 
 const { imeDumpsysBlind, imeEscapeDead } = require('./faultInjection');
 const { setKeyboardPackage, isKeyboardPackage } = require('./androidKeyboardPackage');
+const { settledPick, samePlaces } = require('./androidSettle');
 
 const APP_ID = 'com.xrpllabs.xumm';
 const DUMP_NAME = 'xaman-detox-ui.xml';
@@ -594,13 +595,18 @@ const pressAndroidBack = () => {
 const adbTapChangelogClose = async () => {
     cachedXml = '';
     cachedAt = 0;
-    const xml = await androidDumpXml();
-    const close =
+    const pickClose = (xml) =>
         pickNodeForTestId(xml, 'close-change-log-button') ||
         parseNodes(xml).find((n) => {
             const t = `${n.text || ''} ${n.contentDesc || ''}`.trim().toLowerCase();
             return t === 'close';
-        });
+        }) ||
+        null;
+    // not there (the usual case): one look is enough
+    if (!pickClose(await androidDumpXml())) {
+        return false;
+    }
+    const { node: close } = await settledNode(pickClose, 'close-change-log-button');
     if (!close) {
         return false;
     }
@@ -630,8 +636,9 @@ const refreshKeypadBounds = async () => {
     for (let attempt = 0; attempt < 5; attempt += 1) {
         cachedXml = '';
         cachedAt = 0;
-        const xml = await androidDumpXml();
-        const pad = keypadFromXml(xml);
+        // The pad comes with a screen or an overlay that can still move in: all six taps of a passcode
+        // use this one look, so the keys have to stand still in it.
+        const { node: pad } = await settledNode(keypadFromXml, 'the passcode pad', samePlaces);
         if (Object.keys(pad).filter((k) => k !== 'x').length >= 10) {
             keypadBounds = pad;
             keypadAt = Date.now();
@@ -1166,28 +1173,19 @@ const closeAndroidKeyboardOver = async (testId) => {
     return node ? closeImeOver(xml, node.bounds) : false;
 };
 
-// A screen that still moves in (a push, a sheet that opens) gives the place of an element at that
-// moment, and the tap then lands beside it: on the row next to it, or on nothing (a text field that
-// did not get the focus stayed empty, a button was not pressed). A fast machine reads the hierarchy
-// inside the animation, and a look of less than 400 ms before counts as the look of now (the cache
-// of androidDumpXml). So before a tap the place is read until two looks in a row give the same place.
-const SETTLE_LOOK_GAP_MS = 150;
-const SETTLE_MAX_LOOKS = 12;
-
-const targetBoundsIn = (xml, testId) => {
-    let node = null;
+// The place a tap uses is read at a moment when the element stands still (see androidSettle.js: a
+// screen that is pushed slides in for 300 ms, and a look inside that time gives a place beside the
+// element). A look of less than 400 ms before counts as the look of now (the cache of androidDumpXml),
+// so the looks here are always new ones, but for the first: the look a wait step just made.
+const targetNodeIn = (xml, testId) => {
     if (TAB_LABELS[testId]) {
-        node = pickTabNode(xml, testId);
-    } else if (FOOTER_LABELS[testId]) {
-        node = pickFooterNode(xml, testId) || pickNodeForTestId(xml, testId);
-    } else {
-        node = pickNodeForTestId(xml, testId);
+        return pickTabNode(xml, testId);
     }
-    return node ? node.bounds : null;
+    if (FOOTER_LABELS[testId]) {
+        return pickFooterNode(xml, testId) || pickNodeForTestId(xml, testId);
+    }
+    return pickNodeForTestId(xml, testId);
 };
-
-const sameBounds = (a, b) =>
-    (!a && !b) || (!!a && !!b && a.x1 === b.x1 && a.y1 === b.y1 && a.x2 === b.x2 && a.y2 === b.y2);
 
 const freshDumpXml = async () => {
     cachedXml = '';
@@ -1195,26 +1193,35 @@ const freshDumpXml = async () => {
     return androidDumpXml();
 };
 
-const settledDumpFor = async (testId) => {
-    // the look that a wait step just made is the first look, when there is one
-    let xml = cachedXml && Date.now() - cachedAt < 400 ? cachedXml : await freshDumpXml();
-    let last = targetBoundsIn(xml, testId);
-    let looks = 1;
-    for (; looks < SETTLE_MAX_LOOKS; looks += 1) {
-        await sleep(SETTLE_LOOK_GAP_MS);
-        xml = await freshDumpXml();
-        const now = targetBoundsIn(xml, testId);
-        if (sameBounds(now, last)) {
-            break;
-        }
-        last = now;
-    }
-    if (looks > 1) {
+/**
+ * The element that `pick` finds, at rest: `{ xml, node }`.
+ * @param pick `(xml) => node | null`
+ * @param what the name of the element, for the note when it still moved
+ * @param same compares two picks (default: their bounds)
+ */
+// what the looks for a place at rest cost in this run (written to the run log at its end)
+const settleStats = { taps: 0, moved: 0, ms: 0 };
+
+const settledNode = async (pick, what, same) => {
+    const started = Date.now();
+    const first = cachedXml && Date.now() - cachedAt < 400 ? cachedXml : undefined;
+    const settled = await settledPick(pick, freshDumpXml, { first, same });
+    settleStats.taps += 1;
+    settleStats.ms += Date.now() - started;
+    if (settled.moved) {
+        settleStats.moved += 1;
         // eslint-disable-next-line no-console
-        console.error('[tapById] the place of', testId, 'changed between looks; settled after', looks + 1, 'looks');
+        console.error('[tapById] the place of', what, 'changed between looks; at rest after', settled.looks, 'looks');
     }
-    return xml;
+    return settled;
 };
+
+const androidSettleSummary = () =>
+    `${settleStats.taps} places read at rest, ${settleStats.moved} of them still moved at the first look; ` +
+    `this took ${Math.round(settleStats.ms / 1000)} s in all` +
+    `${settleStats.taps ? ` (${Math.round(settleStats.ms / settleStats.taps)} ms each)` : ''}`;
+
+const settledDumpFor = async (testId) => (await settledNode((xml) => targetNodeIn(xml, testId), testId)).xml;
 
 const clickByTestId = async (testId) => {
     const el = element(by.id(testId));
@@ -1302,10 +1309,13 @@ const tapByTestIdIfPresent = async (testId, timeoutMs = 1500) => {
     if (device.getPlatform() === 'android') {
         const deadline = Date.now() + timeoutMs;
         while (Date.now() < deadline) {
-            const bounds = await androidBoundsByTestId(testId);
-            if (bounds) {
-                await tapBounds(bounds);
-                return true;
+            if (await androidBoundsByTestId(testId)) {
+                // it is there; tap it where it comes to rest (a sheet that still opens moves it)
+                const { node } = await settledNode((xml) => pickNodeForTestId(xml, testId), testId);
+                if (node) {
+                    await tapBounds(node.bounds);
+                    return true;
+                }
             }
             await sleep(400);
         }
@@ -1327,15 +1337,21 @@ const xmlHasLockOverlay = (xml) => {
     return !!pickNodeForTestId(xml, 'lock-overlay');
 };
 
-const clickDumpLabel = async (xml, label) => {
+const pickLabelNode = (xml, label) => {
     if (!xml || !label) {
-        return false;
+        return null;
     }
     const want = String(label).toLowerCase();
     const nodes = parseNodes(xml);
-    const pick =
+    return (
         nodes.find((n) => n.clickable && (n.text || '').toLowerCase() === want) ||
-        nodes.find((n) => (n.text || '').toLowerCase() === want);
+        nodes.find((n) => (n.text || '').toLowerCase() === want) ||
+        null
+    );
+};
+
+const clickDumpLabel = async (xml, label) => {
+    const pick = pickLabelNode(xml, label);
     if (!pick) {
         return false;
     }
@@ -1345,11 +1361,20 @@ const clickDumpLabel = async (xml, label) => {
     return true;
 };
 
+// A button by its label (an alert button, a prompt). The alert or sheet it is on can still move in.
 const clickAndroidLabel = async (label) => {
     cachedXml = '';
     cachedAt = 0;
-    const xml = await androidDumpXml();
-    return clickDumpLabel(xml, label);
+    // not there: one look is enough (callers ask for labels that are often not on screen)
+    if (!pickLabelNode(await androidDumpXml(), label)) {
+        return false;
+    }
+    const { node } = await settledNode((xml) => pickLabelNode(xml, label), `"${label}"`);
+    if (!node) {
+        return false;
+    }
+    await tapBounds(node.bounds);
+    return true;
 };
 
 const androidDumpIncludes = async (snippet) => {
@@ -1829,6 +1854,8 @@ const dragBounds = async (x1, y1, x2, y2, durationMs) => {
 
 const androidSwipeTestId = async (testId, direction) => {
     await waitUntilAndroidTestId(testId, 10000);
+    // a swipe starts at the element too: the place where it stands still
+    await settledDumpFor(testId);
     const bounds = await androidBoundsByTestId(testId);
     if (!bounds) {
         throw new Error(`android hierarchy has no bounds for ${testId}`);
@@ -2042,19 +2069,26 @@ const enterAndroidMnemonicWords = async (words, listTestId = 'mnemonic-words-scr
 const clickAndroidTextIncludes = async (snippet) => {
     cachedXml = '';
     cachedAt = 0;
-    const xml = await androidDumpXml();
     const want = String(snippet || '').toLowerCase();
     if (!want) {
         return false;
     }
-    const nodes = parseNodes(xml).filter((n) => !isSystemUiNode(n));
-    const pick =
-        nodes.find((n) => n.clickable && (n.text || '').toLowerCase().indexOf(want) !== -1) ||
-        nodes.find((n) => (n.text || '').toLowerCase().indexOf(want) !== -1);
-    if (!pick) {
+    const pickText = (xml) => {
+        const nodes = parseNodes(xml).filter((n) => !isSystemUiNode(n));
+        return (
+            nodes.find((n) => n.clickable && (n.text || '').toLowerCase().indexOf(want) !== -1) ||
+            nodes.find((n) => (n.text || '').toLowerCase().indexOf(want) !== -1) ||
+            null
+        );
+    };
+    if (!pickText(await androidDumpXml())) {
         return false;
     }
-    await tapBounds(pick.bounds);
+    const { node } = await settledNode(pickText, `text "${want}"`);
+    if (!node) {
+        return false;
+    }
+    await tapBounds(node.bounds);
     return true;
 };
 
@@ -2186,15 +2220,16 @@ const androidTypeText = (value) => {
     }
 };
 
-const clickNearestEdit = async (nodes, target) => {
+// The Edit button of the account row that is nearest to `target` (the address or the label of the row)
+const nearestEdit = (nodes, target) => {
     if (!target) {
-        return false;
+        return null;
     }
     const edits = nodes.filter(
         (n) => n.clickable && ((n.text || '') === 'Edit' || resourceIdTail(n.resourceId).indexOf('account-') === 0),
     );
     if (!edits.length) {
-        return false;
+        return null;
     }
     let best = edits[0];
     let bestDist = Math.abs(best.bounds.y - target.bounds.y);
@@ -2205,8 +2240,14 @@ const clickNearestEdit = async (nodes, target) => {
             bestDist = dist;
         }
     }
-    await tapBounds(best.bounds);
-    return true;
+    return best;
+};
+
+const pickAccountEdit = (xml, address, label) => {
+    const nodes = parseNodes(xml);
+    const byAddress = address ? nodes.find((n) => n.text && n.text.indexOf(address) !== -1) : null;
+    const byLabel = label ? nodes.find((n) => (n.text || '') === label) : null;
+    return nearestEdit(nodes, byAddress) || nearestEdit(nodes, byLabel);
 };
 
 // FlatList only mounts on-screen rows. After 03 the target (I-ReadOnly) is below the fold.
@@ -2402,16 +2443,11 @@ const clickAndroidAccountRow = async (address, label) => {
             await clickByTestId(`account-${address}`);
             return;
         }
-        const nodes = parseNodes(xml);
-        if (address) {
-            const addrNode = nodes.find((n) => n.text && n.text.indexOf(address) !== -1);
-            if (await clickNearestEdit(nodes, addrNode)) {
-                return;
-            }
-        }
-        if (label) {
-            const title = nodes.find((n) => (n.text || '') === label);
-            if (await clickNearestEdit(nodes, title)) {
+        if (pickAccountEdit(xml, address, label)) {
+            // the row is there; tap it where it comes to rest (the list can still slide in)
+            const { node } = await settledNode((look) => pickAccountEdit(look, address, label), 'the account row');
+            if (node) {
+                await tapBounds(node.bounds);
                 return;
             }
         }
@@ -2486,6 +2522,7 @@ const clearAndroidBlockingDialogs = async () => {
 };
 
 module.exports = {
+    androidSettleSummary,
     clickByTestId,
     tapByTestIdIfPresent,
     waitUntilAndroidTestId,

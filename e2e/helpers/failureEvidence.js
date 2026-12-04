@@ -26,6 +26,7 @@ const path = require('path');
 const { androidSerial } = require('./androidSerial');
 const { artifactsDir, stepShotDir, currentStepIndex, sanitize } = require('./artifacts');
 const { recentTapNotes } = require('./androidTapCheck');
+const { laterFailureNote } = require('./storyNotes');
 
 const STEPS_KEPT = 4;
 const LOG_LINES_KEPT = 400;
@@ -86,7 +87,8 @@ const simulatorLogTail = () => {
 };
 
 /**
- * @param scenario `{ name, uri, line, message, willBeRetried }`
+ * @param scenario `{ name, uri, line, message, willBeRetried, after }`; `after` is the first scenario of
+ * this run that failed in every attempt (`{ name, where }`), when there is one
  * @param android `{ dump }` on Android (a fresh UI dump), undefined on iOS
  * @returns the folder, or undefined when nothing could be written
  */
@@ -106,6 +108,7 @@ const saveFailureEvidence = async (scenario, android) => {
                 `where: ${scenario.uri}${scenario.line ? `:${scenario.line}` : ''}`,
                 `when: ${new Date().toISOString()}`,
                 `this attempt: ${scenario.willBeRetried ? 'failed, the scenario is tried again' : 'failed, no further attempt'}`,
+                ...laterFailureNote(scenario.after),
                 '',
                 String(scenario.message || 'no error message'),
                 '',

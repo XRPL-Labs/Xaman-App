@@ -38,6 +38,7 @@ const {
     androidHasTestId,
     hideAndroidKeyboard,
     androidDumpXml,
+    androidSettleSummary,
 } = require('../helpers/tapById');
 const { saveFailureEvidence } = require('../helpers/failureEvidence');
 const { failScenarioIfAsked } = require('../helpers/faultInjection');
@@ -55,10 +56,26 @@ const short = (error) =>
 
 const isAndroid = () => device.getPlatform() === 'android';
 
+// "e2e/02_generate_account.feature:122": the file of a scenario and its first line
+const scenarioPlace = ({ pickle, gherkinDocument }) => {
+    let line;
+    try {
+        const scenarioId = pickle.astNodeIds[0];
+        const child = gherkinDocument.feature.children.find((c) => c.scenario && c.scenario.id === scenarioId);
+        line = child.scenario.location.line;
+    } catch (e) {
+        // the name of the file is enough
+    }
+    return `${pickle.uri}${line ? `:${line}` : ''}`;
+};
+
 // Set when the app could not be restarted twice in a row or the device went away: every later
 // scenario then fails at once with this reason instead of hanging on a dead device.
 let deviceBroken = null;
 let failedRestarts = 0;
+// The first scenario of this run that failed in every attempt. A failure after it can be its result
+// (the suite is one story), and the evidence of that later failure says so.
+let firstFailedForGood = null;
 
 BeforeAll({ timeout: 15 * 60 * 1000 }, async () => {
     // fail fast with a clear message when the suite cannot possibly pass
@@ -226,13 +243,18 @@ After({ timeout: 6 * 60 * 1000 }, async (context) => {
                 uri: context.pickle.uri,
                 message: context.result.message,
                 willBeRetried: context.willBeRetried,
+                after: firstFailedForGood,
             },
             isAndroid() && !deviceBroken ? { dump: androidDumpXml } : undefined,
         );
         log(
             `scenario failed${context.willBeRetried ? ' (it is tried once more)' : ''}: ` +
-                `"${context.pickle.name}"; evidence in ${kept || 'no folder (it could not be written)'}`,
+                `"${context.pickle.name}"; evidence in ${kept || 'no folder (it could not be written)'}` +
+                `${firstFailedForGood ? `; can be a result of the earlier failure of "${firstFailedForGood.name}"` : ''}`,
         );
+        if (!context.willBeRetried && !firstFailedForGood) {
+            firstFailedForGood = { name: context.pickle.name, where: scenarioPlace(context) };
+        }
     }
     await adapter.afterEach(context);
     // Without the set-up (feature 01) nothing after it can pass: do not let every later scenario run
@@ -249,6 +271,8 @@ After({ timeout: 6 * 60 * 1000 }, async (context) => {
 AfterAll({ timeout: 2 * 60 * 1000 }, async () => {
     if (isAndroid()) {
         restoreAndroidAnimationScale();
+        // what reading every tap place at rest cost in this run (helpers/androidSettle.js)
+        log(`taps: ${androidSettleSummary()}`);
     }
 
     // clean up

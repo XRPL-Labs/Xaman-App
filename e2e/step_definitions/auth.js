@@ -10,6 +10,7 @@ const {
     androidTypeText,
     hideAndroidKeyboard,
 } = require('../helpers/tapById');
+const { focusAndroidTextField } = require('../helpers/androidTextEntry');
 
 const { getCurrentTestPasscode, setCurrentTestPasscode } = require('../helpers/testCredentials');
 
@@ -96,7 +97,10 @@ const typeIntoField = async (inputId, value) => {
     if (device.getPlatform() === 'android') {
         const serial = androidSerial();
         await waitUntilAndroidTestId(inputId, 15000);
-        await clickByTestId(inputId);
+        // The tap gives the field the focus; no keyboard after it means it did not (the keystrokes
+        // then go nowhere and the field stays empty: "Current Password should not be empty"), so the
+        // field is tapped once more.
+        await focusAndroidTextField(inputId);
         try {
             execFileSync('adb', ['-s', serial, 'shell', 'input', 'keyevent', '123'], { timeout: 3000 });
             const n = Math.max(24, String(value).length + 8);
