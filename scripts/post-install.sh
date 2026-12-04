@@ -10,22 +10,18 @@ function _git_hook() {
 
     # Hooks live in the main checkout's .git, also for linked worktrees. Install them from the main checkout
     # only: a link made from a worktree would point at that worktree's scripts.
+    # The pre-commit hook is a small copy that runs scripts/pre-commit.sh of the checkout that the commit is
+    # made in, so each worktree gets the checks of its own branch (see scripts/git-hooks/pre-commit).
     GIT_DIR=$(git rev-parse --git-dir 2> /dev/null) || return 0
     if [ "$(cd "$GIT_DIR" && pwd)" != "$(cd "$(git rev-parse --git-common-dir)" && pwd)" ]; then
         echo -e "    a linked worktree: the main checkout's hooks apply"
         return 0
     fi
-    mkdir -p "$GIT_DIR/hooks"
-
     # pre-commit: lint and type checks. post-merge and post-checkout: say when node_modules no longer
     # matches the checkout after a pull or a branch switch (scripts/check-native-deps.sh).
-    for hook in pre-commit post-merge post-checkout; do
-        rm -f "$GIT_DIR/hooks/$hook" 2> /dev/null
-    done
-    ln -s ../../scripts/pre-commit.sh "$GIT_DIR/hooks/pre-commit"
-    ln -s ../../scripts/git-hooks/post-merge "$GIT_DIR/hooks/post-merge"
-    ln -s ../../scripts/git-hooks/post-checkout "$GIT_DIR/hooks/post-checkout"
-    chmod +x scripts/pre-commit.sh scripts/git-hooks/post-merge scripts/git-hooks/post-checkout
+    chmod +x scripts/pre-commit.sh scripts/git-hooks/pre-commit scripts/git-hooks/install.sh \
+        scripts/git-hooks/post-merge scripts/git-hooks/post-checkout
+    scripts/git-hooks/install.sh
 }
 
 function _patch(){

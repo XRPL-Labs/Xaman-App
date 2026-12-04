@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# The checks before a commit. The installed hook (.git/hooks/pre-commit, a copy of scripts/git-hooks/pre-commit)
+# runs this file of the checkout that the commit is made in.
+#
 # node_modules/.bin/{eslint,tsc} are copies, not npm symlinks, so
 # require('../package.json') / require('../lib/tsc.js') miss. Invoke the
 # real package CLIs; prefer bun when present.
