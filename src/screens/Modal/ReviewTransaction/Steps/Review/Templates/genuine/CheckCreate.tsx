@@ -125,7 +125,7 @@ class CheckCreateTemplate extends Component<Props, State> {
                         )}
                     </TouchableOpacity>
                     {/* the token that the Check can take from this account */}
-                    <AmountIssuer row="sendmax" issuer={transaction.SendMax?.issuer} />
+                    <AmountIssuer row="sendmax" issuer={transaction.SendMax?.issuer} amount={transaction.SendMax} />
                 </View>
 
                 <Text style={styles.label}>{Localize.t('global.expire')}</Text>

@@ -142,7 +142,11 @@ class OfferCreateTemplate extends Component<Props, State> {
                         style={styles.amount}
                         immutable
                     />
-                    <AmountIssuer row="takergets" issuer={transaction.TakerGets!.issuer} />
+                    <AmountIssuer
+                        row="takergets"
+                        issuer={transaction.TakerGets!.issuer}
+                        amount={transaction.TakerGets}
+                    />
                 </View>
 
                 <Text style={styles.label}>
@@ -157,7 +161,11 @@ class OfferCreateTemplate extends Component<Props, State> {
                         style={styles.amount}
                         immutable
                     />
-                    <AmountIssuer row="takerpays" issuer={transaction.TakerPays!.issuer} />
+                    <AmountIssuer
+                        row="takerpays"
+                        issuer={transaction.TakerPays!.issuer}
+                        amount={transaction.TakerPays}
+                    />
                 </View>
 
                 <Text style={styles.label}>{Localize.t('global.issuerFee')}</Text>

@@ -31,6 +31,8 @@ export interface Props {
     nfTokenOffer: string;
     transaction?: NFTokenAcceptOffer | NFTokenCancelOffer;
     createdInBatch?: boolean;
+    // the amount of the offer, when the offer is read from the ledger (for a warning across two offers)
+    onAmount?: (amount?: NFTokenOffer['Amount']) => void;
 }
 
 export interface State {
@@ -133,11 +135,16 @@ class NFTokenOfferTemplate extends Component<Props, State> {
             LedgerService.getLedgerEntry<LedgerNFTokenOffer>({ index: nfTokenOffer })
                 .then((resp) => {
                     if ('error' in resp) {
-                        this.setState({ isLoading: false }, resolve);
+                        this.setState({ isLoading: false }, () => {
+                            // no offer was read: its amount is not known
+                            const { onAmount } = this.props;
+                            onAmount?.(undefined);
+                            resolve();
+                        });
                         return;
                     }
 
-                    let object;
+                    let object: NFTokenOffer | undefined;
 
                     if (resp?.node?.LedgerEntryType === NFTokenOffer.Type) {
                         object = new NFTokenOffer(resp.node);
@@ -148,11 +155,19 @@ class NFTokenOfferTemplate extends Component<Props, State> {
                             isLoading: false,
                             object,
                         },
-                        resolve,
+                        () => {
+                            const { onAmount } = this.props;
+                            onAmount?.(object?.Amount);
+                            resolve();
+                        },
                     );
                 })
                 .catch(() => {
-                    this.setState({ isLoading: false }, resolve);
+                    this.setState({ isLoading: false }, () => {
+                        const { onAmount } = this.props;
+                        onAmount?.(undefined);
+                        resolve();
+                    });
                 });
         });
     };
@@ -267,7 +282,7 @@ class NFTokenOfferTemplate extends Component<Props, State> {
                                 ]}
                                 immutable
                             />
-                            <AmountIssuer row="offeramount" issuer={object!.Amount.issuer} />
+                            <AmountIssuer row="offeramount" issuer={object!.Amount.issuer} amount={object!.Amount} />
                         </View>
                         {isAboutToPay && (Number(wantsPercentage || 0) || 0) > 50 && (
                             <View style={AppStyles.marginBottom}>

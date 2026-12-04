@@ -133,7 +133,7 @@ class URITokenOfferTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
-                            <AmountIssuer row="offeramount" issuer={object!.Amount.issuer} />
+                            <AmountIssuer row="offeramount" issuer={object!.Amount.issuer} amount={object!.Amount} />
                         </View>
                     </>
                 )}

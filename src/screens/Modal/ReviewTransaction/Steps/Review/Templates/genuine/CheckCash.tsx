@@ -158,7 +158,11 @@ class CheckCashTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
-                            <AmountIssuer row="checkamount" issuer={checkObject.SendMax?.issuer} />
+                            <AmountIssuer
+                                row="checkamount"
+                                issuer={checkObject.SendMax?.issuer}
+                                amount={checkObject.SendMax}
+                            />
                         </View>
                     </>
                 )}
@@ -203,7 +207,11 @@ class CheckCashTemplate extends Component<Props, State> {
                             />
                         )}
                     </TouchableOpacity>
-                    <AmountIssuer row="amount" issuer={transaction[amountField]?.issuer} />
+                    <AmountIssuer
+                        row="amount"
+                        issuer={transaction[amountField]?.issuer}
+                        amount={transaction[amountField]}
+                    />
                 </View>
 
                 {transaction.CheckID && (

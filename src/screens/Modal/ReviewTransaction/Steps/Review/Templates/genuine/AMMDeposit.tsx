@@ -43,6 +43,7 @@ class AMMDepositTemplate extends Component<Props, State> {
                         transaction.Amount,
                         transaction.Amount2,
                         transaction.EPrice,
+                        transaction.LPTokenOut,
                     ]}
                 />
 
@@ -77,7 +78,7 @@ class AMMDepositTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
-                            <AmountIssuer row="amount" issuer={transaction.Amount.issuer} />
+                            <AmountIssuer row="amount" issuer={transaction.Amount.issuer} amount={transaction.Amount} />
                         </View>
                     </>
                 )}
@@ -92,7 +93,11 @@ class AMMDepositTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
-                            <AmountIssuer row="amount2" issuer={transaction.Amount2.issuer} />
+                            <AmountIssuer
+                                row="amount2"
+                                issuer={transaction.Amount2.issuer}
+                                amount={transaction.Amount2}
+                            />
                         </View>
                     </>
                 )}
@@ -107,7 +112,7 @@ class AMMDepositTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
-                            <AmountIssuer row="eprice" issuer={transaction.EPrice.issuer} />
+                            <AmountIssuer row="eprice" issuer={transaction.EPrice.issuer} amount={transaction.EPrice} />
                         </View>
                     </>
                 )}
@@ -122,7 +127,11 @@ class AMMDepositTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
-                            <AmountIssuer row="lptoken" issuer={transaction.LPTokenOut.issuer} />
+                            <AmountIssuer
+                                row="lptoken"
+                                issuer={transaction.LPTokenOut.issuer}
+                                amount={transaction.LPTokenOut}
+                            />
                         </View>
                     </>
                 )}

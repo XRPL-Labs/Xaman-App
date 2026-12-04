@@ -54,7 +54,7 @@ class PaymentChannelCreateTemplate extends Component<Props, State> {
                         style={styles.amount}
                         immutable
                     />
-                    <AmountIssuer row="amount" issuer={transaction.Amount!.issuer} />
+                    <AmountIssuer row="amount" issuer={transaction.Amount!.issuer} amount={transaction.Amount} />
                 </View>
 
                 {transaction.SettleDelay && (

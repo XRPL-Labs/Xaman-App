@@ -76,4 +76,35 @@ describe('Extra fields review', () => {
         expect(text).toContain('aa');
         expect(text).not.toContain('{');
     });
+
+    // Issue 638: the warning of the extra fields looks at the amounts of the screen too. With a real Payment:
+    // the Payment screen leaves an "any issuer" amount out of its own warning, so no part may wait for another.
+    describe('one currency code from two issuers, with a real Payment', () => {
+        const DESTINATION = 'rQHGELnuopj4fWjsrbMA53ViqRLt5bS8Hb';
+        const ISSUER_X = 'rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De';
+        const ISSUER_Z = 'rhpHaFggC92ELty3n3yDEtuFgWxXWkUFET';
+        const usd = (issuer: string) => ({ currency: 'USD', issuer, value: '1' });
+        const warned = (fields: Record<string, unknown>) => {
+            const transaction = new Payment({ ...payment, Destination: DESTINATION, ...fields } as any);
+            const tree = renderer.create(<ExtraFields transaction={transaction} />);
+            return tree.root.findAllByProps({ testID: 'amount-same-code-warning' }).length > 0;
+        };
+
+        it('warns for a field that the screen does not have, against the Send Max of the screen', () => {
+            // the Amount has the destination as issuer ("any issuer"): the Payment screen does not warn
+            expect(warned({ Amount: usd(DESTINATION), SendMax: usd(ISSUER_X), LimitAmount: usd(ISSUER_Z) })).toBe(true);
+        });
+
+        it('does not count an "any issuer" amount of the screen as an issuer', () => {
+            expect(warned({ Amount: usd(DESTINATION), LimitAmount: usd(ISSUER_Z) })).toBe(false);
+        });
+
+        it('does not warn when the field and the screen name one issuer', () => {
+            expect(warned({ Amount: usd(ISSUER_X), SendMax: usd(ISSUER_X), LimitAmount: usd(ISSUER_X) })).toBe(false);
+        });
+
+        it('warns for a field against the Amount of the screen', () => {
+            expect(warned({ Amount: usd(ISSUER_X), LimitAmount: usd(ISSUER_Z) })).toBe(true);
+        });
+    });
 });

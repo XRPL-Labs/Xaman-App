@@ -7,6 +7,7 @@
 import React from 'react';
 import { Text } from 'react-native';
 import renderer from 'react-test-renderer';
+import { libraries } from 'xrpl-accountlib';
 
 import { InfoMessage } from '@components/General';
 import { AccountElement } from '@components/Modules';
@@ -293,6 +294,114 @@ describe('Payment review', () => {
 
     it('shows no issuer row for a native amount', () => {
         expect(reviewOf({ Amount: '1000000', SendMax: undefined }).issuers).toEqual({});
+    });
+
+    // Issue 638 (audit of the follow-up): an issuer in another form, or a value that is no issuer
+    describe('an issuer that is not a classic address', () => {
+        // the row of the review for one amount, rendered as the real row
+        const rowOf = (changes: Record<string, unknown>, row: string) => {
+            const view = new PaymentTemplate({
+                source: { address: OWNER, balance: 100, lines: [] },
+                transaction: new Payment({ ...payment, ...changes } as any),
+                payload: { isPathFinding: () => false },
+            } as any);
+            Object.assign(view.state, { account: OWNER });
+            const [element] = elements(view.render()).filter((el) => el.type === AmountIssuer && el.props.row === row);
+            const rendered = renderer.create(element);
+            return {
+                ids: Array.from(
+                    new Set(
+                        rendered.root
+                            .findAll((node) => typeof node.props.testID === 'string')
+                            .map((node) => node.props.testID as string),
+                    ),
+                ),
+                accounts: rendered.root.findAllByType(AccountElement).map((node) => node.props.address),
+            };
+        };
+
+        it.each([
+            ['an empty text', ''],
+            ['no text', { a: 1 }],
+            ['no address', 'somebody'],
+        ])('says so for a Send Max whose issuer is %s: no clean amount, and the review does not stop', (_n, issuer) => {
+            const { ids, accounts } = rowOf({ SendMax: { currency: 'USD', issuer, value: '110' } }, 'sendmax');
+            expect(ids).toEqual(['amount-issuer-invalid-sendmax']);
+            expect(accounts).toEqual([]);
+        });
+
+        it('does not warn about a Send Max whose issuer is no address', () => {
+            const view = new PaymentTemplate({
+                source: { address: OWNER, balance: 100, lines: [] },
+                transaction: new Payment({ ...payment, SendMax: { currency: 'USD', issuer: {}, value: '1' } } as any),
+                payload: { isPathFinding: () => false },
+            } as any);
+            Object.assign(view.state, { account: OWNER });
+            const warnings = elements(view.render()).filter(
+                (el) => el.type === InfoMessage && el.props.type === 'warning',
+            );
+            expect(warnings).toHaveLength(0);
+        });
+
+        it.each([
+            ['an empty text', ''],
+            ['no text', { a: 1 }],
+        ])('says so for an Amount whose issuer is %s', (_n, issuer) => {
+            const { ids, accounts } = rowOf({ Amount: { currency: 'USD', issuer, value: '100' } }, 'amount');
+            expect(ids).toEqual(['amount-issuer-invalid-amount']);
+            expect(accounts).toEqual([]);
+        });
+
+        // an MPT Amount whose id has not the form of one
+        const mptReview = (id: string, state: Record<string, unknown> = {}) => {
+            const view = new PaymentTemplate({
+                source: { address: OWNER, balance: 100, lines: [] },
+                transaction: new Payment({
+                    ...payment,
+                    SendMax: undefined,
+                    Amount: { mpt_issuance_id: id, value: '1' },
+                } as any),
+                payload: { isPathFinding: () => false },
+            } as any);
+            Object.assign(view.state, { account: OWNER }, state);
+            let tree: any[] = [];
+            expect(() => {
+                tree = elements(view.render());
+            }).not.toThrow();
+            return {
+                invalid: tree.filter((el) => el.props.testID === 'payment-mpt-issuer-invalid').length,
+                accounts: tree.filter((el) => el.type === AccountElement).map((el) => el.props.address),
+                errors: tree.filter((el) => el.type === InfoMessage && el.props.type === 'error').length,
+            };
+        };
+
+        it('does not stop on an MPT Amount with an id that is too short: the issuer row says so', () => {
+            expect(mptReview('00')).toEqual({ invalid: 1, accounts: [DESTINATION], errors: 0 });
+        });
+
+        it('an id of 48 characters that are no hex: the error of the read, and no stop', () => {
+            // the screen first reads the issuance from the ledger; that read ends without one
+            const read = mptReview('Z'.repeat(48), { mptIssuanceError: { error: 'entryNotFound' } });
+            expect(read).toEqual({ invalid: 0, accounts: [], errors: 1 });
+            // also when a node gives details for such an id, the issuer row does not stop the review
+            const answered = mptReview('Z'.repeat(48), { mptIssuanceDetails: { AssetScale: 0 } });
+            expect(answered).toEqual({ invalid: 1, accounts: [DESTINATION], errors: 0 });
+        });
+
+        it('shows the block of the issuance for an MPT Send Max', () => {
+            const { ids } = rowOf({ SendMax: { mpt_issuance_id: MPT_ID, value: '110' } }, 'sendmax');
+            expect(ids).toEqual(['amount-mpt-sendmax']);
+        });
+
+        it('takes an account in its hex form as that account for the "any issuer" rule', () => {
+            const ownerHex = Buffer.from(libraries.rippleAddressCodec.decodeAccountID(OWNER))
+                .toString('hex')
+                .toUpperCase();
+            expect(ownerHex).toMatch(/^[0-9A-F]{40}$/);
+            expect(anyIssuerOfPayment('sendmax', ownerHex, OWNER, DESTINATION)).toBe('sender');
+            expect(anyIssuerOfPayment('amount', ownerHex, OWNER, DESTINATION)).toBeUndefined();
+            expect(anyIssuerOfPayment('sendmax', { a: 1 }, OWNER, DESTINATION)).toBeUndefined();
+        });
     });
 });
 

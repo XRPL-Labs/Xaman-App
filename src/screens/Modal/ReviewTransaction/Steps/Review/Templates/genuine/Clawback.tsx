@@ -10,11 +10,12 @@ import Localize from '@locale';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
-import AmountIssuer from './AmountIssuer';
+import AmountIssuer, { classicIssuer } from './AmountIssuer';
 import { AccountElement, MPTWidget } from '@components/Modules';
 import { AppStyles } from '@theme/index';
 import { ComponentTypes } from '@services/NavigationService';
 import LedgerService from '@services/LedgerService';
+import NetworkService from '@services/NetworkService';
 import { MPTokenIssuance } from '@common/libs/ledger/objects';
 import { settleLedgerFetches } from '@screens/Modal/ReviewTransaction/settleLedgerFetches';
 /* types ==================================================================== */
@@ -83,37 +84,87 @@ class ClawbackTemplate extends Component<Props, State> {
             mptIssuanceDetails,
         } = this.state;
 
-        // A Clawback of an issued token has no Holder field: the `issuer` of its Amount is the account that
-        // holds the token, and the issuer of the token is the account of the transaction.
-        const issuedAmount = !transaction.Amount?.mpt_issuance_id && !!transaction.Amount?.issuer;
-        const holder = transaction.Holder ?? (issuedAmount ? transaction.Amount!.issuer : undefined);
+        // Who holds the token that is taken back (ledger rule):
+        // - an issued token: the `issuer` of the Amount, always. The issuer of the token is the account of the
+        //   transaction. A Holder field next to an issued amount does not change that: it shows as a field
+        //   of its own below, not as the holder.
+        // - an MPT: the Holder field.
+        const isMPT = !!transaction.Amount?.mpt_issuance_id;
+        // also an amount with the native code and an issuer: the `issuer` is on screen as the holder
+        const issuedAmount =
+            !!transaction.Amount &&
+            !isMPT &&
+            (transaction.Amount.issuer !== undefined ||
+                transaction.Amount.currency !== NetworkService.getNativeAsset());
+        const holderValue: unknown = issuedAmount ? transaction.Amount!.issuer : transaction.Holder;
+        const holder = classicIssuer(holderValue);
+        // a request can leave the Account out: the account that signs is the account of the transaction
+        const issuer = transaction.Account ?? source?.address;
 
         return (
             <>
-                {holder && (
+                {(issuedAmount || isMPT || holderValue !== undefined) && (
                     <>
                         <View style={styles.label}>
                             <Text style={[AppStyles.subtext, AppStyles.bold, AppStyles.colorGrey]}>
                                 {Localize.t('global.holder')}
                             </Text>
                         </View>
-                        <AccountElement
-                            address={holder}
-                            containerStyle={[styles.contentBox, styles.addressContainer]}
-                        />
+                        {holder ? (
+                            <AccountElement
+                                address={holder}
+                                containerStyle={[styles.contentBox, styles.addressContainer]}
+                            />
+                        ) : (
+                            // no account to take the token from: the review says so, it does not hide the row
+                            <View testID="clawback-holder-invalid" style={styles.contentBox}>
+                                <Text style={styles.amountIssuerNoAddress}>{Localize.t('global.invalidAddress')}</Text>
+                                {typeof holderValue === 'string' && !!holderValue && (
+                                    <Text selectable style={styles.amountIssuerRaw}>
+                                        {holderValue}
+                                    </Text>
+                                )}
+                            </View>
+                        )}
                     </>
                 )}
 
                 <Text style={styles.label}>{Localize.t('global.amount')}</Text>
                 <View style={styles.contentBox}>
-                    <AmountText
-                        value={transaction.Amount!.value}
-                        currency={transaction.Amount!.currency}
-                        style={styles.amount}
-                        immutable
+                    {transaction.Amount ? (
+                        <AmountText
+                            value={transaction.Amount.value}
+                            currency={transaction.Amount.currency}
+                            style={styles.amount}
+                            immutable
+                        />
+                    ) : (
+                        // a request without an Amount: the review says so, it does not stop
+                        <Text testID="clawback-no-amount" style={styles.value}>
+                            {Localize.t('global.empty')}
+                        </Text>
+                    )}
+                    <AmountIssuer
+                        row="amount"
+                        issuer={issuedAmount ? issuer : undefined}
+                        amount={isMPT ? transaction.Amount : undefined}
                     />
-                    <AmountIssuer row="amount" issuer={issuedAmount ? transaction.Account : undefined} />
                 </View>
+
+                {issuedAmount && transaction.Holder !== undefined && (
+                    // not the holder of an issued token (that is the `issuer` of the amount): a field of its own
+                    <View testID="clawback-holder-field">
+                        <Text style={styles.label}>{Localize.t('payload.extraFields')}</Text>
+                        <View style={styles.contentBox}>
+                            <Text selectable style={[styles.value, AppStyles.bold]}>
+                                Holder
+                            </Text>
+                            <Text selectable style={styles.value}>
+                                {String(transaction.Holder)}
+                            </Text>
+                        </View>
+                    </View>
+                )}
 
                 {mptIssuanceDetails && (
                     <>

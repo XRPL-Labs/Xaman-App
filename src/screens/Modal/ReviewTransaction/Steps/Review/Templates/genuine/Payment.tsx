@@ -29,12 +29,11 @@ import { AppStyles } from '@theme';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
-import { DecodeMPTokenIssuanceToIssuer } from '@common/utils/codec';
 import { MPToken, MPTokenIssuance } from '@common/libs/ledger/objects';
 import { ComponentTypes } from '@services/NavigationService';
 import { paymentReceivesAmount, showSpendableNextToSendMax } from './paymentReviewBalance';
 import { showMinimumReceiveFirst } from './paymentAmountPresentation';
-import AmountIssuer, { anyIssuerOfPayment, currencyCodesWithMoreIssuers } from './AmountIssuer';
+import AmountIssuer, { anyIssuerOfPayment, currencyCodesWithMoreIssuers, issuerOfMptIssuance } from './AmountIssuer';
 import { settleLedgerFetches } from '@screens/Modal/ReviewTransaction/settleLedgerFetches';
 
 /* types ==================================================================== */
@@ -544,6 +543,9 @@ class PaymentTemplate extends Component<Props, State> {
             anyOfDeliverMin ? undefined : transaction.DeliverMin,
         ]);
 
+        // the issuer that the id of an MPT issuance holds; undefined for an id that has not the form of one
+        const mptIssuer = issuerOfMptIssuance(transaction.Amount?.mpt_issuance_id);
+
         // TODO: better handling this part
         if (!account) {
             return null;
@@ -559,10 +561,17 @@ class PaymentTemplate extends Component<Props, State> {
                             </Text>
                         </View>
 
-                        <AccountElement
-                            address={DecodeMPTokenIssuanceToIssuer(transaction.Amount.mpt_issuance_id)}
-                            containerStyle={[styles.contentBox, styles.addressContainer]}
-                        />
+                        {mptIssuer ? (
+                            <AccountElement
+                                address={mptIssuer}
+                                containerStyle={[styles.contentBox, styles.addressContainer]}
+                            />
+                        ) : (
+                            // an id that has not the form of one: no issuer can be read from it
+                            <View testID="payment-mpt-issuer-invalid" style={styles.contentBox}>
+                                <Text style={styles.amountIssuerNoAddress}>{Localize.t('global.invalidAddress')}</Text>
+                            </View>
+                        )}
                     </>
                 )}
 
@@ -647,6 +656,7 @@ class PaymentTemplate extends Component<Props, State> {
                         <AmountIssuer
                             row="amount"
                             issuer={amountIssuer}
+                            amount={this.isMPTAmount() ? undefined : transaction.Amount}
                             currency={transaction.Amount?.currency}
                             anyIssuerOf={anyOfAmount}
                         />
@@ -741,6 +751,7 @@ class PaymentTemplate extends Component<Props, State> {
                             <AmountIssuer
                                 row="sendmax"
                                 issuer={transaction.SendMax.issuer}
+                                amount={transaction.SendMax}
                                 currency={transaction.SendMax.currency}
                                 anyIssuerOf={anyOfSendMax}
                             />
@@ -771,6 +782,7 @@ class PaymentTemplate extends Component<Props, State> {
                             <AmountIssuer
                                 row="delivermin"
                                 issuer={transaction.DeliverMin.issuer}
+                                amount={transaction.DeliverMin}
                                 currency={transaction.DeliverMin.currency}
                                 anyIssuerOf={anyOfDeliverMin}
                             />
@@ -791,6 +803,7 @@ class PaymentTemplate extends Component<Props, State> {
                             <AmountIssuer
                                 row="limit"
                                 issuer={amountIssuer}
+                                amount={this.isMPTAmount() ? undefined : transaction.Amount}
                                 currency={transaction.Amount?.currency}
                                 anyIssuerOf={anyOfAmount}
                             />

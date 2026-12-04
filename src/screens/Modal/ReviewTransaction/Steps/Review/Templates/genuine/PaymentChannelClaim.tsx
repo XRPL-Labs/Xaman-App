@@ -10,7 +10,7 @@ import Localize from '@locale';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
-import AmountIssuer from './AmountIssuer';
+import AmountIssuer, { SameCodeWarning } from './AmountIssuer';
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
     transaction: PaymentChannelClaim;
@@ -30,6 +30,9 @@ class PaymentChannelClaimTemplate extends Component<Props, State> {
         const { transaction } = this.props;
         return (
             <>
+                {/* the amount and the balance of one channel are one token: the same code, two issuers */}
+                <SameCodeWarning amounts={[transaction.Amount, transaction.Balance]} />
+
                 <Text style={styles.label}>{Localize.t('global.channel')}</Text>
                 <View style={styles.contentBox}>
                     <Text style={styles.value}>{transaction.Channel}</Text>
@@ -45,7 +48,7 @@ class PaymentChannelClaimTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
-                            <AmountIssuer row="amount" issuer={transaction.Amount.issuer} />
+                            <AmountIssuer row="amount" issuer={transaction.Amount.issuer} amount={transaction.Amount} />
                         </View>
                     </>
                 )}
@@ -60,7 +63,11 @@ class PaymentChannelClaimTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
-                            <AmountIssuer row="balance" issuer={transaction.Balance.issuer} />
+                            <AmountIssuer
+                                row="balance"
+                                issuer={transaction.Balance.issuer}
+                                amount={transaction.Balance}
+                            />
                         </View>
                     </>
                 )}

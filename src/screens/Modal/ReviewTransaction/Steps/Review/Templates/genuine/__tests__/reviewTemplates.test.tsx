@@ -11,6 +11,7 @@ import DataStorage from '@store/storage';
 import {
     AMMClawback,
     Batch,
+    Clawback,
     EscrowCreate,
     FallbackTransaction,
     LedgerStateFix,
@@ -21,6 +22,7 @@ import { AccountElement, CurrencyElement, FeePicker } from '@components/Modules'
 import UniversalTransactionWarning from '@components/Modules/TransactionData/UniversalTransactionWarning';
 
 import AMMClawbackTemplate from '../AMMClawback';
+import ClawbackTemplate from '../Clawback';
 import EscrowCreateTemplate from '../EscrowCreate';
 import LedgerStateFixTemplate from '../LedgerStateFix';
 import BatchTemplate from '../Batch';
@@ -236,6 +238,101 @@ describe('Review templates', () => {
             expect(texts(tree)).toEqual(expect.arrayContaining(['Finish After', 'Cancel After']));
             expect(texts(tree)).not.toContain('Condition');
             expect(texts(tree)).not.toContain(condition);
+        });
+    });
+
+    // Issue 638, with the real components: the issuer row and the account block are not replaced by a mock
+    describe('The issuer of an amount', () => {
+        const Other = 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh';
+        const escrowOf = (Amount: unknown) =>
+            new EscrowCreate({
+                TransactionType: 'EscrowCreate',
+                Account: Holder,
+                Destination: Other,
+                Amount,
+                FinishAfter: 847321303,
+                Fee: '12',
+                Sequence: 5,
+            } as any);
+        const accounts = (tree: ReactTestRenderer) =>
+            tree.root.findAllByType(AccountElement).map((node) => node.props.address);
+        const has = (tree: ReactTestRenderer, testID: string) => tree.root.findAllByProps({ testID }).length > 0;
+
+        it('EscrowCreate: the account block of the issuer under an issued amount', () => {
+            const tree = render(EscrowCreateTemplate, escrowOf({ currency: 'USD', issuer: Issuer, value: '5' }));
+
+            expect(accounts(tree)).toEqual([Other, Issuer]);
+            expect(has(tree, `amount-issuer-amount-${Issuer}`)).toBe(true);
+            expect(texts(tree)).toContain('Issuer');
+        });
+
+        it('EscrowCreate: no issuer row for a native amount', () => {
+            const tree = render(EscrowCreateTemplate, escrowOf('10000'));
+
+            expect(accounts(tree)).toEqual([Other]);
+            expect(texts(tree)).not.toContain('Issuer');
+        });
+
+        it('EscrowCreate: an MPT amount shows the id of its issuance and the issuer of it', () => {
+            // the issuer of an issuance is the account in the last 40 characters of its id
+            const id = '0000002AB5F762798A53D543A014CAF8B297CFF8F2F937E8';
+            const tree = render(EscrowCreateTemplate, escrowOf({ mpt_issuance_id: id, value: '100' }));
+
+            expect(has(tree, 'amount-mpt-amount')).toBe(true);
+            expect(texts(tree)).toEqual(expect.arrayContaining(['MP Token Issuance ID', id, 'Issuer']));
+            expect(accounts(tree)).toEqual([Other, 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh']);
+        });
+
+        it.each([
+            ['an empty issuer', ''],
+            ['an issuer that is no text', { a: 1 }],
+        ])('EscrowCreate: %s gives a row that says so, and the review does not stop', (_name, issuer) => {
+            let tree: ReactTestRenderer;
+            expect(() => {
+                tree = render(EscrowCreateTemplate, escrowOf({ currency: 'USD', issuer, value: '5' }));
+            }).not.toThrow();
+
+            expect(has(tree!, 'amount-issuer-invalid-amount')).toBe(true);
+            expect(texts(tree!)).toContain('Invalid account address');
+            expect(accounts(tree!)).toEqual([Other]);
+        });
+
+        it('Clawback of an issued token: the holder block and the issuer block', () => {
+            const tree = render(
+                ClawbackTemplate,
+                new Clawback({
+                    TransactionType: 'Clawback',
+                    Account: Issuer,
+                    Amount: { currency: 'USD', issuer: Holder, value: '10' },
+                    Fee: '12',
+                    Sequence: 5,
+                } as any),
+            );
+
+            expect(texts(tree)).toEqual(expect.arrayContaining(['Holder', 'Amount', 'Issuer']));
+            // the holder (the `issuer` field of the amount), then the issuer (the account of the transaction)
+            expect(accounts(tree)).toEqual([Holder, Issuer]);
+        });
+
+        it('a transaction type without a screen: the account block under each issuer, and the warning', () => {
+            const inner = {
+                ...xChainCommit,
+                Amount: { currency: 'USD', issuer: Issuer, value: '4' },
+                XChainBridge: {
+                    ...xChainCommit.XChainBridge,
+                    LockingChainIssue: { currency: 'USD', issuer: Issuer },
+                    IssuingChainIssue: { currency: 'USD', issuer: Other },
+                },
+            };
+            const tree = render(BatchTemplate, batchOf(inner));
+
+            const [template] = tree.root.findAllByType(FallbackTemplate);
+            expect(template.findAllByType(AccountElement).map((node) => node.props.address)).toEqual(
+                expect.arrayContaining([Issuer, Other]),
+            );
+            expect(template.findAllByProps({ testID: 'amount-same-code-warning' }).length).toBeGreaterThan(0);
+            // each value stays on screen as text too
+            expect(texts(tree)).toEqual(expect.arrayContaining(['Amount.issuer', Issuer, 'Amount.value', '4']));
         });
     });
 
