@@ -23,8 +23,8 @@ scripts/e2e/run-throwaway.sh ios --device <UDID> --app <signed Xaman.ipa or .app
 - Xaman on the phone is replaced by that build and its data is deleted.
 - Nothing is built for a phone. The build must be signed with a profile that includes the phone
   (an ad hoc export of a store archive, or a development build).
-- The phone: on USB, unlocked, trusted, Developer Mode on, iOS 17 or later (Xcode needs its
-  developer services; an iOS 16 phone can not be driven from a current Xcode).
+- The phone: on USB, unlocked, trusted, Developer Mode on.
+- iOS 17 or later goes through Xcode (`devicectl`). For iOS 16 see below.
 
 ## WebDriverAgent, once per phone
 
@@ -40,6 +40,28 @@ xcodebuild build-for-testing -project package/WebDriverAgent.xcodeproj -scheme W
 ```
 
 The runner starts it on the phone for a run and stops it afterwards.
+
+## An iPhone with iOS 16
+
+The device services of a current Xcode (`devicectl`) are for iOS 17 and later. The runner sees the
+iOS version of the phone and takes another route for an older one. The command is the same.
+
+Needed on the Mac:
+
+- `ios-deploy` and `iproxy` (Homebrew: `ios-deploy`, `libimobiledevice`). The runner finds the phone
+  with `ios-deploy -c`, installs the app with `ios-deploy` (an `.ipa` is unzipped first) and reaches
+  WDA through `iproxy` on a free local port (`E2E_WDA_URL=http://127.0.0.1:<port>`).
+- An Xcode with device support for iOS 16 (Xcode 16.x has
+  `Platforms/iPhoneOS.platform/DeviceSupport/16.x`), only for WDA. Build WDA with that Xcode (the
+  command above, with `DEVELOPER_DIR=<that Xcode>/Contents/Developer` before `xcodebuild`). If that
+  Xcode is not the selected one, give it to the runner:
+
+```bash
+E2E_WDA_DEVELOPER_DIR=/Applications/Xcode-16.app/Contents/Developer \
+  scripts/e2e/run-throwaway.sh ios --device <UDID> --app <signed Xaman.ipa or .app>
+```
+
+The app itself comes from the current Xcode, as for every phone.
 
 ## What is different on a phone
 
