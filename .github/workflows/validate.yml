@@ -2,16 +2,22 @@ name: validate
 env:
   CI: true
 
+# the job only reads the code: lint and type check
+permissions:
+  contents: read
+
 on:
   push:
     branches: [ main ]
   pull_request:
-    branches: [ main, 'update/**' ]
+    # release branches too: work goes to main through a release branch, so a lint or type error has to
+    # show on the pull request to that branch, not only at the end of the cycle
+    branches: [ main, 'update/**', 'release/**' ]
 
 jobs:
   lint:
     if: github.event.pull_request.draft == false
-    runs-on: [ self-hosted, macOS, ARM64 ]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
