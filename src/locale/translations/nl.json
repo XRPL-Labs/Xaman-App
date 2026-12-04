@@ -350,6 +350,7 @@
     "whatsNew": "Wat is er nieuw",
     "pushErrorPermissionMessage": "Kan push notificaties niet registreren. Dit kan komen door connectiviteitsproblemen bij het ophalen van de FCM token van Firebase servers. Zorg voor een actieve internetverbinding. Als alternatief, ga naar uw systeeminstellingen en zorg ervoor dat Xaman > Notificaties zijn ingeschakeld om de vereiste notificatietoestemming te verlenen.",
     "UnableToRegisterPushNotifications": "Kan push notificaties niet registreren",
+    "pushNotAvailableNoPlayServices": "Push notificaties zijn niet beschikbaar op dit apparaat, omdat het geen Google Play-services heeft. Je kunt Xaman gebruiken zonder push notificaties.",
     "readMore": "Lees meer",
     "readLess": "Lees minder",
     "enterPasscode": "Voer toegangscode in",

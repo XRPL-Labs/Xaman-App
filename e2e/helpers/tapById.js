@@ -25,6 +25,7 @@ let dumpSpecIndex = 0;
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 const { androidSerial } = require('./androidSerial');
+const { noteAndroidDump } = require('./alertSeen');
 
 const adbOut = (args, timeout = 8000) =>
     execFileSync('adb', ['-s', androidSerial(), ...args], {
@@ -245,6 +246,7 @@ const androidDumpXml = async () => {
                 const xml = readDumpFile(spec);
                 if (xml) {
                     rememberDump(xml);
+                    noteAndroidDump(xml);
                     if (Date.now() - started > 2000) {
                         // eslint-disable-next-line no-console
                         console.error('[tapById] dump', Date.now() - started, 'ms', dumpSummary(xml).slice(0, 160));

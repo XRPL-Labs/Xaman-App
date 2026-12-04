@@ -350,6 +350,7 @@
     "whatsNew": "Nini kipya",
     "pushErrorPermissionMessage": "Haiwezi kusajili arifa za kusukuma. Hii inaweza kuwa kwa sababu ya matatizo ya muunganisho yanayozuia kupata ishara ya FCM kutoka kwa seva za Firebase. Tafadhali hakikisha una muunganisho hai wa mtandao. Vinginevyo, ili kutoa ruhusa inayohitajika ya arifa, nenda kwenye mipangilio ya mfumo na hakikisha kuwa Xaman > Arifa zimewashwa.",
     "UnableToRegisterPushNotifications": "Haiwezi kusajili arifa za kusukuma",
+    "pushNotAvailableNoPlayServices": "Arifa za kusukuma hazipatikani kwenye kifaa hiki, kwa sababu hakina huduma za Google Play. Unaweza kutumia Xaman bila arifa za kusukuma.",
     "readMore": "Soma zaidi",
     "readLess": "Soma kidogo",
     "enterPasscode": "Weka Msimbo wa Kuingia",

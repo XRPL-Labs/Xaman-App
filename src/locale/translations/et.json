@@ -350,6 +350,7 @@
     "whatsNew": "Mis on uut?",
     "pushErrorPermissionMessage": "Märguannete lubamist ei saa aktiveerida. Märguannete aktiveerimiseks palun minge oma süsteemi seadetesse ja veenduge, et Xaman > Teated on lubatud.",
     "UnableToRegisterPushNotifications": "Push-teatisi pole võimalik registreerida",
+    "pushNotAvailableNoPlayServices": "Tõukemärguanded ei ole selles seadmes saadaval, sest sellel puuduvad Google Play teenused. Xamani saab kasutada ka ilma tõukemärguanneteta.",
     "readMore": "Loe veel",
     "readLess": "Loe vähem",
     "enterPasscode": "Sisesta pääsukood",

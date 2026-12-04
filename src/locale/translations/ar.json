@@ -350,6 +350,7 @@
     "whatsNew": "ما هو الجديد",
     "pushErrorPermissionMessage": "غير قادر على تسجيل دفع الإخطارات. لمنح إذن الإشعار المطلوب ، يرجى الانتقال إلى إعدادات النظام والتأكد من تمكين Xaman> الإخطارات.",
     "UnableToRegisterPushNotifications": "غير قادر على تسجيل دفع الإخطارات",
+    "pushNotAvailableNoPlayServices": "الإشعارات الفورية غير متاحة على هذا الجهاز، لأنه لا يحتوي على خدمات Google Play. يمكنك استخدام Xaman بدون الإشعارات الفورية.",
     "readMore": "اقرأ أكثر",
     "readLess": "أقرأ أقل",
     "enterPasscode": "أدخل رمز المرور",

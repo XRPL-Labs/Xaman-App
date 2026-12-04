@@ -350,6 +350,7 @@
     "whatsNew": "Anong bago",
     "pushErrorPermissionMessage": "Hindi mairehistro ang mga abiso sa push. Upang maibigay ang kinakailangang pahintulot sa pag-abiso, mangyaring pumunta sa mga setting ng iyong system at tiyakin na ang Xaman> Pinapagana ang mga notification.",
     "UnableToRegisterPushNotifications": "Hindi mairehistro ang mga abiso sa push",
+    "pushNotAvailableNoPlayServices": "Hindi available ang mga push notification sa device na ito, dahil wala itong Google Play services. Magagamit mo ang Xaman nang walang mga push notification.",
     "readMore": "Magbasa pa",
     "readLess": "Magbasa ng mas kaunti",
     "enterPasscode": "Ipasok ang passcode",
@@ -493,7 +494,7 @@
   "setupPermissions": {
     "enableNotifications": "Paganahin ang mga abiso sa push?",
     "permissionDescription": "Gumagamit kami ng push notification upang magpadala ng mga kahilingan sa pag-sign",
-    "pushRegisterError": "Mukhang hindi namin ma-enable ang mga push notification sa ngayon. Maaari mo itong i-activate mamaya sa app settings sa ilalim ng Settings -> Advance. Huwag mag-alala, maaari kang magpatuloy sa setup ngayon!",
+    "pushRegisterError": "Mukhang hindi namin ma-enable ang mga push notification sa ngayon. Maaari mo itong i-activate mamaya sa app settings sa ilalim ng Settings -> Advanced. Huwag mag-alala, maaari kang magpatuloy sa setup ngayon!",
     "continueSetup": "Magpatuloy sa Setup"
   },
   "setupTermOfService": {

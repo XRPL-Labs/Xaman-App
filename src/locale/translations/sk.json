@@ -350,6 +350,7 @@
     "whatsNew": "Čo je nové?",
     "pushErrorPermissionMessage": "Nepodarilo sa zaregistrovať upozornenia push. Ak chcete udeliť požadované povolenie upozornení, prejdite do nastavení systému a uistite sa, že je povolená funkcia Xaman> Oznámenia.",
     "UnableToRegisterPushNotifications": "Nie je možné zaregistrovať PUSH notifikácie",
+    "pushNotAvailableNoPlayServices": "Upozornenia push nie sú na tomto zariadení dostupné, pretože nemá služby Google Play. Xaman môžete používať aj bez upozornení push.",
     "readMore": "Čítaj viac",
     "readLess": "Čítajte menej",
     "enterPasscode": "Zadajte heslo",

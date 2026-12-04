@@ -350,6 +350,7 @@
     "whatsNew": "Quoi de neuf",
     "pushErrorPermissionMessage": "Impossible d'enregistrer les notifications push; Pour accorder l'autorisation de notification requise, veuillez vous rendre dans les paramètres de votre système et vous assurer que Xaman > Notifications autorisées.",
     "UnableToRegisterPushNotifications": "Impossible d'enregistrer les notifications push",
+    "pushNotAvailableNoPlayServices": "Les notifications push ne sont pas disponibles sur cet appareil, car il ne dispose pas des services Google Play. Vous pouvez utiliser Xaman sans notifications push.",
     "readMore": "Lire la suite",
     "readLess": "Lire moins",
     "enterPasscode": "Entrez le code d'accès",

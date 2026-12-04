@@ -179,7 +179,7 @@ it('keeps the lock state after presentation failure and permits a retry', async 
 
 it('consumes failures from the app-state event listener and retains the lock', async () => {
     (Navigator.showOverlay as jest.Mock).mockRejectedValueOnce(new Error('navigation failed'));
-    await expect(AuthenticationService.onAppStateChange()).resolves.toBeUndefined();
+    await expect(AuthenticationService.onAppStateChange(AppStateStatus.Inactive)).resolves.toBeUndefined();
     expect(status()).toBe(LockStatus.LOCKED);
 });
 

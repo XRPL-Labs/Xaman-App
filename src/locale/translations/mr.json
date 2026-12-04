@@ -350,6 +350,7 @@
     "whatsNew": "नवीन काय आहे?",
     "pushErrorPermissionMessage": "पुश सूचना नोंदविण्यात अक्षम. आवश्यक सूचना परवानगी मंजूर करण्यासाठी, कृपया आपल्या सिस्टम सेटिंग्जवर जा आणि Xaman> सूचना सक्षम केल्या असल्याचे सुनिश्चित करा.",
     "UnableToRegisterPushNotifications": "पुश सूचना नोंदविण्यात अक्षम",
+    "pushNotAvailableNoPlayServices": "या डिव्हाइसवर पुश सूचना उपलब्ध नाहीत, कारण यात Google Play सेवा नाहीत. तुम्ही पुश सूचनांशिवाय Xaman वापरू शकता.",
     "readMore": "पुढे वाचा",
     "readLess": "कमी वाचा",
     "enterPasscode": "पासकोड प्रविष्ट करा",

@@ -9,6 +9,7 @@ import EventEmitter from 'events';
 import { Alert, Linking, NativeModules, Platform } from 'react-native';
 import { OptionsModalPresentationStyle, OptionsModalTransitionStyle } from 'react-native-navigation';
 import { utils as AccountLibUtils } from 'xrpl-accountlib';
+import { utils as firebaseUtils } from '@react-native-firebase/app';
 import messaging, { FirebaseMessagingTypes } from '@react-native-firebase/messaging';
 
 import { AccountRepository, CoreRepository, NetworkRepository } from '@store/repositories';
@@ -125,6 +126,30 @@ class PushNotificationsService extends EventEmitter {
         if (!this.initialized) {
             this.createNotificationListeners();
             this.initialized = true;
+        }
+    };
+
+    /**
+     * Push notifications on Android come through Google Play services. A phone without them can
+     * never get a push token, and no permission or connection changes that: the screens then say so
+     * and do not send the user to the notification settings.
+     *
+     * The state comes from @react-native-firebase/app (GoogleApiAvailability). It is read one time,
+     * at the start of the app: a change while the app runs shows after the next start.
+     * Only "the services are not on this phone" counts (ConnectionResult SERVICE_MISSING = 1). Every
+     * other state keeps the texts from before: a state that the user can repair (update needed,
+     * disabled), "not valid" (9: a phone with a replacement for the services can still get a
+     * token), and a state that can not be read.
+     * @returns {boolean} - false only when push notifications can never work on this phone
+     */
+    isAvailableOnDevice = (): boolean => {
+        if (Platform.OS !== 'android') return true;
+        try {
+            const state = firebaseUtils().playServicesAvailability;
+            return !(state?.isAvailable === false && state.status === 1);
+        } catch (error) {
+            this.logger.warn('isAvailableOnDevice', error);
+            return true;
         }
     };
 

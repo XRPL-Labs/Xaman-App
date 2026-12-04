@@ -350,6 +350,7 @@
     "whatsNew": "Kas jauns",
     "pushErrorPermissionMessage": "Nav iespējami aplikācijas paziņojumi. Lai atļautu aplikācijai pieeju, lūdzu, atveriet telefona operētājsistēmas iestatījumu sadaļu un pārliecinieties, ka Xaman aplikācijai > Paziņojumi ir ieslēgti.",
     "UnableToRegisterPushNotifications": "Nav iespējams piekļūt paziņojumu funkcijai",
+    "pushNotAvailableNoPlayServices": "Pašpiegādes paziņojumi šajā ierīcē nav pieejami, jo tajā nav Google Play pakalpojumu. Xaman varat lietot arī bez pašpiegādes paziņojumiem.",
     "readMore": "Lasīt vairāk",
     "readLess": "Lasīt mazāk",
     "enterPasscode": "Ievadiet pieejas kodu",

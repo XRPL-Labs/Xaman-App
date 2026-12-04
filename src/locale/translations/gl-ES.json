@@ -350,6 +350,7 @@
     "whatsNew": "Novas",
     "pushErrorPermissionMessage": "Imposible de rexistrar notificacións push, Para garanti-lo permiso de notificación requerido, por favor vaia ó axustes do seu sistema e asegúrese de que Xaman > Notificacións está activado.",
     "UnableToRegisterPushNotifications": "Non se puideron rexistra-las notificacións push",
+    "pushNotAvailableNoPlayServices": "As notificacións push non están dispoñibles neste dispositivo, porque non ten os servizos de Google Play. Podes usar Xaman sen notificacións push.",
     "readMore": "Ler máis",
     "readLess": "Ler menos",
     "enterPasscode": "Introducir PIN",
@@ -493,7 +494,7 @@
   "setupPermissions": {
     "enableNotifications": "Activa-las notificacións push?",
     "permissionDescription": "Usamos notificacións push para enviar solicitudes de sinatura",
-    "pushRegisterError": "It seems we couldn't enable push notifications at this moment. You can activate them later in the app settings under Settings -> Advance. No worries, you can continue with the setup for now!",
+    "pushRegisterError": "It seems we couldn't enable push notifications at this moment. You can activate them later in the app settings under Settings -> Advanced. No worries, you can continue with the setup for now!",
     "continueSetup": "Continue Setup"
   },
   "setupTermOfService": {

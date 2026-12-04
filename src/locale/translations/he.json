@@ -350,6 +350,7 @@
     "whatsNew": "מה חדש",
     "pushErrorPermissionMessage": "לא ניתן לרשום התראות דחיפה. כדי להעניק את אישור ההודעה הנדרש, עבור אל הגדרות המערכת שלך וודא ש- Xaman> התראות מופעלות.",
     "UnableToRegisterPushNotifications": "לא ניתן להגדיר הודעות דחיפה",
+    "pushNotAvailableNoPlayServices": "התראות דחיפה אינן זמינות במכשיר זה, מכיוון שאין בו שירותי Google Play. ניתן להשתמש ב-Xaman ללא התראות דחיפה.",
     "readMore": "קרא עוד",
     "readLess": "קרא פחות",
     "enterPasscode": "הכנס קוד",

@@ -350,6 +350,7 @@
     "whatsNew": "Co je nového?",
     "pushErrorPermissionMessage": "Nelze zaregistrovat push notifikace. Toto může být způsobeno problémy s připojením bránícím získání FCM tokenu ze serverů Firebase. Prosím ujistěte se, že máte aktivní připojení k internetu. Alternativně, pro udělení požadovaného oprávnění pro notifikace, jděte do nastavení systému a ujistěte se, že Xaman > Notifikace jsou povoleny.",
     "UnableToRegisterPushNotifications": "Nelze povolit notifikace",
+    "pushNotAvailableNoPlayServices": "Push notifikace nejsou na tomto zařízení dostupné, protože nemá služby Google Play. Xaman můžete používat i bez push notifikací.",
     "readMore": "Číst dál",
     "readLess": "Číst méně",
     "enterPasscode": "Zadejte přístupové heslo",

@@ -350,6 +350,7 @@
     "whatsNew": "新着情報",
     "pushErrorPermissionMessage": "プッシュ通知を登録できません。必要な通知権限を付与するには、システム設定に移動し、[Xaman]> [通知]が有効になっていることを確認してください。",
     "UnableToRegisterPushNotifications": "プッシュ通知を登録できません",
+    "pushNotAvailableNoPlayServices": "このデバイスには Google Play 開発者サービスがないため、プッシュ通知は利用できません。プッシュ通知なしでも Xaman をご利用いただけます。",
     "readMore": "続きを読む",
     "readLess": "閉じる",
     "enterPasscode": "パスコードを入力してください",

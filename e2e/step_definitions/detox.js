@@ -635,6 +635,27 @@ Then('I wait {int} sec and then bring the app to foreground', async (delay) => {
     await device.launchApp({ newInstance: false });
 });
 
+// Issue 660: time with the app in front (a sleep, as the wait in the background above).
+Then('I use the app for {int} sec', { timeout: 300 * 1000 }, async (seconds) => {
+    await new Promise((resolve) => { setTimeout(resolve, seconds * 1000); });
+});
+
+// Issue 660: the lock check runs at the return and its overlay can come a moment after the first
+// read of the screen, so one look is not enough: the overlay must stay away for the whole time.
+Then('the app should stay unlocked for {int} sec', { timeout: 120 * 1000 }, async (seconds) => {
+    const deadline = Date.now() + seconds * 1000;
+    while (Date.now() < deadline) {
+        if (device.getPlatform() === 'android') {
+            if (await androidHasTestId('lock-overlay')) {
+                throw new Error('the app shows the lock overlay');
+            }
+        } else {
+            await expect(element(by.id('lock-overlay'))).not.toExist();
+        }
+        await new Promise((resolve) => { setTimeout(resolve, 500); });
+    }
+});
+
 Then('I launch the app with url {string}', async (url) => {
     if (device.getPlatform() === 'android') {
         androidStartActivity(url);

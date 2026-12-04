@@ -350,6 +350,7 @@
     "whatsNew": "Hva er nytt",
     "pushErrorPermissionMessage": "Klarer ikke å registrere push-varsel. Kontroller innstillingene for Xaman applikasjonen i dine innstillinger, og tillat push-varsel. ",
     "UnableToRegisterPushNotifications": "Klarer ikke å registrere push-varsel",
+    "pushNotAvailableNoPlayServices": "Push-varsler er ikke tilgjengelige på denne enheten, fordi den ikke har Google Play-tjenester. Du kan bruke Xaman uten push-varsler.",
     "readMore": "Les mer",
     "readLess": "Les mindre",
     "enterPasscode": "Legg inn passord",

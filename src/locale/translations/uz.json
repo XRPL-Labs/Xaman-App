@@ -350,6 +350,7 @@
     "whatsNew": "Nima yangiliklar?",
     "pushErrorPermissionMessage": "Push xabarnomalarini ro'yxatdan o'tkazib bo'lmadi. Kerakli bildirishnomalarga ruxsat berish uchun iltimos, tizim sozlamalariga o'ting va Xaman> Bildirishnomalar yoqilganligiga ishonch hosil qiling.",
     "UnableToRegisterPushNotifications": "Push xabarnomalarini ro'yxatdan o'tkazib bo'lmadi",
+    "pushNotAvailableNoPlayServices": "Push xabarnomalari ushbu qurilmada mavjud emas, chunki unda Google Play xizmatlari yo'q. Xaman ilovasidan push xabarnomalarisiz foydalanishingiz mumkin.",
     "readMore": "Ko'proq o'qing",
     "readLess": "Kamroq o'qing",
     "enterPasscode": "Parolni kiriting",

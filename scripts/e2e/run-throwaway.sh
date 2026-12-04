@@ -134,6 +134,15 @@ usb_tool() {
 IPHONE_ROUTE=devicectl
 
 # ---------------------------------------------------------------- checks (before anything is made)
+# The features of this run must be able to pass: a feature needs the ones before it that it builds on
+# (e2e/support/featureOrder.js has the rules; the same check runs again at the start of the tests).
+ORDER_ERROR="$(node -e '
+    const { featureOrderError } = require(process.argv[1]);
+    const error = featureOrderError(process.argv.slice(2));
+    if (error) console.log(error);
+' "$ROOT/e2e/support/featureOrder.js" "${FEATURES[@]}" 2>/dev/null || true)"
+[ -z "$ORDER_ERROR" ] || die "$ORDER_ERROR"
+
 if [ "$PLATFORM" = android ]; then
     [ -x "$ADB" ] && [ -x "$EMULATOR" ] || die "Android SDK not found at $SDK"
     if [ -n "$PORT" ]; then

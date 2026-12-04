@@ -350,6 +350,7 @@
     "whatsNew": "Noutăți",
     "pushErrorPermissionMessage": "Nu se pot înregistra notificările push. Acest lucru se poate datora problemelor de conectivitate care împiedică obținerea token-ului FCM de la serverele Firebase. Vă rugăm să vă asigurați că aveți o conexiune activă la internet. Alternativ, pentru a acorda permisiunea necesară de notificare, accesați setările sistemului și asigurați-vă că Xaman > Notificări sunt activate.",
     "UnableToRegisterPushNotifications": "Nu se pot înregistra notificările push",
+    "pushNotAvailableNoPlayServices": "Notificările push nu sunt disponibile pe acest dispozitiv, deoarece nu are serviciile Google Play. Poți folosi Xaman fără notificări push.",
     "readMore": "Citește mai mult",
     "readLess": "Citește mai puțin",
     "enterPasscode": "Introduceți codul de acces",

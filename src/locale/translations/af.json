@@ -350,6 +350,7 @@
     "whatsNew": "Wat is nuut",
     "pushErrorPermissionMessage": "Kan nie stootkennisgewings registreer nie. Om die vereiste toestemming vir kennisgewing te verleen, gaan na u stelselinstellings en maak seker dat Xaman > Kennisgewings geaktiveer is.",
     "UnableToRegisterPushNotifications": "Kan nie stootkennisgewings registreer nie. ",
+    "pushNotAvailableNoPlayServices": "Stootkennisgewings is nie op hierdie toestel beskikbaar nie, omdat dit geen Google Play-dienste het nie. Jy kan Xaman sonder stootkennisgewings gebruik.",
     "readMore": "Lees meer",
     "readLess": "Lees minder",
     "enterPasscode": "Tik wagkode in",

@@ -350,6 +350,7 @@
     "whatsNew": "O que há de novo?",
     "pushErrorPermissionMessage": "Impossível registar as notificações \"push\". Para conceder a permissão necessária, por favor, aceda às definições do seu sistema e certifique-se de que a aplicação Xaman tem as notificações ativas.  ",
     "UnableToRegisterPushNotifications": "Incapaz de ativar as notificações \"Push\"",
+    "pushNotAvailableNoPlayServices": "As notificações push não estão disponíveis neste dispositivo, porque não tem os serviços do Google Play. Pode utilizar o Xaman sem notificações push.",
     "readMore": "Ler mais",
     "readLess": "Ler menos",
     "enterPasscode": "Introduza o seu código de acesso.",

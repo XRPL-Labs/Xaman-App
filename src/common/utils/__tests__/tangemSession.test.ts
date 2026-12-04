@@ -1,6 +1,6 @@
 /**
- * A card operation of the Tangem SDK shows the NFC prompt. While it is open (and a moment after),
- * a pause of the app is the scan, not the user leaving: the lock check asks `tangemCardPromptOpen`.
+ * A card operation of the Tangem SDK shows the NFC prompt. Every operation goes through `TangemCard`.
+ * (The lock check asked for the prompt state until issue 660; it now measures the time away.)
  */
 import { DeviceEventEmitter } from 'react-native';
 import RNTangemSdk from 'tangem-sdk-react-native';
@@ -13,7 +13,6 @@ import {
     TangemCardNotReadError,
     isTangemCardNotRead,
     TangemCard,
-    tangemCardPromptOpen,
     resetTangemCardPrompts,
     startTangemOfflineSession,
     stopTangemSessionLater,
@@ -62,41 +61,16 @@ const pendingScan = () => {
 };
 
 describe('a card prompt', () => {
-    // the resume of the app can come a moment after the answer of the card
-    it('is open from the call until the card answered, and 2 s more', async () => {
+    it('gives the answer of the card, and passes on the error when the user cancelled or the card failed', async () => {
         const scan = pendingScan();
-        expect(tangemCardPromptOpen()).toBe(false);
-
         const result = TangemCard.scanCard();
-        expect(tangemCardPromptOpen()).toBe(true);
-        await jest.advanceTimersByTimeAsync(30000);
-        expect(tangemCardPromptOpen()).toBe(true);
-
         scan.answer({ cardId: 'CB1' });
         await expect(result).resolves.toEqual({ cardId: 'CB1' });
-        expect(tangemCardPromptOpen()).toBe(true);
-        await jest.advanceTimersByTimeAsync(1900);
-        expect(tangemCardPromptOpen()).toBe(true);
-        await jest.advanceTimersByTimeAsync(200);
-        expect(tangemCardPromptOpen()).toBe(false);
-    });
 
-    it('is closed again when the user cancelled or the card failed, and the error is passed on', async () => {
-        const scan = pendingScan();
-        const result = TangemCard.scanCard();
-        scan.fail(new Error('The user cancelled the operation'));
-        await expect(result).rejects.toThrow('The user cancelled the operation');
-        await jest.advanceTimersByTimeAsync(2100);
-        expect(tangemCardPromptOpen()).toBe(false);
-    });
-
-    it('that never answers does not keep the lock away for more than 2 minutes', async () => {
-        pendingScan();
-        TangemCard.scanCard();
-        await jest.advanceTimersByTimeAsync(119000);
-        expect(tangemCardPromptOpen()).toBe(true);
-        await jest.advanceTimersByTimeAsync(2000);
-        expect(tangemCardPromptOpen()).toBe(false);
+        const failing = pendingScan();
+        const failed = TangemCard.scanCard();
+        failing.fail(new Error('The user cancelled the operation'));
+        await expect(failed).rejects.toThrow('The user cancelled the operation');
     });
 
     it('passes the options of every card operation to the SDK', async () => {
@@ -165,14 +139,12 @@ describe('a card operation that gets another card than the app asked for', () =>
         },
     );
 
-    it('every other error of the SDK is passed on as it is, and the prompt is closed', async () => {
+    it('every other error of the SDK is passed on as it is', async () => {
         const cancelled = Object.assign(new Error('The user cancelled the operation'), { code: '50002' });
         jest.mocked(RNTangemSdk.sign).mockRejectedValue(cancelled);
         const error = await TangemCard.sign(signOptions).catch((e) => e);
         expect(error).toBe(cancelled);
         expect(isTangemWrongCard(error)).toBe(false);
-        await jest.advanceTimersByTimeAsync(2100);
-        expect(tangemCardPromptOpen()).toBe(false);
     });
 
     it('card ids are the same only when both are there', () => {
@@ -325,13 +297,6 @@ describe('a card prompt that the native module ended (Android, issue 659)', () =
             expect(isTangemWrongCard(error)).toBe(false);
             expect((error as Error).message).not.toBe('The user cancelled the operation');
         }
-    });
-
-    it('the prompt counts as closed after it, so the lock check works again', async () => {
-        jest.mocked(RNTangemSdk.scanCard).mockRejectedValue(Object.assign(new Error('x'), { code: '90002' }));
-        await TangemCard.scanCard({} as any).catch(() => undefined);
-        jest.advanceTimersByTime(2001);
-        expect(tangemCardPromptOpen()).toBe(false);
     });
 
     it('other errors are not "card not read"', async () => {

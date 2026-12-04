@@ -350,6 +350,7 @@
     "whatsNew": "Шта је ново?",
     "pushErrorPermissionMessage": "Није могуће препознати push обавештења. Да бисте одобрили потребно овлаштење, идите на подешавање система и уверите се да је Xaman > Обавештења омогућена.",
     "UnableToRegisterPushNotifications": "Није могуће регистровати push обавештења. ",
+    "pushNotAvailableNoPlayServices": "Push обавештења нису доступна на овом уређају, јер нема Google Play услуге. Xaman можете користити и без push обавештења.",
     "readMore": "Прочитајте више",
     "readLess": "Мање читати",
     "enterPasscode": "Унесите лозинку",

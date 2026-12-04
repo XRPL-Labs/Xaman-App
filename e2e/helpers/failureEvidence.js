@@ -1,6 +1,7 @@
 // What a failed scenario leaves behind, so the cause can be read afterwards instead of guessed:
 // <artifacts>/failures/<nn>-<scenario>/ with
-//   error.txt        the scenario, the attempt and the error;
+//   error.txt        the scenario, the attempt and the error; and an alert of the app that was on the
+//                    screen shortly before (helpers/alertSeen.js): it is very often the reason;
 //   steps/           the screenshots of the last steps before the failure;
 //   tap-notes.txt    Android: the last taps and whether the screen reacted (androidTapCheck.js);
 //   ui.xml           Android: the UI hierarchy at the moment of the failure;
@@ -33,6 +34,7 @@ const { APP_ID, appLogLines } = require('./appLog');
 const { artifactsDir, stepShotDir, currentStepIndex, sanitize } = require('./artifacts');
 const { recentTapNotes } = require('./androidTapCheck');
 const { laterFailureNote } = require('./storyNotes');
+const { alertSeenNote, iosAlertNote } = require('./alertSeen');
 
 const STEPS_KEPT = 4;
 const LOG_LINES_KEPT = 400;
@@ -116,8 +118,9 @@ const appLog = (dir) => {
 };
 
 /**
- * @param scenario `{ name, uri, line, message, willBeRetried, after }`; `after` is the first scenario of
- * this run that failed in every attempt (`{ name, where }`), when there is one
+ * @param scenario `{ name, uri, line, message, willBeRetried, after, detox }`; `after` is the first scenario
+ * of this run that failed in every attempt (`{ name, where }`), when there is one; `detox` is
+ * `{ element, by }` for the alert text on an iOS simulator
  * @param android `{ dump }` on Android (a fresh UI dump), undefined on iOS
  * @returns the folder, or undefined when nothing could be written
  */
@@ -130,6 +133,14 @@ const saveFailureEvidence = async (scenario, android) => {
             `${String(failureIndex).padStart(2, '0')}-${sanitize(scenario.name)}`,
         );
         mkdirSync(dir, { recursive: true });
+        let alertNote = [];
+        try {
+            alertNote = android
+                ? alertSeenNote()
+                : (!process.env.E2E_IOS_DEVICE && scenario.detox && (await iosAlertNote(scenario.detox))) || [];
+        } catch (e) {
+            alertNote = [];
+        }
         writeFileSync(
             path.join(dir, 'error.txt'),
             [
@@ -138,6 +149,7 @@ const saveFailureEvidence = async (scenario, android) => {
                 `when: ${new Date().toISOString()}`,
                 `this attempt: ${scenario.willBeRetried ? 'failed, the scenario is tried again' : 'failed, no further attempt'}`,
                 ...laterFailureNote(scenario.after),
+                ...alertNote,
                 '',
                 String(scenario.message || 'no error message'),
                 '',

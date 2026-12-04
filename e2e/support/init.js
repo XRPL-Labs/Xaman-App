@@ -11,6 +11,7 @@ const detox = require('detox/internals');
 const { device, element, by, waitFor } = require('detox');
 const { Before, BeforeAll, AfterAll, After, BeforeStep, AfterStep } = require('@cucumber/cucumber');
 const adapter = require('./adapter');
+const { featureOrderError } = require('./featureOrder');
 const { getCurrentTestPasscode } = require('../helpers/testCredentials');
 const { androidSerial } = require('../helpers/androidSerial');
 
@@ -79,6 +80,10 @@ let firstFailedForGood = null;
 
 BeforeAll({ timeout: 15 * 60 * 1000 }, async () => {
     // fail fast with a clear message when the suite cannot possibly pass
+    const orderError = featureOrderError(process.argv);
+    if (orderError) {
+        throw new Error(orderError);
+    }
     await checkNetwork();
     prepareIosSimulator();
     preflightAndroid();
@@ -244,6 +249,7 @@ After({ timeout: 6 * 60 * 1000 }, async (context) => {
                 message: context.result.message,
                 willBeRetried: context.willBeRetried,
                 after: firstFailedForGood,
+                detox: { element, by },
             },
             isAndroid() && !deviceBroken ? { dump: androidDumpXml } : undefined,
         );

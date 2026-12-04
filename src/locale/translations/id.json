@@ -350,6 +350,7 @@
     "whatsNew": "Apa yang baru?",
     "pushErrorPermissionMessage": "Tidak dapat mendaftarkan notifikasi push, untuk memberikan izin pemberitahuan yang diperlukan, silakan pergi ke pengaturan sistem Anda dan pastikan bahwa Xaman > Notifikasi diaktifkan.",
     "UnableToRegisterPushNotifications": "Tidak dapat mendaftarkan notifikasi push",
+    "pushNotAvailableNoPlayServices": "Notifikasi push tidak tersedia di perangkat ini, karena perangkat ini tidak memiliki layanan Google Play. Anda dapat menggunakan Xaman tanpa notifikasi push.",
     "readMore": "Baca lebih lanjut",
     "readLess": "Baca lebih sedikit",
     "enterPasscode": "Masukkan Kode Sandi",

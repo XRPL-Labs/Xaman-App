@@ -350,6 +350,7 @@
     "whatsNew": "Vad är nytt? ",
     "pushErrorPermissionMessage": "Det går inte att registrera push-aviseringar, om du vill ge den nödvändiga meddelandebehörigheten, gå till dina systeminställningar och se till att Xaman > Aviseringar är aktiverat.",
     "UnableToRegisterPushNotifications": "Det går inte att registrera push-aviseringar.",
+    "pushNotAvailableNoPlayServices": "Push-aviseringar är inte tillgängliga på den här enheten, eftersom den saknar Google Play-tjänster. Du kan använda Xaman utan push-aviseringar.",
     "readMore": "Läs mer",
     "readLess": "Läs mindre",
     "enterPasscode": "Ange Pinkod",

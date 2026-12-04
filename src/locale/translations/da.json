@@ -350,6 +350,7 @@
     "whatsNew": "Nyheder",
     "pushErrorPermissionMessage": "Kunne ikke registrere push-notifikationer. Hvis du vil tildele den nødvendige notifikationstilladelse, gå venligst til din enheds indstillinger, og sørg for, at Xaman > Notifikationer er aktiveret.",
     "UnableToRegisterPushNotifications": "Kunne ikke slå push-notifikationer til",
+    "pushNotAvailableNoPlayServices": "Push-notifikationer er ikke tilgængelige på denne enhed, fordi den ikke har Google Play-tjenester. Du kan bruge Xaman uden push-notifikationer.",
     "readMore": "Læs mere",
     "readLess": "Læs mindre",
     "enterPasscode": "Indtast adgangskode",

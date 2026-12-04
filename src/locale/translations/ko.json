@@ -350,6 +350,7 @@
     "whatsNew": "새로운 기능",
     "pushErrorPermissionMessage": "푸시 알림을 받을 수 없습니다. 필요한 알림을 받으려면 시스템 설정으로 이동하여 Xaman -> 알림이 활성화되어 있는지 확인하십시오.",
     "UnableToRegisterPushNotifications": "푸시 알림을 받을 수 없습니다.",
+    "pushNotAvailableNoPlayServices": "이 기기에는 Google Play 서비스가 없어 푸시 알림을 사용할 수 없습니다. 푸시 알림 없이도 Xaman을 사용할 수 있습니다.",
     "readMore": "더 읽어보기",
     "readLess": "덜 읽기",
     "enterPasscode": "비밀번호 입력",

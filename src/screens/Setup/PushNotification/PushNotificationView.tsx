@@ -44,6 +44,24 @@ class PushNotificationSetupView extends Component<Props, State> {
     }
 
     requestPermission = () => {
+        // a phone without Google Play services: no permission question that can not help
+        if (!PushNotificationsService.isAvailableOnDevice()) {
+            Alert.alert(
+                Localize.t('settings.pushNotifications'),
+                Localize.t('global.pushNotAvailableNoPlayServices'),
+                [
+                    {
+                        text: Localize.t('setupPermissions.continueSetup'),
+                        onPress: this.nextStep,
+                        isPreferred: true,
+                    },
+                    { text: Localize.t('global.cancel') },
+                ],
+                { cancelable: true },
+            );
+            return;
+        }
+
         this.setState({
             isLoading: true,
         });

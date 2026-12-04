@@ -1,0 +1,91 @@
+// Which features a feature needs BEFORE it in the same run. The suite is one story: a feature starts in the
+// state that earlier features left behind. A run with a selection of features (cucumber paths after "--")
+// that leaves one out fails later in a way that looks like an app fault. Example: features 02 and 03 add a
+// token to their account, feature 04 removes it again, feature 05 adds it again. Without 04 the app
+// rightly says "This token already exists" and feature 05 waits for a review that never comes.
+//
+// This is the one place for these rules. Only what is known for sure is here:
+// - 01 makes the wallet (passcode, set-up): every feature needs it;
+// - 02 makes the first account, puts the app on Xahau Testnet and leaves a Home screen with an account:
+//   features 03 to 19 start from there;
+// - 04 ends with an account that has no token: feature 05 adds one.
+// A new feature that builds on another one gets its line here.
+const NEEDS = {
+    '02': ['01'],
+    '03': ['01', '02'],
+    '04': ['01', '02'],
+    '05': ['01', '02', '04'],
+    '06': ['01', '02'],
+    '07': ['01', '02'],
+    '08': ['01', '02'],
+    '09': ['01', '02'],
+    '10': ['01', '02'],
+    '11': ['01', '02'],
+    '12': ['01', '02'],
+    '13': ['01', '02'],
+    '14': ['01', '02'],
+    '15': ['01', '02'],
+    '16': ['01', '02'],
+    '17': ['01', '02'],
+    '18': ['01', '02'],
+    '19': ['01', '02'],
+    '20': ['01'],
+};
+
+const featureNumber = (file) => {
+    const match = /(?:^|\/)(\d{2})_[^/]*\.feature(?::\d+)*$/.exec(String(file));
+    return match ? match[1] : undefined;
+};
+
+/**
+ * The feature files that the command line selects, in their order. `undefined` when the selection is not a
+ * plain list of feature files (a folder, or nothing: the whole suite in its own order).
+ * @param argv the arguments of cucumber-js
+ */
+const selectedFeatures = (argv) => {
+    const files = [];
+    let folder = false;
+    (argv || []).forEach((arg) => {
+        const value = String(arg);
+        if (featureNumber(value)) files.push(value);
+        else if (/(^|\/)e2e\/?$/.test(value)) folder = true;
+    });
+    return folder || !files.length ? undefined : files;
+};
+
+/**
+ * @returns the problems of this selection, one text for each feature that misses a feature before it
+ */
+const featureOrderProblems = (argv, env = process.env) => {
+    // a run on the app as an earlier run left it: the features before are in that earlier run
+    if (String(env.DETOX_REUSE || '').toLowerCase() === 'yes') return [];
+    if (String(env.E2E_FEATURE_ORDER_CHECK || '').toLowerCase() === 'no') return [];
+    const files = selectedFeatures(argv);
+    if (!files) return [];
+    const before = new Set();
+    const problems = [];
+    files.forEach((file) => {
+        const number = featureNumber(file);
+        const missing = (NEEDS[number] || []).filter((needed) => !before.has(needed));
+        if (missing.length) {
+            problems.push(
+                `${file.replace(/^.*\//, '')} needs feature ${missing.join(' and ')} before it in the same run`,
+            );
+        }
+        before.add(number);
+    });
+    return problems;
+};
+
+const featureOrderError = (argv, env = process.env) => {
+    const problems = featureOrderProblems(argv, env);
+    if (!problems.length) return undefined;
+    return [
+        'e2e: this selection of features cannot pass, so nothing was run:',
+        ...problems.map((problem) => `  - ${problem}`),
+        'The suite is one story (e2e/support/featureOrder.js has the rules). Add the missing features, in',
+        'their order, or set E2E_FEATURE_ORDER_CHECK=no when the app is already in the state they leave.',
+    ].join('\n');
+};
+
+module.exports = { NEEDS, featureNumber, selectedFeatures, featureOrderProblems, featureOrderError };

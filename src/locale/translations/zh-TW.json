@@ -350,6 +350,7 @@
     "whatsNew": "新功能",
     "pushErrorPermissionMessage": "無法註冊推送通知。這可能是由於連線問題導致無法從 Firebase 伺服器取得 FCM 令牌。請確保您有有效的網路連線。或者,要授予所需的通知權限,請前往系統設定並確保 Xaman > 通知 已啟用。",
     "UnableToRegisterPushNotifications": "無法註冊推送通知",
+    "pushNotAvailableNoPlayServices": "此裝置沒有 Google Play 服務，因此無法使用推送通知。您可以在沒有推送通知的情況下使用 Xaman。",
     "readMore": "閱讀更多",
     "readLess": "收起",
     "enterPasscode": "輸入密碼",

@@ -5,6 +5,13 @@ const androidSerialPattern = () => {
     return serial ? `^${serial.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$` : '^ANDROID_SERIAL-is-not-set$';
 };
 
+// The USB phone, by its exact serial from E2E_USB_SERIAL (no device identifier is kept in the
+// repository). Without it the pattern matches no device.
+const usbSerialPattern = () => {
+    const serial = process.env.E2E_USB_SERIAL;
+    return serial ? `^${serial.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$` : '^E2E_USB_SERIAL-is-not-set$';
+};
+
 module.exports = {
     behavior: {
         init: {
@@ -101,10 +108,10 @@ module.exports = {
             type: 'android.attached',
             device: { adbName: androidSerialPattern() },
         },
-        // SM-M215F only (the USB phone): only by its exact serial, never picked by a run on its own
+        // The USB phone: only by its exact serial (E2E_USB_SERIAL), never picked by a run on its own
         'android.attached.usb': {
             type: 'android.attached',
-            device: { adbName: 'R58NA2ZV7TK' },
+            device: { adbName: usbSerialPattern() },
         },
     },
     configurations: {

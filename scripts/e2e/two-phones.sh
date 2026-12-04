@@ -7,8 +7,8 @@
 #
 #   --first, --second   the arguments of scripts/e2e/run-throwaway.sh for that phone, as one string,
 #                       without --name and without features, for example
-#                         --first  "android --release --usb R58NA2ZV7TK"
-#                         --second "ios --device 00008101-… --app /path/Xaman.ipa"
+#                         --first  "android --release --usb <adb serial>"
+#                         --second "ios --device <udid> --app /path/Xaman.ipa"
 #                       An emulator or a simulator works too ("android --release", "ios").
 #   --name NAME         the run names are NAME-first and NAME-second (default: two-phones-<date>-<time>)
 #   --only second       only the second phone, with the state file that an earlier call with the same

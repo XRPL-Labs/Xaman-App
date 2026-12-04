@@ -329,8 +329,9 @@ const verifyLockedCamera = async (caseName, events, passcode) => {
         await previewControls();
         snapshot(caseName, 'unlocked-session-running', events);
         await device.sendToHome();
-        // Traverse the actual Android background lifecycle before returning to lock.
-        await sleep(1000);
+        // Traverse the actual Android background lifecycle before returning to lock. "0 seconds"
+        // locks after more than 5 s away (issue 660).
+        await sleep(8000);
         await device.launchApp({
             newInstance: false,
             launchArgs: { detoxEnableSynchronization: 0, class: 'com.xrpllabs.xumm.DetoxTest' },

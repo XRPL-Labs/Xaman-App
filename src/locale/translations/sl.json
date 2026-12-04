@@ -350,6 +350,7 @@
     "whatsNew": "Kaj je novega?",
     "pushErrorPermissionMessage": "Potisnih obvestil ni mogoče registrirati. Če želite dodeliti dovoljenje za obvestilo, pojdite na nastavitve sistema in se prepričajte, da so obvestila Xaman > omogočena.",
     "UnableToRegisterPushNotifications": "Potisnih obvestil ni mogoče registrirati",
+    "pushNotAvailableNoPlayServices": "Potisna obvestila v tej napravi niso na voljo, ker nima storitev Google Play. Xaman lahko uporabljate brez potisnih obvestil.",
     "readMore": "Preberi več",
     "readLess": "Strni",
     "enterPasscode": "Vnesite geslo",

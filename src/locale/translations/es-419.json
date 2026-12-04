@@ -350,6 +350,7 @@
     "whatsNew": "Qué hay de nuevo",
     "pushErrorPermissionMessage": "No se pueden registrar notificaciones automáticas. Para conceder el permiso de notificación requerido, accede a la configuración del sistema y asegúrate de que las notificaciones de Xaman estén habilitadas.",
     "UnableToRegisterPushNotifications": "No se pueden registrar notificaciones emergentes.",
+    "pushNotAvailableNoPlayServices": "Las notificaciones push no están disponibles en este dispositivo, porque no tiene los servicios de Google Play. Puedes usar Xaman sin notificaciones push.",
     "readMore": "Leer más",
     "readLess": "Leer menos",
     "enterPasscode": "Ingresa Contraseña",

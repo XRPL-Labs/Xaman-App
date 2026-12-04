@@ -350,6 +350,7 @@
     "whatsNew": "نئون ڇا آهي",
     "pushErrorPermissionMessage": "پش نوٽس جاري ڪرڻ جي قابل ناهي گهربل اطلاع جي اجازت گھربل ڪرڻ لاءِ ، مھرباني ڪري پنھنجي سسٽم سيٽنگن ڏانھن وڃو ۽ پڪ ڪيو ته Xaman> اطلاعون چالو آھن.",
     "UnableToRegisterPushNotifications": "پش اطلاعن کي رجسٽر ڪرڻ ۾ ناڪام",
+    "pushNotAvailableNoPlayServices": "هن ڊوائيس تي پش اطلاع دستياب ناهن، ڇاڪاڻ ته ان ۾ Google Play سروسز ناهن. توهان پش اطلاعن کان سواءِ Xaman استعمال ڪري سگهو ٿا.",
     "readMore": "وڌيڪ پڙهو",
     "readLess": "گهٽ پڙهو",
     "enterPasscode": "پاس ڪوڊ داخل ڪريو",

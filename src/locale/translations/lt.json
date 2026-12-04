@@ -350,6 +350,7 @@
     "whatsNew": "Kas naujo",
     "pushErrorPermissionMessage": "Nepavyko užsiregistruoti stumti pranešimus. Suteikti reikiamą pranešimo leidimą, eikite į jūsų sistemos nustatymus ir įsitikinkite, kad Xaman> Pranešimai yra įjungtas.",
     "UnableToRegisterPushNotifications": "Nepavyko užregistruoti stumti pranešimų",
+    "pushNotAvailableNoPlayServices": "Šiame įrenginyje „push“ pranešimai negalimi, nes jame nėra „Google Play“ paslaugų. Xaman galite naudoti be „push“ pranešimų.",
     "readMore": "Skaitykite daugiau",
     "readLess": "Skaitykite mažiau",
     "enterPasscode": "Įveskite kodą",

@@ -350,6 +350,7 @@
     "whatsNew": "更新日志",
     "pushErrorPermissionMessage": "无法注册推送通知，要授予所需的通知权限，请进入系统设置并确保已启用 Xaman > 通知。",
     "UnableToRegisterPushNotifications": "无法注册推送通知",
+    "pushNotAvailableNoPlayServices": "此设备没有 Google Play 服务，因此无法使用推送通知。您可以在没有推送通知的情况下使用 Xaman。",
     "readMore": "阅读更多",
     "readLess": "收起",
     "enterPasscode": "输入密码",

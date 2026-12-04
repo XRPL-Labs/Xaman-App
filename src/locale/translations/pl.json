@@ -350,6 +350,7 @@
     "whatsNew": "Co nowego",
     "pushErrorPermissionMessage": "Nie można zarejestrować powiadomień push. Aby przyznać wymagane uprawnienia do powiadomień, przejdź do ustawień systemu i upewnij się, że w Xaman włączona jest opcja > Powiadomienia są włączone.",
     "UnableToRegisterPushNotifications": "Nie można zarejestrować powiadomień push",
+    "pushNotAvailableNoPlayServices": "Powiadomienia push nie są dostępne na tym urządzeniu, ponieważ nie ma na nim Usług Google Play. Możesz korzystać z Xaman bez powiadomień push.",
     "readMore": "Czytaj więcej",
     "readLess": "Mniej",
     "enterPasscode": "Wprowadź PIN",

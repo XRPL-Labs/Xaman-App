@@ -350,6 +350,7 @@
     "whatsNew": "નવું શું છે",
     "pushErrorPermissionMessage": "પુશ સૂચનાઓ રજીસ્ટર કરવામાં અસમર્થ. આવશ્યક સૂચના પરવાનગી આપવા માટે, કૃપા કરીને તમારી સિસ્ટમ સેટિંગ્સ પર જાઓ અને ખાતરી કરો કે Xaman> સૂચનાઓ સક્ષમ છે.",
     "UnableToRegisterPushNotifications": "પુશ સૂચનાઓ રજીસ્ટર કરવામાં અસમર્થ",
+    "pushNotAvailableNoPlayServices": "આ ઉપકરણ પર પુશ સૂચનાઓ ઉપલબ્ધ નથી, કારણ કે તેમાં Google Play સેવાઓ નથી. તમે પુશ સૂચનાઓ વિના Xaman નો ઉપયોગ કરી શકો છો.",
     "readMore": "વધુ વાંચો",
     "readLess": "ઓછા વાંચો",
     "enterPasscode": "પાસકોડ દાખલ કરો",

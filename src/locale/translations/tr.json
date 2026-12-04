@@ -350,6 +350,7 @@
     "whatsNew": "Yenilikler",
     "pushErrorPermissionMessage": "Anılık bildirimler alamıyorsunuz ! Bildirimleri alabilmek için Xaman sistem ayarlarınıza gidin ve Xaman > Bildirimlerinin etkinleştirildiğinden emin olun.",
     "UnableToRegisterPushNotifications": "Anlık bildirimler için kayıt yapılamadı",
+    "pushNotAvailableNoPlayServices": "Bu cihazda Google Play hizmetleri olmadığı için anlık bildirimler kullanılamıyor. Xaman'ı anlık bildirimler olmadan kullanabilirsiniz.",
     "readMore": "devamını oku",
     "readLess": "Daha az ",
     "enterPasscode": "Şifre Giriniz",

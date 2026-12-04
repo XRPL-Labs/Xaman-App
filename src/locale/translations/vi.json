@@ -350,6 +350,7 @@
     "whatsNew": "Có gì mới",
     "pushErrorPermissionMessage": "Không thể đăng ký thông báo đẩy. Để cấp quyền thông báo bắt buộc, vui lòng chuyển đến cài đặt hệ thống của bạn và đảm bảo rằng Xaman> Thông báo đã được bật.",
     "UnableToRegisterPushNotifications": "Không thể đăng ký thông báo",
+    "pushNotAvailableNoPlayServices": "Thông báo đẩy không khả dụng trên thiết bị này, vì thiết bị không có Dịch vụ Google Play. Bạn có thể dùng Xaman mà không cần thông báo đẩy.",
     "readMore": "Đọc thêm",
     "readLess": "Đọc ít hơn",
     "enterPasscode": "Nhập mật mã",

@@ -350,6 +350,7 @@
     "whatsNew": "Sa ki nouvo",
     "pushErrorPermissionMessage": "Kapab enskri notifikasyon pouse. Sa ka akòz pwoblèm koneksyon ki anpeche telechaje token FCM soti nan sèvè Firebase. Tanpri asire w ke ou gen yon koneksyon entènèt aktif. Sinon, pou bay pèmisyon notifikasyon an, ale nan paramèt sistèm ou epi asire w ke Xaman > Notifikasyon yo aktive.",
     "UnableToRegisterPushNotifications": "Kapab enskri notifikasyon pouse",
+    "pushNotAvailableNoPlayServices": "Notifikasyon pouse pa disponib sou aparèy sa a, paske li pa gen sèvis Google Play. Ou ka itilize Xaman san notifikasyon pouse.",
     "readMore": "Li plis",
     "readLess": "Li mwens",
     "enterPasscode": "Mete paskod",

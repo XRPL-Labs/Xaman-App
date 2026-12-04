@@ -350,6 +350,7 @@
     "whatsNew": "ಹೊಸತೇನಿದೆ",
     "pushErrorPermissionMessage": "ಪುಶ್ ಅಧಿಸೂಚನೆಗಳನ್ನು ನೋಂದಾಯಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ, ಅಗತ್ಯವಾದ ಅಧಿಸೂಚನೆ ಅನುಮತಿಯನ್ನು ನೀಡಲು, ದಯವಿಟ್ಟು ನಿಮ್ಮ ಸಿಸ್ಟಮ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಿಗೆ ಹೋಗಿ ಮತ್ತು Xaman> ಅಧಿಸೂಚನೆಗಳನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ ಎಂದು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.",
     "UnableToRegisterPushNotifications": "ಪುಶ್ ಅಧಿಸೂಚನೆಗಳನ್ನು ನೋಂದಾಯಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ",
+    "pushNotAvailableNoPlayServices": "ಈ ಸಾಧನದಲ್ಲಿ ಪುಶ್ ಅಧಿಸೂಚನೆಗಳು ಲಭ್ಯವಿಲ್ಲ, ಏಕೆಂದರೆ ಇದರಲ್ಲಿ Google Play ಸೇವೆಗಳಿಲ್ಲ. ಪುಶ್ ಅಧಿಸೂಚನೆಗಳಿಲ್ಲದೆ ನೀವು Xaman ಅನ್ನು ಬಳಸಬಹುದು.",
     "readMore": "ಮತ್ತಷ್ಟು ಓದು",
     "readLess": "ಕಡಿಮೆ ಓದಿ",
     "enterPasscode": "ಪಾಸ್ಕೋಡ್ ಅನ್ನು ನಮೂದಿಸಿ",
@@ -493,7 +494,7 @@
   "setupPermissions": {
     "enableNotifications": "ಪುಶ್ ಅಧಿಸೂಚನೆಗಳನ್ನು ಸಕ್ರಿಯಗೊಳಿಸುವುದೇ?",
     "permissionDescription": "ಚಿಹ್ನೆ ವಿನಂತಿಗಳನ್ನು ಕಳುಹಿಸಲು ನಾವು ಪುಶ್ ಅಧಿಸೂಚನೆಯನ್ನು ಬಳಸುತ್ತೇವೆ",
-    "pushRegisterError": "It seems we couldn't enable push notifications at this moment. You can activate them later in the app settings under Settings -> Advance. No worries, you can continue with the setup for now!",
+    "pushRegisterError": "It seems we couldn't enable push notifications at this moment. You can activate them later in the app settings under Settings -> Advanced. No worries, you can continue with the setup for now!",
     "continueSetup": "Continue Setup"
   },
   "setupTermOfService": {

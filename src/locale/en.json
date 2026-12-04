@@ -350,6 +350,7 @@
     "whatsNew": "What's new",
     "pushErrorPermissionMessage": "Unable to register push notifications. This could be due to connectivity issues preventing the fetching of the FCM token from Firebase servers. Please ensure you have an active internet connection. Alternatively, to grant the required notification permission, go to your system settings and make sure that Xaman > Notifications are enabled.",
     "UnableToRegisterPushNotifications": "Unable to register push notifications",
+    "pushNotAvailableNoPlayServices": "Push notifications are not available on this device, because it has no Google Play services. You can use Xaman without push notifications.",
     "readMore": "Read more",
     "readLess": "Read less",
     "enterPasscode": "Enter Passcode",
@@ -493,7 +494,7 @@
   "setupPermissions": {
     "enableNotifications": "Enable push notifications?",
     "permissionDescription": "We use push notification to send sign requests",
-    "pushRegisterError": "It seems we couldn't enable push notifications at this moment. You can activate them later in the app settings under Settings -> Advance. No worries, you can continue with the setup for now!",
+    "pushRegisterError": "It seems we couldn't enable push notifications at this moment. You can activate them later in the app settings under Settings -> Advanced. No worries, you can continue with the setup for now!",
     "continueSetup": "Continue Setup"
   },
   "setupTermOfService": {

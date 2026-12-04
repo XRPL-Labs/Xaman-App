@@ -1,0 +1,1332 @@
+/**
+ * Issue 660: the app locks by the time it was away, not by the time since the last unlock.
+ *
+ * The events come in the order that each platform sends them, to AppService and to the lock
+ * service, as React Native's AppState gives them to both:
+ * - Android: a pause is "background", a resume is "active" (a system permission question, the
+ *   share sheet and the pause after a card session are a pause + a resume).
+ * - iOS: "inactive" (control centre, a system alert, the Face ID sheet) is no leave; home is
+ *   "inactive" + "background", the return is "active".
+ * - Both: 15 s after "background" AppService goes to its own Inactive state (a native timer).
+ *
+ * Time: `clock` is the elapsed real time of the device (seconds); the wall clock and the timers
+ * are jest's fake timers, so the heartbeat of the service runs as in the app.
+ */
+import { NativeModules } from 'react-native';
+import RNTangemSdk from 'tangem-sdk-react-native';
+
+import { AppScreens } from '@common/constants';
+import { Navigator } from '@common/helpers/navigator';
+import { Biometric } from '@common/libs/biometric';
+import { InAppPurchase } from '@common/libs/iap';
+import { TangemCard } from '@common/utils/tangemSession';
+import CoreRepository from '@store/repositories/core';
+
+import AppService, { AppStateStatus } from '../AppService';
+import NavigationService, { RootType } from '../NavigationService';
+import AuthenticationService, { LockStatus } from '../AuthenticationService';
+
+jest.mock('tangem-sdk-react-native', () => ({
+    __esModule: true,
+    default: { startSession: jest.fn(), stopSession: jest.fn(), scanCard: jest.fn() },
+    EllipticCurve: { Secp256k1: 'secp256k1', Secp256r1: 'secp256r1', Ed25519: 'ed25519' },
+}));
+
+// every value that Settings > Security > Auto lock offers, minutes ("0 seconds" has its own tests)
+const SETTINGS_VALUES = [1, 5, 10, 15, 30, 60, 240, 480, 1440, 10080];
+const WALL_START = 1700000000000;
+// the id of the lock service on the native timer event, and the one of AppService
+const LOCK_TIMER = 'auto_lock_check';
+const APP_SERVICE_TIMER = 'timeout_event';
+
+let settings: any;
+// the elapsed real time of the device, seconds
+let clock: number;
+let clockRead: jest.Mock;
+let nativeTimer: jest.Mock;
+
+const service = AuthenticationService as any;
+const status = () => service.lockStatus as LockStatus;
+const leaveOnRecord = () => service.leave !== undefined;
+const inFrontSinceCheck = () => service.present === true;
+
+const settle = async () => {
+    for (let i = 0; i < 6; i++) {
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise<void>((resolve) => {
+            setImmediate(resolve);
+        });
+    }
+};
+
+// Time goes on, on both clocks. Up to 30 s every timer runs, second by second (the heartbeat
+// every 2 s while the app is in front). A longer time is one jump; in front the heartbeat ran all
+// that time.
+const pass = (seconds: number) => {
+    if (seconds <= 30) {
+        for (let left = seconds; left > 0; left -= 1) {
+            clock += Math.min(1, left);
+            jest.advanceTimersByTime(Math.min(1, left) * 1000);
+        }
+        return;
+    }
+    clock += seconds;
+    jest.setSystemTime(Date.now() + seconds * 1000);
+    if (service.rawActive) {
+        service.lastSeenInFront = Date.now();
+        if ('lastSeenInFrontAt' in service) service.lastSeenInFrontAt = clock;
+    }
+};
+// only the wall clock moves (parts of a second, or a clock that the user sets)
+const wallOnly = (ms: number) => jest.setSystemTime(Date.now() + ms);
+// time goes on and JavaScript does not run: the process is suspended
+const suspended = (seconds: number) => {
+    clock += seconds;
+    jest.setSystemTime(Date.now() + seconds * 1000);
+};
+
+// what the operating system sends: AppService and the lock service both listen to AppState
+const os = async (state: 'active' | 'background' | 'inactive') => {
+    // (the clock answers of the heartbeats so far have arrived)
+    await settle();
+    AppService.handleAppStateChange(state);
+    // (the code from before the audit of this change has no such listener)
+    service.onRawAppStateChange?.(state);
+    await settle();
+};
+// the native timer of AppService, 15 s after "background"
+const inactivityTimer = async () => {
+    AppService.onInactivityTimeout(APP_SERVICE_TIMER);
+    service.onNativeTimer?.(APP_SERVICE_TIMER);
+    await settle();
+};
+// the native timer of the lock service ("0 seconds")
+const lockTimer = async () => {
+    service.onNativeTimer?.(LOCK_TIMER);
+    await settle();
+};
+
+// Android: a pause and a resume. iOS: home and back.
+const leaveAndReturn = async (seconds: number, platform: 'android' | 'ios' = 'android') => {
+    if (platform === 'ios') await os('inactive');
+    await os('background');
+    if (seconds >= 15) {
+        pass(15);
+        await inactivityTimer();
+        pass(seconds - 15);
+    } else {
+        pass(seconds);
+    }
+    await os('active');
+};
+
+const unlock = async () => {
+    await AuthenticationService.authenticatePasscode('correct');
+    await settle();
+};
+
+// a new process: nothing in memory, the app in front (or started in the background)
+const newProcess = (inFront = true) => {
+    AuthenticationService.reinstate();
+    service.stopHeartbeat?.();
+    service.rawActive = inFront;
+    service.lastSeenInFront = 0;
+    if (inFront) service.startHeartbeat?.();
+    AppService.stopInactivityListener();
+    AppService.prevAppState = undefined;
+    AppService.currentAppState = AppStateStatus.Active;
+};
+// app.tsx: the lock check at the start, then the main screens
+const startOfTheApp = async () => {
+    await AuthenticationService.checkLockScreen();
+    NavigationService.emit('setRoot', RootType.DefaultRoot);
+    await settle();
+};
+
+beforeAll(async () => {
+    await AuthenticationService.initialize();
+});
+
+beforeEach(async () => {
+    jest.useFakeTimers({
+        doNotFake: ['setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask'],
+        now: WALL_START,
+    });
+
+    clock = 1000;
+    settings = {
+        passcode: 'hash',
+        passcodeFailedAttempts: 0,
+        lastPasscodeFailedTimestamp: 0,
+        // the app was unlocked at 1000
+        lastUnlockedTimestamp: 1000,
+        minutesAutoLock: 1,
+        purgeOnBruteForce: false,
+    };
+
+    jest.spyOn(CoreRepository, 'getSettings').mockImplementation(() => settings);
+    jest.spyOn(CoreRepository, 'saveAuthenticationSettings').mockImplementation((changes) => {
+        Object.assign(settings, changes);
+    });
+    jest.spyOn(CoreRepository, 'hashPasscode').mockImplementation(async (passcode) =>
+        passcode === 'correct' ? 'hash' : 'wrong-hash',
+    );
+    clockRead = jest
+        .spyOn(NativeModules.DeviceUtilsModule, 'getElapsedRealtime')
+        .mockImplementation(async () => `${clock}`) as unknown as jest.Mock;
+    nativeTimer = jest
+        .spyOn(NativeModules.AppUtilsModule, 'timeoutEvent')
+        .mockImplementation(() => {}) as unknown as jest.Mock;
+    jest.spyOn(InAppPurchase, 'isUserPurchasing').mockReturnValue(false);
+    jest.spyOn(Navigator, 'showOverlay').mockResolvedValue(AppScreens.Overlay.Lock);
+    jest.spyOn(AuthenticationService, 'runAfterSuccessAuth').mockImplementation(() => {});
+
+    // The usual start of a test: a process that started a moment after the unlock at 1000. Its
+    // lock check at the start passed, and it shows the main screens.
+    newProcess();
+    await startOfTheApp();
+    expect(status()).toBe(LockStatus.UNLOCKED);
+    (AuthenticationService.runAfterSuccessAuth as jest.Mock).mockClear();
+    clockRead.mockClear();
+    nativeTimer.mockClear();
+});
+
+afterEach(() => {
+    NavigationService.emit('setRoot', RootType.OnboardingRoot);
+    AuthenticationService.reinstate();
+    service.stopHeartbeat?.();
+    AppService.stopInactivityListener();
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+});
+
+describe('a short pause does not lock, however long ago the last unlock was', () => {
+    it.each(['android', 'ios'] as const)(
+        '%s: unlocked 20 minutes ago (auto lock 1 minute), away for 1 s',
+        async (platform) => {
+            pass(1200);
+            await leaveAndReturn(1, platform);
+            expect(status()).toBe(LockStatus.UNLOCKED);
+            expect(Navigator.showOverlay).not.toHaveBeenCalled();
+            expect(leaveOnRecord()).toBe(false);
+        },
+    );
+
+    it('Android: the pause of 0.15 s after a card session, three times in one import', async () => {
+        pass(90);
+        for (let i = 0; i < 3; i++) {
+            // eslint-disable-next-line no-await-in-loop
+            await os('background');
+            wallOnly(150);
+            // eslint-disable-next-line no-await-in-loop
+            await os('active');
+            pass(40);
+        }
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(Navigator.showOverlay).not.toHaveBeenCalled();
+    });
+
+    it('Android: a system permission question that stays in front for 12 s (the finding of the issue)', async () => {
+        pass(300);
+        await leaveAndReturn(12);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(Navigator.showOverlay).not.toHaveBeenCalled();
+    });
+
+    it('a pause of 20 s: the inactive state after 15 s does not lock, the return does not lock', async () => {
+        pass(300);
+        await os('background');
+        pass(15);
+        await inactivityTimer();
+        expect(AppService.currentAppState).toBe(AppStateStatus.Inactive);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        pass(5);
+        await os('active');
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('iOS: "inactive" alone (control centre, a system alert, the Face ID sheet) is no leave', async () => {
+        pass(1200);
+        await os('inactive');
+        pass(600);
+        await os('active');
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(leaveOnRecord()).toBe(false);
+        expect(Navigator.showOverlay).not.toHaveBeenCalled();
+    });
+
+    it.each(SETTINGS_VALUES)('auto lock %s min: 1 s away after a use of ten times that time', async (minutes) => {
+        settings.minutesAutoLock = minutes;
+        pass(minutes * 600);
+        await leaveAndReturn(1);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+});
+
+describe('a long time away locks', () => {
+    it.each(['android', 'ios'] as const)('%s: away for 61 s with auto lock 1 minute', async (platform) => {
+        await leaveAndReturn(61, platform);
+        expect(status()).toBe(LockStatus.LOCKED);
+        expect(Navigator.showOverlay).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(SETTINGS_VALUES)('auto lock %s min: away for that time does not lock, 1 s more locks', async (minutes) => {
+        settings.minutesAutoLock = minutes;
+        await leaveAndReturn(minutes * 60);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        await leaveAndReturn(minutes * 60 + 1);
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the lock comes at the return, not when the app leaves', async () => {
+        pass(1200);
+        await os('background');
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        pass(15);
+        await inactivityTimer();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        pass(120);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the time counts from the first event of a leave: background, then inactive, is one leave', async () => {
+        await os('background');
+        pass(15);
+        await inactivityTimer();
+        pass(50);
+        // 65 s since "background", 50 s since the inactive state
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('a second "background" after the inactive state does not move the moment of the leave', async () => {
+        await os('background');
+        pass(15);
+        await inactivityTimer();
+        pass(20);
+        // React Native says "background" again (AppService: Inactive -> Background)
+        await os('background');
+        pass(30);
+        // 65 s since the first "background", 30 s since the second
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the native timer did not run (a frozen process): the return still measures the whole time', async () => {
+        await os('background');
+        pass(3600);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('each leave has its own time: two short pauses, then a long one', async () => {
+        pass(500);
+        await leaveAndReturn(2);
+        pass(45);
+        await leaveAndReturn(2);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        pass(45);
+        await leaveAndReturn(90);
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('short pauses do not add up, and do not move the moment of a later leave', async () => {
+        for (let i = 0; i < 10; i++) {
+            // eslint-disable-next-line no-await-in-loop
+            await leaveAndReturn(20);
+        }
+        // 200 s away in total, each pause under the limit
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+});
+
+describe('strict cases: any doubt locks', () => {
+    it('the clock gives no answer when the app leaves: lock', async () => {
+        clockRead.mockRejectedValueOnce(new Error('no clock'));
+        await os('background');
+        pass(1);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it.each(['', 'abc', '-5', '0'])('the clock answers %p when the app leaves: lock', async (answer) => {
+        pass(10);
+        // the leave reads the clock first; the check of the same event reads it again
+        clockRead.mockResolvedValueOnce(answer);
+        await os('background');
+        // the moment of the leave is not valid: the check of the leave itself locks
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the clock gives no answer at the return: lock', async () => {
+        await os('background');
+        pass(1);
+        (AuthenticationService.runAfterSuccessAuth as jest.Mock).mockClear();
+        clockRead.mockRejectedValue(new Error('no clock'));
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+        expect(AuthenticationService.runAfterSuccessAuth).not.toHaveBeenCalled();
+    });
+
+    it('the settings can not be read at the return: lock', async () => {
+        await os('background');
+        pass(1);
+        (CoreRepository.getSettings as jest.Mock).mockImplementation(() => {
+            throw new Error('settings failed');
+        });
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it.each([undefined, null, NaN, -1, '1'])('an auto lock setting of %p: lock', async (minutes) => {
+        await os('background');
+        settings.minutesAutoLock = minutes;
+        pass(1);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    // audit L2: with a leave on record the stored unlock time was not looked at
+    it.each([0, undefined, null, NaN, -1])(
+        'a stored unlock time of %p with a leave on record: lock at the return of a short pause',
+        async (stored) => {
+            await os('background');
+            settings.lastUnlockedTimestamp = stored;
+            pass(1);
+            await os('active');
+            expect(status()).toBe(LockStatus.LOCKED);
+        },
+    );
+
+    it('a stored unlock time after now (another run of the phone) with a leave on record: lock', async () => {
+        await os('background');
+        settings.lastUnlockedTimestamp = clock + 5000;
+        pass(1);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the clock went back while the app was away: lock', async () => {
+        pass(5000);
+        await os('background');
+        clock = 30;
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the wall clock shows a long time away and the elapsed real time does not: lock', async () => {
+        await os('background');
+        wallOnly(61 * 1000);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('a wall clock that was set back does not hide a long time away', async () => {
+        await os('background');
+        clock += 61;
+        wallOnly(-3600 * 1000);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('a wall clock that was set back does not lock a short pause', async () => {
+        await os('background');
+        clock += 1;
+        wallOnly(-3600 * 1000);
+        await os('active');
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('the answer for the moment of the leave comes late (after the return): the wall clock decides', async () => {
+        let answerLeave!: (value: string) => void;
+        clockRead.mockImplementationOnce(
+            () =>
+                new Promise<string>((resolve) => {
+                    answerLeave = resolve;
+                }),
+        );
+        await os('background');
+        pass(300);
+        // the native side answers only now, with the time of now
+        const returned = os('active');
+        answerLeave(`${clock}`);
+        await returned;
+        await settle();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('an event with no state runs no check and starts no leave', async () => {
+        pass(61);
+        await AuthenticationService.onAppStateChange();
+        expect(leaveOnRecord()).toBe(false);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(clockRead).not.toHaveBeenCalled();
+    });
+});
+
+// Audit M1: an event that is not the leave itself must never start a leave.
+describe('a leave starts only at the moment the app leaves the front (audit M1)', () => {
+    it('the app left before its lock check at the start passed: the 15 s timer starts no leave', async () => {
+        // a new process; the user leaves at once, before the check at the start is done
+        newProcess();
+        settings.lastUnlockedTimestamp = 990;
+        await os('background');
+        // the check at the start passes (10 s since the unlock), with the app not in front
+        await startOfTheApp();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(leaveOnRecord()).toBe(false);
+        expect(inFrontSinceCheck()).toBe(false);
+        pass(15);
+        await inactivityTimer();
+        expect(leaveOnRecord()).toBe(false);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        pass(46);
+        // 61 s since the leave, 71 s since the unlock, 46 s since the timer
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('"active" comes between the check at the start and the main screens: later pauses are measured', async () => {
+        // the process starts while React Native still says "background"
+        newProcess(false);
+        settings.lastUnlockedTimestamp = 990;
+        await AuthenticationService.checkLockScreen();
+        expect(inFrontSinceCheck()).toBe(false);
+        // "active" comes before the main screens are the root: no check can run for it
+        await os('active');
+        expect(inFrontSinceCheck()).toBe(false);
+        NavigationService.emit('setRoot', RootType.DefaultRoot);
+        await settle();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(inFrontSinceCheck()).toBe(true);
+        // a short pause long after the unlock does not lock; a long one does
+        pass(600);
+        await leaveAndReturn(2);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        await leaveAndReturn(61);
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the same, with a last unlock that is too long ago: lock when the main screens start', async () => {
+        newProcess(false);
+        settings.lastUnlockedTimestamp = 990;
+        await AuthenticationService.checkLockScreen();
+        await os('active');
+        pass(61);
+        NavigationService.emit('setRoot', RootType.DefaultRoot);
+        await settle();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('a return with no leave on record: the time since the last unlock decides', async () => {
+        newProcess();
+        await os('background');
+        await startOfTheApp();
+        pass(30);
+        await os('active');
+        // 30 s since the unlock at 1000
+        expect(status()).toBe(LockStatus.UNLOCKED);
+
+        newProcess();
+        await os('background');
+        await startOfTheApp();
+        pass(61);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('an authentication that ends a moment after the leave: the time away counts from it', async () => {
+        pass(600);
+        // the passcode is checked while the app leaves
+        let hashed!: (value: string) => void;
+        (CoreRepository.hashPasscode as jest.Mock).mockImplementationOnce(
+            () =>
+                new Promise<string>((resolve) => {
+                    hashed = resolve;
+                }),
+        );
+        const authentication = AuthenticationService.authenticatePasscode('correct');
+        await settle();
+        await os('background');
+        hashed('hash');
+        await authentication;
+        expect(leaveOnRecord()).toBe(true);
+        pass(15);
+        await inactivityTimer();
+        pass(46);
+        // 61 s since the leave and since the authentication, 46 s since the timer
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the same, with a return after 59 s: no lock', async () => {
+        pass(600);
+        await os('background');
+        await AuthenticationService.onSuccessAuthentication();
+        pass(15);
+        await inactivityTimer();
+        pass(44);
+        await os('active');
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+});
+
+// Audit M2: a return that AppService does not report must not be lost.
+describe('returns that AppService does not report (audit M2)', () => {
+    it('an in-app purchase sheet of 20 s: no lock, and the purchase is not disturbed', async () => {
+        (InAppPurchase.isUserPurchasing as jest.Mock).mockReturnValue(true);
+        pass(600);
+        await os('background');
+        pass(20);
+        await os('active');
+        // AppService passed nothing on
+        expect(AppService.currentAppState).toBe(AppStateStatus.Active);
+        expect(AppService.prevAppState).toBeUndefined();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(Navigator.showOverlay).not.toHaveBeenCalled();
+    });
+
+    it('the phone is left with the purchase sheet open and comes back hours later: lock', async () => {
+        (InAppPurchase.isUserPurchasing as jest.Mock).mockReturnValue(true);
+        await os('background');
+        pass(3 * 3600);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('after a purchase each leave is measured as usual', async () => {
+        (InAppPurchase.isUserPurchasing as jest.Mock).mockReturnValue(true);
+        await os('background');
+        pass(10);
+        await os('active');
+        (InAppPurchase.isUserPurchasing as jest.Mock).mockReturnValue(false);
+        pass(600);
+        await leaveAndReturn(2);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        await leaveAndReturn(61);
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('a process that a push started in the background, opened much later: lock', async () => {
+        // AppService starts as "Active" and drops the first "active" of React Native
+        newProcess(false);
+        settings.lastUnlockedTimestamp = 990;
+        await startOfTheApp();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        pass(4000);
+        await os('active');
+        expect(AppService.prevAppState).toBeUndefined();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the same, opened inside the auto lock time: no lock', async () => {
+        newProcess(false);
+        settings.lastUnlockedTimestamp = 990;
+        await startOfTheApp();
+        pass(20);
+        await os('active');
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('a leave that is open is never replaced: a return that nobody saw, then a short pause', async () => {
+        await os('background');
+        suspended(3600);
+        // no "active" came for that return; React Native says "background" again, then "active"
+        await os('background');
+        pass(1);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+});
+
+// Audit M3: the witnesses of a leave must not depend on the moment JavaScript handles the event.
+describe('the handler of a leave runs late (audit M3)', () => {
+    it('the process is suspended before JavaScript gets "background": the last heartbeat is the witness', async () => {
+        pass(600);
+        pass(4);
+        // 300 s with no JavaScript; then both events are handled in one go, with the clock of now
+        suspended(300);
+        await os('background');
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    // second audit: the wall clock alone must not be the witness
+    it('the same, and the wall clock was set back by an hour while the app was away: lock', async () => {
+        pass(600);
+        pass(4);
+        suspended(300);
+        wallOnly(-3600 * 1000);
+        await os('background');
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('no event at all, and the wall clock was set back: the heartbeat sees the gap', async () => {
+        pass(600);
+        pass(4);
+        await settle();
+        suspended(300);
+        wallOnly(-3600 * 1000);
+        jest.advanceTimersByTime(2000);
+        await settle();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('a clock answer of a heartbeat that comes after a leave and a return does not count', async () => {
+        pass(600);
+        // the clock of this heartbeat answers late
+        let answer!: (value: string) => void;
+        clockRead.mockImplementationOnce(
+            () =>
+                new Promise<string>((resolve) => {
+                    answer = resolve;
+                }),
+        );
+        jest.advanceTimersByTime(2000);
+        const old = clock;
+        await leaveAndReturn(30);
+        answer(`${old}`);
+        await settle();
+        pass(20);
+        await leaveAndReturn(2);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('the same with 40 s: no lock', async () => {
+        pass(600);
+        suspended(40);
+        await os('background');
+        await os('active');
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('a leave that is handled in time uses its own moment', async () => {
+        pass(600);
+        pass(1);
+        await os('background');
+        pass(1);
+        await os('active');
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('no event at all: a heartbeat that comes 300 s late counts as 300 s away', async () => {
+        pass(600);
+        suspended(300);
+        // the next heartbeat
+        jest.advanceTimersByTime(2000);
+        await settle();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('a heartbeat that comes 20 s late (JavaScript was busy): no lock, later pauses as usual', async () => {
+        pass(600);
+        suspended(20);
+        jest.advanceTimersByTime(2000);
+        await settle();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(leaveOnRecord()).toBe(false);
+        pass(100);
+        await leaveAndReturn(2);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        await leaveAndReturn(61);
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the heartbeat does not run while the app is away', async () => {
+        await os('background');
+        const seen = service.lastSeenInFront;
+        pass(30);
+        expect(service.lastSeenInFront).toBe(seen);
+        await os('active');
+        expect(service.lastSeenInFront).toBe(Date.now());
+    });
+
+    it('a wall clock that was set back while the app is in front: checked as a leave, no lock', async () => {
+        pass(600);
+        pass(4);
+        await settle();
+        const check = jest.spyOn(AuthenticationService, 'checkLockScreen');
+        wallOnly(-3600 * 1000);
+        pass(2);
+        await settle();
+        expect(check).toHaveBeenCalled();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(leaveOnRecord()).toBe(false);
+        expect(inFrontSinceCheck()).toBe(true);
+        // and the next pauses are measured as usual
+        pass(100);
+        await leaveAndReturn(2);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        await leaveAndReturn(61);
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the heartbeat comes first, then the two events of the leave: one lock', async () => {
+        pass(600);
+        pass(4);
+        await settle();
+        suspended(300);
+        wallOnly(-3600 * 1000);
+        jest.advanceTimersByTime(2000);
+        await os('background');
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+        expect(Navigator.showOverlay).toHaveBeenCalledTimes(1);
+    });
+
+    it('"0 seconds": a leave that is handled 8 s late locks, 3 s late does not', async () => {
+        settings.minutesAutoLock = 0;
+        pass(100);
+        pass(4);
+        await settle();
+        suspended(3);
+        await os('background');
+        await os('active');
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        pass(4);
+        await settle();
+        suspended(8);
+        await os('background');
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+});
+
+describe('the states of the service stay in step', () => {
+    it('"in front" and "a leave is open" are never true together', async () => {
+        const inStep = () => expect(inFrontSinceCheck() && leaveOnRecord()).toBe(false);
+        inStep();
+        await os('background');
+        inStep();
+        pass(2);
+        await os('active');
+        inStep();
+        await os('background');
+        await AuthenticationService.onSuccessAuthentication();
+        inStep();
+        pass(61);
+        await os('active');
+        inStep();
+        await unlock();
+        inStep();
+        suspended(20);
+        jest.advanceTimersByTime(2000);
+        await settle();
+        inStep();
+    });
+
+    it('a leave that is open is not replaced, even if "in front" were set by a fault', async () => {
+        await os('background');
+        const first = service.leave;
+        suspended(3600);
+        // no return was seen; force the state that must not happen
+        service.rawActive = true;
+        service.present = true;
+        await os('background');
+        expect(service.leave).toBe(first);
+        pass(1);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('reinstate (a soft start of the app) with a leave open: the last unlock decides', async () => {
+        await os('background');
+        expect(leaveOnRecord()).toBe(true);
+        AuthenticationService.reinstate();
+        expect(leaveOnRecord()).toBe(false);
+        expect(inFrontSinceCheck()).toBe(false);
+        // app.tsx then runs the check at the start: 61 s since the unlock at 1000
+        pass(61);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('reinstate with a leave open, inside the auto lock time since the last unlock: no lock', async () => {
+        await os('background');
+        AuthenticationService.reinstate();
+        pass(30);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('reinstate while locked: the check at the start decides again, by the last unlock', async () => {
+        await leaveAndReturn(61);
+        expect(status()).toBe(LockStatus.LOCKED);
+        AuthenticationService.reinstate();
+        expect(inFrontSinceCheck()).toBe(false);
+        await AuthenticationService.checkLockScreen();
+        // 61 s since the unlock at 1000: locked again, with a new lock screen
+        expect(status()).toBe(LockStatus.LOCKED);
+        expect(Navigator.showOverlay).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('checks that run next to each other', () => {
+    // the clock read of a return's heartbeat comes before the one of its check
+    const heartbeatRead = () => clockRead.mockImplementationOnce(async () => `${clock}`);
+    const pendingClock = () => {
+        let answer!: (value: string) => void;
+        clockRead.mockImplementationOnce(
+            () =>
+                new Promise<string>((resolve) => {
+                    answer = resolve;
+                }),
+        );
+        return (value: number) => answer(`${value}`);
+    };
+
+    it('a new leave starts while the check of a return still waits: the check closes nothing', async () => {
+        await os('background');
+        const first = service.leave;
+        pass(2);
+        // the check of this return waits for the clock
+        await settle();
+        heartbeatRead();
+        const answer = pendingClock();
+        await os('active');
+        const seenAtReturn = clock;
+        // the app leaves again, for a long time
+        await os('background');
+        expect(service.leave).toBe(first);
+        answer(seenAtReturn);
+        await settle();
+        // the first check passed (2 s away), but the app is not in front any more
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(service.leave).toBe(first);
+        pass(61);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('two checks of one return that both wait: one lock screen', async () => {
+        await os('background');
+        pass(61);
+        await settle();
+        heartbeatRead();
+        const first = pendingClock();
+        // React Native reports the return two times
+        service.onRawAppStateChange('active');
+        await settle();
+        heartbeatRead();
+        const second = pendingClock();
+        service.onRawAppStateChange('active');
+        await settle();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        first(clock);
+        second(clock);
+        await settle();
+        expect(status()).toBe(LockStatus.LOCKED);
+        expect(Navigator.showOverlay).toHaveBeenCalledTimes(1);
+    });
+
+    it('the check of the leave ends after the return: the check of the return still decides', async () => {
+        // the leave reads the clock; the clock of the check at "background" answers late
+        clockRead.mockImplementationOnce(async () => `${clock}`);
+        const answer = pendingClock();
+        await os('background');
+        const leftAt = clock;
+        pass(61);
+        await os('active');
+        answer(leftAt);
+        await settle();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the main screens start two times (setRoot comes at each start): one check for an event', async () => {
+        NavigationService.emit('setRoot', RootType.DefaultRoot);
+        NavigationService.emit('setRoot', RootType.DefaultRoot);
+        const check = jest.spyOn(AuthenticationService, 'checkLockScreen');
+        await os('background');
+        expect(check).toHaveBeenCalledTimes(1);
+        pass(15);
+        await inactivityTimer();
+        expect(check).toHaveBeenCalledTimes(2);
+        pass(1);
+        await os('active');
+        expect(check).toHaveBeenCalledTimes(3);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('a second check at the same return (in front since a check that passed) does not lock', async () => {
+        pass(600);
+        await leaveAndReturn(1);
+        await AuthenticationService.checkLockScreen();
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+});
+
+describe('a new process (cold start): no leave on record', () => {
+    beforeEach(() => {
+        // app.tsx calls checkLockScreen() once at the start, before any app state event
+        newProcess();
+        (AuthenticationService.runAfterSuccessAuth as jest.Mock).mockClear();
+    });
+
+    it('inside the auto lock time since the last unlock: no lock, as before', async () => {
+        settings.minutesAutoLock = 10080;
+        pass(3600);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(AuthenticationService.runAfterSuccessAuth).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(SETTINGS_VALUES)('auto lock %s min: 1 s over the time since the last unlock locks', async (minutes) => {
+        settings.minutesAutoLock = minutes;
+        pass(minutes * 60 + 1);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('a process that died in front has no time of a leave: a start after the auto lock time locks', async () => {
+        // unlocked at 1000, in use until 1500, the process dies, a start at 1505
+        pass(505);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it.each([0, undefined, null, NaN, -1])('a stored unlock time of %p locks', async (stored) => {
+        settings.minutesAutoLock = 10080;
+        settings.lastUnlockedTimestamp = stored;
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the phone started again (the clock is before the stored time): lock', async () => {
+        settings.minutesAutoLock = 10080;
+        clock = 40;
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the clock gives no answer: lock', async () => {
+        clockRead.mockRejectedValue(new Error('no clock'));
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the settings can not be read: lock', async () => {
+        (CoreRepository.getSettings as jest.Mock).mockImplementation(() => {
+            throw new Error('settings failed');
+        });
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the service of a new process starts with nothing on record', () => {
+        let fresh: any;
+        jest.isolateModules(() => {
+            // eslint-disable-next-line global-require
+            fresh = require('../AuthenticationService').default;
+        });
+        expect(fresh).not.toBe(AuthenticationService);
+        expect(fresh.leave).toBeUndefined();
+        expect(fresh.present).toBe(false);
+        expect(fresh.lockStatus).toBe(LockStatus.UNLOCKED);
+    });
+});
+
+describe('the lock screen and the authentication of the app itself', () => {
+    it('a pause while the app is locked shows no second lock screen', async () => {
+        await leaveAndReturn(61);
+        expect(status()).toBe(LockStatus.LOCKED);
+        await leaveAndReturn(1);
+        await leaveAndReturn(120);
+        expect(status()).toBe(LockStatus.LOCKED);
+        expect(Navigator.showOverlay).toHaveBeenCalledTimes(1);
+    });
+
+    it('after the unlock a leave from before counts no more', async () => {
+        await leaveAndReturn(61);
+        expect(leaveOnRecord()).toBe(true);
+        await unlock();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(leaveOnRecord()).toBe(false);
+        expect(settings.lastUnlockedTimestamp).toBe(clock);
+        // and the next short pause does not lock
+        pass(600);
+        await leaveAndReturn(1);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(Navigator.showOverlay).toHaveBeenCalledTimes(1);
+    });
+
+    it('no loop: a prompt of the unlock that pauses the app, then the resume, leaves the app unlocked', async () => {
+        await leaveAndReturn(3600);
+        expect(status()).toBe(LockStatus.LOCKED);
+        // the biometrics prompt pauses the app on this phone
+        jest.spyOn(Biometric, 'authenticate').mockResolvedValue(undefined as any);
+        const prompted = AuthenticationService.authenticateBiometrics('unlock');
+        await os('background');
+        pass(4);
+        await prompted;
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        await os('active');
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(Navigator.showOverlay).toHaveBeenCalledTimes(1);
+    });
+
+    it('an unlock while the app is paused does not keep the app open after a long time away', async () => {
+        await leaveAndReturn(3600);
+        await os('background');
+        await unlock();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        // the app does not come back to the front for an hour
+        pass(3600);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('a failed lock screen presentation keeps the lock; the next event shows it', async () => {
+        (Navigator.showOverlay as jest.Mock).mockRejectedValueOnce(new Error('navigation failed'));
+        await leaveAndReturn(61);
+        expect(status()).toBe(LockStatus.LOCKED);
+        await leaveAndReturn(1);
+        expect(status()).toBe(LockStatus.LOCKED);
+        expect(Navigator.showOverlay).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('after the passcode set-up (fresh install)', () => {
+    beforeEach(() => {
+        // a new install: nothing stored, and the set-up screens do not run lock checks
+        NavigationService.emit('setRoot', RootType.OnboardingRoot);
+        newProcess();
+        settings.lastUnlockedTimestamp = 0;
+        clockRead.mockClear();
+    });
+
+    // Setup/Finish calls onSuccessAuthentication() and then shows the main screens
+    const finishSetup = async () => {
+        await AuthenticationService.onSuccessAuthentication();
+        NavigationService.emit('setRoot', RootType.DefaultRoot);
+    };
+
+    it('the end of the set-up stores the time of the unlock (not 0)', async () => {
+        await finishSetup();
+        expect(settings.lastUnlockedTimestamp).toBe(clock);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('a pause right after the set-up does not lock', async () => {
+        await finishSetup();
+        await leaveAndReturn(1);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(Navigator.showOverlay).not.toHaveBeenCalled();
+    });
+
+    it('a card import of 5 minutes after the set-up, with the pauses of Android: no lock', async () => {
+        await finishSetup();
+        for (let i = 0; i < 6; i++) {
+            pass(50);
+            // eslint-disable-next-line no-await-in-loop
+            await leaveAndReturn(1);
+        }
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(Navigator.showOverlay).not.toHaveBeenCalled();
+    });
+
+    it('a real long pause after the set-up still locks', async () => {
+        await finishSetup();
+        await leaveAndReturn(61);
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('a pause during the set-up (no passcode yet) runs no check', async () => {
+        await leaveAndReturn(600);
+        expect(clockRead).not.toHaveBeenCalled();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+});
+
+describe('"0 seconds": the app locks after more than 5 s away', () => {
+    beforeEach(() => {
+        settings.minutesAutoLock = 0;
+    });
+
+    it.each(['android', 'ios'] as const)('%s: a pause of 1 s does not lock', async (platform) => {
+        pass(600);
+        await leaveAndReturn(1, platform);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(Navigator.showOverlay).not.toHaveBeenCalled();
+    });
+
+    it('Android: the pause of 0.15 s after a card session, three times in one import: no lock', async () => {
+        for (let i = 0; i < 3; i++) {
+            pass(40);
+            // eslint-disable-next-line no-await-in-loop
+            await os('background');
+            wallOnly(150);
+            // eslint-disable-next-line no-await-in-loop
+            await os('active');
+        }
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('the app does not lock at the moment it leaves', async () => {
+        await os('background');
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it.each([4, 5])('a pause of %s s does not lock', async (seconds) => {
+        await os('background');
+        pass(seconds);
+        await os('active');
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('a pause of 5.2 s locks (the wall clock gives the part of a second)', async () => {
+        await os('background');
+        clock += 5;
+        wallOnly(5200);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    // audit L1: the lock is there before the return
+    it('the leave asks the native timer for a check after 5.5 s, with an id of its own', async () => {
+        await os('background');
+        expect(nativeTimer).toHaveBeenCalledWith(LOCK_TIMER, 5500);
+    });
+
+    it.each(['android', 'ios'] as const)(
+        '%s: the lock comes while the app is away, 5.5 s after the leave',
+        async (platform) => {
+            if (platform === 'ios') await os('inactive');
+            await os('background');
+            clock += 5;
+            wallOnly(5500);
+            expect(status()).toBe(LockStatus.UNLOCKED);
+            await lockTimer();
+            expect(status()).toBe(LockStatus.LOCKED);
+            pass(3);
+            await os('active');
+            expect(status()).toBe(LockStatus.LOCKED);
+            expect(Navigator.showOverlay).toHaveBeenCalledTimes(1);
+        },
+    );
+
+    it.each([6, 8, 14])('the timer did not come: a pause of %s s locks at the return', async (seconds) => {
+        await os('background');
+        pass(seconds);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+        expect(Navigator.showOverlay).toHaveBeenCalledTimes(1);
+    });
+
+    it('a timer that comes after a short pause is over (the app is in front again) does not lock', async () => {
+        await os('background');
+        pass(1);
+        await os('active');
+        pass(5);
+        await lockTimer();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('an old timer that comes during a later leave measures that leave', async () => {
+        await os('background');
+        pass(1);
+        await os('active');
+        pass(20);
+        await os('background');
+        pass(2);
+        // the timer of the first leave
+        await lockTimer();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        pass(4);
+        await lockTimer();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the timer of AppService (another id on the same native event) is not the lock timer', async () => {
+        const check = jest.spyOn(AuthenticationService, 'checkLockScreen');
+        await os('background');
+        check.mockClear();
+        service.onNativeTimer(APP_SERVICE_TIMER);
+        service.onNativeTimer('another_timer');
+        await settle();
+        expect(check).not.toHaveBeenCalled();
+    });
+
+    it('with an auto lock time of 1 minute or more no timer is asked for', async () => {
+        settings.minutesAutoLock = 1;
+        await os('background');
+        expect(nativeTimer).not.toHaveBeenCalledWith(LOCK_TIMER, expect.anything());
+    });
+
+    it('an app that stays away with no lock timer: the inactive state after 15 s locks', async () => {
+        await os('background');
+        pass(15);
+        await inactivityTimer();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('iOS: "inactive" alone does not lock', async () => {
+        await os('inactive');
+        pass(60);
+        await os('active');
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('a new process locks when any time passed since the last unlock, as before', async () => {
+        newProcess();
+        pass(1);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('no loop: the unlock, then a pause of 1 s, leaves the app unlocked', async () => {
+        await leaveAndReturn(20);
+        expect(status()).toBe(LockStatus.LOCKED);
+        await unlock();
+        pass(30);
+        await leaveAndReturn(1);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(Navigator.showOverlay).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('a card prompt of the Tangem SDK is no exception any more', () => {
+    // Before issue 660 the lock check did not run for a pause + resume while a card prompt was
+    // open (and 2 s after). The rule now measures the pause; the prompt state is gone.
+    const scanning = () => {
+        // a scan that does not answer: the prompt is open for the whole test
+        jest.mocked(RNTangemSdk.scanCard).mockImplementation(() => new Promise(() => {}) as any);
+        TangemCard.scanCard();
+        expect(RNTangemSdk.scanCard).toHaveBeenCalled();
+    };
+
+    it.each([0, 1, 5, 10080])('auto lock %s min: the pause of a scan (1 s) does not lock', async (minutes) => {
+        settings.minutesAutoLock = minutes;
+        scanning();
+        pass(600);
+        await leaveAndReturn(1);
+        await leaveAndReturn(1);
+        await leaveAndReturn(1);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(Navigator.showOverlay).not.toHaveBeenCalled();
+    });
+
+    it('"0 seconds", prompt open, away for 6 s: lock (before: no lock under 15 s)', async () => {
+        settings.minutesAutoLock = 0;
+        scanning();
+        await leaveAndReturn(6);
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('auto lock 1 minute, prompt open, away for 61 s: lock', async () => {
+        scanning();
+        await leaveAndReturn(61);
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('auto lock 1 minute, prompt open, away for 61 s with no timer event: lock', async () => {
+        // before issue 660 this return was not checked at all (resume after "background" + prompt open)
+        scanning();
+        await os('background');
+        pass(61);
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+});

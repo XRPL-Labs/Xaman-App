@@ -144,6 +144,17 @@ class AdvancedSettingsView extends Component<Props, State> {
     };
 
     reRegisterPushToken = async () => {
+        // a phone without Google Play services: the notification settings can not help
+        if (!PushNotificationsService.isAvailableOnDevice()) {
+            Alert.alert(
+                Localize.t('settings.pushNotifications'),
+                Localize.t('global.pushNotAvailableNoPlayServices'),
+                [{ text: Localize.t('global.ok') }],
+                { cancelable: true },
+            );
+            return;
+        }
+
         try {
             // get current permission status
             let hasPermission = await PushNotificationsService.checkPermission();

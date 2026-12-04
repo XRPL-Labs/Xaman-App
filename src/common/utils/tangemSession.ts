@@ -120,30 +120,14 @@ export const sameTangemCardId = (one?: string, other?: string): boolean =>
  *
  * A card operation (scan, sign, create a wallet, change a code) shows the NFC prompt of the Tangem
  * SDK until the card answered or the user cancelled. On Android the scan can pause and resume the
- * app. That is not the user leaving Xaman. AuthenticationService asks `tangemCardPromptOpen` and
- * does not run its lock check for such a pause: a lock in the middle of a flow that needs several
- * scans (the back-up card set-up) closed that flow.
+ * app for a moment. The lock check has no exception for that (issue 660): it locks by the time the
+ * app was away, and such a pause is far shorter than any auto lock time.
  *
  * Every card operation goes through `TangemCard`, so no flow is left out (a test checks that no
  * other file calls these SDK methods).
  */
 
-// the resume of the app can arrive a moment after the SDK gave its answer
-const AFTER_PROMPT_MS = 2000;
-// a prompt that never answers does not keep the lock away
-const LONGEST_PROMPT_MS = 2 * 60 * 1000;
-
-let open: number[] = [];
-let lastClosed = 0;
-
-export const tangemCardPromptOpen = (now: number = Date.now()): boolean => {
-    open = open.filter((started) => now - started < LONGEST_PROMPT_MS);
-    return open.length > 0 || (lastClosed > 0 && now - lastClosed < AFTER_PROMPT_MS);
-};
-
 const withPrompt = async <T>(operation: () => Promise<T>): Promise<T> => {
-    const started = Date.now();
-    open.push(started);
     try {
         return await operation();
     } catch (error: any) {
@@ -151,10 +135,6 @@ const withPrompt = async <T>(operation: () => Promise<T>): Promise<T> => {
             throw new TangemCardNotReadError(String(error.code));
         }
         throw error;
-    } finally {
-        const at = open.indexOf(started);
-        if (at !== -1) open.splice(at, 1);
-        lastClosed = Date.now();
     }
 };
 
@@ -195,8 +175,6 @@ export const TangemCard = {
 
 /** For tests. */
 export const resetTangemCardPrompts = () => {
-    open = [];
-    lastClosed = 0;
     if (stopLater) clearTimeout(stopLater);
     stopLater = undefined;
 };

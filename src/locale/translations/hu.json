@@ -350,6 +350,7 @@
     "whatsNew": "Újdonságok",
     "pushErrorPermissionMessage": "Nem sikerült regisztrálni a push értesítéseket. Ez kapcsolódási problémák miatt lehet, amelyek megakadályozzák az FCM token lekérését a Firebase szerverekről. Kérjük, győződjön meg róla, hogy aktív internetkapcsolattal rendelkezik. Alternatívaként a szükséges értesítési engedély megadásához menjen a rendszerbeállításokba, és győződjön meg róla, hogy a Xaman > Értesítések engedélyezve vannak.",
     "UnableToRegisterPushNotifications": "Nem sikerült regisztrálni a push értesítéseket",
+    "pushNotAvailableNoPlayServices": "A push értesítések nem érhetők el ezen az eszközön, mert nincsenek rajta Google Play-szolgáltatások. A Xaman push értesítések nélkül is használható.",
     "readMore": "Bővebben",
     "readLess": "Kevesebb",
     "enterPasscode": "Adja meg a PIN kódját",

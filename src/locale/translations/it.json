@@ -350,6 +350,7 @@
     "whatsNew": "Cosa c'è di nuovo",
     "pushErrorPermissionMessage": "Impossibile registrare le notifiche push. Per concedere l'autorizzazione di notifica richiesta, vai nelle impostazioni del sistema operativo ed assicurati che per l'app Xaman siano abilitate le notifiche.",
     "UnableToRegisterPushNotifications": "Impossibile attivare le notifiche automatiche",
+    "pushNotAvailableNoPlayServices": "Le notifiche push non sono disponibili su questo dispositivo, perché non ha Google Play Services. Puoi usare Xaman senza notifiche push.",
     "readMore": "Leggi tutto",
     "readLess": "Leggi meno",
     "enterPasscode": "Inserisci il codice di sblocco",

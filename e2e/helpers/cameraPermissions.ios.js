@@ -310,6 +310,8 @@ async function lockedCameraSession(udid, report) {
         report.beforeLockScreenshot = snapshot(udid, 'locked-camera-session-before');
         // not device.sendToHome(): it hung waiting for the app to confirm ("waitForBackground")
         await sendIosAppToBackground();
+        // "0 seconds" locks after more than 5 s away (issue 660)
+        await new Promise((resolve) => { setTimeout(resolve, 8000); });
         await device.launchApp({ newInstance: false, launchArgs: { detoxEnableSynchronization: 0 } });
         await device.disableSynchronization();
         await exists('lock-overlay');

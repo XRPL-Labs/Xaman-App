@@ -350,6 +350,7 @@
     "whatsNew": "Τι νέο υπάρχει",
     "pushErrorPermissionMessage": "Δεν είναι δυνατή η εγγραφή ειδοποιήσεων push, Για να εκχωρήσετε το απαιτούμενο δικαίωμα ειδοποίησης, μεταβείτε στις ρυθμίσεις του συστήματός σας και βεβαιωθείτε ότι έχει ενεργοποιηθεί η επιλογή Xaman > Ειδοποιήσεις ενεργές.",
     "UnableToRegisterPushNotifications": "Δεν είναι δυνατή η εγγραφή ειδοποιήσεων push",
+    "pushNotAvailableNoPlayServices": "Οι ειδοποιήσεις push δεν είναι διαθέσιμες σε αυτήν τη συσκευή, επειδή δεν διαθέτει υπηρεσίες Google Play. Μπορείτε να χρησιμοποιείτε το Xaman χωρίς ειδοποιήσεις push.",
     "readMore": "Διαβάστε περισσότερα",
     "readLess": "Διαβάστε λιγότερα",
     "enterPasscode": "Εισάγετε κωδικό πρόσβασης",
@@ -493,7 +494,7 @@
   "setupPermissions": {
     "enableNotifications": "Ενεργοποίηση ειδοποιήσεων push;",
     "permissionDescription": "Χρησιμοποιούμε ειδοποίηση push για την επιβεβαίωση συναλλαγών",
-    "pushRegisterError": "It seems we couldn't enable push notifications at this moment. You can activate them later in the app settings under Settings -> Advance. No worries, you can continue with the setup for now!",
+    "pushRegisterError": "It seems we couldn't enable push notifications at this moment. You can activate them later in the app settings under Settings -> Advanced. No worries, you can continue with the setup for now!",
     "continueSetup": "Continue Setup"
   },
   "setupTermOfService": {

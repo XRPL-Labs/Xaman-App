@@ -1,7 +1,7 @@
 {
 "marks": {
   "js.config": "81c82cf5c8445e46",
-  "js.imports": "85be1fb3e5c83183",
+  "js.imports": "b54eb47ce1819ce8",
   "js.packages": "9f8aa604e0014857",
   "js.patches": "b3bbfdd02898a7c5",
   "js.scope": "0c827af83450e3b9",
@@ -257,6 +257,7 @@
 "imports": [
   "@react-native-community/netinfo",
   "@react-native-firebase/analytics",
+  "@react-native-firebase/app",
   "@react-native-firebase/crashlytics",
   "@react-native-firebase/messaging",
   "bignumber.js",

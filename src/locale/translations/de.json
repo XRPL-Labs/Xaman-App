@@ -350,6 +350,7 @@
     "whatsNew": "Neuigkeiten",
     "pushErrorPermissionMessage": "Es war nicht möglich die Push-Benachrichtigungen zu aktivieren. Um die erforderliche Erlaubnis für Benachrichtigungen zu erteilen, gehen Sie bitte in die Systemeinstellungen und stellen Sie sicher, dass die Benachrichtigungen für Xaman aktiviert sind.",
     "UnableToRegisterPushNotifications": "Push-Benachrichtigungen können nicht registriert werden",
+    "pushNotAvailableNoPlayServices": "Push-Benachrichtigungen sind auf diesem Gerät nicht verfügbar, weil es keine Google Play-Dienste hat. Xaman kann ohne Push-Benachrichtigungen verwendet werden.",
     "readMore": "Mehr lesen",
     "readLess": "Weniger anzeigen",
     "enterPasscode": "Geheimzahl eingeben",

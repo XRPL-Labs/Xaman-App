@@ -350,6 +350,7 @@
     "whatsNew": "Zer berri",
     "pushErrorPermissionMessage": "Ezin dira push jakinarazpenak erregistratu. Beharrezko jakinarazpen baimena emateko, joan zure sistemaren ezarpenetara eta ziurtatu Xaman> Jakinarazpenak gaituta daudela.",
     "UnableToRegisterPushNotifications": "Ezin dira push jakinarazpenak erregistratu",
+    "pushNotAvailableNoPlayServices": "Push jakinarazpenak ez daude erabilgarri gailu honetan, ez baitu Google Play zerbitzurik. Xaman push jakinarazpenik gabe erabil dezakezu.",
     "readMore": "Irakurri gehiago",
     "readLess": "Irakurri gutxiago",
     "enterPasscode": "Sartu pasakodea",
