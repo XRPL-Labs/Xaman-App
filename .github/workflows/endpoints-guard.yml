@@ -17,12 +17,20 @@ on:
 jobs:
   check-production-endpoints:
     name: check-production-endpoints
-    runs-on: ubuntu-latest
+    # the runner of this repository
+    runs-on: [ self-hosted, macOS, ARM64 ]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          persist-credentials: false
+
+      # the script needs Node, and the runner has none of its own
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
 
       - name: Verify production endpoint values
         run: ./scripts/check-endpoints.sh

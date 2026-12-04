@@ -28,9 +28,12 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # the runner of this repository
+    runs-on: [ self-hosted, macOS, ARM64 ]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
