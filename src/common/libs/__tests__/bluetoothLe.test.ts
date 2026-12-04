@@ -879,6 +879,40 @@ describe('BluetoothLe', () => {
                 });
             });
 
+            it('Android: a connection of the central role is not closed before the stack knows its client', () => {
+                // The same rule as for a hold (BluetoothLeHold): close() does nothing before the Bluetooth
+                // service answered the registration, and the client then CONNECTS with nothing left that
+                // ends it: a connection that the module does not know.
+                const code = javaModule.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+                const connect = code.slice(code.indexOf('public boolean connect(final String deviceId)'), code.indexOf('public void disconnect(String deviceId)'));
+                const close = code.slice(code.indexOf('public void close(String deviceId)'), code.indexOf('public boolean discoverServices('));
+                expect(connect).not.toMatch(/\.close\(\)/);
+                expect(connect).toMatch(/BluetoothLeHold old = gattEnds\.put\(deviceId, callback\.end\);\s+if \(old != null\) \{\s+old\.release\(\);/);
+                expect(close).not.toMatch(/\.close\(\)/);
+                expect(close).toMatch(/gatts\.remove\(deviceId\);\s+BluetoothLeHold end = gattEnds\.remove\(deviceId\);\s+if \(end != null\) \{\s+end\.release\(\);/);
+                // No handler for the client: the word that ends it must also come when the thread of the
+                // module ended (a reload). So the callbacks come on a thread of the system...
+                expect(connect).toMatch(/false, callback, BluetoothDevice\.TRANSPORT_LE,\s+BluetoothDevice\.PHY_LE_1M_MASK, null\);/);
+                const callbacks = overrides(
+                    javaModule,
+                    'private final class GattCallback',
+                    '    /* BluetoothLeCore.Host: peripheral role',
+                );
+                // ...the end of the client is done there, before anything else...
+                const state = callbacks.find((callback) => /onConnectionStateChange/.test(callback)) || '';
+                expect(state).toMatch(/end\.onWord\(client\(gatt\), newState == BluetoothProfile\.STATE_DISCONNECTED\);[\s\S]*pass\(\(\) -> \{/);
+                // ...and every callback gives its work to the thread of the core, where it looks if the
+                // connection object is still the one in use; no call into the core from the system thread
+                callbacks.forEach((callback) => {
+                    const name = /public void (\w+)\(/.exec(callback)?.[1];
+                    const body = callback.replace(/\/\/.*$/gm, '');
+                    const passed = /pass\(\(\) -> \{\s+if \(!?mine\(gatt\)\) \{/.test(body);
+                    const before = body.slice(0, body.indexOf('pass(() -> {'));
+                    expect(`${name}: ${passed && !/\bcore\./.test(before)}`).toBe(`${name}: true`);
+                });
+                expect(javaModule).toMatch(/private void pass\(Runnable work\) \{\s+post\(work\);/);
+            });
+
             it('Android: every callback of the GATT server looks if the server is the one in use', () => {
                 const callbacks = overrides(javaModule, 'private final class ServerCallback', '    /* Methods for JS');
                 expect(callbacks.length).toBe(9);

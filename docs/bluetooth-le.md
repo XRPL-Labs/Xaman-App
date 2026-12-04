@@ -563,8 +563,10 @@ The same call with the same input gives the same result on both platforms, with 
   queue (one hop, when the module starts to be in use).
 - Android: all state lives on one thread of the module (`XamanBluetoothLe`, a `HandlerThread` made at the first
   call). Every call of JS (React native modules thread) and every callback of the Bluetooth stack (binder
-  threads, the main thread) is posted to it; the callbacks of a connection are delivered on it directly. No
-  call into the Bluetooth service is made on the UI thread.
+  threads, the main thread) is posted to it, in the order in which the stack gave it. No GATT client of the
+  module has a handler: its callbacks come on a thread of the system, and the callback object passes the work
+  on. Only one thing is done on that thread of the system: the end of a client that the module let go before
+  the stack knew it (see the traps). No call into the Bluetooth service is made on the UI thread.
 - Android, the known traps and what the module does:
   - one GATT operation at a time for each connection: a queue, the next one starts at the callback of the one
     before. An operation with no callback in its time (10 or 30 seconds) ends the connection (`disconnect()` + `close()`): the
@@ -601,11 +603,19 @@ The same call with the same input gives the same result on both platforms, with 
     it, and the link is held for as long as the app lives. In the source of Android 12, 13 and the first
     Android 14; a later Android 14 and Android 15 end such a client themselves ("Client registration completed
     after closed"). Seen on a Pixel 5 (Android 14, patch level 2023-11); not on a Samsung M21 (Android 12),
-    which ended the client itself. A hold is ended only after the first `onConnectionStateChange` of its
-    client; a release before that is done at that word (`BluetoothLeHold`, with JVM tests). This is also the
-    end of the hold of a central (a central that makes a request and leaves in the same moment). The client
-    of a hold gets no handler: that word comes on a thread of the system, so it also comes when the thread of
-    the module ended at a reload (a word that is posted to a thread that ended is dropped);
+    which ended the client itself. The rule (`BluetoothLeHold`, with JVM tests): the client is ended at the
+    moment the module lets go of it, and when a word of the stack about that client comes after that
+    (`onConnectionStateChange`), the end did nothing (a `close()` that worked takes the callback away) and
+    the client is ended again; then the calls work. This is also the end of the hold of a central (a central
+    that makes a request and leaves in the same moment). No client of the module gets a handler: that word
+    comes on a thread of the system, so it also comes when the thread of the module ended at a reload (a word
+    that is posted to a thread that ended is dropped);
+  - the same rule for a connection of the central role. Without it, `connect()` and in the same moment
+    `stopAll()` (or the app to the background, or a reload) could leave a client that then CONNECTED to the
+    peripheral: a connection that the module did not know, for as long as the app lived. With it, that client
+    is ended again at its first word (connected: `disconnect()` + `close()`; not connected: `close()`). A
+    connection that is on its way when the module lets go of it is cancelled at once, as before: the end
+    does not wait for a word;
   - with `holdNewConnectionsMs` (and only then) the server callback tells the core each new link while the
     advertisement is on, with its device object (the module keeps nothing of a new link), and the core takes
     the same hold on it at once (only a hold that was made is counted): for the time of the option, for 8
@@ -892,6 +902,19 @@ let go in the same call that made it (the worst case), one with the end of a hol
 | The end as it was before | Pixel 5 (Android 14, patch level 2023-11), Samsung M21 | 2 of 3 holds were never ended: the link stayed held while the app ran, and the read of the central after 3 seconds worked on a link that the module had let go. 1 of 3 ended after 4 ms (the answer of the Bluetooth service came before the call) |
 | With `BluetoothLeHold` | Pixel 5, Samsung M21 | 4 of 4 holds ended 4 to 5 ms after the client connected; the stack ended the link after that; a central that then made a request got its hold as a central |
 | The end as it was before | Samsung M21 (Android 12), Pixel 5 | 4 of 4 holds ended by the phone itself (`unregisterClient` 20 to 50 ms after `registerClient` in its Bluetooth log): this phone does not have the fault |
+
+### Done: 2026-12-04, the end of a client (holds and connections of the central role)
+
+Commit `118ede6f9`: no client of the module has a handler, and a client is ended at the moment the module lets
+go of it and again when the stack still tells about it. Pixel 5 (Android 14, patch level 2023-11) and Samsung
+M21 (Android 12). The Pixel writes the calls of `BluetoothGatt` to its log, which shows each step.
+
+| Check | Phones | Result |
+| --- | --- | --- |
+| The normal pair run, both directions, each also at MTU 23 | Pixel 5, Samsung M21 | 4 of 4 passed (the notifications in 17 parts came in order) |
+| `connect()` whose client is let go in the same call (a test app) | Pixel 5 central, Samsung M21 peripheral | 3 of 3: `close()` did nothing (`unregisterApp() - mClientIf=0`), the client was registered 1 ms later and CONNECTED 0.25 to 0.5 seconds later; at that word the module ended it (`cancelOpen()`, `close()`, `unregisterApp() - mClientIf=7`). Nothing stayed connected |
+| A hold that is let go in the same call (a test app) | Pixel 5 peripheral, Samsung M21 central | 6 of 6 holds ended. In 5 of them the first end did nothing and the end at the first word worked (5 to 40 ms later); in 1 the first end worked. The hold of the central after its first request stayed, as it must |
+| `connect()` that JS stops while the connection is on its way | Pixel 5 central | The connection is cancelled at once (`cancelOpen()` after `onClientRegistered()`), no connection is made. (With the rule of before, "end only after the first word", the phone made the connection 0.7 seconds later and ended it then: that rule was replaced) |
 
 Not done for the option: an iPhone as central or peripheral (iOS has no code for it); a link of another app at
 the moment of the advertisement (a watch); 8 links at the same time.

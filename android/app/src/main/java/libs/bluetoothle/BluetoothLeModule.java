@@ -131,6 +131,8 @@ public class BluetoothLeModule extends ReactContextBaseJavaModule implements Blu
     private final BluetoothLeDeviceList<BluetoothDevice> scanned =
             new BluetoothLeDeviceList<>(BluetoothLeCore.MAX_SCAN_DEVICES + BluetoothLeCore.MAX_CONNECTIONS);
     private final Map<String, BluetoothGatt> gatts = new ConcurrentHashMap<>();
+    // the end of each of these client objects (see BluetoothLeHold: not before the stack knows the client)
+    private final Map<String, BluetoothLeHold> gattEnds = new ConcurrentHashMap<>();
     @Nullable
     private volatile ScanCallback scanCallback;
 
@@ -742,21 +744,23 @@ public class BluetoothLeModule extends ReactContextBaseJavaModule implements Blu
         if (device == null) {
             return false;
         }
-        final Handler target;
-        synchronized (threadLock) {
-            target = handler;
-        }
-        // The callbacks come on the thread of the core. autoConnect false: a direct connection, with the time
-        // limit of the stack. TRANSPORT_LE: without it a dual mode phone can try classic Bluetooth (status 133).
+        // autoConnect false: a direct connection, with the time limit of the stack. TRANSPORT_LE: without it a
+        // dual mode phone can try classic Bluetooth (status 133).
+        // No handler: the callbacks come on a thread of the system. GattCallback passes the work of each one to
+        // the thread of the core; only the end of a client that the module let go is done on that thread of the
+        // system, because it must also be done when the thread of the core ended (a reload).
+        GattCallback callback = new GattCallback(deviceId);
         BluetoothGatt gatt = device.connectGatt(
-                getReactApplicationContext(), false, new GattCallback(deviceId), BluetoothDevice.TRANSPORT_LE,
-                BluetoothDevice.PHY_LE_1M_MASK, target);
+                getReactApplicationContext(), false, callback, BluetoothDevice.TRANSPORT_LE,
+                BluetoothDevice.PHY_LE_1M_MASK, null);
         if (gatt == null) {
             return false;
         }
-        BluetoothGatt old = gatts.put(deviceId, gatt);
+        callback.end.made(client(gatt));
+        gatts.put(deviceId, gatt);
+        BluetoothLeHold old = gattEnds.put(deviceId, callback.end);
         if (old != null) {
-            old.close();
+            old.release();
         }
         return true;
     }
@@ -771,9 +775,15 @@ public class BluetoothLeModule extends ReactContextBaseJavaModule implements Blu
 
     @Override
     public void close(String deviceId) {
-        BluetoothGatt gatt = gatts.remove(deviceId);
-        if (gatt != null) {
-            gatt.close();
+        gatts.remove(deviceId);
+        BluetoothLeHold end = gattEnds.remove(deviceId);
+        if (end != null) {
+            // Not just close(). Before the Bluetooth service answered the registration of the client, close()
+            // does nothing, and the client then CONNECTS, with no object left that ends it: a connection that
+            // the module does not know (connect() and, in the same moment, stopAll(), the app to the
+            // background, a reload). BluetoothLeHold ends the client now and, when the stack still tells about
+            // it after that, again.
+            end.release();
         }
     }
 
@@ -871,6 +881,8 @@ public class BluetoothLeModule extends ReactContextBaseJavaModule implements Blu
     /** The callbacks of one connection of the central role. They come on the thread of the core. */
     private final class GattCallback extends BluetoothGattCallback {
         private final String deviceId;
+        // the end of the client object of this connection
+        final BluetoothLeHold end = new BluetoothLeHold();
 
         GattCallback(String deviceId) {
             this.deviceId = deviceId;
@@ -881,99 +893,154 @@ public class BluetoothLeModule extends ReactContextBaseJavaModule implements Blu
             return gatts.get(deviceId) == gatt;
         }
 
+        /**
+         * The callbacks come on a thread of the system (connectGatt has no handler). The work of each one goes
+         * to the thread of the core, in the order of the callbacks, and looks there if the connection object
+         * is still the one in use: the same as when the stack posted the callbacks to that thread itself.
+         */
+        private void pass(Runnable work) {
+            post(work);
+        }
+
         private String service(BluetoothGattCharacteristic characteristic) {
             return name(characteristic.getService().getUuid());
         }
 
         @Override
-        public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
-            if (!mine(gatt)) {
+        public void onConnectionStateChange(final BluetoothGatt gatt, final int status, final int newState) {
+            // HERE, not on the thread of the core: a client that the module let go and that the stack still tells
+            // about is ended again (BluetoothLeHold: its first end did nothing). Only thread-safe state is used.
+            try {
+                end.onWord(client(gatt), newState == BluetoothProfile.STATE_DISCONNECTED);
+            } catch (Throwable e) {
+                // the permission went, or the Bluetooth service: the client is gone with it
+            }
+            pass(() -> {
+                if (!mine(gatt)) {
+                    return;
+                }
+                if (newState == BluetoothProfile.STATE_CONNECTED || newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    core.onConnectionState(deviceId, status, newState == BluetoothProfile.STATE_CONNECTED);
+                }
+            });
+        }
+
+        @Override
+        public void onServicesDiscovered(final BluetoothGatt gatt, final int status) {
+            pass(() -> {
+                if (mine(gatt)) {
+                    core.onServicesDiscovered(deviceId, status);
+                }
+            });
+        }
+
+        @Override
+        public void onServiceChanged(@NonNull final BluetoothGatt gatt) {
+            pass(() -> {
+                if (mine(gatt)) {
+                    core.onServicesChanged(deviceId);
+                }
+            });
+        }
+
+        // Android 13 and later
+        @Override
+        public void onCharacteristicRead(@NonNull final BluetoothGatt gatt, @NonNull BluetoothGattCharacteristic characteristic, @NonNull final byte[] value, final int status) {
+            final String service = service(characteristic);
+            final String uuid = name(characteristic.getUuid());
+            pass(() -> {
+                if (mine(gatt)) {
+                    core.onCharacteristicRead(deviceId, service, uuid, value, status);
+                }
+            });
+        }
+
+        // Android 12
+        @SuppressWarnings("deprecation")
+        @Override
+        public void onCharacteristicRead(final BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, final int status) {
+            final String service = service(characteristic);
+            final String uuid = name(characteristic.getUuid());
+            // the value of now: the object of the characteristic gets the next value later
+            byte[] now = characteristic.getValue();
+            final byte[] value = now != null ? now.clone() : null;
+            pass(() -> {
+                if (mine(gatt)) {
+                    core.onCharacteristicRead(deviceId, service, uuid, value, status);
+                }
+            });
+        }
+
+        @Override
+        public void onCharacteristicWrite(final BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, final int status) {
+            final String service = service(characteristic);
+            final String uuid = name(characteristic.getUuid());
+            pass(() -> {
+                if (mine(gatt)) {
+                    core.onCharacteristicWrite(deviceId, service, uuid, status);
+                }
+            });
+        }
+
+        // Android 13 and later
+        @Override
+        public void onCharacteristicChanged(@NonNull final BluetoothGatt gatt, @NonNull BluetoothGattCharacteristic characteristic, @NonNull final byte[] value) {
+            final String service = service(characteristic);
+            final String uuid = name(characteristic.getUuid());
+            pass(() -> {
+                if (mine(gatt)) {
+                    core.onCharacteristicChanged(deviceId, service, uuid, value);
+                }
+            });
+        }
+
+        // Android 12
+        @SuppressWarnings("deprecation")
+        @Override
+        public void onCharacteristicChanged(final BluetoothGatt gatt, BluetoothGattCharacteristic characteristic) {
+            final String service = service(characteristic);
+            final String uuid = name(characteristic.getUuid());
+            // the value of now: the next notification writes its value into the same object
+            byte[] now = characteristic.getValue();
+            final byte[] value = now != null ? now.clone() : null;
+            pass(() -> {
+                if (mine(gatt)) {
+                    core.onCharacteristicChanged(deviceId, service, uuid, value);
+                }
+            });
+        }
+
+        @Override
+        public void onDescriptorWrite(final BluetoothGatt gatt, BluetoothGattDescriptor descriptor, final int status) {
+            if (!CCCD.equals(descriptor.getUuid())) {
                 return;
             }
-            if (newState == BluetoothProfile.STATE_CONNECTED || newState == BluetoothProfile.STATE_DISCONNECTED) {
-                core.onConnectionState(deviceId, status, newState == BluetoothProfile.STATE_CONNECTED);
-            }
+            BluetoothGattCharacteristic characteristic = descriptor.getCharacteristic();
+            final String service = service(characteristic);
+            final String uuid = name(characteristic.getUuid());
+            pass(() -> {
+                if (mine(gatt)) {
+                    core.onNotifyState(deviceId, service, uuid, status);
+                }
+            });
         }
 
         @Override
-        public void onServicesDiscovered(BluetoothGatt gatt, int status) {
-            if (mine(gatt)) {
-                core.onServicesDiscovered(deviceId, status);
-            }
+        public void onMtuChanged(final BluetoothGatt gatt, final int mtu, final int status) {
+            pass(() -> {
+                if (mine(gatt)) {
+                    core.onMtuChanged(deviceId, mtu, status);
+                }
+            });
         }
 
         @Override
-        public void onServiceChanged(@NonNull BluetoothGatt gatt) {
-            if (mine(gatt)) {
-                core.onServicesChanged(deviceId);
-            }
-        }
-
-        // Android 13 and later
-        @Override
-        public void onCharacteristicRead(@NonNull BluetoothGatt gatt, @NonNull BluetoothGattCharacteristic characteristic, @NonNull byte[] value, int status) {
-            if (mine(gatt)) {
-                core.onCharacteristicRead(deviceId, service(characteristic), name(characteristic.getUuid()), value, status);
-            }
-        }
-
-        // Android 12
-        @SuppressWarnings("deprecation")
-        @Override
-        public void onCharacteristicRead(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
-            if (mine(gatt)) {
-                byte[] value = characteristic.getValue();
-                core.onCharacteristicRead(deviceId, service(characteristic), name(characteristic.getUuid()),
-                        value != null ? value.clone() : null, status);
-            }
-        }
-
-        @Override
-        public void onCharacteristicWrite(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
-            if (mine(gatt)) {
-                core.onCharacteristicWrite(deviceId, service(characteristic), name(characteristic.getUuid()), status);
-            }
-        }
-
-        // Android 13 and later
-        @Override
-        public void onCharacteristicChanged(@NonNull BluetoothGatt gatt, @NonNull BluetoothGattCharacteristic characteristic, @NonNull byte[] value) {
-            if (mine(gatt)) {
-                core.onCharacteristicChanged(deviceId, service(characteristic), name(characteristic.getUuid()), value);
-            }
-        }
-
-        // Android 12
-        @SuppressWarnings("deprecation")
-        @Override
-        public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic) {
-            if (mine(gatt)) {
-                byte[] value = characteristic.getValue();
-                core.onCharacteristicChanged(deviceId, service(characteristic), name(characteristic.getUuid()),
-                        value != null ? value.clone() : null);
-            }
-        }
-
-        @Override
-        public void onDescriptorWrite(BluetoothGatt gatt, BluetoothGattDescriptor descriptor, int status) {
-            if (mine(gatt) && CCCD.equals(descriptor.getUuid())) {
-                BluetoothGattCharacteristic characteristic = descriptor.getCharacteristic();
-                core.onNotifyState(deviceId, service(characteristic), name(characteristic.getUuid()), status);
-            }
-        }
-
-        @Override
-        public void onMtuChanged(BluetoothGatt gatt, int mtu, int status) {
-            if (mine(gatt)) {
-                core.onMtuChanged(deviceId, mtu, status);
-            }
-        }
-
-        @Override
-        public void onReadRemoteRssi(BluetoothGatt gatt, int rssi, int status) {
-            if (mine(gatt)) {
-                core.onRssi(deviceId, rssi, status);
-            }
+        public void onReadRemoteRssi(final BluetoothGatt gatt, final int rssi, final int status) {
+            pass(() -> {
+                if (mine(gatt)) {
+                    core.onRssi(deviceId, rssi, status);
+                }
+            });
         }
     }
 
@@ -1162,9 +1229,10 @@ public class BluetoothLeModule extends ReactContextBaseJavaModule implements Blu
         // in the list before the stack can answer: its answer takes the hold out of the list
         holds.put(centralId, hold);
         // No handler: the word of the stack comes on a thread of the system, NOT on the thread of the module.
-        // A release can wait for that word (BluetoothLeHold), and the thread of the module ends at a reload
-        // (invalidate): a word that is posted to a thread that ended is dropped, and the client would stay for
-        // as long as the app lives. Hold touches only state that is safe on every thread.
+        // A client that was let go can need that word for its end (BluetoothLeHold), and the thread of the
+        // module ends at a reload (invalidate): a word that is posted to a thread that ended is dropped, and
+        // the client would stay for as long as the app lives. Hold touches only state that is safe on every
+        // thread.
         BluetoothGatt gatt = device.connectGatt(
                 getReactApplicationContext(), false, hold, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, null);
         if (gatt == null) {
@@ -1179,7 +1247,7 @@ public class BluetoothLeModule extends ReactContextBaseJavaModule implements Blu
     public void releaseCentral(String centralId) {
         Hold hold = holds.remove(centralId);
         if (hold != null) {
-            // not disconnect() + close() here: see BluetoothLeHold
+            // not just disconnect() + close(): see BluetoothLeHold
             hold.state.release();
         }
     }
