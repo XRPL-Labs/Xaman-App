@@ -1,23 +1,33 @@
-// The ledger side of the "issuer in the review" scenarios (issue 613): on XRPL Testnet two issuers issue the
-// same currency code, and the sender holds the same balance of both. A payment that spends the one token and
-// a payment that spends the other differ in the issuer of SendMax only.
+// The ledger side of the "issuer in the review" scenarios (issue 613): two issuers issue the same currency
+// code, and the sender holds the same balance of both. A payment that spends the one token and a payment that
+// spends the other differ in the issuer of SendMax only.
+//
+// On Xahau Testnet, like the rest of the suite (issue 658): the test issues these tokens itself, so nothing
+// here needs XRPL. XRPL Testnet is only for what exists only there (Batch: ./batchLedger).
 const AccountLib = require('xrpl-accountlib');
 
-const { newAccount } = require('./signRequests');
-const { NETWORK_KEY, fund, accountSequence, submitAndWait, waitForTransaction } = require('./batchLedger');
+const { activateAccount } = require('./fixtures');
+const { FEE, newAccount, accountSequence, submitAndWait, waitForTransaction } = require('./signRequests');
 const testNetwork = require('./testNetwork');
 
-const NODE = 'wss://s.altnet.rippletest.net:51233';
+const NODE = 'wss://xahau-test.net';
+const NETWORK_ID = 21338;
 const CURRENCY = 'USD';
 const asfDefaultRipple = 8;
 
 // each command has a time limit (issue 655)
-const withLedger = (work) => testNetwork.withLedger('the XRPL Testnet node', NODE, work);
+const withLedger = (work) => testNetwork.withLedger('the Xahau Testnet node', NODE, work);
 
 /** Sign with the key of the account, send, and wait for the validated result. */
 const send = async (account, fields) => {
     const signed = AccountLib.sign(
-        { Account: account.address, Fee: '100', Sequence: await accountSequence(account.address), ...fields },
+        {
+            Account: account.address,
+            NetworkID: NETWORK_ID,
+            Fee: FEE,
+            Sequence: await accountSequence(account.address),
+            ...fields,
+        },
         AccountLib.derive.familySeed(account.seed),
     );
     const result = await submitAndWait(signed.signedTransaction);
@@ -47,7 +57,10 @@ const prepareIssuerAccounts = async () => {
     };
     const { sender, issuerA, issuerB, destination } = accounts;
 
-    await Promise.all(Object.values(accounts).map((account) => fund(account.address)));
+    // one after the other: each activation is a payment from the one funded account of the run
+    for (const account of Object.values(accounts)) {
+        await activateAccount(account.address);
+    }
 
     // before the trust lines: balances of an issuer can then move between its holders
     await Promise.all(
@@ -97,7 +110,6 @@ const tokenBalance = (address, issuer) =>
     });
 
 module.exports = {
-    NETWORK_KEY,
     CURRENCY,
     token,
     prepareIssuerAccounts,

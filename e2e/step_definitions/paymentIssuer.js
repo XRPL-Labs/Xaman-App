@@ -1,7 +1,7 @@
 // The issuer of each amount in the review of a Payment (issue 613): two real sign requests that differ in
 // the issuer of SendMax only, what the review shows for each, and what the ledger did with the signed one.
 // The sign requests are payloads of the Xaman platform API, see ../helpers/signRequests; the accounts and
-// the tokens are made on XRPL Testnet, see ../helpers/issuerLedger.
+// the tokens are made on Xahau Testnet, see ../helpers/issuerLedger.
 const assert = require('assert');
 const { execFileSync } = require('child_process');
 const { Given, Then } = require('@cucumber/cucumber');
@@ -10,13 +10,7 @@ const { element, by, waitFor, device } = require('detox');
 const { androidSerial } = require('../helpers/androidSerial');
 const { androidHasTestId, androidSwipeTestId, unlockAndroidPasscodeWhenItShows } = require('../helpers/tapById');
 const { createSignRequest, readSignedRequest } = require('../helpers/signRequests');
-const {
-    NETWORK_KEY,
-    token,
-    prepareIssuerAccounts,
-    tokenBalance,
-    waitForTransaction,
-} = require('../helpers/issuerLedger');
+const { token, prepareIssuerAccounts, tokenBalance, waitForTransaction } = require('../helpers/issuerLedger');
 
 // the account steps keep the account they work with on their module object (address, seed)
 const accountSteps = require('./account');
@@ -128,7 +122,7 @@ Then(
                 Amount: token(issuerB, 100),
                 SendMax: token(issuerOf(name), 110),
             },
-            { force_network: NETWORK_KEY, submit: true },
+            { submit: true },
         );
     },
 );
