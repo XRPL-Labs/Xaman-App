@@ -894,6 +894,8 @@
     "releaseInformation": "Stel inligting vry",
     "termsAndConditions": "Terme en Voorwaardes",
     "credits": "Krediete",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "U skakel oor van %{from} na %{to}. U kan dalk nie u rekening gebruik of u rekeninggeskiedenis sien nie!",
     "networkChangeAccountDetailsWarning": "Let op: deur te skakel van %{from} na %{to}. Jy kan dalk nie jou rekening gebruik of jou rekening geskiedenis bekyk nie!",
     "nodeList": "Nodelys",

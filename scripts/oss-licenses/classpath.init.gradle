@@ -1,0 +1,109 @@
+/**
+ * Lists what the Android release build links in, for scripts/oss-licenses.js (issue 645).
+ *
+ * It is an init script: the build files of the app stay as they are.
+ *
+ *   cd android && ./gradlew --init-script ../scripts/oss-licenses/classpath.init.gradle \
+ *       :app:xamanOssClasspath -PxamanOssOutput=/path/classpath.json
+ *
+ * The task resolves `releaseRuntimeClasspath` of :app and writes one JSON file with
+ *   - every Maven module: group, name, version, the artifact file and the POM file (in the Gradle cache),
+ *   - every project module (the React Native / Expo packages that have Android code),
+ *   - every local file (the prebuilt AAR files in android/app/libs).
+ * It compiles nothing: only module files from the Gradle cache are asked for. A module file that is not there
+ * stops the task (the views are not lenient), and a dependency that did not resolve is in `unresolved`.
+ */
+import groovy.json.JsonOutput
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.maven.MavenModule
+import org.gradle.maven.MavenPomArtifact
+
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.findProject(':app')
+    if (app == null) {
+        return
+    }
+    app.tasks.register('xamanOssClasspath') {
+        doLast {
+            def output = app.findProperty('xamanOssOutput')
+            if (!output) {
+                throw new GradleException('give -PxamanOssOutput=<file>')
+            }
+            def conf = app.configurations.getByName('releaseRuntimeClasspath')
+            def components = conf.incoming.resolutionResult.allComponents
+
+            def modules = [:]
+            def projects = []
+            components.each { component ->
+                def id = component.id
+                if (id instanceof ModuleComponentIdentifier) {
+                    modules["${id.group}:${id.module}:${id.version}".toString()] = [
+                        group: id.group, name: id.module, version: id.version, files: [], pom: null,
+                    ]
+                } else if (id instanceof ProjectComponentIdentifier) {
+                    if (id.projectPath != ':app') {
+                        projects << [path: id.projectPath, dir: gradle.rootProject.project(id.projectPath).projectDir.absolutePath]
+                    }
+                }
+            }
+
+            // the artifact files of the Maven modules (jar / aar), from the Gradle cache
+            // not lenient: a file that is not in the Gradle cache (with --offline) stops the task with an error,
+            // it does not leave the list without a word
+            def view = conf.incoming.artifactView {
+                lenient = false
+                componentFilter { it instanceof ModuleComponentIdentifier }
+            }
+            view.artifacts.artifacts.each { artifact ->
+                def id = artifact.id.componentIdentifier
+                def key = "${id.group}:${id.module}:${id.version}".toString()
+                if (modules.containsKey(key)) {
+                    modules[key].files << artifact.file.absolutePath
+                }
+            }
+
+            // the POM of every Maven module
+            def moduleIds = components.collect { it.id }.findAll { it instanceof ModuleComponentIdentifier }
+            def query = app.dependencies.createArtifactResolutionQuery()
+                .forComponents(moduleIds)
+                .withArtifacts(MavenModule, MavenPomArtifact)
+                .execute()
+            query.resolvedComponents.each { resolved ->
+                def id = resolved.id
+                def key = "${id.group}:${id.module}:${id.version}".toString()
+                resolved.getArtifacts(MavenPomArtifact).each { pom ->
+                    if (pom instanceof org.gradle.api.artifacts.result.ResolvedArtifactResult && modules.containsKey(key)) {
+                        modules[key].pom = pom.file.absolutePath
+                    }
+                }
+            }
+
+            // local files of :app (the prebuilt AAR files)
+            def localFiles = []
+            conf.incoming.artifactView {
+                lenient = false
+                componentFilter { !(it instanceof ModuleComponentIdentifier) && !(it instanceof ProjectComponentIdentifier) }
+            }.artifacts.artifacts.each { artifact ->
+                localFiles << artifact.file.absolutePath
+            }
+
+            // a dependency that Gradle could not resolve is in no component list: name it
+            def unresolved = conf.incoming.resolutionResult.allDependencies
+                .findAll { it instanceof org.gradle.api.artifacts.result.UnresolvedDependencyResult }
+                .collect { it.attempted.displayName }
+                .unique()
+                .sort()
+
+            def result = [
+                configuration: 'releaseRuntimeClasspath',
+                unresolved: unresolved,
+                modules: modules.values().sort { a, b -> "${a.group}:${a.name}" <=> "${b.group}:${b.name}" },
+                projects: projects.sort { a, b -> a.path <=> b.path },
+                files: localFiles.unique().sort(),
+            ]
+            new File(output.toString()).text = JsonOutput.prettyPrint(JsonOutput.toJson(result)) + '\n'
+            println "xamanOssClasspath: ${modules.size()} modules, ${projects.size()} projects, ${localFiles.unique().size()} files -> ${output}"
+        }
+    }
+}

@@ -894,6 +894,8 @@
     "releaseInformation": "ايپ ڇڏڻ ڄاڻ",
     "termsAndConditions": "شرط ۽ ضابطا",
     "credits": "ڪريڊٽ",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "توهان %{from} کان %{to} تائين تبديل ٿي رهيا آهيو. توهان شايد پنهنجو اڪائونٽ استعمال ڪرڻ يا کاتي جي تاريخ ڏسڻ جي قابل نه هوندا.",
     "networkChangeAccountDetailsWarning": "خبردار: %{from} کان %{to} ڏانھن بدلائڻ سان توھان پنھنجو اڪائونٽ استعمال يا ان جي تاريخ ڏسي نه سگھو ٿا!",
     "nodeList": "نوڊ لسٽ",

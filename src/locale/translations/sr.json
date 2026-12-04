@@ -894,6 +894,8 @@
     "releaseInformation": "Информације о издању",
     "termsAndConditions": "Услови и одредбе",
     "credits": "Кредити ",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "Прелазите са %{from} на %{to}. Можда нећете моћи да користите свој налог или да видите историју вашег налога!",
     "networkChangeAccountDetailsWarning": "Napomena: prebacivanjem sa %{from} na %{to}. Možda nećete moći da koristite svoj nalog ili pregledate istoriju naloga!",
     "nodeList": "Листа сервера",

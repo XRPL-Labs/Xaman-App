@@ -894,6 +894,8 @@
     "releaseInformation": "Paglabas ng impormasyon",
     "termsAndConditions": "Mga Tuntunin at Kundisyon",
     "credits": "mga kredito",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "Lumilipat ka mula sa %{from} patungong %{to}. Maaaring hindi mo magamit ang iyong account o tingnan ang kasaysayan ng iyong account!",
     "networkChangeAccountDetailsWarning": "Note: by switching from %{from} to %{to}. You may be unable to use your account or view your account history!",
     "nodeList": "Listahan ng node",

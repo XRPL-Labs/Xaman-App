@@ -544,10 +544,11 @@ APK: those are run by a Release app on an emulator (the pull request of this eng
 
 Licence notices: the scrypt code is BSD 2-clause and the Argon2 code is CC0 1.0 / Apache 2.0. The BSD licence asks
 for its copyright notice in what is given with the binary; the notices are in `vendor/scrypt/COPYRIGHT` and
-`vendor/argon2/LICENSE` in the source, and the app has no screen with open-source notices at this time. The
+`vendor/argon2/LICENSE` in the source, and the app shows them in Settings > Open Source Licenses (issue 645,
+`docs/open-source-licenses.md`). The
 mldsa-native code (the ML-DSA engine) is Apache-2.0 or ISC or MIT, at the user's option; each of the three asks
-for its notice with the binary, and the notice is `vendor/mldsa-native/LICENSE` in the source. It must ship with
-the app when the engine does. Android needs no new code for scrypt and Argon2id.
+for its notice with the binary, and the notice is `vendor/mldsa-native/LICENSE` in the source. It ships with
+the app in the same list, as does the notice of the UOV code (`vendor/pqov`). Android needs no new code for scrypt and Argon2id.
 
 On Android the ECDSA verification of both curves is done by BouncyCastle and not by the platform provider: a
 verification has no secret value, and the answer is then the same on every Android version.

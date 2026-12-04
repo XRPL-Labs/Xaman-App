@@ -89,6 +89,7 @@ import AdvancedSettings from './Settings/Advanced';
 import SecuritySettings from './Settings/Security';
 import TermOfUse from './Settings/TermOfUse';
 import Credits from './Settings/Credits';
+import OpenSourceLicenses from './Settings/OpenSourceLicenses';
 
 // security settings
 import ChangePasscode from './Settings/Security/ChangePasscode';
@@ -171,6 +172,7 @@ export {
     SecuritySettings,
     TermOfUse,
     Credits,
+    OpenSourceLicenses,
     ChangePasscode,
     ThirdPartyAppsList,
     EditThirdPartyApp,

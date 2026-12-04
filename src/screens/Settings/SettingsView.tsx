@@ -98,6 +98,7 @@ class SettingsView extends Component<Props, State> {
 
                 <View style={AppStyles.contentContainer}>
                     <ScrollView
+                        testID="settings-scroll"
                         style={AppStyles.flex1}
                         contentContainerStyle={[
                             styles.content,
@@ -162,6 +163,12 @@ class SettingsView extends Component<Props, State> {
                                 Localize.t('settings.termsAndConditions'),
                                 AppScreens.Settings.TermOfUse,
                                 'tos-button',
+                            )}
+                            {this.renderRow(
+                                'IconScrollText',
+                                Localize.t('settings.openSourceLicenses'),
+                                AppScreens.Settings.OpenSourceLicenses,
+                                'oss-licenses-button',
                             )}
                         </SettingsSection>
                     </ScrollView>

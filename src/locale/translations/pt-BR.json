@@ -894,6 +894,8 @@
     "releaseInformation": "Informação de versão",
     "termsAndConditions": "Termos & Condições",
     "credits": "Créditos",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "Você está alterando de Variable %{from} para Variable %{to}. Pode ser que você não consiga usar sua conta ou ver seu histórico!",
     "networkChangeAccountDetailsWarning": "Nota: ao mudar de %{from} para %{to}. Você pode não conseguir usar sua conta ou visualizar o histórico da sua conta!",
     "nodeList": "Lista de Nós (Nodes)",

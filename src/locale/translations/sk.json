@@ -894,6 +894,8 @@
     "releaseInformation": "informácie o uvoľňovaní",
     "termsAndConditions": "Podmienky",
     "credits": "Úvery",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "Prepínate z %{from} do %{to}. Možno nebudete môcť použiť svoj účet alebo zobraziť históriu vášho konta!",
     "networkChangeAccountDetailsWarning": "Poznámka: prepnutím z %{from} na %{to} možno nebudete môcť používať svoj účet alebo zobraziť detaily účtu v Xaman, ak váš účet nie je aktívny v sieti %{to}.",
     "nodeList": "Zoznam uzlov",

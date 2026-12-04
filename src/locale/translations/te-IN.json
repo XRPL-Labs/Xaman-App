@@ -894,6 +894,8 @@
     "releaseInformation": "సమాచారాన్ని విడుదల చేయండి\r\n",
     "termsAndConditions": "నిబంధనలు & షరతులు",
     "credits": "క్రెడిట్స్",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "మీరు %{from} నుండి %{to}కు మారుతున్నారు. మీరు మీ ఖాతాను ఉపయోగించలేకపోవచ్చు లేదా మీ ఖాతా చరిత్రను చూడలేరు!",
     "networkChangeAccountDetailsWarning": "Note: by switching from %{from} to %{to}. You may be unable to use your account or view your account history!",
     "nodeList": "నోడ్ జాబితా",

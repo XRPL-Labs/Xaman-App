@@ -894,6 +894,8 @@
     "releaseInformation": "ایپ کی رہائی سے متعلق معلومات",
     "termsAndConditions": "شرائط و ضوابط",
     "credits": "کریڈٹ",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "آپ %{from} سے %{to} میں جا رہے ہیں۔ آپ اپنا اکاؤنٹ استعمال کرنے یا اپنے اکاؤنٹ کی تاریخ دیکھنے سے قاصر ہوسکتے ہیں!",
     "networkChangeAccountDetailsWarning": "نوٹ: %{from} سے %{to} پر سوئچ کرنے سے۔ آپ اپنا اکاؤنٹ استعمال کرنے یا اپنی اکاؤنٹ کی تاریخ دیکھنے سے قاصر ہو سکتے ہیں!",
     "nodeList": "نوڈی لسٹ",

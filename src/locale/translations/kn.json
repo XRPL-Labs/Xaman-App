@@ -894,6 +894,8 @@
     "releaseInformation": "ಮಾಹಿತಿಯನ್ನು ಬಿಡುಗಡೆ ಮಾಡಿ",
     "termsAndConditions": "ನಿಯಮ ಮತ್ತು ಶರತ್ತುಗಳು",
     "credits": "ಸಾಲಗಳು",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "ನೀವು ಬದಲಾಯಿಸುತ್ತಿದ್ದೀರಿ %{from} ಗೆ %{to}. ನಿಮ್ಮ ಖಾತೆಯನ್ನು ಬಳಸಲು ಅಥವಾ ನಿಮ್ಮ ಖಾತೆಯ ಇತಿಹಾಸವನ್ನು ವೀಕ್ಷಿಸಲು ನಿಮಗೆ ಸಾಧ್ಯವಾಗದಿರಬಹುದು!",
     "networkChangeAccountDetailsWarning": "Note: by switching from %{from} to %{to}. You may be unable to use your account or view your account history!",
     "nodeList": "ನೋಡ್ ಪಟ್ಟಿ",

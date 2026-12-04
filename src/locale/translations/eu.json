@@ -894,6 +894,8 @@
     "releaseInformation": "Askatu informazio",
     "termsAndConditions": "Baldintzak eta baldintzak",
     "credits": "Kredituak",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "batetik ari zara kommutazio %{from} ra %{to}. Agian ezin izango duzu zure kontua erabili edo kontuaren historia ikusi!",
     "networkChangeAccountDetailsWarning": "Oharra: %{from} -tik %{to} -ra aldatzean, baliteke ezin izatea zure kontua erabili edo zure kontuaren historia ikusi!",
     "nodeList": "Nodo zerrenda",

@@ -1,0 +1,95 @@
+/* eslint-disable max-len */
+/**
+ * The Settings tab: the last section has a fourth row, Open Source Licenses, that opens its screen (issue 645).
+ */
+import React from 'react';
+import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
+
+import { Navigator } from '@common/helpers/navigator';
+
+import SettingsView from '../SettingsView';
+
+jest.mock('@services/StyleService', () => ({
+    __esModule: true,
+    default: { create: (styles: any) => styles },
+}));
+jest.mock('@locale', () => ({ __esModule: true, default: { t: (key: string) => key } }));
+jest.mock('@theme', () => ({
+    AppStyles: new Proxy({}, { get: () => ({}) }),
+    AppSizes: { paddingSml: 15, safeAreaBottomInset: 0, screen: { width: 400, height: 800 } },
+    AppFonts: { base: { size: 15, family: 'f', familyBold: 'fb' }, small: { size: 12, family: 'f' } },
+}));
+jest.mock('@common/helpers/navigator', () => ({ Navigator: { push: jest.fn(), showModal: jest.fn() } }));
+jest.mock('@common/helpers/glassTabBar', () => ({ glassTabScrollPadding: 0 }));
+jest.mock('@common/libs/payload', () => ({ XAppOrigin: { XUMM: 'XUMM' } }));
+jest.mock('@common/constants', () => ({
+    AppConfig: { xappIdentifiers: { support: 'xumm.support' } },
+    AppScreens: {
+        TabBar: { Settings: 'app.TabBar.Settings' },
+        Modal: { XAppBrowser: 'modal.XAppBrowser' },
+        Account: { List: 'app.Account.List' },
+        Settings: {
+            General: 'app.Settings.General',
+            Advanced: 'app.Settings.Advanced',
+            Security: 'app.Settings.Security',
+            TermOfUse: 'app.Settings.TermOfUse',
+            OpenSourceLicenses: 'app.Settings.OpenSourceLicenses',
+            AddressBook: { List: 'app.Settings.AddressBook.List' },
+            ThirdPartyApps: { List: 'app.Settings.ThirdPartyApps.List' },
+        },
+    },
+}));
+jest.mock('@components/General', () => {
+    const { View: MockView } = jest.requireActual('react-native');
+    return { Header: 'Header', Icon: 'Icon', TouchableDebounce: MockView };
+});
+jest.mock('@components/General/Icon', () => ({ Icon: 'Icon' }));
+jest.mock('@components/General/TouchableDebounce', () => {
+    const { View: MockView } = jest.requireActual('react-native');
+    return { TouchableDebounce: MockView };
+});
+jest.mock('@components/General/Switch', () => ({ Switch: 'Switch' }));
+jest.mock('@components/Modules', () => ({ MonetizationElement: 'MonetizationElement' }));
+jest.mock('@screens/Modal/XAppBrowser', () => ({}));
+
+const push = Navigator.push as jest.Mock;
+
+describe('Settings tab', () => {
+    let tree: ReactTestRenderer;
+    beforeEach(() => {
+        push.mockClear();
+        act(() => {
+            tree = renderer.create(<SettingsView />);
+        });
+    });
+
+    const rows = () =>
+        tree.root
+            .findAll(
+                (node) =>
+                    typeof node.props.testID === 'string' &&
+                    node.props.testID.endsWith('-button') &&
+                    typeof node.props.onPress === 'function',
+            )
+            .filter((node, index, all) => all.findIndex((other) => other.props.testID === node.props.testID) === index);
+
+    it('the last section is Help center, Questions & support, Terms and conditions, Open Source Licenses', () => {
+        const ids = rows().map((row) => row.props.testID);
+        expect(ids.slice(-4)).toEqual(['helpcenter-button', 'support-button', 'tos-button', 'oss-licenses-button']);
+        expect(ids).toHaveLength(10);
+
+        const row = tree.root.findAllByProps({ testID: 'oss-licenses-button' })[0];
+        const label = row.findAll((node) => (node.type as any) === 'Text').map((node) => node.props.children);
+        expect(label).toEqual(['settings.openSourceLicenses']);
+        const icons = row.findAll((node) => (node.type as any) === 'Icon').map((node) => node.props.name);
+        expect(icons).toEqual(['IconScrollText', 'IconChevronRight']);
+    });
+
+    it('the row opens the Open Source Licenses screen', () => {
+        act(() => {
+            tree.root.findAllByProps({ testID: 'oss-licenses-button' })[0].props.onPress();
+        });
+        expect(push).toHaveBeenCalledTimes(1);
+        expect(push).toHaveBeenCalledWith('app.Settings.OpenSourceLicenses', {});
+    });
+});

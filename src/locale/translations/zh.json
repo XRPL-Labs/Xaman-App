@@ -894,6 +894,8 @@
     "releaseInformation": "发布信息",
     "termsAndConditions": "条款及细则",
     "credits": "鸣谢",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "您正在从 %{from} 切换至 %{to} 。您可能无法使用您的账户或查看您的账户历史记录！",
     "networkChangeAccountDetailsWarning": "注意：通过从 %{from} 切换到 %{to} 。您可能无法使用您的账户或查看您的账户历史记录！",
     "nodeList": "节点列表",

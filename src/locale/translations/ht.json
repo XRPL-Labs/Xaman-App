@@ -894,6 +894,8 @@
     "releaseInformation": "Lage enfòmasyon",
     "termsAndConditions": "tèm ak Kondisyon",
     "credits": "Kredi",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "Wap chanje de %{from} a %{to}. Ou ka pa kapab itilize kont ou oswa wè istwa kont ou!",
     "networkChangeAccountDetailsWarning": "Nòt: lè w chanje de %{from} a %{to}. Ou ka pa kapab wè detay kont ou kòrèkteman.",
     "nodeList": "neu Lis",

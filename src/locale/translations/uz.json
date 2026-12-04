@@ -894,6 +894,8 @@
     "releaseInformation": "Ilovalar haqida ma'lumot",
     "termsAndConditions": "Qoidalar va shartlar",
     "credits": "Kreditlar",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "Siz %{from} ga %{to} o'tmoqdasiz. Hisobingizdan foydalana olmaysiz yoki hisob qaydnomangiz tarixini ko'ra olmaysiz!",
     "networkChangeAccountDetailsWarning": "Eslatma: %{from} dan %{to} ga o'tish orqali. Hisobingizdan foydalana olmasligingiz yoki hisob tarixingizni ko'ra olmasligingiz mumkin!",
     "nodeList": "Tugunlar ro'yxati",

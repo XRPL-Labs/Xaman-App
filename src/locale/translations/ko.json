@@ -894,6 +894,8 @@
     "releaseInformation": "정보공개",
     "termsAndConditions": "이용 약관",
     "credits": "크레딧",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "%{from} 에서 %{to} (으)로 전환 중입니다. 계정이나 계정 내역을 볼 수 없을 수 있습니다.",
     "networkChangeAccountDetailsWarning": "참고: %{from} 에서 %{to} 로 전환하면 계정을 사용하거나 계정 내역을 볼 수 없을 수 있습니다!",
     "nodeList": "노드 목록",

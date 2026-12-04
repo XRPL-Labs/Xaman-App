@@ -368,5 +368,12 @@
     },
     "native_color": "#FFFFFF",
     "ios_native_stroke_width": 4.8
+  },
+  "IconScrollText": {
+    "file": "icon_scroll_text",
+    "lucide": "scroll-text",
+    "logical_width": 24,
+    "logical_height": 24,
+    "catalog": "Icons"
   }
 }

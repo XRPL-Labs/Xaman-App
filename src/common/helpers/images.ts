@@ -162,6 +162,7 @@ export const Images = {
     IconGlobe: buildImageSource('IconGlobe', 'icon_globe'),
     IconArrowDown: buildImageSource('IconArrowDown', 'icon_arrow_down'),
     IconFileText: buildImageSource('IconFileText', 'icon_file_text'),
+    IconScrollText: buildImageSource('IconScrollText', 'icon_scroll_text'),
     IconQR: buildImageSource('IconQR', 'icon_qr'),
     IconArrowRightLong: buildImageSource('IconArrowRightLong', 'icon_arrow_right_long'),
     IconCheckXaman: buildImageSource('IconCheckXaman', 'icon_check_xaman'),

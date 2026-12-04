@@ -894,6 +894,8 @@
     "releaseInformation": "מידע על העדכון",
     "termsAndConditions": "תנאים והגבלות",
     "credits": "תודות",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "אתה עובר מ- %{from} ל- %{to}. יתכן שלא תוכל להשתמש בחשבונך או להציג את היסטוריית חשבונך!",
     "networkChangeAccountDetailsWarning": "שים לב: על ידי מעבר מ-%{from} ל-%{to}. ייתכן שלא תוכל להשתמש בחשבון שלך או לצפות בפרטי החשבון שלך.",
     "nodeList": "רשימת צומת",

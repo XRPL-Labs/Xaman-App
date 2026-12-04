@@ -894,6 +894,8 @@
     "releaseInformation": "Oplysninger om udgivelse",
     "termsAndConditions": "Vilkår og betingelser",
     "credits": "Tak til...",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "Du skifter fra %{from} til %{to}. Du kan muligvis ikke længere bruge din konto, eller se din kontohistorik!",
     "networkChangeAccountDetailsWarning": "Bemærk: ved at skifte fra %{from} til %{to}. Du kan miste adgang til kontodata.",
     "nodeList": "Nodeliste",

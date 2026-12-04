@@ -894,6 +894,8 @@
     "releaseInformation": "जानकारी जारी की",
     "termsAndConditions": "नियम और शर्तें",
     "credits": "क्रेडिट",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "आप %{from} से %{to} पर स्विच कर रहे हैं। आप अपने खाते का उपयोग करने या अपने खाते के इतिहास को देखने में असमर्थ हो सकते हैं!",
     "networkChangeAccountDetailsWarning": "Note: by switching from %{from} to %{to}. You may be unable to use your account or view your account history!",
     "nodeList": "नोड सूची",

@@ -894,6 +894,8 @@
     "releaseInformation": "Informace o verzi",
     "termsAndConditions": "Ustanovení a podmínky",
     "credits": "Zásluhy",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "Přecházíte z %{from} na %{to}. Možná nebudete moct používat svůj účet nebo zobrazit jeho historii.",
     "networkChangeAccountDetailsWarning": "Poznámka: přepnutím z %{from} na %{to} možná nebudete moci používat svůj účet, dokud nepřepnete zpět.",
     "nodeList": "Seznam uzlů",

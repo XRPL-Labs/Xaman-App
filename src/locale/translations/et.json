@@ -894,6 +894,8 @@
     "releaseInformation": "Teabe avaldamine",
     "termsAndConditions": "Tingimused",
     "credits": "Autorid",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "Lülitate välja %{from} kuni %{to}. Te ei saa oma kontot kasutada ega oma konto ajalugu vaadata!",
     "networkChangeAccountDetailsWarning": "Märkus: lülitudes võrgust %{from} võrgule %{to} . Võid olla võimetu kasutama oma kontot või vaatama oma konto ajalugu!",
     "nodeList": "Sõlme nimekiri",

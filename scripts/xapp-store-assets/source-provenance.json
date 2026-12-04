@@ -26,7 +26,8 @@
     "IconXAppCategorySupport": "a9bd7a3e24bf81c598974bda992d0d363dd0996d0f14ecbe9986e03a07068884",
     "IconXAppCategoryFallback": "dc1896d3b22e88e0ba45a77bc8e947b7a01d0c9fb5ff77d07d24a5589816bb84",
     "IconXAppInfo": "bc977a64eb96f3e9c1041ffd09a3fceb70e3e65c02b571f76064062ed31f3cb9",
-    "IconXAppRecent": "21007df4799ad0c90e1833e35abc4fab1a7efe19f8bf7b63bbb61dd63360c405"
+    "IconXAppRecent": "21007df4799ad0c90e1833e35abc4fab1a7efe19f8bf7b63bbb61dd63360c405",
+    "IconScrollText": "57739b59816cedf5b2fd92559784431ce59f3d14eb77eabb659591b6789e223d"
   },
   "exported_svg_sha256": {
     "icon_tabbar_events.svg": "aca0ab5bf3169a017e6832d1f2b057ecd59b7692228cd99e2094fbf8997229bc",
@@ -57,7 +58,8 @@
     "icon_xapp_category_utilities.svg": "2d08eb4fbcda16d60e05c91ced18aeafbe8542ae18bc2e2bc636d02e251a2cf8",
     "icon_xapp_info.svg": "fd8269b09e12739b589671aa46cca4efeb7cb0401724c522b448cc51d34f655c",
     "icon_xapp_recent.svg": "23510ab990eedd3871d5dd54f061353d9282e20d249702dec7f370353261bbd2",
-    "image_xapp_tile_scrim.svg": "b5963d30f9a2fad0807a2c5a7ec41a1bd40ceedfbeafc55579b17f58a25affeb"
+    "image_xapp_tile_scrim.svg": "b5963d30f9a2fad0807a2c5a7ec41a1bd40ceedfbeafc55579b17f58a25affeb",
+    "icon_scroll_text.svg": "57739b59816cedf5b2fd92559784431ce59f3d14eb77eabb659591b6789e223d"
   },
   "inherited_feather_license_source": "https://github.com/feathericons/feather/blob/v4.29.2/LICENSE",
   "upstream_bottom_svg_sha256": {

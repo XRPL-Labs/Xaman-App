@@ -894,6 +894,8 @@
     "releaseInformation": "Julkaisutiedot",
     "termsAndConditions": "Käyttöehdot & määräykset",
     "credits": "Tekijät",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "Olet siirtymässä %{from} - %{to}. Et ehkä voi käyttää tiliä tai tarkastella tilihistoriaasi.",
     "networkChangeAccountDetailsWarning": "Huomautus: vaihtamalla verkosta %{from} verkkoon %{to} et ehkä voi käyttää tiliäsi tai tarkastella tilihistoriaasi!",
     "nodeList": "Solmujen luettelo",

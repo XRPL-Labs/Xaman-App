@@ -894,6 +894,8 @@
     "releaseInformation": "വിവരങ്ങൾ റിലീസ് ചെയ്യുക",
     "termsAndConditions": "ഉപാധികളും നിബന്ധനകളും",
     "credits": "ക്രെഡിറ്റുകൾ",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "നിങ്ങൾ സ്വിച്ചുചെയ്യുന്നു %{from} ടു %{to}. നിങ്ങളുടെ അക്കൗണ്ട് ഉപയോഗിക്കാനോ അക്കൗണ്ട് ചരിത്രം കാണാനോ നിങ്ങൾക്ക് കഴിഞ്ഞേക്കില്ല!\r\n",
     "networkChangeAccountDetailsWarning": "കുറിപ്പ്: %{from} ൽ നിന്ന് %{to} ലേക്ക് മാറുന്നതിലൂടെ. നിങ്ങളുടെ അക്കൗണ്ട് ഉപയോഗിക്കാനോ നിങ്ങളുടെ അക്കൗണ്ട് ചരിത്രം കാണാനോ നിങ്ങൾക്ക് കഴിഞ്ഞെന്നു വരില്ല!",
     "nodeList": "നോഡ് പട്ടിക",

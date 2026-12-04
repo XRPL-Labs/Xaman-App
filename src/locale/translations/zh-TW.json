@@ -894,6 +894,8 @@
     "releaseInformation": "版本資訊",
     "termsAndConditions": "條款與條件",
     "credits": "開發人員",
+    "openSourceLicenses": "Open Source Licenses",
+    "openSourceLicensesExplain": "The open source software in Xaman. Tap an entry to see its copyright notice and its licence text.",
     "nodeChangeWarning": "您正在從 %{from} 切換到 %{to}。您可能無法使用您的帳戶或查看您的帳戶歷史記錄!",
     "networkChangeAccountDetailsWarning": "注意:透過從 %{from} 切換到 %{to},您可能無法使用您的帳戶或查看您的帳戶歷史記錄!",
     "nodeList": "節點清單",
