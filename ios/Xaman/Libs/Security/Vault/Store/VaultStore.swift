@@ -757,7 +757,8 @@ final class VaultStore: NSObject {
     guard peer.count == 65, peer[peer.startIndex] == 0x04 else {
       throw Failure(invalidInput, "publicKey: the 65-byte uncompressed point is required")
     }
-    guard (try? P256.KeyAgreement.PublicKey(x963Representation: peer)) != nil else {
+    // the module's own check first: CryptoKit of iOS 16 takes a point that is not on the curve (P256Point)
+    guard P256Point.isOnCurve(peer), (try? P256.KeyAgreement.PublicKey(x963Representation: peer)) != nil else {
       throw Failure(invalidInput, "publicKey: not a point of this curve")
     }
     let attributes: [CFString: Any] = [

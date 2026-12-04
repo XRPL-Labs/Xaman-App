@@ -163,6 +163,10 @@ asked for, the function throws and the array of the caller is not changed.
   `INVALID_KEY`.
 - `p256`, `secp256k1`: the 32-byte x coordinate of the shared point. A public key that is not on the curve is refused
   with `INVALID_KEY`.
+  For `p256` the iOS module makes this check itself (the curve equation, and both coordinates below the prime):
+  CryptoKit of iOS 16 takes a point that is not on the curve at the import of a key, and the key agreement then
+  fails with another error value. The same check is in the key agreement of a hardware-bound key
+  (`docs/vault-store.md`).
 - The result is not a key: put it through `hkdf`.
 
 ## UOV

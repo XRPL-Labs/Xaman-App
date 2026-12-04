@@ -645,6 +645,10 @@ class VaultStoreTest: XCTestCase {
 
     assertFails("INVALID_INPUT") { try VaultStore.keyAgreement("agree.1", "00", nil) }
     assertFails("INVALID_INPUT") { try VaultStore.keyAgreement("agree.1", "04" + String(repeating: "11", count: 64), nil) }
+    // points that are not on the curve, with coordinates that fit the field: (0, 0) and (0, 1). CryptoKit of iOS 16
+    // takes such a point at the import of a key; the module's own check refuses it (issue 653)
+    assertFails("INVALID_INPUT") { try VaultStore.keyAgreement("agree.1", "04" + String(repeating: "00", count: 64), nil) }
+    assertFails("INVALID_INPUT") { try VaultStore.keyAgreement("agree.1", "04" + String(repeating: "00", count: 63) + "01", nil) }
     assertFails("INVALID_INPUT") { try VaultStore.keyAgreement("agree.1", "02" + String(publicKey.dropFirst(2).prefix(64)), nil) }
     assertFails("NOT_FOUND") { try VaultStore.keyAgreement("nobody", publicKey, nil) }
     // a key for key agreement does not sign

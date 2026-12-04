@@ -338,6 +338,85 @@ class CryptoPrimitivesTest: XCTestCase {
     XCTAssertEqual(failure("sign", ["algorithm": "x25519", "privateKey": "00", "data": "00"]), "NOT_SUPPORTED")
   }
 
+  /// The module's own check that a P-256 public point is a point of the curve (issue 653). CryptoKit of iOS 16
+  /// takes such a point at the import of a key, and the key agreement then fails with OPERATION_FAILED; a
+  /// current iOS refuses it at the import. The answer of the module must not depend on that: this test runs
+  /// the check itself on every P-256 point of the vector file.
+  func testP256PointOnCurve() throws {
+    let url = CryptoPrimitivesTest.repoRoot.appendingPathComponent("scripts/crypto-vectors/vectors.json")
+    let file = try JSONSerialization.jsonObject(with: try Data(contentsOf: url)) as! [String: Any]
+    var onCurve = 0
+    var refused: [String] = []
+    for group in file["groups"] as! [[String: Any]] {
+      let common = group["common"] as! [String: Any]
+      let operation = group["op"] as! String
+      for entry in group["cases"] as! [[String: Any]] {
+        var params = common
+        for (key, value) in entry["p"] as! [String: Any] { params[key] = value }
+        guard params["algorithm"] as? String == "p256", let publicKey = params["publicKey"] as? String,
+              publicKey.count == 130, publicKey.hasPrefix("04") else { continue }
+        let name = "\(group["source"]!) | \(entry["id"]!)"
+        let point = try Crypto.HexToData(hexString: publicKey)
+        // a valid case has a point of the curve; in the key agreement group an invalid case with a 65-byte
+        // uncompressed point is a point that is not on the curve, or a coordinate that is not below the prime
+        let expected = !(operation == "keyAgreement" && entry["x"] as? String == "invalid")
+        XCTAssertEqual(P256Point.isOnCurve(point), expected, name)
+        if expected {
+          onCurve += 1
+        } else {
+          refused.append(entry["id"] as! String)
+          // every path that takes a public key of the caller gives the documented answer
+          XCTAssertEqual(failure("keyAgreement", params), "INVALID_KEY", name)
+          let verified = try perform("verify", ["algorithm": "p256", "publicKey": publicKey, "data": "00",
+                                                "signature": String(repeating: "01", count: 64)])
+          XCTAssertTrue(isFalse(verified), name)
+        }
+      }
+    }
+    // the 16 Wycheproof points: #332 to #343 have coordinates that fit the field and are not on the curve
+    // (the ones CryptoKit of iOS 16 takes), #344 to #347 have an X that is not below the prime
+    XCTAssertEqual(refused, (332...347).map { "ecdh_secp256r1_ecpoint_test#\($0)" })
+    XCTAssertGreaterThanOrEqual(onCurve, 330)
+
+    // the generator; the two points with X = 0; a coordinate at the edge of the field
+    let gx = "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"
+    let gy = "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5"
+    let zero = String(repeating: "00", count: 32)
+    let prime = "ffffffff00000001000000000000000000000000ffffffffffffffffffffffff"
+    let on = { (hex: String) -> Bool in P256Point.isOnCurve(try Crypto.HexToData(hexString: hex)) }
+    XCTAssertTrue(try on("04" + gx + gy))
+    XCTAssertTrue(try on("04" + zero + "66485c780e2f83d72433bd5d84a06bb6541c2af31dae871728bf856a174f93f4"))
+    XCTAssertTrue(try on("04" + zero + "99b7a386f1d07c29dbcc42a27b5f9449abe3d50de25178e8d7407a95e8b06c0b"))
+    XCTAssertFalse(try on("04" + gx + String(gy.dropLast(2)) + "f4"))   // Y changed by one
+    XCTAssertFalse(try on("04" + String(gx.dropLast(2)) + "97" + gy))   // X changed by one
+    XCTAssertFalse(try on("04" + gy + gx))                               // X and Y the other way round
+    XCTAssertFalse(try on("04" + zero + zero))
+    XCTAssertFalse(try on("04" + prime + gy))                            // X = p
+    XCTAssertFalse(try on("04" + gx + prime))                            // Y = p
+    XCTAssertFalse(try on("04" + gx + String(repeating: "ff", count: 32)))
+    // a coordinate that is not below the prime is refused, also when the point is a point of the curve after a
+    // reduction: (0, y) written with X = p, and the point (x, 5) written with Y = 5 + p
+    let yOfZero = "66485c780e2f83d72433bd5d84a06bb6541c2af31dae871728bf856a174f93f4"
+    let xOfFive = "d7325d7646cd60d80a92738ceb345f844cffaf35841022cab176f692de8de1d7"
+    XCTAssertTrue(try on("04" + xOfFive + String(repeating: "00", count: 31) + "05"))
+    XCTAssertFalse(try on("04" + xOfFive + "ffffffff00000001000000000000000000000001000000000000000000000004"))
+    XCTAssertFalse(try on("04" + prime + yOfZero))
+    // the form: 65 bytes that start with 04
+    XCTAssertFalse(try on("03" + gx + gy))
+    XCTAssertFalse(try on("04" + gx))
+    XCTAssertFalse(try on("04" + gx + gy + "00"))
+    XCTAssertFalse(P256Point.isOnCurve(Data()))
+
+    // new keys are points of the curve, with every bit of a coordinate changed they are not
+    for _ in 0..<50 {
+      let key = P256.Signing.PrivateKey().publicKey.x963Representation
+      XCTAssertTrue(P256Point.isOnCurve(key))
+      var changed = key
+      changed[1 + Int.random(in: 0..<64)] ^= UInt8(1 << Int.random(in: 0..<8))
+      XCTAssertFalse(P256Point.isOnCurve(changed), CryptoPrimitives.hex(changed))
+    }
+  }
+
   func testKeyEncapsulationOfNewKeys() throws {
     guard CryptoPrimitives.hasPostQuantum else {
       XCTAssertEqual(failure("generateKeyPair", ["algorithm": "mlkem768"]), "NOT_SUPPORTED")

@@ -900,7 +900,8 @@ final class CryptoPrimitives: NSObject {
     }
     let valid: Bool
     if algorithm == "p256" {
-      valid = (try? P256.Signing.PublicKey(x963Representation: publicKey)) != nil
+      // the module's own check first: CryptoKit of iOS 16 takes a point that is not on the curve (P256Point)
+      valid = P256Point.isOnCurve(publicKey) && (try? P256.Signing.PublicKey(x963Representation: publicKey)) != nil
     } else {
       valid = XamanSecp256k1.isValidPublicKey(publicKey)
     }
@@ -1131,6 +1132,101 @@ final class CryptoPrimitives: NSObject {
       throw Failure(notSupported, "algorithm: not supported on this device")
     }
     return input.out(try PostQuantum.decapsulate(algorithm, try input.bytes("privateKey"), try input.bytes("ciphertext")))
+  }
+}
+
+/* P-256: is a point on the curve ==================================================================== */
+
+/// The check that a P-256 public point is a point of the curve, done by the module itself.
+///
+/// CryptoKit decides this at the import of a key (`P256.Signing.PublicKey(x963Representation:)`) on current iOS
+/// versions. CryptoKit of iOS 16 does not: it takes a point that is not on the curve, and the key agreement
+/// fails later with another error value (seen on an iPhone with iOS 16.7.1: `OPERATION_FAILED`, where a current
+/// iOS gives `INVALID_KEY`). With this check the answer is the same on every iOS version.
+///
+/// Numbers are four 64-bit limbs, the lowest first. The values are public (a public key), so the time of a call
+/// can depend on them.
+enum P256Point {
+  // the prime of the field: 2^256 - 2^224 + 2^192 + 2^96 - 1
+  private static let p: [UInt64] = [0xFFFF_FFFF_FFFF_FFFF, 0x0000_0000_FFFF_FFFF, 0x0000_0000_0000_0000, 0xFFFF_FFFF_0000_0001]
+  // the constant b of the curve y^2 = x^3 - 3x + b
+  private static let b: [UInt64] = [0x3BCE_3C3E_27D2_604B, 0x651D_06B0_CC53_B0F6, 0xB3EB_BD55_7698_86BC, 0x5AC6_35D8_AA3A_93E7]
+
+  private static func number<Bytes: Collection>(_ bytes: Bytes) -> [UInt64] where Bytes.Element == UInt8 {
+    var limbs = [UInt64](repeating: 0, count: 4)
+    for (index, byte) in bytes.enumerated() {
+      limbs[3 - index / 8] = (limbs[3 - index / 8] << 8) | UInt64(byte)
+    }
+    return limbs
+  }
+
+  private static func isLess(_ a: [UInt64], _ b: [UInt64]) -> Bool {
+    for index in (0..<4).reversed() where a[index] != b[index] {
+      return a[index] < b[index]
+    }
+    return false
+  }
+
+  private static func add(_ a: [UInt64], _ b: [UInt64]) -> (sum: [UInt64], carry: Bool) {
+    var sum = [UInt64](repeating: 0, count: 4)
+    var carry = false
+    for index in 0..<4 {
+      let (first, overflowA) = a[index].addingReportingOverflow(b[index])
+      let (second, overflowB) = first.addingReportingOverflow(carry ? 1 : 0)
+      sum[index] = second
+      carry = overflowA || overflowB
+    }
+    return (sum, carry)
+  }
+
+  // a - b, modulo 2^256
+  private static func subtract(_ a: [UInt64], _ b: [UInt64]) -> [UInt64] {
+    var difference = [UInt64](repeating: 0, count: 4)
+    var borrow = false
+    for index in 0..<4 {
+      let (first, overflowA) = a[index].subtractingReportingOverflow(b[index])
+      let (second, overflowB) = first.subtractingReportingOverflow(borrow ? 1 : 0)
+      difference[index] = second
+      borrow = overflowA || overflowB
+    }
+    return difference
+  }
+
+  // a and b are below p
+  private static func addMod(_ a: [UInt64], _ b: [UInt64]) -> [UInt64] {
+    let (sum, carry) = add(a, b)
+    return carry || !isLess(sum, p) ? subtract(sum, p) : sum
+  }
+
+  // a and b are below p
+  private static func subtractMod(_ a: [UInt64], _ b: [UInt64]) -> [UInt64] {
+    let difference = subtract(a, b)
+    return isLess(a, b) ? add(difference, p).sum : difference
+  }
+
+  // a and b are below p; one doubling and at most one addition for each bit of b
+  private static func multiplyMod(_ a: [UInt64], _ b: [UInt64]) -> [UInt64] {
+    var result = [UInt64](repeating: 0, count: 4)
+    for bit in (0..<256).reversed() {
+      result = addMod(result, result)
+      if (b[bit / 64] >> UInt64(bit % 64)) & 1 == 1 {
+        result = addMod(result, a)
+      }
+    }
+    return result
+  }
+
+  /// True when `x963` is 04 | X | Y (65 bytes) with X and Y below the prime and Y^2 = X^3 - 3X + b (mod p).
+  static func isOnCurve(_ x963: Data) -> Bool {
+    guard x963.count == 65, x963[x963.startIndex] == 0x04 else { return false }
+    let bytes = [UInt8](x963)
+    let x = number(bytes[1...32])
+    let y = number(bytes[33...64])
+    guard isLess(x, p), isLess(y, p) else { return false }
+    let left = multiplyMod(y, y)
+    let cube = multiplyMod(multiplyMod(x, x), x)
+    let right = addMod(subtractMod(cube, addMod(addMod(x, x), x)), b)
+    return left == right
   }
 }
 
