@@ -57,8 +57,11 @@ class HooksExplainer extends Component<Props, State> {
         };
     }
 
+    // two TypeScript overload signatures of one method, not two methods: the base rule does not know overloads
     getSource(returnParamsOnly: true): Record<string, unknown>;
+    // eslint-disable-next-line no-dupe-class-members
     getSource(returnParamsOnly?: false): { uri: string; headers: { 'User-Agent': string } };
+    // eslint-disable-next-line no-dupe-class-members
     getSource(returnParamsOnly = false) {
         const { account, payload, transaction, origin } = this.props;
 

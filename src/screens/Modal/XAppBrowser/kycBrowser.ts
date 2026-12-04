@@ -60,7 +60,7 @@ export class KycBrowser {
      */
     start = (sessionUrl: unknown): boolean => {
         this.run += 1;
-        const run = this.run;
+        const { run } = this;
 
         if (!isVeriffSessionUrl(sessionUrl)) {
             this.pending = false;

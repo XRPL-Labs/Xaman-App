@@ -40,14 +40,15 @@ export const Amounts = {
             }
 
             // the value of an issued amount is text; a request can have a number, which the codec signs as it is
-            const given: unknown = Amount && typeof Amount === 'object' ? (Amount as { value?: unknown }).value : undefined;
-            const value = typeof given === 'number' && Number.isFinite(given) ? String(given) : given;
+            const given: unknown =
+                Amount && typeof Amount === 'object' ? (Amount as { value?: unknown }).value : undefined;
+            const amountValue = typeof given === 'number' && Number.isFinite(given) ? String(given) : given;
 
-            if (typeof value !== 'string' || value === '') {
+            if (typeof amountValue !== 'string' || amountValue === '') {
                 return malformed(`Amounts[${index}] has no amount`);
             }
 
-            const issued = { ...(Amount as { currency?: string; issuer?: string }), value };
+            const issued = { ...(Amount as { currency?: string; issuer?: string }), value: amountValue };
 
             if (!('currency' in issued)) {
                 return {

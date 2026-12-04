@@ -172,7 +172,10 @@ describe('the reserve that is sent along, in the native asset', () => {
             remitCostAmounts({ activation: true, trustLines: 5, uriTokens: 0 }, reserve)?.lines.map((l) => l.amount),
         ).toEqual(['1', '1']);
         expect(
-            remitCostAmounts({ activation: true, trustLines: 1, uriTokens: 0 }, { BaseReserve: 10, OwnerReserve: 0.25 }),
+            remitCostAmounts(
+                { activation: true, trustLines: 1, uriTokens: 0 },
+                { BaseReserve: 10, OwnerReserve: 0.25 },
+            ),
         ).toEqual({
             total: '10.25',
             lines: [
@@ -314,13 +317,17 @@ describe('the caution above the slide button', () => {
             trustLines();
             await later(REMIT_COSTS_RETRY_MS);
             expect(accountInfo).toHaveBeenCalledTimes(3);
-            expect(lines()).toEqual([header('0.2'), '0.2 XAH', Localize.t('payload.remitPaysTrustLines', { count: 1 })]);
+            expect(lines()).toEqual([
+                header('0.2'),
+                '0.2 XAH',
+                Localize.t('payload.remitPaysTrustLines', { count: 1 }),
+            ]);
             await later(REMIT_COSTS_RETRY_MS * 3);
             expect(accountInfo).toHaveBeenCalledTimes(3);
         });
 
         it('a request that never ends does not hold the screen: the caution is there at once', async () => {
-            accountInfo.mockReturnValue(new Promise(() => undefined) as any);
+            accountInfo.mockReturnValue(new Promise(() => {}) as any);
             await render({ Amounts: [eur], URITokenIDs: [Token('A')] });
             expect(lines()[0]).toBe(upTo('1.4'));
             await later(60000);
@@ -339,7 +346,7 @@ describe('the caution above the slide button', () => {
             expect(tree.toJSON()).toBeNull();
         });
 
-        it('the connection is back: asked at once on the new connection, the answer that hangs is not used', async () => {
+        it('the connection is back: asked at once on the new connection, the hanging answer is not used', async () => {
             // the first question never ends (it went out on the connection that died)
             let late: (value: unknown) => void = () => undefined;
             accountInfo.mockReturnValueOnce(
@@ -402,7 +409,7 @@ describe('the caution above the slide button', () => {
 
         it('the reserves of the network are not known: the parts without amounts, no crash and no "NaN"', async () => {
             jest.spyOn(NetworkService, 'getNetworkReserve').mockImplementation(() => {
-                throw new TypeError("Cannot destructure property 'base' of undefined");
+                throw new TypeError('Cannot destructure property \'base\' of undefined');
             });
             doesNotExist();
             await render({ Amounts: [eur] });

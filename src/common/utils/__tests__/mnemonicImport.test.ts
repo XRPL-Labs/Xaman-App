@@ -15,7 +15,8 @@ import {
 } from '../mnemonicImport';
 
 const SAMPLE =
-    'lamp elevator orchard music glare night upper race mixture bullet property nasty agent sword blind dynamic gossip life series shrug day ice control reunion';
+    'lamp elevator orchard music glare night upper race mixture bullet property nasty ' +
+    'agent sword blind dynamic gossip life series shrug day ice control reunion';
 
 const SECP_ADDRESS = 'r9w2RvKA6rYyBsN3WWFBuEKB7XM83jVqbU';
 const ED_ADDRESS = 'r4wtygUBUyzLiibEwwKsA1YA9CKoWjUujS';
@@ -27,7 +28,7 @@ describe('mnemonicImport', () => {
             const account = deriveMnemonicAccount(SAMPLE);
 
             expect(account.address).toBe(SECP_ADDRESS);
-            expect(account.secret.path).toBe("m/44'/144'/0'/0/0");
+            expect(account.secret.path).toBe('m/44\'/144\'/0\'/0/0');
             expect(account.keypair.publicKey?.startsWith('ED')).toBe(false);
             expect(spy).toHaveBeenCalledWith(SAMPLE);
             spy.mockRestore();
@@ -47,7 +48,7 @@ describe('mnemonicImport', () => {
 
             expect(account.address).toBe(ED_ADDRESS);
             expect(account.address).not.toBe(SECP_ADDRESS);
-            expect(account.secret.path).toBe("m/44'/144'/0'/0'/0'");
+            expect(account.secret.path).toBe('m/44\'/144\'/0\'/0\'/0\'');
             expect(account.keypair.publicKey?.startsWith('ED')).toBe(true);
         });
 

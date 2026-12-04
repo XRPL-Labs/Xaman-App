@@ -119,7 +119,8 @@ class Monetary extends PureComponent<IProps, State> {
         }
 
         if (factor && factor.length > 0) {
-            const primary = factor.find((entry) => !entry.label && entry.effect !== MonetaryStatus.NO_EFFECT) || factor[0];
+            const primary =
+                factor.find((entry) => !entry.label && entry.effect !== MonetaryStatus.NO_EFFECT) || factor[0];
             factor
                 .filter((entry) => entry !== primary)
                 .forEach((entry) => {

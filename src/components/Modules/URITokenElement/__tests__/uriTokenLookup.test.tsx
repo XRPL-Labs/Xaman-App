@@ -43,7 +43,7 @@ const texts = () =>
         .map((element) => element.props.children)
         // the placeholder is two lines of spaces
         .filter((child) => typeof child === 'string' && child.trim().length > 0);
-const never = () => new Promise(() => undefined) as any;
+const never = () => new Promise(() => {}) as any;
 
 beforeEach(() => {
     jest.clearAllMocks();

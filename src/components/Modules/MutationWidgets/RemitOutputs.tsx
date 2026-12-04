@@ -29,7 +29,8 @@ class RemitOutputs extends PureComponent<Props, State> {
     }
 
     componentDidUpdate(prevProps: Props) {
-        if (prevProps.item !== this.props.item) {
+        const { item } = this.props;
+        if (prevProps.item !== item) {
             this.loadOutputs();
         }
     }

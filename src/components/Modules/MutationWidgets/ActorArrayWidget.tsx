@@ -1,9 +1,6 @@
 import React, { PureComponent } from 'react';
-import { View, Text, InteractionManager } from 'react-native';
+import { View, Text } from 'react-native';
 
-import { Account } from '@common/libs/ledger/parser/types';
-
-import { Icon } from '@components/General';
 import AccountElement from '@components/Modules/AccountElement/AccountElement';
 
 import Localize from '@locale';

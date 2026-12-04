@@ -1,6 +1,6 @@
 import BaseLedgerObject from '@common/libs/ledger/objects/base';
 
-import { AccountID, Hash256, UInt8, UInt32, UInt64, STArray } from '@common/libs/ledger/parser/fields';
+import { AccountID, Hash256, UInt32, UInt64, STArray } from '@common/libs/ledger/parser/fields';
 
 /* Types ==================================================================== */
 import { DepositPreauth as DepositPreauthEntry } from '@common/libs/ledger/types/ledger';

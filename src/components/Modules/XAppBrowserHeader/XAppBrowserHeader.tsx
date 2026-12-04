@@ -125,41 +125,41 @@ class XAppBrowserHeader extends Component<Props, State> {
                         { borderBottomWidth: +!isPanelExpanding && +!panelExpanded },
                     ]}
                 >
-                <View style={styles.headerContainer}>
-                    <View style={styles.headerLeftContainer}>
-                        <Avatar isLoading={!icon} source={{ uri: icon }} size={30} />
-                        <TextPlaceholder isLoading={!title} style={styles.titleText} length={24}>
-                            {title}
-                        </TextPlaceholder>
-                    </View>
-                    <View style={styles.headerRightContainer}>
-                        { !noSwitching &&
+                    <View style={styles.headerContainer}>
+                        <View style={styles.headerLeftContainer}>
+                            <Avatar isLoading={!icon} source={{ uri: icon }} size={30} />
+                            <TextPlaceholder isLoading={!title} style={styles.titleText} length={24}>
+                                {title}
+                            </TextPlaceholder>
+                        </View>
+                        <View style={styles.headerRightContainer}>
+                            { !noSwitching &&
+                                <Button
+                                    testID="expand-button"
+                                    numberOfLines={1}
+                                    roundedMini
+                                    light
+                                    style={styles.headerButton}
+                                    onPress={this.toggleExpandedBar}
+                                >
+                                    <View style={[AppStyles.row, AppStyles.centerAligned]}>
+                                        <NetworkLabel size={13} type="circle" onPress={this.toggleExpandedBar} />
+                                        <Text style={styles.headerButtonText}>•••</Text>
+                                    </View>
+                                </Button>
+                            }
                             <Button
-                                testID="expand-button"
+                                contrast
+                                testID="close-button"
                                 numberOfLines={1}
                                 roundedMini
-                                light
-                                style={styles.headerButton}
-                                onPress={this.toggleExpandedBar}
-                            >
-                                <View style={[AppStyles.row, AppStyles.centerAligned]}>
-                                    <NetworkLabel size={13} type="circle" onPress={this.toggleExpandedBar} />
-                                    <Text style={styles.headerButtonText}>•••</Text>
-                                </View>
-                            </Button>
-                        }
-                        <Button
-                            contrast
-                            testID="close-button"
-                            numberOfLines={1}
-                            roundedMini
-                            icon="IconX"
-                            iconSize={20}
-                            style={[styles.headerButton, styles.headerButtonClose]}
-                            onPress={this.onClosePress}
-                        />
+                                icon="IconX"
+                                iconSize={20}
+                                style={[styles.headerButton, styles.headerButtonClose]}
+                                onPress={this.onClosePress}
+                            />
+                        </View>
                     </View>
-                </View>
                 </SafeAreaView>
 
                 <Animated.View

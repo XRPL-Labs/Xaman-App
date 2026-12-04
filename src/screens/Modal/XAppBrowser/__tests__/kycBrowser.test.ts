@@ -43,7 +43,7 @@ describe('isVeriffSessionUrl', () => {
             'https://saas.veriff.com/v/a\nb',
             'https://saas.veriff.com/v/a\u0000b',
             'https://saas.veriff.com/v/a\u007fb',
-            "https://saas.veriff.com/v/a'b",
+            'https://saas.veriff.com/v/a\'b',
             'https://saas.veriff.com/v/a<b',
             'https://saas.veriff.com/v/a\\b',
             'https://saas.veriff.com/v/\u00e9',
@@ -213,7 +213,7 @@ describe('KycBrowser', () => {
         expect(actions.onReturn).not.toHaveBeenCalled();
     });
 
-    it('the statuses of the answer: back from the browser = the page asks its backend; nothing opened = the page closes', () => {
+    it('the answer statuses: back from the browser = the page asks its backend; nothing opened = it closes', () => {
         // the page: a status with CANCELED closes the xApp, every other status loads the page again
         expect(KYC_BROWSER_STATUS).toBe('STATUS_BROWSER');
         expect(KYC_BROWSER_STATUS).not.toMatch(/CANCELED|DONE|ERROR/);
