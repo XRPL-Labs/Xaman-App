@@ -314,7 +314,10 @@ Then('I scroll the account list of the stopped review to the end', { timeout: 5 
         }
         return;
     }
-    await element(by.id('preflight-accounts-list')).scrollTo('bottom');
+    // Start the scroll in the middle of the list. The default start point is near the bottom edge, under the
+    // fade that shows there are more accounts: on a small screen (iPhone SE) Detox then says that the view is
+    // not visible at that point and does not scroll. (A finger scrolls from any point: the fade takes no touch.)
+    await element(by.id('preflight-accounts-list')).scrollTo('bottom', NaN, 0.5);
 });
 
 Given('the last signer outside the app and the add account button should be on screen', async () => {
