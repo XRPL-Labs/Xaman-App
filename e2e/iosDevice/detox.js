@@ -273,15 +273,15 @@ const element = (m, index = 0) => {
         },
         async getAttributes() {
             const target = await id();
-            const [type, label, value, name, enabled, visible, frame] = await Promise.all([
-                wda.attribute(target, 'type'),
-                wda.attribute(target, 'label'),
-                wda.attribute(target, 'value'),
-                wda.attribute(target, 'name'),
-                wda.attribute(target, 'enabled'),
-                wda.attribute(target, 'visible'),
-                wda.rect(target),
-            ]);
+            // one request at a time: seven at once through a USB port forward (iproxy, an iPhone with iOS 16)
+            // lose a connection now and then (ECONNRESET)
+            const type = await wda.attribute(target, 'type');
+            const label = await wda.attribute(target, 'label');
+            const value = await wda.attribute(target, 'value');
+            const name = await wda.attribute(target, 'name');
+            const enabled = await wda.attribute(target, 'enabled');
+            const visible = await wda.attribute(target, 'visible');
+            const frame = await wda.rect(target);
             let text = TEXT_INPUTS.indexOf(type) !== -1 ? value : label || value;
             if (m.stoodIn && m.stoodIn.text) {
                 text = m.stoodIn.text(String(label || ''));

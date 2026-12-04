@@ -53,6 +53,9 @@ WDA sees the accessibility tree, the same that VoiceOver uses. Detox sees every 
   the app rewrites (a typed Bithomp URL becomes its account) is typed twice: the same part of the
   text after both tries counts as the app's doing.
 - A real phone asks things a simulator does not: biometrics and notifications in the set-up.
+- The attributes of an element are read with one request at a time. Seven requests at once lose a
+  connection now and then (`ECONNRESET`) when WDA is reached through a USB port forward (`iproxy`), the
+  way an iPhone with iOS 16 is reached.
 - Skipped on a phone, and reported as skipped:
   - the camera permission cases (iOS has no way to take back the camera answer of one app from
     outside the phone);
