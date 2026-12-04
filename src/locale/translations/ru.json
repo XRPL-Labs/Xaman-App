@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Карта совпадает",
     "tangemDifferentCard": "Другая карта",
     "tangemDifferentCardExplain": "Это не карта этого аккаунта. Отсканируйте карту с названием «%{name}».",
+    "tangemCardNotRead": "Карта не прочитана",
+    "tangemCardNotReadExplain": "Приложите карту плоско к задней стороне телефона и не убирайте её до конца сканирования. Затем попробуйте снова.",
     "tangemCardKnownAs": "Сохранена как другой аккаунт",
     "tangemCardNotImported": "Это неизвестная карта. Она ещё не импортирована в Xaman.",
     "accountMaxLabelLengthError": "Метка аккаунта должна быть менее 16 символов!",

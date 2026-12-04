@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Kartica se podudara",
     "tangemDifferentCard": "Druga kartica",
     "tangemDifferentCardExplain": "Ovo nije kartica ovog računa. Skenirajte karticu pod nazivom „%{name}”.",
+    "tangemCardNotRead": "Kartica nije očitana",
+    "tangemCardNotReadExplain": "Držite karticu ravno uz stražnju stranu telefona dok skeniranje ne završi. Zatim pokušajte ponovno.",
     "tangemCardKnownAs": "Spremljena kao drugi račun",
     "tangemCardNotImported": "Ovo je nepoznata kartica. Još nije uvezena u Xaman.",
     "accountMaxLabelLengthError": "Oznaka računa može imati maksimalno 16 znakova!",

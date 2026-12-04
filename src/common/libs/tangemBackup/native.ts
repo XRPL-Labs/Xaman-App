@@ -10,7 +10,12 @@ import { AccountModel } from '@store/models';
 import { AccountRepository } from '@store/repositories';
 import { AccessLevels, AccountTypes, EncryptionLevels } from '@store/types';
 import { DefaultDerivationPaths, GetSignOptions, GetWalletDerivedPublicKey } from '@common/utils/tangem';
-import { isTangemWrongCard, startTangemOfflineSession, TangemCard } from '@common/utils/tangemSession';
+import {
+    isTangemCardNotRead,
+    isTangemWrongCard,
+    startTangemOfflineSession,
+    TangemCard,
+} from '@common/utils/tangemSession';
 import { waitForTangemIdentifyCleanup } from '@common/utils/tangemIdentifyNavigation';
 import { Navigator } from '@common/helpers/navigator';
 import { NormalizeFeeDataSet, PrepareTxForHookFee } from '@common/utils/fee';
@@ -35,6 +40,12 @@ export const backupNetwork = (): BackupNetwork => {
 };
 
 /** Uses the normal codec and native signing primitives, with the original card as the only signer. */
+// the card was not read (no answer, or no card in time): the back-up screen has a text for it
+const notReadOr = (error: unknown) => (isTangemCardNotRead(error) ? new TangemBackupError('cardNotRead') : error);
+const notRead = (error: unknown): never => {
+    throw notReadOr(error);
+};
+
 export const nativeBackupDependencies = (source: AccountModel, valid: () => boolean): BackupDependencies => {
     const card = JSON.parse(JSON.stringify(savedBackupCard(source) || {})) as Card;
     const definitions = NetworkService.getNetworkDefinitions();
@@ -91,7 +102,8 @@ export const nativeBackupDependencies = (source: AccountModel, valid: () => bool
             await startTangemOfflineSession({ defaultDerivationPaths: DefaultDerivationPaths });
         },
         stop: RNTangemSdk.stopSession,
-        scan: () => TangemCard.scanCard({ initialMessage: { body: Localize.t('account.tangemScanHint') } }),
+        scan: () =>
+            TangemCard.scanCard({ initialMessage: { body: Localize.t('account.tangemScanHint') } }).catch(notRead),
         confirmImport: (_scanned, empty) =>
             new Promise<boolean>((resolve, reject) => {
                 const finish = (confirmed: boolean) => resolve(confirmed && current());
@@ -138,7 +150,7 @@ export const nativeBackupDependencies = (source: AccountModel, valid: () => bool
                 initialMessage: { body: Localize.t('tangemBackup.backupTitle') },
             }).catch((error) => {
                 // not the card of the scan before: no wallet was made on it
-                throw isTangemWrongCard(error) ? new TangemBackupError('cardChanged') : error;
+                throw isTangemWrongCard(error) ? new TangemBackupError('cardChanged') : notReadOr(error);
             });
             check();
             if (String(result.cardId).toUpperCase() !== backupCardSerial(scanned)) {
@@ -203,7 +215,7 @@ export const nativeBackupDependencies = (source: AccountModel, valid: () => bool
                 initialMessage: { body: Localize.t('tangemBackup.sourceTitle') },
             }).catch((error) => {
                 // another card than the original card: the session is over, the screen names the right card
-                throw isTangemWrongCard(error) ? new TangemBackupError('wrongSource') : error;
+                throw isTangemWrongCard(error) ? new TangemBackupError('wrongSource') : notReadOr(error);
             });
             check();
             if (String(result.cardId).toUpperCase() !== backupCardSerial(original)) {

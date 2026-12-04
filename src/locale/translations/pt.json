@@ -1157,6 +1157,8 @@
     "tangemRightCard": "O cartão corresponde",
     "tangemDifferentCard": "Outro cartão",
     "tangemDifferentCardExplain": "Este não é o cartão desta conta. Lê o cartão com o nome «%{name}».",
+    "tangemCardNotRead": "Cartão não lido",
+    "tangemCardNotReadExplain": "Mantenha o cartão encostado à parte de trás do telemóvel até a leitura terminar. Depois, tente novamente.",
     "tangemCardKnownAs": "Guardado como outra conta",
     "tangemCardNotImported": "Este é um cartão desconhecido. Ainda não foi importado para o Xaman.",
     "accountMaxLabelLengthError": "A etiqueta da conta deverá ter menos de 16 caracteres !",

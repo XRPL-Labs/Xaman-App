@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Cardul corespunde",
     "tangemDifferentCard": "Alt card",
     "tangemDifferentCardExplain": "Acesta nu este cardul acestui cont. Scanează cardul numit „%{name}”.",
+    "tangemCardNotRead": "Cardul nu a fost citit",
+    "tangemCardNotReadExplain": "Ține cardul lipit de spatele telefonului până la finalul scanării. Apoi încearcă din nou.",
     "tangemCardKnownAs": "Salvat ca alt cont",
     "tangemCardNotImported": "Acesta este un card necunoscut. Nu a fost încă importat în Xaman.",
     "accountMaxLabelLengthError": "Eticheta contului ar trebui să aibă maxim 16 caractere !",

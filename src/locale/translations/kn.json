@@ -1157,6 +1157,8 @@
     "tangemRightCard": "ಕಾರ್ಡ್ ಹೊಂದಿಕೆಯಾಗುತ್ತದೆ",
     "tangemDifferentCard": "ಬೇರೆ ಕಾರ್ಡ್",
     "tangemDifferentCardExplain": "ಇದು ಈ ಖಾತೆಯ ಕಾರ್ಡ್ ಅಲ್ಲ. ದಯವಿಟ್ಟು “%{name}” ಹೆಸರಿನ ಕಾರ್ಡ್ ಅನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ.",
+    "tangemCardNotRead": "ಕಾರ್ಡ್ ಓದಲಾಗಲಿಲ್ಲ",
+    "tangemCardNotReadExplain": "ಕಾರ್ಡನ್ನು ಫೋನಿನ ಹಿಂಭಾಗಕ್ಕೆ ಸಮತಟ್ಟಾಗಿ ಹಿಡಿದು, ಸ್ಕ್ಯಾನ್ ಮುಗಿಯುವವರೆಗೆ ಅಲ್ಲೇ ಇರಿಸಿ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
     "tangemCardKnownAs": "ಬೇರೆ ಖಾತೆಯಾಗಿ ಉಳಿಸಲಾಗಿದೆ",
     "tangemCardNotImported": "ಇದು ಅಪರಿಚಿತ ಕಾರ್ಡ್. ಇದನ್ನು ಇನ್ನೂ Xaman ಗೆ ಆಮದು ಮಾಡಿಲ್ಲ.",
     "accountMaxLabelLengthError": "ಖಾತೆ ಲೇಬಲ್ 16 ಅಕ್ಷರಗಳಿಗಿಂತ ಕಡಿಮೆಯಿರಬೇಕು!",

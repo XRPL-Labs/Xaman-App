@@ -1157,6 +1157,8 @@
     "tangemRightCard": "La tarjeta coincide",
     "tangemDifferentCard": "Otra tarjeta",
     "tangemDifferentCardExplain": "Esta no es la tarjeta de esta cuenta. Escanea la tarjeta llamada «%{name}».",
+    "tangemCardNotRead": "No se leyó la tarjeta",
+    "tangemCardNotReadExplain": "Mantén la tarjeta plana contra la parte posterior del teléfono hasta que termine el escaneo. Luego inténtalo de nuevo.",
     "tangemCardKnownAs": "Guardada como otra cuenta",
     "tangemCardNotImported": "Esta es una tarjeta desconocida. Aún no se ha importado a Xaman.",
     "accountMaxLabelLengthError": "¡La etiqueta de la cuenta debe tener menos de 16 caracteres!",

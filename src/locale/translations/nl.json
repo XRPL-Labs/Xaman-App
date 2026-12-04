@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Kaart komt overeen",
     "tangemDifferentCard": "Andere kaart",
     "tangemDifferentCardExplain": "Dit is niet de kaart van dit account. Scan de kaart met de naam “%{name}”.",
+    "tangemCardNotRead": "Kaart niet gelezen",
+    "tangemCardNotReadExplain": "Houd de kaart plat tegen de achterkant van uw telefoon totdat het scannen klaar is. Probeer het daarna opnieuw.",
     "tangemCardKnownAs": "Opgeslagen als ander account",
     "tangemCardNotImported": "Dit is een onbekende kaart. Deze is nog niet in Xaman geïmporteerd.",
     "accountMaxLabelLengthError": "Account label moet korter zijn dan 64 tekens!",

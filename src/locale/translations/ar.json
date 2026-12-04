@@ -1157,6 +1157,8 @@
     "tangemRightCard": "البطاقة مطابقة",
     "tangemDifferentCard": "بطاقة مختلفة",
     "tangemDifferentCardExplain": "هذه ليست بطاقة هذا الحساب. يُرجى مسح البطاقة المسماة «%{name}».",
+    "tangemCardNotRead": "لم تُقرأ البطاقة",
+    "tangemCardNotReadExplain": "ضع البطاقة بشكل مسطح على ظهر هاتفك وأبقِها هناك حتى تنتهي القراءة. ثم حاول مرة أخرى.",
     "tangemCardKnownAs": "محفوظة كحساب آخر",
     "tangemCardNotImported": "هذه بطاقة غير معروفة. لم يتم استيرادها إلى Xaman بعد.",
     "accountMaxLabelLengthError": "يجب أن يكون تسمية الحساب أقل من 16 حرفًا!",

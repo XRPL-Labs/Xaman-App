@@ -1157,6 +1157,8 @@
     "tangemRightCard": "La carte correspond",
     "tangemDifferentCard": "Autre carte",
     "tangemDifferentCardExplain": "Ce n’est pas la carte de ce compte. Scannez la carte nommée « %{name} ».",
+    "tangemCardNotRead": "Carte non lue",
+    "tangemCardNotReadExplain": "Maintenez la carte à plat contre le dos du téléphone jusqu’à la fin du scan. Réessayez ensuite.",
     "tangemCardKnownAs": "Enregistrée comme un autre compte",
     "tangemCardNotImported": "Cette carte est inconnue. Elle n’a pas encore été importée dans Xaman.",
     "accountMaxLabelLengthError": "Le libellé du compte doit contenir moins de 16 caractères !",

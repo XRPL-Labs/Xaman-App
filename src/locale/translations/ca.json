@@ -1157,6 +1157,8 @@
     "tangemRightCard": "La targeta coincideix",
     "tangemDifferentCard": "Targeta diferent",
     "tangemDifferentCardExplain": "Aquesta no és la targeta d’aquest compte. Escaneja la targeta anomenada «%{name}».",
+    "tangemCardNotRead": "No s’ha llegit la targeta",
+    "tangemCardNotReadExplain": "Mantén la targeta plana contra la part posterior del telèfon fins que acabi l’escaneig. Després torna-ho a provar.",
     "tangemCardKnownAs": "Desada com a un altre compte",
     "tangemCardNotImported": "Aquesta és una targeta desconeguda. Encara no s’ha importat a Xaman.",
     "accountMaxLabelLengthError": "L'etiqueta del compte ha de tenir menys de 16 caràcters.",

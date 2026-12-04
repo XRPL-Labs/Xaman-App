@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Kat la koresponn",
     "tangemDifferentCard": "Lòt kat",
     "tangemDifferentCardExplain": "Sa a se pa kat kont sa a. Tanpri eskane kat ki rele “%{name}” lan.",
+    "tangemCardNotRead": "Kat la pa li",
+    "tangemCardNotReadExplain": "Kenbe kat la plat sou do telefòn nan epi kite l la jiskaske eskanè a fini. Apre sa, eseye ankò.",
     "tangemCardKnownAs": "Anrejistre kòm yon lòt kont",
     "tangemCardNotImported": "Sa a se yon kat enkoni. Li poko enpòte nan Xaman.",
     "accountMaxLabelLengthError": "Etikèt kont yo ta dwe mwens pase 16 karaktè!",

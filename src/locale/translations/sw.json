@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Kadi inalingana",
     "tangemDifferentCard": "Kadi nyingine",
     "tangemDifferentCardExplain": "Hii si kadi ya akaunti hii. Tafadhali changanua kadi inayoitwa “%{name}”.",
+    "tangemCardNotRead": "Kadi haikusomwa",
+    "tangemCardNotReadExplain": "Shikilia kadi ikiwa bapa nyuma ya simu hadi usomaji ukamilike. Kisha jaribu tena.",
     "tangemCardKnownAs": "Imehifadhiwa kama akaunti nyingine",
     "tangemCardNotImported": "Hii ni kadi isiyojulikana. Bado haijaingizwa kwenye Xaman.",
     "accountMaxLabelLengthError": "Account label should be less than 16 characters!",

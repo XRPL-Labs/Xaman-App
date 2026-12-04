@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Karta pasuje",
     "tangemDifferentCard": "Inna karta",
     "tangemDifferentCardExplain": "To nie jest karta tego konta. Zeskanuj kartę o nazwie „%{name}”.",
+    "tangemCardNotRead": "Karta nie została odczytana",
+    "tangemCardNotReadExplain": "Przyłóż kartę płasko do tylnej części telefonu i trzymaj ją tam do końca skanowania. Następnie spróbuj ponownie.",
     "tangemCardKnownAs": "Zapisana jako inne konto",
     "tangemCardNotImported": "To nieznana karta. Nie została jeszcze zaimportowana do Xaman.",
     "accountMaxLabelLengthError": "Etykieta konta powinna mieć mniej niż 16 znaków!",

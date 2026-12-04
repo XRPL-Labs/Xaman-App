@@ -1157,6 +1157,8 @@
     "tangemRightCard": "કાર્ડ મેળ ખાય છે",
     "tangemDifferentCard": "અલગ કાર્ડ",
     "tangemDifferentCardExplain": "આ કાર્ડ આ એકાઉન્ટનું નથી. કૃપા કરીને “%{name}” નામનું કાર્ડ સ્કૅન કરો.",
+    "tangemCardNotRead": "કાર્ડ વાંચી શકાયું નથી",
+    "tangemCardNotReadExplain": "કાર્ડને ફોનની પાછળ સપાટ રાખો અને સ્કેન પૂરું ન થાય ત્યાં સુધી ત્યાં જ રાખો. પછી ફરી પ્રયાસ કરો.",
     "tangemCardKnownAs": "બીજા એકાઉન્ટ તરીકે સાચવેલું",
     "tangemCardNotImported": "આ અજાણ્યું કાર્ડ છે. તેને હજી Xamanમાં આયાત કરવામાં આવ્યું નથી.",
     "accountMaxLabelLengthError": "એકાઉન્ટ લેબલ 16 અક્ષરોથી ઓછું હોવું જોઈએ!",

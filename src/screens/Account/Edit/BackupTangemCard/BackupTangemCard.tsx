@@ -261,13 +261,21 @@ class BackupTangemCardView extends Component<Props, State> {
                 ? name
                     ? Localize.t('tangemBackup.wrongSource', { name })
                     : Localize.t('tangemBackup.sourceTitle')
-                : Localize.t(`tangemBackup.${errorKey(error)}`);
+                : error === 'cardNotRead'
+                  ? Localize.t('account.tangemCardNotReadExplain')
+                  : Localize.t(`tangemBackup.${errorKey(error)}`);
         const warning = ['cancelled', 'feeChanged'].includes(error);
         Navigator.showAlertModal({
             testID: 'backup-error-alert',
             type: warning ? 'warning' : 'error',
             title: Localize.t(
-                error === 'wrongSource' ? 'account.tangemDifferentCard' : warning ? 'global.warning' : 'global.error',
+                error === 'wrongSource'
+                    ? 'account.tangemDifferentCard'
+                    : error === 'cardNotRead'
+                      ? 'account.tangemCardNotRead'
+                      : warning
+                        ? 'global.warning'
+                        : 'global.error',
             ),
             text: message,
             buttons: [{ text: Localize.t('global.ok'), testID: 'backup-error-ok' }],

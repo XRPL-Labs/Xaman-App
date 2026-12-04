@@ -1157,6 +1157,8 @@
     "tangemRightCard": "कार्ड जुळले",
     "tangemDifferentCard": "वेगळे कार्ड",
     "tangemDifferentCardExplain": "हे या खात्याचे कार्ड नाही. कृपया “%{name}” नावाचे कार्ड स्कॅन करा.",
+    "tangemCardNotRead": "कार्ड वाचले गेले नाही",
+    "tangemCardNotReadExplain": "कार्ड फोनच्या मागील बाजूस सपाट धरा आणि स्कॅन पूर्ण होईपर्यंत तिथेच ठेवा. नंतर पुन्हा प्रयत्न करा.",
     "tangemCardKnownAs": "दुसरे खाते म्हणून जतन केले",
     "tangemCardNotImported": "हे अज्ञात कार्ड आहे. ते अद्याप Xaman मध्ये आयात केलेले नाही.",
     "accountMaxLabelLengthError": "खाते लेबल 16 वर्णांपेक्षा कमी असावे!",

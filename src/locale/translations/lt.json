@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Kortelė atitinka",
     "tangemDifferentCard": "Kita kortelė",
     "tangemDifferentCardExplain": "Tai ne šios sąskaitos kortelė. Nuskaitykite kortelę pavadinimu „%{name}“.",
+    "tangemCardNotRead": "Kortelė nenuskaityta",
+    "tangemCardNotReadExplain": "Laikykite kortelę plokščiai prie telefono nugarėlės, kol nuskaitymas bus baigtas. Tada bandykite dar kartą.",
     "tangemCardKnownAs": "Išsaugota kaip kita sąskaita",
     "tangemCardNotImported": "Tai nežinoma kortelė. Ji dar neimportuota į Xaman.",
     "accountMaxLabelLengthError": "Sąskaitos etiketė turi būti trumpesnė nei 64 simboliai!",

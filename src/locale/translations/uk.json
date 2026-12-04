@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Картка збігається",
     "tangemDifferentCard": "Інша картка",
     "tangemDifferentCardExplain": "Це не картка цього акаунта. Відскануйте картку з назвою «%{name}».",
+    "tangemCardNotRead": "Картку не прочитано",
+    "tangemCardNotReadExplain": "Прикладіть картку пласко до задньої частини телефона й тримайте її там до завершення сканування. Потім спробуйте ще раз.",
     "tangemCardKnownAs": "Збережена як інший акаунт",
     "tangemCardNotImported": "Це невідома картка. Її ще не імпортовано до Xaman.",
     "accountMaxLabelLengthError": "Ярлик акаунта має бути менший за 16 символів!",

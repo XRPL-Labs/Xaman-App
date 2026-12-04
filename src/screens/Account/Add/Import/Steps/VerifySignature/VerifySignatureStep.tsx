@@ -13,12 +13,14 @@ import { SHA256 } from '@common/libs/crypto';
 import { Images } from '@common/helpers/images';
 import { GetWalletDerivedPublicKey, GetSignOptions } from '@common/utils/tangem';
 import {
+    isTangemCardNotRead,
     isTangemWrongCard,
     startTangemOfflineSession,
     stopTangemSessionLater,
     TangemCard,
 } from '@common/utils/tangemSession';
 import { showTangemWrongCard } from '@common/helpers/tangemWrongCard';
+import { showTangemCardNotRead } from '@common/helpers/tangemCardNotRead';
 
 import { ProfileRepository } from '@store/repositories';
 
@@ -143,6 +145,11 @@ class VerifySignatureStep extends Component<Props, State> {
             if (isTangemWrongCard(error)) {
                 const { account } = this.context;
                 showTangemWrongCard(account?.label);
+                return;
+            }
+            // the card was not read (no answer, or no card in time): the Verify button starts a new scan
+            if (isTangemCardNotRead(error)) {
+                showTangemCardNotRead();
                 return;
             }
             Alert.alert(Localize.t('global.error'), Localize.t('account.unableToVerifyTheSignature'));

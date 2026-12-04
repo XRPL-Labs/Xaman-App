@@ -1157,6 +1157,8 @@
     "tangemRightCard": "הכרטיס תואם",
     "tangemDifferentCard": "כרטיס אחר",
     "tangemDifferentCardExplain": "זה אינו הכרטיס של החשבון הזה. יש לסרוק את הכרטיס בשם ״%{name}״.",
+    "tangemCardNotRead": "הכרטיס לא נקרא",
+    "tangemCardNotReadExplain": "הצמידו את הכרטיס בצורה שטוחה לגב הטלפון והשאירו אותו שם עד לסיום הסריקה. לאחר מכן נסו שוב.",
     "tangemCardKnownAs": "שמור כחשבון אחר",
     "tangemCardNotImported": "זהו כרטיס לא מוכר. הוא עדיין לא יובא ל-Xaman.",
     "accountMaxLabelLengthError": "תווית החשבון צריכה להכיל פחות מ -16 תווים!",

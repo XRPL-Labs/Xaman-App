@@ -1157,6 +1157,8 @@
     "tangemRightCard": "कार्ड मेल खाता है",
     "tangemDifferentCard": "दूसरा कार्ड",
     "tangemDifferentCardExplain": "यह इस खाते का कार्ड नहीं है। कृपया “%{name}” नाम वाला कार्ड स्कैन करें।",
+    "tangemCardNotRead": "कार्ड पढ़ा नहीं गया",
+    "tangemCardNotReadExplain": "कार्ड को फ़ोन के पिछले हिस्से पर सपाट रखें और स्कैन पूरा होने तक वहीं रखें। फिर दोबारा कोशिश करें।",
     "tangemCardKnownAs": "दूसरे खाते के रूप में सहेजा गया",
     "tangemCardNotImported": "यह एक अज्ञात कार्ड है। इसे अभी तक Xaman में आयात नहीं किया गया है।",
     "accountMaxLabelLengthError": "खाता लेबल 16 वर्णों से कम होना चाहिए!",

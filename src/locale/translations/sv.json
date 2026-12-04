@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Kortet matchar",
     "tangemDifferentCard": "Annat kort",
     "tangemDifferentCardExplain": "Det här är inte kortet för det här kontot. Skanna kortet med namnet ”%{name}”.",
+    "tangemCardNotRead": "Kortet lästes inte",
+    "tangemCardNotReadExplain": "Håll kortet plant mot telefonens baksida tills skanningen är klar. Försök sedan igen.",
     "tangemCardKnownAs": "Sparat som ett annat konto",
     "tangemCardNotImported": "Det här är ett okänt kort. Det har inte importerats till Xaman än.",
     "accountMaxLabelLengthError": "Kontoetiketten ska vara mindre än 16 tecken.",

@@ -28,8 +28,14 @@ import { Navigator } from '@common/helpers/navigator';
 // import { Prompt } from '@common/helpers/interface';
 
 import { GetPreferCurve, GetWalletDerivedPublicKey, DefaultDerivationPaths } from '@common/utils/tangem';
-import { isTangemWrongCard, startTangemOfflineSession, TangemCard } from '@common/utils/tangemSession';
+import {
+    isTangemCardNotRead,
+    isTangemWrongCard,
+    startTangemOfflineSession,
+    TangemCard,
+} from '@common/utils/tangemSession';
 import { showTangemWrongCard } from '@common/helpers/tangemWrongCard';
+import { showTangemCardNotRead } from '@common/helpers/tangemCardNotRead';
 
 import { AppScreens } from '@common/constants';
 
@@ -222,6 +228,10 @@ class AccountAddView extends Component<Props, State> {
                 showTangemWrongCard();
                 return;
             }
+            if (isTangemCardNotRead(error)) {
+                showTangemCardNotRead();
+                return;
+            }
             LoggerService.recordError('Unexpected error in creating tangem wallet', error);
             Alert.alert(
                 Localize.t('global.unexpectedErrorOccurred'),
@@ -342,6 +352,10 @@ class AccountAddView extends Component<Props, State> {
             });
         } catch (error: any) {
             if (error?.message && error?.message === 'The user cancelled the operation') {
+                return;
+            }
+            if (isTangemCardNotRead(error)) {
+                showTangemCardNotRead();
                 return;
             }
             LoggerService.recordError('Unexpected error in scanning tangem card', error);

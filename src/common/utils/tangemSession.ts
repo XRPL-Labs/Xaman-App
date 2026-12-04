@@ -3,6 +3,8 @@ import RNTangemSdk, { OptionsStartSession } from 'tangem-sdk-react-native';
 
 import LoggerService from '@services/LoggerService';
 
+import { TangemCardNotReadError, isTangemCardNotRead } from './tangemCardNotReadError';
+
 let stopLater: ReturnType<typeof setTimeout> | undefined;
 
 /*
@@ -97,6 +99,19 @@ export class TangemWrongCardError extends Error {
 export const isTangemWrongCard = (error: unknown): boolean =>
     (error as any)?.name === 'TangemWrongCardError' && (error as any)?.code === 'WRONG_CARD';
 
+/*
+ * A card prompt that the native module ended (Android, issue 659).
+ *
+ * The session of the Tangem SDK waited for ever in two cases: a command that got no answer while the phone
+ * says that the card is still there, and a prompt with no card at all. The module now ends both: a command
+ * with no answer fails (90001), and a prompt with no card contact for one minute is closed (90002). The
+ * user did not cancel and the card did not refuse: the card was not read. One error and one text for both.
+ */
+const CARD_NO_ANSWER = '90001';
+const PROMPT_TIME_LIMIT = '90002';
+
+export { TangemCardNotReadError, isTangemCardNotRead };
+
 export const sameTangemCardId = (one?: string, other?: string): boolean =>
     !!one && !!other && String(one).toUpperCase() === String(other).toUpperCase();
 
@@ -131,6 +146,11 @@ const withPrompt = async <T>(operation: () => Promise<T>): Promise<T> => {
     open.push(started);
     try {
         return await operation();
+    } catch (error: any) {
+        if ([CARD_NO_ANSWER, PROMPT_TIME_LIMIT].includes(String(error?.code))) {
+            throw new TangemCardNotReadError(String(error.code));
+        }
+        throw error;
     } finally {
         const at = open.indexOf(started);
         if (at !== -1) open.splice(at, 1);

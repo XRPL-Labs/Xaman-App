@@ -1157,6 +1157,8 @@
     "tangemRightCard": "卡片相符",
     "tangemDifferentCard": "另一張卡片",
     "tangemDifferentCardExplain": "這不是此帳戶的卡片。請掃描名為「%{name}」的卡片。",
+    "tangemCardNotRead": "未讀取到卡片",
+    "tangemCardNotReadExplain": "請將卡片平貼在手機背面，並保持不動直到掃描結束，然後再試一次。",
     "tangemCardKnownAs": "已儲存為另一個帳戶",
     "tangemCardNotImported": "這是未知卡片，尚未匯入 Xaman。",
     "accountMaxLabelLengthError": "Account label should be less than 16 characters!",

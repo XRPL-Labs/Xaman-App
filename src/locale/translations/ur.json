@@ -1157,6 +1157,8 @@
     "tangemRightCard": "کارڈ مماثل ہے",
     "tangemDifferentCard": "مختلف کارڈ",
     "tangemDifferentCardExplain": "یہ اس اکاؤنٹ کا کارڈ نہیں ہے۔ براہ کرم “%{name}” نام والا کارڈ اسکین کریں۔",
+    "tangemCardNotRead": "کارڈ پڑھا نہیں جا سکا",
+    "tangemCardNotReadExplain": "کارڈ کو فون کے پچھلے حصے پر سیدھا رکھیں اور اسکین مکمل ہونے تک وہیں رکھیں۔ پھر دوبارہ کوشش کریں۔",
     "tangemCardKnownAs": "دوسرے اکاؤنٹ کے طور پر محفوظ",
     "tangemCardNotImported": "یہ ایک نامعلوم کارڈ ہے۔ اسے ابھی تک Xaman میں درآمد نہیں کیا گیا۔",
     "accountMaxLabelLengthError": "اکاؤنٹ کا لیبل 16 حروف سے کم ہونا چاہئے!",

@@ -1157,6 +1157,8 @@
     "tangemRightCard": "카드 일치",
     "tangemDifferentCard": "다른 카드",
     "tangemDifferentCardExplain": "이 계정의 카드가 아닙니다. “%{name}” 카드를 스캔해 주세요.",
+    "tangemCardNotRead": "카드를 읽지 못했습니다",
+    "tangemCardNotReadExplain": "카드를 휴대폰 뒷면에 평평하게 대고 스캔이 끝날 때까지 그대로 두세요. 그런 다음 다시 시도하세요.",
     "tangemCardKnownAs": "다른 계정으로 저장됨",
     "tangemCardNotImported": "알 수 없는 카드입니다. 아직 Xaman에 가져오지 않았습니다.",
     "accountMaxLabelLengthError": "계정 라벨은 16 자 미만이어야 합니다!",

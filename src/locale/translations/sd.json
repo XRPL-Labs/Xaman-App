@@ -1157,6 +1157,8 @@
     "tangemRightCard": "ڪارڊ ملي ٿو",
     "tangemDifferentCard": "مختلف ڪارڊ",
     "tangemDifferentCardExplain": "هي هن کاتي جو ڪارڊ ناهي. مهرباني ڪري “%{name}” نالي ڪارڊ اسڪين ڪريو.",
+    "tangemCardNotRead": "ڪارڊ پڙهي نه سگهيو",
+    "tangemCardNotReadExplain": "ڪارڊ کي فون جي پٺيان سڌو رکو ۽ اسڪين ختم ٿيڻ تائين اتي ئي رکو. پوءِ ٻيهر ڪوشش ڪريو.",
     "tangemCardKnownAs": "ٻئي کاتي طور محفوظ",
     "tangemCardNotImported": "هي هڪ اڻڄاتل ڪارڊ آهي. اهو اڃا تائين Xaman ۾ درآمد نه ڪيو ويو آهي.",
     "accountMaxLabelLengthError": "کاتي جو ليبل 16 اکرن کان گهٽ هجڻ گهرجي!",

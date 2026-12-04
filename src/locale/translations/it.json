@@ -1157,6 +1157,8 @@
     "tangemRightCard": "La carta corrisponde",
     "tangemDifferentCard": "Altra carta",
     "tangemDifferentCardExplain": "Questa non è la carta di questo account. Scansiona la carta chiamata «%{name}».",
+    "tangemCardNotRead": "Carta non letta",
+    "tangemCardNotReadExplain": "Tieni la carta appoggiata in piano sul retro del telefono finché la scansione non è terminata. Poi riprova.",
     "tangemCardKnownAs": "Salvata come un altro account",
     "tangemCardNotImported": "Questa è una carta sconosciuta. Non è ancora stata importata in Xaman.",
     "accountMaxLabelLengthError": "L'etichetta dell'account deve contenere meno di 16 caratteri!",

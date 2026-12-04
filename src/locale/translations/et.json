@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Kaart vastab",
     "tangemDifferentCard": "Teine kaart",
     "tangemDifferentCardExplain": "See ei ole selle konto kaart. Skanni kaarti nimega „%{name}“.",
+    "tangemCardNotRead": "Kaarti ei loetud",
+    "tangemCardNotReadExplain": "Hoia kaarti tasaselt vastu telefoni tagakülge, kuni skannimine lõpeb. Seejärel proovi uuesti.",
     "tangemCardKnownAs": "Salvestatud teise kontona",
     "tangemCardNotImported": "See on tundmatu kaart. Seda pole veel Xamanisse imporditud.",
     "accountMaxLabelLengthError": "Konto silt peaks olema vähem kui 16 tähemärki!",

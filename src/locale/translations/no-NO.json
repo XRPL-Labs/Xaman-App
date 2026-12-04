@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Kortet stemmer",
     "tangemDifferentCard": "Annet kort",
     "tangemDifferentCardExplain": "Dette er ikke kortet til denne kontoen. Skann kortet med navnet «%{name}».",
+    "tangemCardNotRead": "Kortet ble ikke lest",
+    "tangemCardNotReadExplain": "Hold kortet flatt mot baksiden av telefonen til skanningen er ferdig. Prøv deretter på nytt.",
     "tangemCardKnownAs": "Lagret som en annen konto",
     "tangemCardNotImported": "Dette er et ukjent kort. Det er ikke importert i Xaman ennå.",
     "accountMaxLabelLengthError": "Tittel på konto bør være mindre enn 16 tegn!",

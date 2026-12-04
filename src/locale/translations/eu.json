@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Txartela bat dator",
     "tangemDifferentCard": "Beste txartel bat",
     "tangemDifferentCardExplain": "Hau ez da kontu honen txartela. Eskaneatu «%{name}» izeneko txartela.",
+    "tangemCardNotRead": "Txartela ez da irakurri",
+    "tangemCardNotReadExplain": "Eutsi txartela lau telefonoaren atzealdearen kontra eskaneatzea amaitu arte. Ondoren, saiatu berriro.",
     "tangemCardKnownAs": "Beste kontu gisa gordeta",
     "tangemCardNotImported": "Hau txartel ezezaguna da. Oraindik ez da Xamanera inportatu.",
     "accountMaxLabelLengthError": "Kontuaren etiketak 16 karaktere baino gutxiago izan behar ditu!",

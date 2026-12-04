@@ -25,6 +25,7 @@ export type TangemBackupErrorCode =
     | 'sameCard'
     | 'invalidCard'
     | 'cardChanged'
+    | 'cardNotRead'
     | 'softwareAccount'
     | 'accountChanged'
     | 'unavailable'

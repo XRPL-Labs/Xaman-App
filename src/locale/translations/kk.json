@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Карта сәйкес келеді",
     "tangemDifferentCard": "Басқа карта",
     "tangemDifferentCardExplain": "Бұл осы шоттың картасы емес. «%{name}» атты картаны сканерлеңіз.",
+    "tangemCardNotRead": "Карта оқылмады",
+    "tangemCardNotReadExplain": "Картаны телефонның артқы жағына тегіс тигізіп, сканерлеу аяқталғанша ұстап тұрыңыз. Содан кейін қайталап көріңіз.",
     "tangemCardKnownAs": "Басқа шот ретінде сақталған",
     "tangemCardNotImported": "Бұл белгісіз карта. Ол Xaman-ға әлі импортталмаған.",
     "accountMaxLabelLengthError": "Есептік жазба белгісі 16 таңбадан аз болуы керек!",

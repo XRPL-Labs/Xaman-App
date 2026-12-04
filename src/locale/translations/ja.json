@@ -1157,6 +1157,8 @@
     "tangemRightCard": "カードが一致",
     "tangemDifferentCard": "別のカード",
     "tangemDifferentCardExplain": "これはこのアカウントのカードではありません。「%{name}」という名前のカードをスキャンしてください。",
+    "tangemCardNotRead": "カードを読み取れませんでした",
+    "tangemCardNotReadExplain": "カードをスマートフォンの背面に平らに当て、スキャンが終わるまでそのままにしてください。その後、もう一度お試しください。",
     "tangemCardKnownAs": "別のアカウントとして保存済み",
     "tangemCardNotImported": "これは不明なカードです。まだXamanに取り込まれていません。",
     "accountMaxLabelLengthError": "アカウント名は64文字未満にしてください！",

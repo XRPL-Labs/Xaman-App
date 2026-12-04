@@ -1157,6 +1157,8 @@
     "tangemRightCard": "ბარათი ემთხვევა",
     "tangemDifferentCard": "სხვა ბარათი",
     "tangemDifferentCardExplain": "ეს არ არის ამ ანგარიშის ბარათი. გთხოვთ, დაასკანეროთ ბარათი სახელით „%{name}“.",
+    "tangemCardNotRead": "ბარათი ვერ წაიკითხა",
+    "tangemCardNotReadExplain": "დაადეთ ბარათი ბრტყლად ტელეფონის უკანა მხარეს და არ მოაშოროთ სკანირების დასრულებამდე. შემდეგ სცადეთ ხელახლა.",
     "tangemCardKnownAs": "შენახულია სხვა ანგარიშად",
     "tangemCardNotImported": "ეს უცნობი ბარათია. ის ჯერ არ არის იმპორტირებული Xaman-ში.",
     "accountMaxLabelLengthError": "ანგარიშის ეტიკეტი უნდა იყოს 16 სიმბოლოზე ნაკლები!",

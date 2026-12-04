@@ -29,7 +29,8 @@ import { accountListLabel } from '@common/helpers/accountListLabel';
 import { AppScreens } from '@common/constants';
 import { WebLinks } from '@common/constants/endpoints';
 import { DefaultDerivationPaths, GetCardId, GetWalletDerivedPublicKey } from '@common/utils/tangem';
-import { startTangemOfflineSession, TangemCard } from '@common/utils/tangemSession';
+import { isTangemCardNotRead, startTangemOfflineSession, TangemCard } from '@common/utils/tangemSession';
+import { showTangemCardNotRead } from '@common/helpers/tangemCardNotRead';
 import { matchesBackupCard } from '@common/utils/tangemBackup';
 import { Navigator } from '@common/helpers/navigator';
 import { registerTangemIdentifyExit, waitForTangemIdentifyCleanup } from '@common/utils/tangemIdentifyNavigation';
@@ -193,6 +194,11 @@ class IdentifyTangemCardView extends Component<Props, State> {
     };
 
     showTangemError = (error: unknown, stage = 'navigation') => {
+        // the card was not read (no answer, or no card in time): not an unexpected error, the scan button works again
+        if (isTangemCardNotRead(error)) {
+            showTangemCardNotRead();
+            return;
+        }
         const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : 'unknown';
         const context = `Tangem ${stage} failed (${code})`;
         // Visible in the Metro log. The alert stays the normal session-log message.

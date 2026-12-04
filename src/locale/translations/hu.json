@@ -1157,6 +1157,8 @@
     "tangemRightCard": "A kártya egyezik",
     "tangemDifferentCard": "Másik kártya",
     "tangemDifferentCardExplain": "Ez nem ennek a fióknak a kártyája. Olvasd be a(z) „%{name}” nevű kártyát.",
+    "tangemCardNotRead": "A kártyát nem sikerült beolvasni",
+    "tangemCardNotReadExplain": "Tartsa a kártyát laposan a telefon hátlapjához, amíg a beolvasás be nem fejeződik. Ezután próbálja újra.",
     "tangemCardKnownAs": "Másik fiókként mentve",
     "tangemCardNotImported": "Ez egy ismeretlen kártya. Még nincs importálva a Xamanba.",
     "accountMaxLabelLengthError": "Account label should be less than 64 characters!",

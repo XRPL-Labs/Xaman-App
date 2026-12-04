@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Kartu cocok",
     "tangemDifferentCard": "Kartu berbeda",
     "tangemDifferentCardExplain": "Ini bukan kartu akun ini. Pindai kartu bernama “%{name}”.",
+    "tangemCardNotRead": "Kartu tidak terbaca",
+    "tangemCardNotReadExplain": "Tempelkan kartu secara rata pada bagian belakang ponsel dan tahan hingga pemindaian selesai. Lalu coba lagi.",
     "tangemCardKnownAs": "Disimpan sebagai akun lain",
     "tangemCardNotImported": "Ini kartu yang tidak dikenal. Kartu ini belum diimpor ke Xaman.",
     "accountMaxLabelLengthError": "Label akun harus kurang dari 16 karakter!",

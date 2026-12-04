@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Thẻ khớp",
     "tangemDifferentCard": "Thẻ khác",
     "tangemDifferentCardExplain": "Đây không phải thẻ của tài khoản này. Vui lòng quét thẻ có tên “%{name}”.",
+    "tangemCardNotRead": "Không đọc được thẻ",
+    "tangemCardNotReadExplain": "Giữ thẻ áp phẳng vào mặt sau điện thoại cho đến khi quá trình quét kết thúc. Sau đó hãy thử lại.",
     "tangemCardKnownAs": "Đã lưu dưới dạng tài khoản khác",
     "tangemCardNotImported": "Đây là thẻ không xác định. Thẻ này chưa được nhập vào Xaman.",
     "accountMaxLabelLengthError": "Nhãn tài khoản phải ít hơn 16 ký tự!",

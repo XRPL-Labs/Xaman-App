@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Karte atbilst",
     "tangemDifferentCard": "Cita karte",
     "tangemDifferentCardExplain": "Šī nav šī konta karte. Lūdzu, noskenējiet karti ar nosaukumu “%{name}”.",
+    "tangemCardNotRead": "Karte netika nolasīta",
+    "tangemCardNotReadExplain": "Turiet karti plakaniski pie tālruņa aizmugures, līdz skenēšana ir pabeigta. Pēc tam mēģiniet vēlreiz.",
     "tangemCardKnownAs": "Saglabāta kā cits konts",
     "tangemCardNotImported": "Šī ir nezināma karte. Tā vēl nav importēta Xaman.",
     "accountMaxLabelLengthError": "Konta etiķetei jābūt mazākai par 16 simboliem!",

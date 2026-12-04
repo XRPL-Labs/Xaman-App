@@ -24,12 +24,14 @@ import CrashReporter from '@common/libs/crash';
 
 import { GetSignOptions, GetWalletDerivedPublicKey } from '@common/utils/tangem';
 import {
+    isTangemCardNotRead,
     isTangemWrongCard,
     startTangemOfflineSession,
     stopTangemSessionLater,
     TangemCard,
 } from '@common/utils/tangemSession';
 import { showTangemWrongCard } from '@common/helpers/tangemWrongCard';
+import { showTangemCardNotRead } from '@common/helpers/tangemCardNotRead';
 
 import Keyboard from '@common/helpers/keyboard';
 import { Navigator } from '@common/helpers/navigator';
@@ -269,6 +271,13 @@ class VaultOverlay extends Component<Props, State> {
             const name = preferredSigner?.label;
             this.dismiss();
             showTangemWrongCard(name);
+            return;
+        }
+
+        // the card was not read (no answer, or no card in time): the user signs again from the review screen
+        if (method === AuthMethods.TANGEM && isTangemCardNotRead(error)) {
+            this.dismiss();
+            showTangemCardNotRead();
             return;
         }
 

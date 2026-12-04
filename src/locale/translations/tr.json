@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Kart eşleşti",
     "tangemDifferentCard": "Farklı kart",
     "tangemDifferentCardExplain": "Bu, bu hesabın kartı değil. Lütfen “%{name}” adlı kartı tarayın.",
+    "tangemCardNotRead": "Kart okunamadı",
+    "tangemCardNotReadExplain": "Kartı telefonun arkasına düz şekilde tutun ve tarama bitene kadar orada bekletin. Ardından tekrar deneyin.",
     "tangemCardKnownAs": "Başka hesap olarak kayıtlı",
     "tangemCardNotImported": "Bu bilinmeyen bir kart. Henüz Xaman’a içe aktarılmadı.",
     "accountMaxLabelLengthError": "Hesap etiketi 16 karakterden kısa olmalıdır!",

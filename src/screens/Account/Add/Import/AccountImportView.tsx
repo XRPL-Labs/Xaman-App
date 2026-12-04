@@ -26,7 +26,8 @@ import {
     GetWalletDerivedPublicKey,
     TangemCardMatchesAccount,
 } from '@common/utils/tangem';
-import { startTangemOfflineSession, TangemCard } from '@common/utils/tangemSession';
+import { isTangemCardNotRead, startTangemOfflineSession, TangemCard } from '@common/utils/tangemSession';
+import { showTangemCardNotRead } from '@common/helpers/tangemCardNotRead';
 
 import { AppScreens } from '@common/constants';
 
@@ -312,6 +313,10 @@ class AccountImportView extends Component<Props, State> {
             );
         } catch (error: any) {
             if (error?.message === 'The user cancelled the operation') {
+                return;
+            }
+            if (isTangemCardNotRead(error)) {
+                showTangemCardNotRead();
                 return;
             }
             this.tangemCardRejected();

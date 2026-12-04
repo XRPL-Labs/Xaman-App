@@ -43,6 +43,7 @@ command public. iOS does not have the problem of issue #564.
 |---|---|
 | `src/common/utils/tangemSession.ts` | `TangemCard` (every card operation goes through it), `TangemWrongCardError`, `isTangemWrongCard`, `stopTangemSessionLater` |
 | `src/common/helpers/tangemWrongCard.ts` | `showTangemWrongCard(name)`: the alert |
+| `src/common/helpers/tangemCardNotRead.ts` | `showTangemCardNotRead()`: the alert for a prompt that ended with no card read |
 | `patches/tangem-sdk-react-native+2.3.1.patch` | `ExpectedCard`, sign without a card id, the sheet closes on Android, `TangemNfcSession` (the state of the NFC manager on Android) |
 | `src/common/libs/tangemBackup/native.ts` | Back-up flow: another card at the sign is `wrongSource`, at the wallet creation `cardChanged` |
 
@@ -90,6 +91,31 @@ JVM tests: `android/app/src/test/java/libs/tangem/TangemNfcSessionTest.java`
 (`./gradlew :app:testDebugUnitTest --tests 'libs.tangem.*'`). They run the state class with a fake manager that
 does what `NfcManager` 3.7.2 does, in every order of start / stop / pause / resume, with each step throwing and
 from two threads, and they run the same cases on a copy of the logic before the fix, where they must fail.
+
+### Every card prompt ends (Android, issue #659)
+
+The reader of the Tangem SDK (`NfcReader.transceiveApdu`) answers a command with the answer of the card or with
+"tag lost". For every other failure of Android it gives **no answer at all**: for example "Transceive failed", which
+is what Android reports when a command got no answer and the card is still at the phone. The session of the SDK then
+waited for ever: the sheet went back to "Ready to scan" with no time limit and no error text, and a card that came
+again was not read. After "tag lost" the SDK waits for the card to come back, also with no time limit.
+
+The module now puts its own reader between the SDK and the reader of the SDK (`TangemGuardedReader`, in the patch):
+
+| Case | What happens now | Code for JavaScript |
+|---|---|---|
+| A command gets no answer and the phone does not say "tag lost" | The command fails with an error that is not "tag lost", so the session of the SDK ends | `90001` |
+| A prompt is open and the card was not in contact for 60 seconds (`TangemPromptWatch`; the same time as an iOS card prompt) | The module closes the prompt as a close by the user and answers the operation itself | `90002` |
+| The SDK asks the user for a code, or a command runs | The time does not count | |
+| "Tag lost" | As before: the SDK waits for the card and sends the command again; the 60 seconds apply | |
+
+For both codes the module closes the sheet of the SDK, and `TangemCard` (`tangemSession.ts`) turns them into one error,
+`TangemCardNotReadError`. Every card flow shows the same alert for it (`showTangemCardNotRead`: "Card not read", with
+what to do); the button that started the scan works again. A new card flow must handle `isTangemCardNotRead(error)`
+(a test lists the screens).
+
+JVM tests: `android/app/src/test/java/libs/tangem/TangemCardPromptTest.java`. iOS is not changed: the system ends a
+card prompt there.
 
 ## How to test
 

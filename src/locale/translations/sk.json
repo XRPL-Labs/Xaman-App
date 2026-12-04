@@ -1157,6 +1157,8 @@
     "tangemRightCard": "Karta sa zhoduje",
     "tangemDifferentCard": "Iná karta",
     "tangemDifferentCardExplain": "Toto nie je karta tohto účtu. Naskenujte kartu s názvom „%{name}“.",
+    "tangemCardNotRead": "Karta nebola načítaná",
+    "tangemCardNotReadExplain": "Priložte kartu naplocho k zadnej strane telefónu a držte ju tam, kým sa čítanie neskončí. Potom to skúste znova.",
     "tangemCardKnownAs": "Uložená ako iný účet",
     "tangemCardNotImported": "Toto je neznáma karta. Zatiaľ nebola importovaná do Xaman.",
     "accountMaxLabelLengthError": "Názov účtu by mal mať menej než 16 znakov!",

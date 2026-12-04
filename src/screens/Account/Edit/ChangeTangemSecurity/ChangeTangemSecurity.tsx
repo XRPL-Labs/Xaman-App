@@ -13,8 +13,14 @@ import { Navigator } from '@common/helpers/navigator';
 import { Prompt } from '@common/helpers/interface';
 
 import { GetCardEnforcedSecurity, GetCardSecurityOptions, TangemSecurity } from '@common/utils/tangem';
-import { isTangemWrongCard, startTangemOfflineSession, TangemCard } from '@common/utils/tangemSession';
+import {
+    isTangemCardNotRead,
+    isTangemWrongCard,
+    startTangemOfflineSession,
+    TangemCard,
+} from '@common/utils/tangemSession';
 import { showTangemWrongCard } from '@common/helpers/tangemWrongCard';
+import { showTangemCardNotRead } from '@common/helpers/tangemCardNotRead';
 
 import { AccountRepository } from '@store/repositories';
 import { AccountModel } from '@store/models';
@@ -111,6 +117,9 @@ class ChangeTangemSecurityView extends Component<Props, State> {
         const { account } = this.props;
         if (isTangemWrongCard(error)) {
             showTangemWrongCard(account.label);
+        } else if (isTangemCardNotRead(error)) {
+            // nothing was changed; the module closed the prompt, so the app says why
+            showTangemCardNotRead();
         }
         // every other error: the prompt of the SDK showed it, or the user cancelled
     };
