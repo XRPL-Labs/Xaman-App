@@ -12,10 +12,17 @@ Devices without that capability keep their portrait policy and ordinary full-scr
 
 ### Portrait policy
 
-Source `2b72e6055` requests portrait on Android folds, including the unfolded display. `LaunchActivity` no longer
-unlocks fold rotation; navigator defaults and early fold overlays use the same portrait request. Resizable iPad
-windows retain their existing rotation policy. The intended fullscreen result is a display whose longer side is
-the height. This requires actual native verification; setting the request alone is not evidence of that result.
+Source `2b72e6055` requested portrait on Android folds, including the unfolded display. The intended result was a
+display whose longer side is the height. On the stock API 36 Pixel Fold that does not happen: the inner display stays
+2208 × 1840 and Android letterboxes the portrait app between two black bars (see below). Issue #652 changes the
+request for the inner display only: `LaunchActivity.setRequestedOrientation` passes every request (the manifest,
+`navigator.ts` defaults and early overlays, all `portrait`) through `AndroidWindowLayout.orientationFor`. On a
+fold-capable device whose current display has a shorter side of at least 600 dp (the inner display), not in
+multi-window mode, it gives Android `SCREEN_ORIENTATION_UNSPECIFIED`: the app window is the whole inner display, in
+whichever way the device is held, and the phone column sits at its right edge with the free area in the app
+background on its left. The cover screen, split windows, regular phones and tablets that are no fold keep the
+portrait request. `onConfigurationChanged` gives the request again after each fold and unfold, so the cover screen
+returns to portrait. Resizable iPad windows retain their existing rotation policy.
 
 Two API 34 properties are declared at application level, the scope documented by
 [WindowManager](https://developer.android.com/reference/android/view/WindowManager#PROPERTY_COMPAT_ALLOW_ORIENTATION_OVERRIDE):

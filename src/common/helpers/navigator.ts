@@ -133,7 +133,8 @@ const getDefaultOptions = (): Options => {
             backgroundColor: StyleService.value('$background'),
             componentBackgroundColor: StyleService.value('$background'),
             // Only resizable iPad windows turn with the device. Android folds
-            // request portrait too; the OS still controls a shared split window.
+            // request portrait too; on the inner display of a fold LaunchActivity
+            // relaxes it (no letterbox, #652); the OS controls a split window.
             orientation: GetPadLayout() ? ['all'] : ['portrait'],
             adjustResize: false,
         },

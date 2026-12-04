@@ -24,7 +24,7 @@ source = launch.read_text()
 
 def methods(name):
     found = []
-    pattern = r'    (?:public|protected) [^\n]+ ' + name + r'\('
+    pattern = r'    (?:public|protected|private) [^\n]+ ' + name + r'\('
     for match in re.finditer(pattern, source):
         start = source.index('{', match.start())
         end, depth = start + 1, 1
@@ -89,6 +89,7 @@ stubs.update({
       public void onMultiWindowModeChanged(boolean m,android.content.res.Configuration c){superMulti++;}
       public boolean isTaskRoot(){return true;} public void finish(){finishing=true;}
       public void setRequestedOrientation(int value){requestedOrientation=value;}
+      public int getRequestedOrientation(){return requestedOrientation;}
     }''',
     'android/content/res/Resources.java': '''package android.content.res; public class Resources {
       public final android.util.DisplayMetrics metrics=new android.util.DisplayMetrics();
@@ -158,7 +159,7 @@ stubs['android/os/Build.java'] = stubs['android/os/Build.java'].replace(
     'public static String BRAND="fixture", MODEL="fixture";',
     'public static String BRAND="fixture", MODEL="fixture",FINGERPRINT="fixture",HARDWARE="fixture",PRODUCT="fixture";')
 stubs['android/content/pm/PackageManager.java'] += '\n'
-stubs['android/content/pm/ActivityInfo.java'] = 'package android.content.pm; public class ActivityInfo {public static int SCREEN_ORIENTATION_PORTRAIT=1;}'
+stubs['android/content/pm/ActivityInfo.java'] = 'package android.content.pm; public class ActivityInfo {public static int SCREEN_ORIENTATION_UNSPECIFIED=-1,SCREEN_ORIENTATION_PORTRAIT=1;}'
 
 activity = '''package com.xrpllabs.xumm;
 import android.content.pm.ActivityInfo; import android.content.res.Configuration; import android.os.Bundle; import android.view.View;
@@ -171,9 +172,11 @@ public class LaunchActivity extends android.app.Activity {
   public void create(){onCreate(null);} public void destroy(){onDestroy();} public void resume(){onResume();}
   METHODS
 }
-'''.replace('FIELDS', '\n'.join(field(name) for name in ['currentLaunch', 'windowStateDecor', 'windowStateLayoutListener']))
+'''.replace('FIELDS', '\n'.join(field(name) for name in ['currentLaunch', 'windowStateDecor', 'windowStateLayoutListener',
+                                                          'appRequestedOrientation', 'foldCapable']))
 activity = activity.replace('METHODS', '\n'.join(methods(name) for name in [
-    'onCreate', 'onDestroy', 'onResume', 'onConfigurationChanged', 'onMultiWindowModeChanged']))
+    'onCreate', 'onDestroy', 'onResume', 'onConfigurationChanged', 'onMultiWindowModeChanged',
+    'setRequestedOrientation', 'applyRequestedOrientation', 'isFoldDevice']))
 
 probe = r'''
 package com.xrpllabs.xumm;
@@ -253,7 +256,14 @@ public class MultiWindowProbe {
     old.destroy();Build.VERSION.SDK_INT=23;LaunchActivity pre24=activity(true,1080,2400);pre24.create();
     check("pre24-does-not-call-multiwindow-api",!AndroidWindowLayout.currentWindowState().isInMultiWindowMode);
     pre24.destroy();Build.VERSION.SDK_INT=36;LaunchActivity fold=activity(false,1768,2208);fold.packages.feature=true;fold.create();
-    check("fold-portrait-request-retained",fold.requestedOrientation==1);
+    // issue 652: the inner display of a fold gets no orientation lock (no letterbox); the cover keeps portrait
+    check("fold-inner-no-orientation-lock",fold.requestedOrientation==-1);
+    fold.displays.display.setMode(884,2208);fold.onConfigurationChanged(new Configuration());
+    check("fold-cover-portrait-after-fold",fold.requestedOrientation==1);
+    fold.displays.display.setMode(1768,2208);fold.onConfigurationChanged(new Configuration());
+    check("fold-inner-unlocked-after-unfold",fold.requestedOrientation==-1);
+    fold.setRequestedOrientation(1);
+    check("navigation-portrait-request-relaxed-on-inner",fold.requestedOrientation==-1);
     check("wide-fold-is-not-multiwindow-guess",!AndroidWindowLayout.currentWindowState().isInMultiWindowMode);
     check("resume-and-super-config-preserved",next.superResumes==3&&a.superConfigs==2);
     // Real top inset is a live part of the same atomic snapshot, including
@@ -286,6 +296,10 @@ public class MultiWindowProbe {
     AndroidWindowLayout.removeWindowStateListener(insetListener);insetOld.destroy();
     LaunchActivity coldUnknown=activity(true,800,1200);coldUnknown.window.decor.insets=null;coldUnknown.create();
     check("pre30-cold-unknown-insets-publish-no-snapshot",AndroidWindowLayout.currentWindowState()==null);
+    LaunchActivity phone=activity(false,1080,2400);phone.displays.display=new android.view.Display(1080,2400);phone.create();
+    phone.setRequestedOrientation(1);
+    check("regular-phone-keeps-portrait-request",phone.requestedOrientation==1);
+    phone.destroy();
     System.out.println("assertions="+assertions);
   }
 }

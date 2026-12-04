@@ -82,6 +82,9 @@ stubs = {
       public static final String FEATURE_SENSOR_HINGE_ANGLE="android.hardware.sensor.hinge_angle";
       public boolean feature; public boolean hasSystemFeature(String name) { return feature; }
     }''',
+    'android/content/pm/ActivityInfo.java': '''package android.content.pm; public class ActivityInfo {
+      public static final int SCREEN_ORIENTATION_UNSPECIFIED=-1, SCREEN_ORIENTATION_PORTRAIT=1;
+    }''',
     'android/hardware/Sensor.java': '''package android.hardware; public class Sensor {
       public static final int TYPE_HINGE_ANGLE=36;
     }''',
@@ -463,6 +466,27 @@ public class WindowLayoutProbe {
     check("full-width-rounding-no-gap",AndroidWindowLayoutMath.columnWidthPx((1768-.4)/2.625,2.625,1768)==-1);
     check("oversized-request-restores",AndroidWindowLayoutMath.columnWidthPx(10000,2.625,1768)==-1);
   }
+  static Activity foldActivity(boolean hinge,boolean multiWindow,int width,int height){
+    Activity activity=new Activity();activity.packages.feature=hinge;activity.multiWindow=multiWindow;
+    activity.displays.display=width>0?new Display(width,height):null;return activity;
+  }
+  static void orientation(){
+    // issue 652: a fold's inner display gets no orientation lock, so Android does not letterbox the app
+    check("wide-pixel-fold-inner",AndroidWindowLayoutMath.wideDisplay(2208,1840,2.625));
+    check("narrow-pixel-fold-cover",!AndroidWindowLayoutMath.wideDisplay(1080,2092,2.625));
+    check("wide-test-image-inner",AndroidWindowLayoutMath.wideDisplay(1768,2208,2.625));
+    check("narrow-test-image-cover",!AndroidWindowLayoutMath.wideDisplay(884,2208,2.625));
+    check("narrow-regular-phone",!AndroidWindowLayoutMath.wideDisplay(1080,2400,2.625));
+    check("invalid-display-not-wide",!AndroidWindowLayoutMath.wideDisplay(0,1840,2.625)
+      &&!AndroidWindowLayoutMath.wideDisplay(2208,1840,Double.NaN)&&!AndroidWindowLayoutMath.wideDisplay(2208,1840,0));
+    check("fold-inner-no-orientation-lock",AndroidWindowLayout.orientationFor(foldActivity(true,false,2208,1840),1)==-1);
+    check("fold-inner-turned-no-orientation-lock",AndroidWindowLayout.orientationFor(foldActivity(true,false,1840,2208),1)==-1);
+    check("fold-cover-keeps-portrait",AndroidWindowLayout.orientationFor(foldActivity(true,false,1080,2092),1)==1);
+    check("fold-split-keeps-request",AndroidWindowLayout.orientationFor(foldActivity(true,true,2208,1840),1)==1);
+    check("fold-missing-display-keeps-request",AndroidWindowLayout.orientationFor(foldActivity(true,false,0,0),1)==1);
+    check("ordinary-tablet-keeps-portrait",AndroidWindowLayout.orientationFor(foldActivity(false,false,2560,1600),1)==1);
+    check("ordinary-phone-keeps-portrait",AndroidWindowLayout.orientationFor(foldActivity(false,false,1080,2400),1)==1);
+  }
   static void tabs(){
     double phone=336.76190476190476;Tabs f=new Tabs(1768,7);f.activity.layout();
     check("no-request-no-mutation",f.container.mutations==0);
@@ -521,6 +545,7 @@ public class WindowLayoutProbe {
         late.displays.display.setMode(1080,2400);windowExport(late);return;}
       case "ordinary-pre24":Build.VERSION.SDK_INT=23;
         check("pre24-multiwindow-api-not-called",!exported(ordinaryActivity(true,1080,2400)).containsKey("androidWindowLayout"));return;
+      case "orientation":orientation();return;
       case "math":geometry();return;
       case "tabs":tabs();return;
       case "normal-phone":case "tablet":
@@ -566,7 +591,7 @@ with tempfile.TemporaryDirectory(prefix='xaman-android-window-') as directory:
     java = str(java_home / 'java') if (java_home / 'java').is_file() else 'java'
     run_checked([javac, '-encoding', 'UTF-8', '-d', str(work), *map(str, production), *files])
     results = []
-    for scenario in ['math', 'tabs', 'normal-phone', 'tablet', 'feature', 'sensor', 'cold-inner',
+    for scenario in ['orientation', 'math', 'tabs', 'normal-phone', 'tablet', 'feature', 'sensor', 'cold-inner',
                      'old-api', 'stable-runtime', 'late-display', 'late-mode',
                      'ordinary-cold-split', 'ordinary-fullscreen', 'ordinary-recreate', 'fold-multiwindow',
                      'ordinary-no-activity', 'ordinary-late-mode', 'ordinary-pre24']:

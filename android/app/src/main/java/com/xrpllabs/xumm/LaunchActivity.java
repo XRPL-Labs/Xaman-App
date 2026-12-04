@@ -53,6 +53,10 @@ public class LaunchActivity extends NavigationActivity {
     private int originalTabsGravity;
     private final AndroidBottomTabLayout bottomTabLayout = new AndroidBottomTabLayout();
     private View windowStateDecor;
+    // The orientation the app asks for (manifest and react-native-navigation: portrait). On the inner display
+    // of a fold AndroidWindowLayout.orientationFor relaxes it, so the app fills the display (#652).
+    private int appRequestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+    private Boolean foldCapable;
     private final View.OnLayoutChangeListener windowStateLayoutListener =
             (view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
                     AndroidWindowLayout.refreshWindowState(this);
@@ -118,7 +122,30 @@ public class LaunchActivity extends NavigationActivity {
     @Override
     public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
+        // A fold or unfold changes the display: give the request again for the display the app is on now.
+        applyRequestedOrientation();
         AndroidWindowLayout.refreshWindowState(this);
+    }
+
+    @Override
+    public void setRequestedOrientation(int requestedOrientation) {
+        appRequestedOrientation = requestedOrientation;
+        applyRequestedOrientation();
+    }
+
+    private boolean isFoldDevice() {
+        if (foldCapable == null) {
+            foldCapable = AndroidWindowLayout.isFoldCapable(this);
+        }
+        return foldCapable;
+    }
+
+    private void applyRequestedOrientation() {
+        int effective = isFoldDevice()
+                ? AndroidWindowLayout.orientationFor(this, appRequestedOrientation) : appRequestedOrientation;
+        if (getRequestedOrientation() != effective) {
+            super.setRequestedOrientation(effective);
+        }
     }
 
     @Override
@@ -514,6 +541,12 @@ public class LaunchActivity extends NavigationActivity {
      */
     private int topContentInsetPx() {
         int resource = systemDimensionPx("status_bar_height");
+        if (isFoldDevice()) {
+            // The phone column is a portrait layout and its top inset is kept for the whole process. Started on
+            // the landscape inner display of a fold, status_bar_height is the short landscape value; the cover
+            // screen (camera cutout) and the turned state need the portrait one (#652).
+            resource = Math.max(resource, systemDimensionPx("status_bar_height_portrait"));
+        }
         int fromWindow = 0;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {

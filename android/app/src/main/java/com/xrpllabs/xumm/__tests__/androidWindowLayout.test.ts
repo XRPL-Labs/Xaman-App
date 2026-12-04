@@ -10,10 +10,19 @@ describe('Android fold model and native tab column', () => {
         expect(result.actual_production_state_compiled).toBe(true);
         expect(result.actual_production_blur_class_and_setter_compiled).toBe(true);
         expect(result.actual_pinned_rnn_background_setter_compiled).toBe(true);
-        expect(result.cases).toBe(118);
+        expect(result.cases).toBe(131);
         expect(result.assertions).toEqual(
             expect.arrayContaining([
                 'cover-cold-inner-same-model',
+                'wide-pixel-fold-inner',
+                'narrow-pixel-fold-cover',
+                'fold-inner-no-orientation-lock',
+                'fold-inner-turned-no-orientation-lock',
+                'fold-cover-keeps-portrait',
+                'fold-split-keeps-request',
+                'fold-missing-display-keeps-request',
+                'ordinary-tablet-keeps-portrait',
+                'ordinary-phone-keeps-portrait',
                 'physical-double-precision',
                 'ordinary-device-no-fold-model',
                 'pre30-no-hinge-api',

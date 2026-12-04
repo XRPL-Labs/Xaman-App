@@ -20,7 +20,11 @@ describe('Android native multi-window state', () => {
                 'invalidate-blocks-before-ui-unregister',
                 'final-layout-publishes-current-bounds',
                 'getter-reads-after-ui-queue',
-                'fold-portrait-request-retained',
+                'fold-inner-no-orientation-lock',
+                'fold-cover-portrait-after-fold',
+                'fold-inner-unlocked-after-unfold',
+                'navigation-portrait-request-relaxed-on-inner',
+                'regular-phone-keeps-portrait-request',
             ]),
         );
     });

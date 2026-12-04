@@ -5,6 +5,8 @@ public final class AndroidWindowLayoutMath {
     public static final int FULL_WIDTH = -1;
     public static final int NOT_READY = 0;
     private static final double MAX_COLUMN_WIDTH_DP = 10000.0;
+    /** Shorter side of a wide display (the inner screen of a fold); a phone or a cover screen is narrower. */
+    public static final double WIDE_DISPLAY_MIN_DP = 600.0;
 
     private AndroidWindowLayoutMath() {}
 
@@ -38,6 +40,14 @@ public final class AndroidWindowLayoutMath {
         double width = Math.min(physicalWidthPx, physicalHeightPx) / density;
         double height = Math.max(physicalWidthPx, physicalHeightPx) / density;
         return positiveFinite(width) && positiveFinite(height) ? new PhoneBox(width, height) : null;
+    }
+
+    /** True for a display whose shorter physical side is at least 600 dp: never a phone or a fold's cover screen. */
+    public static boolean wideDisplay(int physicalWidthPx, int physicalHeightPx, double density) {
+        if (physicalWidthPx <= 0 || physicalHeightPx <= 0 || !positiveFinite(density)) {
+            return false;
+        }
+        return Math.min(physicalWidthPx, physicalHeightPx) / density >= WIDE_DISPLAY_MIN_DP;
     }
 
     public static boolean validColumnWidth(double widthDp) {

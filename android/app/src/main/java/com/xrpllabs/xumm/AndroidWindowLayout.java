@@ -2,6 +2,7 @@ package com.xrpllabs.xumm;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
@@ -72,6 +73,34 @@ public final class AndroidWindowLayout {
             return sensors != null && sensors.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE) != null;
         } catch (RuntimeException ignored) {
             return false;
+        }
+    }
+
+    /**
+     * The orientation request that the Activity gives to Android (issue #652). On a fold the inner display
+     * (shorter side at least 600 dp) gets no orientation lock: there a portrait request makes Android letterbox
+     * the app between two black bars, while the phone column already sits at the right edge of a wide window.
+     * The cover screen, a split window and every other device keep the request of the app (portrait).
+     */
+    public static int orientationFor(Context context, int requested) {
+        if (!isFoldCapable(context)) {
+            return requested;
+        }
+        if (context instanceof Activity && ((Activity) context).isInMultiWindowMode()) {
+            return requested;
+        }
+        try {
+            DisplayManager displays = (DisplayManager) context.getSystemService(Context.DISPLAY_SERVICE);
+            Display display = displays == null ? null : displays.getDisplay(Display.DEFAULT_DISPLAY);
+            Display.Mode mode = display == null ? null : display.getMode();
+            if (mode == null) {
+                return requested;
+            }
+            return AndroidWindowLayoutMath.wideDisplay(mode.getPhysicalWidth(), mode.getPhysicalHeight(),
+                    context.getResources().getDisplayMetrics().density)
+                    ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED : requested;
+        } catch (RuntimeException ignored) {
+            return requested;
         }
     }
 
