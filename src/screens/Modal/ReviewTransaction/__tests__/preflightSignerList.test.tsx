@@ -7,7 +7,7 @@
  */
 import React from 'react';
 import renderer, { act, ReactTestInstance } from 'react-test-renderer';
-import { InteractionManager, ScrollView, StyleSheet, Text } from 'react-native';
+import { InteractionManager, PixelRatio, ScrollView, StyleSheet, Text } from 'react-native';
 
 import * as AccountLib from 'xrpl-accountlib';
 
@@ -307,6 +307,41 @@ describe('issue 617: the list shows that there are more accounts', () => {
         const count = byTestId(root, 'preflight-accounts-count');
         expect(isInside(count, list)).toBe(false);
         expect(isInside(count, screen(root).box)).toBe(true);
+    });
+
+    it('a fade is smooth: one line for each pixel row, from solid at the edge to clear, without a step to see', () => {
+        const root = show('MULTI_SIGN_SIGNER', { account: multiSignAccount, signers: signersOf(8) });
+        layout(root, 300, 600, 100);
+
+        for (const edge of ['top', 'bottom']) {
+            const fade = byTestId(root, `preflight-accounts-fade-${edge}`);
+            const { height } = StyleSheet.flatten(fade.props.style);
+            // the host views of the lines (each has an opacity of its own)
+            const lines = fade.findAll(
+                (node) =>
+                    typeof node.type === 'string' && StyleSheet.flatten(node.props.style)?.opacity !== undefined,
+            );
+            const styles = lines.map((line) => StyleSheet.flatten(line.props.style));
+
+            // the lines fill the fade, each one pixel row high
+            expect(lines).toHaveLength(Math.round(height * PixelRatio.get()));
+            for (const style of styles) {
+                expect(style.height).toBeCloseTo(1 / PixelRatio.get(), 6);
+                expect(style.backgroundColor).toBeDefined();
+            }
+
+            // from the edge of the list inward: solid first, clear last, never up again, and no jump
+            const inward = styles.map((style) => style.opacity as number);
+            if (edge === 'bottom') {
+                inward.reverse();
+            }
+            expect(inward[0]).toBeGreaterThan(0.95);
+            expect(inward[inward.length - 1]).toBeLessThan(0.05);
+            for (let i = 1; i < inward.length; i += 1) {
+                expect(inward[i]).toBeLessThanOrEqual(inward[i - 1]);
+                expect(inward[i - 1] - inward[i]).toBeLessThan(0.05);
+            }
+        }
     });
 
     it('the list flashes its scroll indicator once when it can scroll', () => {

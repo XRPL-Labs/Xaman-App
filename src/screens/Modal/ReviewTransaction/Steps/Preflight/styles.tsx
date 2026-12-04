@@ -60,12 +60,13 @@ const styles = StyleService.create({
         flexGrow: 0,
         flexShrink: 1,
     },
-    // the fade at an edge of the list when there are more accounts in that direction (8 strips of 3)
+    // the fade at an edge of the list when there are more accounts in that direction: one line for each pixel row
+    // (SignerAccountList gives the height of the fade and of a line)
     accountsFade: {
         position: 'absolute',
         left: 0,
         right: 0,
-        height: 24,
+        overflow: 'hidden',
     },
     accountsFadeTop: {
         top: 0,
@@ -73,8 +74,7 @@ const styles = StyleService.create({
     accountsFadeBottom: {
         bottom: 0,
     },
-    accountsFadeStrip: {
-        height: 3,
+    accountsFadeLine: {
         backgroundColor: StyleService.select({ light: '$darkGrey', dark: '$black' }),
     },
     accountsCount: {

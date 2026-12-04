@@ -10,7 +10,15 @@
  */
 import { uniq } from 'lodash';
 import React, { PureComponent } from 'react';
-import { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollView, Text, View } from 'react-native';
+import {
+    LayoutChangeEvent,
+    NativeScrollEvent,
+    NativeSyntheticEvent,
+    PixelRatio,
+    ScrollView,
+    Text,
+    View,
+} from 'react-native';
 
 import { AccountElement } from '@components/Modules/AccountElement';
 
@@ -29,8 +37,17 @@ interface State {
     offset: number;
 }
 
-// the fade: strips in the color of the message box, from (almost) solid at the edge to clear
-const FADE_STRIPS = [0.9, 0.78, 0.66, 0.54, 0.42, 0.3, 0.18, 0.08];
+// The fade at an edge of the list: the color of the message box, solid at the edge and clear at the other end.
+// The app has no gradient view, so the fade is drawn line by line, one line for each pixel row of the screen, with
+// a soft curve (smoothstep): no step that the eye can see. (Strips of some pixels each showed as bands.)
+const FADE_HEIGHT = 28;
+const FADE_PIXEL = 1 / PixelRatio.get();
+const FADE_LINES = Math.max(1, Math.round(FADE_HEIGHT * PixelRatio.get()));
+// index 0 is the line at the edge of the list
+const FADE_OPACITIES = Array.from({ length: FADE_LINES }, (_, line) => {
+    const t = 1 - (line + 0.5) / FADE_LINES;
+    return t * t * (3 - 2 * t);
+});
 // less than this (dp) to scroll does not count
 const SCROLL_SLACK = 1;
 
@@ -80,16 +97,21 @@ class SignerAccountList extends PureComponent<Props, State> {
     };
 
     renderFade = (edge: 'top' | 'bottom') => {
-        const strips = edge === 'top' ? FADE_STRIPS : [...FADE_STRIPS].reverse();
+        const lines = edge === 'top' ? FADE_OPACITIES : [...FADE_OPACITIES].reverse();
 
         return (
             <View
                 testID={`preflight-accounts-fade-${edge}`}
                 pointerEvents="none"
-                style={[styles.accountsFade, edge === 'top' ? styles.accountsFadeTop : styles.accountsFadeBottom]}
+                style={[
+                    styles.accountsFade,
+                    { height: FADE_HEIGHT },
+                    edge === 'top' ? styles.accountsFadeTop : styles.accountsFadeBottom,
+                ]}
             >
-                {strips.map((opacity) => (
-                    <View key={opacity} style={[styles.accountsFadeStrip, { opacity }]} />
+                {lines.map((opacity, line) => (
+                    // eslint-disable-next-line react/no-array-index-key
+                    <View key={line} style={[styles.accountsFadeLine, { height: FADE_PIXEL, opacity }]} />
                 ))}
             </View>
         );
