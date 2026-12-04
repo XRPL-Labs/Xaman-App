@@ -31,6 +31,7 @@ import expo.modules.updates.UpdatesController;
 import libs.security.SecurityPackage;
 import libs.notification.LocalNotificationPackage;
 import libs.common.CommonPackage;
+import libs.bluetoothle.BluetoothLePackage;
 import libs.nfc.NFCTransportPackage;
 import libs.common.HTTPClientFactory;
 import libs.common.WebSocketHostFilter;
@@ -69,6 +70,7 @@ public class ApplicationLoader extends NavigationApplication {
                     packages.add(new CommonPackage());
                     packages.add(new SecurityPackage());
                     packages.add(new NFCTransportPackage());
+                    packages.add(new BluetoothLePackage());
                     return packages;
                 }
 

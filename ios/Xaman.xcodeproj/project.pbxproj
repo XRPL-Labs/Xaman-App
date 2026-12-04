@@ -95,6 +95,11 @@
 		5EC0F5862F10A10000C5E007 /* NFCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5862F10A10000C5E003 /* NFCTransport.swift */; };
 		5EC0F5862F10A10000C5E008 /* NFCTransportCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5862F10A10000C5E004 /* NFCTransportCodec.swift */; };
 		5EC0F5862F10A10000C5E00A /* NFCTransportTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5862F10A10000C5E009 /* NFCTransportTest.swift */; };
+		5EC0F5872F10A10000C5E006 /* BluetoothLeModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5872F10A10000C5E002 /* BluetoothLeModule.m */; };
+		5EC0F5872F10A10000C5E007 /* BluetoothLe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5872F10A10000C5E003 /* BluetoothLe.swift */; };
+		5EC0F5872F10A10000C5E008 /* BluetoothLeCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5872F10A10000C5E004 /* BluetoothLeCodec.swift */; };
+		5EC0F5872F10A10000C5E00C /* BluetoothLeDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5872F10A10000C5E00B /* BluetoothLeDriver.swift */; };
+		5EC0F5872F10A10000C5E00A /* BluetoothLeTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5872F10A10000C5E009 /* BluetoothLeTest.swift */; };
 		A2SC0E012710000300A75B9A /* SceneDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = A2SC0E012710000200A75B9A /* SceneDelegate.m */; };
 		BDFF48F99E375F02C4E7E26D /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 743A6DDE2E9FC8B600BF711C /* ExpoModulesProvider.swift */; };
 		CE2349EA1CF53D755A66BD4C /* libPods-Xaman-XamanTests.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7AB54F464B5BCA7B88FD9167 /* libPods-Xaman-XamanTests.a */; };
@@ -258,6 +263,12 @@
 		5EC0F5862F10A10000C5E003 /* NFCTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCTransport.swift; sourceTree = "<group>"; };
 		5EC0F5862F10A10000C5E004 /* NFCTransportCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCTransportCodec.swift; sourceTree = "<group>"; };
 		5EC0F5862F10A10000C5E009 /* NFCTransportTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCTransportTest.swift; sourceTree = "<group>"; };
+		5EC0F5872F10A10000C5E001 /* BluetoothLeModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BluetoothLeModule.h; sourceTree = "<group>"; };
+		5EC0F5872F10A10000C5E002 /* BluetoothLeModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BluetoothLeModule.m; sourceTree = "<group>"; };
+		5EC0F5872F10A10000C5E003 /* BluetoothLe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothLe.swift; sourceTree = "<group>"; };
+		5EC0F5872F10A10000C5E004 /* BluetoothLeCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothLeCodec.swift; sourceTree = "<group>"; };
+		5EC0F5872F10A10000C5E00B /* BluetoothLeDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothLeDriver.swift; sourceTree = "<group>"; };
+		5EC0F5872F10A10000C5E009 /* BluetoothLeTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothLeTest.swift; sourceTree = "<group>"; };
 		A2OTA0000000000000000007 /* OtaRecovery.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = OtaRecovery.h; path = Xaman/Libs/Common/Ota/OtaRecovery.h; sourceTree = "<group>"; };
 		A2SC0E012710000100A75B9A /* SceneDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SceneDelegate.h; path = Xaman/SceneDelegate.h; sourceTree = "<group>"; };
 		A2SC0E012710000200A75B9A /* SceneDelegate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = SceneDelegate.m; path = Xaman/SceneDelegate.m; sourceTree = "<group>"; };
@@ -298,6 +309,7 @@
 				A2021F6928E591F300506772 /* CryptoTest.swift */,
 				5E589A110000000000C5E006 /* CryptoPrimitivesTest.swift */,
 				5EC0F5862F10A10000C5E009 /* NFCTransportTest.swift */,
+				5EC0F5872F10A10000C5E009 /* BluetoothLeTest.swift */,
 				A2021F6828E591F300506772 /* XamanTests-Bridging-Header.h */,
 				A2021F7428E5C53000506772 /* CipherTest.m */,
 				5EC0F6062F10A10000C5E009 /* ScreenFactsTest.m */,
@@ -678,8 +690,21 @@
 				A2F4F396288168BC00444302 /* Clipboard.h */,
 				A2F4F397288168CB00444302 /* Clipboard.m */,
 				5EC0F5862F10A10000C5E005 /* NFCTransport */,
+				5EC0F5872F10A10000C5E005 /* BluetoothLE */,
 			);
 			path = Common;
+			sourceTree = "<group>";
+		};
+		5EC0F5872F10A10000C5E005 /* BluetoothLE */ = {
+			isa = PBXGroup;
+			children = (
+				5EC0F5872F10A10000C5E001 /* BluetoothLeModule.h */,
+				5EC0F5872F10A10000C5E002 /* BluetoothLeModule.m */,
+				5EC0F5872F10A10000C5E003 /* BluetoothLe.swift */,
+				5EC0F5872F10A10000C5E004 /* BluetoothLeCodec.swift */,
+				5EC0F5872F10A10000C5E00B /* BluetoothLeDriver.swift */,
+			);
+			path = BluetoothLE;
 			sourceTree = "<group>";
 		};
 		5EC0F5862F10A10000C5E005 /* NFCTransport */ = {
@@ -1204,6 +1229,7 @@
 				A2021F6A28E591F300506772 /* CryptoTest.swift in Sources */,
 				5E589A110000000000C5E007 /* CryptoPrimitivesTest.swift in Sources */,
 				5EC0F5862F10A10000C5E00A /* NFCTransportTest.swift in Sources */,
+				5EC0F5872F10A10000C5E00A /* BluetoothLeTest.swift in Sources */,
 				A2021F7728E6DF9700506772 /* VaultMangerTest.m in Sources */,
 				5E588A110000000000C5E007 /* VaultStoreTest.swift in Sources */,
 				5EC0F1E12F00A10000C5E006 /* CaptureShieldViewTest.m in Sources */,
@@ -1261,6 +1287,10 @@
 				5EC0F5862F10A10000C5E006 /* NFCTransportModule.m in Sources */,
 				5EC0F5862F10A10000C5E007 /* NFCTransport.swift in Sources */,
 				5EC0F5862F10A10000C5E008 /* NFCTransportCodec.swift in Sources */,
+				5EC0F5872F10A10000C5E006 /* BluetoothLeModule.m in Sources */,
+				5EC0F5872F10A10000C5E007 /* BluetoothLe.swift in Sources */,
+				5EC0F5872F10A10000C5E008 /* BluetoothLeCodec.swift in Sources */,
+				5EC0F5872F10A10000C5E00C /* BluetoothLeDriver.swift in Sources */,
 				A2BE295B2C0C977600F66E10 /* InAppPurchase+ProductRequestHandler.m in Sources */,
 				A2AFF13B243E79C30007005E /* QRCode.m in Sources */,
 				A2AFF13F243E79C30007005E /* CIColor+QRCode.m in Sources */,

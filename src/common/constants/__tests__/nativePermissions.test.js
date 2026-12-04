@@ -27,6 +27,16 @@ const ANDROID_BLOCKED = [
     'android.permission.WRITE_EXTERNAL_STORAGE',
 ];
 
+// Issue 587: the Bluetooth LE module must work without these. A scan on Android 11 and lower needs a location
+// permission, so the module is "not supported" there and the old Bluetooth permissions are not needed either.
+const ANDROID_NEVER_FOR_BLUETOOTH = [
+    'android.permission.ACCESS_FINE_LOCATION',
+    'android.permission.ACCESS_COARSE_LOCATION',
+    'android.permission.ACCESS_BACKGROUND_LOCATION',
+    'android.permission.BLUETOOTH',
+    'android.permission.BLUETOOTH_ADMIN',
+];
+
 // Every permission the app manifest asks for. A new one must be added here on purpose.
 const ANDROID_DECLARED = [
     'android.permission.INTERNET',
@@ -39,6 +49,13 @@ const ANDROID_DECLARED = [
     'android.permission.ACCESS_NETWORK_STATE',
     'android.permission.ACCESS_WIFI_STATE',
     'android.permission.NFC',
+    // Issue 587, the Bluetooth LE module (Android 12 and later). The reason: the exchange of information, such as
+    // a wallet (contact) address, with a device near the user, and only when the user starts it. One question of
+    // the OS ("Nearby devices"), and only when a feature calls requestPermission(). No location: see the Bluetooth
+    // tests below. The same reason is the answer for the store forms (docs/bluetooth-le.md).
+    'android.permission.BLUETOOTH_SCAN',
+    'android.permission.BLUETOOTH_CONNECT',
+    'android.permission.BLUETOOTH_ADVERTISE',
     'com.android.vending.BILLING',
     'com.sec.android.provider.badge.permission.READ',
     'com.sec.android.provider.badge.permission.WRITE',
@@ -61,6 +78,8 @@ const ANDROID_DECLARED = [
 // A page itself cannot get the microphone: see the WebView tests below.
 const IOS_PURPOSE_STRINGS = [
     'NFCReaderUsageDescription',
+    // Issue 587, the Bluetooth LE module: iOS ends the app when a Core Bluetooth manager is made without this text
+    'NSBluetoothAlwaysUsageDescription',
     'NSCameraUsageDescription',
     'NSFaceIDUsageDescription',
     'NSMicrophoneUsageDescription',
@@ -120,6 +139,31 @@ describe('native permissions (issue 591)', () => {
             });
         });
 
+        describe('Bluetooth LE (issue 587)', () => {
+            const manifest = read('android/app/src/main/AndroidManifest.xml').replace(/<!--[\s\S]*?-->/g, '');
+
+            it.each(ANDROID_NEVER_FOR_BLUETOOTH)('does not ask for %s', (name) => {
+                expect(asked).not.toContain(name);
+                const expected = read('android/expected-release-permissions.txt');
+                expect(expected).not.toContain(`${name}\n`);
+            });
+
+            it('says that the scan is never used to learn the place of the phone', () => {
+                const tag = /<uses-permission\b[^>]*android\.permission\.BLUETOOTH_SCAN[^>]*>/.exec(manifest);
+                expect(tag).not.toBeNull();
+                expect(tag[0]).toMatch(/android:usesPermissionFlags="neverForLocation"/);
+            });
+
+            it.each(['android.hardware.bluetooth', 'android.hardware.bluetooth_le'])(
+                'does not make %s a requirement of the app',
+                (feature) => {
+                    const tag = new RegExp(`<uses-feature\\b[^>]*android:name="${feature}"[^>]*>`).exec(manifest);
+                    expect(tag).not.toBeNull();
+                    expect(tag[0]).toMatch(/android:required="false"/);
+                },
+            );
+        });
+
         it('Google Analytics does not collect the advertising ID', () => {
             const firebase = JSON.parse(read('firebase.json'));
             expect(firebase['react-native'].google_analytics_adid_collection_enabled).toBe(false);
@@ -135,6 +179,19 @@ describe('native permissions (issue 591)', () => {
             expect(text[1]).toMatch(/record a video/);
             expect(text[1]).toMatch(/upload/);
             expect(text[1]).not.toMatch(/identification/i);
+        });
+
+        it('has a Bluetooth purpose string and no Bluetooth background mode (issue 587)', () => {
+            const text = /<key>NSBluetoothAlwaysUsageDescription<\/key>\s*<string>([^<]*)<\/string>/.exec(plist);
+            expect(text).not.toBeNull();
+            // The text the owner approved (2026-12-04), word for word: the user reads it in the question of iOS and
+            // App Review reads it. It says one purpose and no more. Do not change it without his word.
+            expect(text[1]).toBe(
+                'Xaman uses Bluetooth to exchange information, such as a wallet address, with a device near you. ' +
+                    'Only when you start this.',
+            );
+            // foreground only
+            expect(plist).not.toMatch(/bluetooth-central|bluetooth-peripheral/);
         });
 
         it('has the known purpose strings only', () => {

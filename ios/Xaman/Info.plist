@@ -86,6 +86,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Xaman uses Bluetooth to exchange information, such as a wallet address, with a device near you. Only when you start this.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Enabling camera access allows you to use your camera to scan Sign Request QR-codes.</string>
 	<key>NSFaceIDUsageDescription</key>

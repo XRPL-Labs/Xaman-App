@@ -2,6 +2,9 @@
 # Checked against a built APK by scripts/check-apk-permissions.sh. Issue 591 has the reason for each line.
 android.permission.ACCESS_NETWORK_STATE
 android.permission.ACCESS_WIFI_STATE
+android.permission.BLUETOOTH_ADVERTISE
+android.permission.BLUETOOTH_CONNECT
+android.permission.BLUETOOTH_SCAN
 android.permission.CAMERA
 android.permission.INTERNET
 android.permission.NFC

@@ -33,6 +33,24 @@
 
     <!-- Tangem SDK -->
     <uses-permission android:name="android.permission.NFC" />
+    <!-- Bluetooth LE (libs/bluetoothle, issue 587), Android 12 and later. No feature uses it yet, and the user
+         gets the question ("Nearby devices") only when a feature calls requestPermission().
+         neverForLocation: the app does not use a scan to learn where the phone is, so the scan needs no location
+         permission. Android 11 and lower: a scan gives no result there without a location permission, so the
+         module reports "not supported" and the old BLUETOOTH / BLUETOOTH_ADMIN permissions are not here. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <!-- The app works without Bluetooth: Google Play must not hide it from devices without it. -->
+    <uses-feature
+        android:name="android.hardware.bluetooth"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="false" />
     <!-- in-app purchase -->
     <uses-permission android:name="com.android.vending.BILLING" />
     <!-- Update app notification badges -->
