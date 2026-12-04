@@ -77,3 +77,6 @@ fi
 
 # guard production endpoint values
 scripts/check-endpoints.sh || exit 1
+
+# every CI job runs on our own runners, never on a machine of GitHub
+bash scripts/check-workflow-runners.sh || exit 1
