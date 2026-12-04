@@ -2,9 +2,9 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const fetch = require('node-fetch');
-const { XrplClient } = require('xrpl-client');
 const AccountLib = require('xrpl-accountlib');
+
+const testNetwork = require('./testNetwork');
 
 // One faucet account per run (per artifacts directory) unless E2E_CRED_FILE says otherwise: a
 // single shared /tmp file let parallel runs (iOS and Android at once) spend the same account.
@@ -102,38 +102,35 @@ const forgetCredits = () => {
     }
 };
 
+const FAUCET = 'https://xahau-test.net/newcreds';
+const NODE = 'wss://xahau-test.net';
+
 // The faucet rate-limits per IP (parallel runs share one) and sometimes answers with an error
-// page or not at all. Retry every kind of bad answer with backoff for about three minutes; a
-// single error page used to fail the step at once, and a request without timeout could hang it.
-const allocateFaucetAccount = async () => {
-    let last = '';
-    for (let attempt = 0; attempt < 10; attempt++) {
-        try {
-            const resp = await fetch('https://xahau-test.net/newcreds', { method: 'POST', timeout: 20000 });
-            const text = await resp.text();
+// page or not at all. Each request has a time limit, and every kind of bad answer gets a new attempt
+// after a pause, for about three minutes; a single error page used to fail the step at once.
+const allocateFaucetAccount = () =>
+    testNetwork.askUntilDone({
+        service: `the Xahau Testnet faucet (${FAUCET})`,
+        what: 'give a funded account',
+        attempts: 10,
+        pauseMs: (attempt) => Math.min(30000, 5000 * attempt),
+        ask: async () => {
+            const response = await testNetwork.httpRequest('the faucet', FAUCET, { method: 'POST' });
             let json = {};
             try {
-                json = JSON.parse(text);
+                json = JSON.parse(response.text);
             } catch (e) {
                 // an error page, not JSON
             }
-            if (resp.ok && json.secret && json.address) {
+            if (response.ok && json.secret && json.address) {
                 // give the faucet funding transaction time to validate
                 await sleep(10000);
-                return {
-                    address: json.address,
-                    secret: json.secret,
-                };
+                return { done: true, value: { address: json.address, secret: json.secret } };
             }
-            last = `HTTP ${resp.status}: ${text.replace(/"secret"\s*:\s*"[^"]*"/g, '"secret":"…"').slice(0, 120)}`;
-        } catch (e) {
-            last = e.message;
-        }
-        await sleep(Math.min(30000, 5000 * (attempt + 1)));
-    }
-
-    throw new Error(`unable to get a funded account from the testnet faucet (last answer: ${last})`);
-};
+            const said = response.text.replace(/"secret"\s*:\s*"[^"]*"/g, '"secret":"…"').slice(0, 120);
+            return { done: false, last: `HTTP ${response.status}: ${said}` };
+        },
+    });
 
 const fetchNewFaucetAccount = async () => {
     forgetCredits();
@@ -164,15 +161,12 @@ const generateTestnetAccount = async () => {
     return fetchNewFaucetAccount();
 };
 
-const activateAccount = async (address) => {
-    const Connection = new XrplClient('wss://xahau-test.net');
-
-    await Connection.ready();
-
-    try {
+// each command has a time limit (issue 655)
+const activateAccount = (address) =>
+    testNetwork.withLedger('the Xahau Testnet node', NODE, async (send) => {
         for (let round = 0; round < 3; round++) {
             const fundedAccount = await generateTestnetAccount();
-            const accountInfo = await Connection.send({
+            const accountInfo = await send({
                 command: 'account_info',
                 account: fundedAccount.address,
             });
@@ -195,7 +189,7 @@ const activateAccount = async (address) => {
 
             const signedObject = AccountLib.sign(Transaction, AccountLib.derive.familySeed(fundedAccount.secret));
 
-            const submitResult = await Connection.send({
+            const submitResult = await send({
                 command: 'submit',
                 tx_blob: signedObject.signedTransaction,
             });
@@ -212,7 +206,7 @@ const activateAccount = async (address) => {
             // only return once the destination account actually exists on ledger
             for (let attempt = 0; attempt < 10; attempt++) {
                 await sleep(3000);
-                const destinationInfo = await Connection.send({
+                const destinationInfo = await send({
                     command: 'account_info',
                     account: address,
                 });
@@ -225,10 +219,7 @@ const activateAccount = async (address) => {
         }
 
         throw new Error('activation payment failed: tecUNFUNDED_PAYMENT');
-    } finally {
-        Connection.close();
-    }
-};
+    });
 
 module.exports = {
     activateAccount,

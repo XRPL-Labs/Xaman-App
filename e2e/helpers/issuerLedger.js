@@ -1,25 +1,18 @@
 // The ledger side of the "issuer in the review" scenarios (issue 613): on XRPL Testnet two issuers issue the
 // same currency code, and the sender holds the same balance of both. A payment that spends the one token and
 // a payment that spends the other differ in the issuer of SendMax only.
-const { XrplClient } = require('xrpl-client');
 const AccountLib = require('xrpl-accountlib');
 
 const { newAccount } = require('./signRequests');
 const { NETWORK_KEY, fund, accountSequence, submitAndWait, waitForTransaction } = require('./batchLedger');
+const testNetwork = require('./testNetwork');
 
 const NODE = 'wss://s.altnet.rippletest.net:51233';
 const CURRENCY = 'USD';
 const asfDefaultRipple = 8;
 
-const withLedger = async (work) => {
-    const connection = new XrplClient(NODE);
-    await connection.ready();
-    try {
-        return await work((request) => connection.send(request));
-    } finally {
-        connection.close();
-    }
-};
+// each command has a time limit (issue 655)
+const withLedger = (work) => testNetwork.withLedger('the XRPL Testnet node', NODE, work);
 
 /** Sign with the key of the account, send, and wait for the validated result. */
 const send = async (account, fields) => {

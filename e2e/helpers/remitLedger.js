@@ -5,10 +5,10 @@
 // So the sender needs an issued token (a trust line and a balance) and URITokens of its own, and the
 // scenarios need destinations that exist, with and without a trust line. Everything is made for the run.
 const AccountLib = require('xrpl-accountlib');
-const { XrplClient } = require('xrpl-client');
 
 const { activateAccount } = require('./fixtures');
 const { FEE, newAccount, accountSequence, submitAndWait } = require('./signRequests');
+const testNetwork = require('./testNetwork');
 
 const NODE = 'wss://xahau-test.net';
 const NETWORK_ID = 21338;
@@ -16,15 +16,8 @@ const CURRENCY = 'EUR';
 
 const hex = (text) => Buffer.from(text, 'utf8').toString('hex').toUpperCase();
 
-const withLedger = async (work) => {
-    const connection = new XrplClient(NODE);
-    await connection.ready();
-    try {
-        return await work((request) => connection.send(request));
-    } finally {
-        connection.close();
-    }
-};
+// each command has a time limit (issue 655)
+const withLedger = (work) => testNetwork.withLedger('the Xahau Testnet node', NODE, work);
 
 // URITokenMint is a Xahau transaction: signing it needs the definitions of the network
 let definitions;

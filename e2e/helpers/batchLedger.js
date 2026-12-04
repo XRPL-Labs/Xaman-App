@@ -3,11 +3,10 @@
 //
 // A Batch (XLS-56) is an XRPL transaction; the rest of the suite runs on Xahau Testnet, which has no Batch.
 // So this helper has its own node and its own faucet.
-const fetch = require('node-fetch');
-const { XrplClient } = require('xrpl-client');
 const AccountLib = require('xrpl-accountlib');
 
 const { newAccount } = require('./signRequests');
+const testNetwork = require('./testNetwork');
 
 const NODE = 'wss://s.altnet.rippletest.net:51233';
 const FAUCET = 'https://faucet.altnet.rippletest.net/accounts';
@@ -19,22 +18,12 @@ const tfInnerBatchTxn = 0x40000000;
 
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-const withLedger = async (work) => {
-    const connection = new XrplClient(NODE);
-    await connection.ready();
-    try {
-        return await work((request) => connection.send(request));
-    } finally {
-        connection.close();
-    }
-};
+// each command has a time limit, and a node that is silent gives a failure that names it (issue 655)
+const withLedger = (work) => testNetwork.withLedger('the XRPL Testnet node', NODE, work);
 
 const keyOf = (account) => AccountLib.derive.familySeed(account.seed);
 
 /* Accounts ==================================================================== */
-const accountInfo = (address) =>
-    withLedger((send) => send({ command: 'account_info', account: address, ledger_index: 'validated' }));
-
 const accountSequence = (address) =>
     withLedger(async (send) => {
         const info = await send({ command: 'account_info', account: address, ledger_index: 'current' });
@@ -44,34 +33,55 @@ const accountSequence = (address) =>
         return info.account_data.Sequence;
     });
 
-/** Ask the faucet for the reserve and some more, and wait until a validated ledger has the account. */
-const fund = async (address) => {
-    let last = '';
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-        try {
-            const response = await fetch(FAUCET, {
+// The faucet sometimes gives no answer to a request (issue 655): each request has a time limit, and the next
+// attempt follows. The accounts of a scenario are funded at the same time, so these numbers are for one account:
+// with a faucet that stays silent the failure comes after 6 × 20 s + 60 s of pauses, 3 min.
+const FUND = {
+    attempts: 6,
+    // 5 s, 10 s, 15 s, 15 s, …
+    pauseMs: (attempt) => Math.min(15000, 5000 * attempt),
+    // from the answer of the faucet to a validated ledger with the account
+    validatedLimitMs: 60000,
+    lookEveryMs: 2500,
+};
+
+/**
+ * Ask the faucet for the reserve and some more, and wait until a validated ledger has the account.
+ * `settings`: other values than FUND (the unit test has short times).
+ */
+const fund = (address, settings = {}) => {
+    const { attempts, pauseMs, validatedLimitMs, lookEveryMs } = { ...FUND, ...settings };
+    return testNetwork.askUntilDone({
+        service: `the XRPL Testnet faucet (${FAUCET})`,
+        what: `fund ${address}`,
+        attempts,
+        pauseMs,
+        ask: async () => {
+            const response = await testNetwork.httpRequest('the faucet', FAUCET, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ destination: address }),
             });
-            last = `HTTP ${response.status}`;
-            if (response.ok) {
-                const deadline = Date.now() + 60000;
-                while (Date.now() < deadline) {
-                    const info = await accountInfo(address);
-                    if (info.account_data) {
-                        return;
-                    }
-                    await sleep(2500);
-                }
-                last = 'funded by the faucet, but in no validated ledger after 60 s';
+            if (!response.ok) {
+                return { done: false, last: `HTTP ${response.status}` };
             }
-        } catch (error) {
-            last = String(error && error.message);
-        }
-        await sleep(5000 * (attempt + 1));
-    }
-    throw new Error(`the XRPL Testnet faucet did not fund ${address}: ${last}`);
+            const deadline = Date.now() + validatedLimitMs;
+            while (Date.now() < deadline) {
+                const info = await withLedger((send) =>
+                    send({ command: 'account_info', account: address, ledger_index: 'validated' }),
+                );
+                if (info.account_data) {
+                    return { done: true };
+                }
+                await sleep(lookEveryMs);
+            }
+            const waited = testNetwork.seconds(validatedLimitMs);
+            return {
+                done: false,
+                last: `HTTP ${response.status}, but the account is in no validated ledger after ${waited}`,
+            };
+        },
+    });
 };
 
 /* Transactions ==================================================================== */

@@ -10,10 +10,10 @@
 const fs = require('fs');
 const path = require('path');
 const fetch = require('node-fetch');
-const { XrplClient } = require('xrpl-client');
 const AccountLib = require('xrpl-accountlib');
 
 const { activateAccount, generateFamilySeed } = require('./fixtures');
+const testNetwork = require('./testNetwork');
 
 const API = 'https://xumm.app/api/v1/platform';
 const NODE = 'wss://xahau-test.net';
@@ -115,15 +115,8 @@ const newAccount = () => {
 };
 
 /* Ledger (Xahau Testnet) ==================================================================== */
-const withLedger = async (work) => {
-    const connection = new XrplClient(NODE);
-    await connection.ready();
-    try {
-        return await work((request) => connection.send(request));
-    } finally {
-        connection.close();
-    }
-};
+// each command has a time limit (issue 655)
+const withLedger = (work) => testNetwork.withLedger('the Xahau Testnet node', NODE, work);
 
 const accountSequence = (address) =>
     withLedger(async (send) => {
