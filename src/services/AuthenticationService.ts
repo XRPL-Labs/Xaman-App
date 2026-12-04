@@ -171,6 +171,9 @@ class AuthenticationService extends EventEmitter {
         }
         this.lockStatus = status;
 
+        // the tab bar handlers of the navigation open nothing while the app is locked
+        NavigationService.setAppLocked(status === LockStatus.LOCKED);
+
         // emit the event
         this.emit('lockStateChange', status);
     };

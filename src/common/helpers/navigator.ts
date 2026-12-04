@@ -282,6 +282,22 @@ const androidIconSize = (icons: ReturnType<typeof getTabBarIcons>, tabKey: strin
     return { iconWidth: icons[tabKey].iconWidth, iconHeight: icons[tabKey].iconHeight };
 };
 
+/**
+ * The tabs with a long press, and the name of what it does (NavigationService.bottomTabLongPressedListener
+ * does it). The name is for screen readers. On Android only a tab with a name gets the long press: on the
+ * other tabs a long press stays a tap.
+ */
+const getBottomTabLongPressHint = (tab: string): string | undefined => {
+    switch (tab) {
+        case 'Home':
+            return Localize.t('account.switchAccount');
+        case 'Actions':
+            return Localize.t('global.scanAQRCode');
+        default:
+            return undefined;
+    }
+};
+
 const bottomTabsChildren: LayoutTabsChildren[] = [];
 
 /* Lib ==================================================================== */
@@ -337,6 +353,7 @@ const Navigator = {
                             text: tab !== 'Actions' ? Localize.t(`global.${tab.toLowerCase()}`) : '',
                             ...getBottomTabIconOptions(TabBarIcons, get(AppScreens.TabBar, tab)),
                             testID: `tab-${tab}`,
+                            longPressHint: getBottomTabLongPressHint(tab),
                             ...bottomTabStyles,
                             ...androidIconSize(TabBarIcons, get(AppScreens.TabBar, tab)),
                         },
@@ -839,6 +856,7 @@ const Navigator = {
                     bottomTab: {
                         ...currentBottomTab,
                         text: tab !== 'Actions' ? Localize.t(`global.${tab.toLowerCase()}`) : '',
+                        longPressHint: getBottomTabLongPressHint(tab),
                         ...getBottomTabIconOptions(TabBarIcons, getTab),
                         ...bottomTabStyles,
                         ...androidIconSize(TabBarIcons, getTab),

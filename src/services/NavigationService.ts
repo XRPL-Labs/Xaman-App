@@ -64,6 +64,7 @@ class NavigationService extends EventEmitter {
     private backHandlerClickCount: number;
     private backHandlerClickCountTimeout?: ReturnType<typeof setTimeout>;
     private launchSplashHidden: boolean;
+    private appLocked = false;
     private overlayGeneration = 0;
     private overlayShows = new Map<string, { name: AppScreenKeys; generation: number }>();
     private overlayDismissals = new Map<string, Array<{ name: AppScreenKeys; generation: number }>>();
@@ -124,7 +125,24 @@ class NavigationService extends EventEmitter {
         }
     };
 
+    /**
+     * The lock status of the app. AuthenticationService tells it at every change: the app is locked
+     * before the lock overlay is on the screen, and stays locked until the passcode is right.
+     */
+    setAppLocked = (locked: boolean) => {
+        this.appLocked = locked;
+    };
+
+    /** The app is locked, or the lock overlay is on the screen: nothing may open over the lock screen. */
+    private isLockScreenUp = (): boolean => {
+        return this.appLocked || this.overlays.includes(AppScreens.Overlay.Lock);
+    };
+
     bottomTabLongPressedListener = ({ selectedTabIndex }: BottomTabLongPressedEvent) => {
+        if (this.isLockScreenUp()) {
+            return;
+        }
+
         switch (selectedTabIndex) {
             case 0:
                 if (this.getCurrentOverlay() === AppScreens.Overlay.SwitchAccount) {
@@ -181,6 +199,10 @@ class NavigationService extends EventEmitter {
 
     bottomTabPressedListener = ({ tabIndex }: BottomTabPressedEvent) => {
         if (tabIndex !== 2) return;
+
+        if (this.isLockScreenUp()) {
+            return;
+        }
 
         const currentOverlay = this.getCurrentOverlay();
         if (currentOverlay !== AppScreens.Overlay.HomeActions) {

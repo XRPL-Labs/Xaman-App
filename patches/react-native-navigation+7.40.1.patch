@@ -144,10 +144,11 @@ diff --git a/node_modules/react-native-navigation/lib/ios/RNNCommandsHandler.m b
 diff --git a/node_modules/react-native-navigation/lib/ios/RNNBottomTabsController.m b/node_modules/react-native-navigation/lib/ios/RNNBottomTabsController.m
 --- a/node_modules/react-native-navigation/lib/ios/RNNBottomTabsController.m
 +++ b/node_modules/react-native-navigation/lib/ios/RNNBottomTabsController.m
-@@ -1,6 +1,35 @@
+@@ -1,7 +1,36 @@
  #import "RNNBottomTabsController.h"
  #import "UITabBarController+RNNUtils.h"
  
+-@interface RNNBottomTabsController ()
 +@interface RNNKeepVisibleTabAnimator : NSObject <UIViewControllerAnimatedTransitioning>
 +@end
 +
@@ -177,19 +178,37 @@ diff --git a/node_modules/react-native-navigation/lib/ios/RNNBottomTabsControlle
 +
 +@end
 +
- @interface RNNBottomTabsController ()
++@interface RNNBottomTabsController () <UIGestureRecognizerDelegate>
  @property(nonatomic, strong) BottomTabPresenter *bottomTabPresenter;
  @property(nonatomic, strong) RNNDotIndicatorPresenter *dotIndicatorPresenter;
-@@ -13,6 +42,8 @@
+ @property(nonatomic, strong) UILongPressGestureRecognizer *longPressRecognizer;
+@@ -13,6 +42,12 @@
      NSUInteger _previousTabIndex;
      BottomTabsBaseAttacher *_bottomTabsAttacher;
      BOOL _tabBarNeedsRestore;
 +    BOOL _restoreTabAfterOverlay;
 +    NSUInteger _tabIndexToRestore;
++    // The names of the long press of each tab (bottomTab.longPressHint), "" for a tab without one.
++    NSArray<NSString *> *_longPressHints;
++    // A long press was sent for the touch that is on the tab bar now: its release is not a tap.
++    BOOL _longPressTookTouch;
  }
  
  - (instancetype)initWithLayoutInfo:(RNNLayoutInfo *)layoutInfo
-@@ -68,6 +99,14 @@
+@@ -46,10 +81,12 @@
+ #endif
+ 
+     [self createTabBarItems:childViewControllers];
++    [self readLongPressHints];
+ 
+     self.longPressRecognizer =
+         [[UILongPressGestureRecognizer alloc] initWithTarget:self
+                                                       action:@selector(handleLongPressGesture:)];
++    self.longPressRecognizer.delegate = self;
+     [self.tabBar addGestureRecognizer:self.longPressRecognizer];
+ 
+     return self;
+@@ -68,6 +105,14 @@
  
  - (void)viewDidLoad {
      [super viewDidLoad];
@@ -204,10 +223,23 @@ diff --git a/node_modules/react-native-navigation/lib/ios/RNNBottomTabsControlle
  }
  
  - (void)createTabBarItems:(NSArray<UIViewController *> *)childViewControllers {
-@@ -98,9 +137,20 @@
+@@ -85,6 +130,10 @@
+     [_dotIndicatorPresenter mergeOptions:options
+                          resolvedOptions:childViewController.resolveOptions
+                                    child:childViewController];
++    [self readLongPressHints];
++    // a tab item that the merge made again gets its button, and its action, at the next layout
++    [self applyLongPressAccessibility];
++    [self.view setNeedsLayout];
+ }
+ 
+ - (id<UITabBarControllerDelegate>)delegate {
+@@ -97,10 +146,22 @@
+ 
  - (void)viewDidLayoutSubviews {
      [super viewDidLayoutSubviews];
 +    [self applyGlassTabBarAppearance];
++    [self applyLongPressAccessibility];
      [self.presenter viewDidLayoutSubviews];
      [_dotIndicatorPresenter bottomTabsDidLayoutSubviews:self];
  }
@@ -225,7 +257,153 @@ diff --git a/node_modules/react-native-navigation/lib/ios/RNNBottomTabsControlle
  - (UIViewController *)getCurrentChild {
      return self.selectedViewController;
  }
-@@ -186,6 +236,8 @@
+@@ -150,16 +211,111 @@
+     }
+ }
+ 
++#pragma mark - Long press on a tab
++
++- (void)readLongPressHints {
++    NSMutableArray<NSString *> *hints = [NSMutableArray new];
++    for (UIViewController *child in self.viewControllers) {
++        [hints addObject:[[child resolveOptions].bottomTab.longPressHint withDefault:@""] ?: @""];
++    }
++    _longPressHints = hints;
++}
++
++- (NSString *)longPressHintOfTabAtIndex:(NSUInteger)tabIndex {
++    return tabIndex < _longPressHints.count ? _longPressHints[tabIndex] : @"";
++}
++
++- (UIView *)viewOfTabBarItem:(UITabBarItem *)item {
++    @try {
++        id view = [item valueForKey:@"view"];
++        return [view isKindOfClass:UIView.class] ? view : nil;
++    } @catch (NSException *exception) {
++        return nil;
++    }
++}
++
++// The tab at a place of the tab bar, NSNotFound between and outside the tabs. The button of a tab is not
++// always a direct child of the tab bar (iOS 26 and later: it is inside the floating platter), so its
++// frame is taken in the coordinates of the tab bar.
++- (NSUInteger)tabIndexAtLocation:(CGPoint)locationInTabBar {
++    NSArray<UITabBarItem *> *items = self.tabBar.items;
++    for (NSUInteger tabIndex = 0; tabIndex < items.count; tabIndex++) {
++        UIView *view = [self viewOfTabBarItem:items[tabIndex]];
++        if (view.superview &&
++            CGRectContainsPoint([view convertRect:view.bounds toView:self.tabBar], locationInTabBar)) {
++            return tabIndex;
++        }
++    }
++    return NSNotFound;
++}
++
+ - (void)handleTabBarLongPress:(CGPoint)locationInTabBar {
+-    for (UITabBarItem *item in self.tabBar.items) {
+-        if (CGRectContainsPoint([[item valueForKey:@"view"] frame], locationInTabBar)) {
+-            NSUInteger tabIndex = [self.tabBar.items indexOfObject:item];
+-            [self.eventEmitter sendBottomTabLongPressed:@(tabIndex)];
+-            break;
++    NSUInteger tabIndex = [self tabIndexAtLocation:locationInTabBar];
++    if (tabIndex != NSNotFound) {
++        [self.eventEmitter sendBottomTabLongPressed:@(tabIndex)];
++    }
++}
++
++// Screen readers have no long press of their own on a tab: the long press is an action of the tab, with
++// the name from bottomTab.longPressHint.
++- (void)applyLongPressAccessibility {
++    NSArray<UITabBarItem *> *items = self.tabBar.items;
++    for (NSUInteger tabIndex = 0; tabIndex < items.count; tabIndex++) {
++        UIView *view = [self viewOfTabBarItem:items[tabIndex]];
++        NSString *hint = [self longPressHintOfTabAtIndex:tabIndex];
++        NSArray<UIAccessibilityCustomAction *> *actions = view.accessibilityCustomActions;
++        if (hint.length == 0) {
++            if (actions.count) view.accessibilityCustomActions = nil;
++            continue;
+         }
++        if (actions.count == 1 && [actions.firstObject.name isEqualToString:hint]) {
++            continue;
++        }
++        __weak RNNBottomTabsController *weakSelf = self;
++        view.accessibilityCustomActions = @[ [[UIAccessibilityCustomAction alloc]
++              initWithName:hint
++             actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
++               [weakSelf.eventEmitter sendBottomTabLongPressed:@(tabIndex)];
++               return YES;
++             }] ];
+     }
+ }
+ 
++#pragma mark UIGestureRecognizerDelegate
++
++// A new touch on the tab bar: nothing of an earlier long press stays.
++- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
++       shouldReceiveTouch:(UITouch *)touch {
++    if (gestureRecognizer == self.longPressRecognizer) {
++        _longPressTookTouch = NO;
++    }
++    return YES;
++}
++
++// Only a tab with a long press (bottomTab.longPressHint) takes one. On the other tabs the press stays
++// what it was: a tap on release, however long the finger was down.
++- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer {
++    if (gestureRecognizer != self.longPressRecognizer) {
++        return YES;
++    }
++    // At the accessibility text sizes the system shows the tab under a finger that holds it in large
++    // type (Large Content Viewer). That hold is the system's: it is not also a long press of the app.
++    if ([UILargeContentViewerInteraction isEnabled]) {
++        return NO;
++    }
++    NSUInteger tabIndex =
++        [self tabIndexAtLocation:[gestureRecognizer locationInView:self.tabBar]];
++    return tabIndex != NSNotFound && [self longPressHintOfTabAtIndex:tabIndex].length > 0;
++}
++
++// iOS 26 and later: the tab bar selects with a recogniser of its own, which begins at touch down. Next
++// to it the long press can never begin, unless the two may recognise together.
++- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
++    shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
++    return gestureRecognizer == self.longPressRecognizer &&
++           [otherGestureRecognizer.view isDescendantOfView:self.tabBar];
++}
++
+ #pragma mark UITabBarControllerDelegate
+ 
+ - (void)tabBarController:(UITabBarController *)tabBarController
+@@ -170,8 +326,17 @@
+ 
+ - (void)handleLongPressGesture:(UILongPressGestureRecognizer *)recognizer {
+     if (recognizer.state == UIGestureRecognizerStateBegan) {
++        _longPressTookTouch = YES;
+         CGPoint locationInTabBar = [recognizer locationInView:self.tabBar];
+         [self handleTabBarLongPress:locationInTabBar];
++    } else if (recognizer.state == UIGestureRecognizerStateEnded ||
++               recognizer.state == UIGestureRecognizerStateCancelled ||
++               recognizer.state == UIGestureRecognizerStateFailed) {
++        // The tab bar asks to select on this same release (iOS 26 and later), before or after this
++        // message: the mark stays until this turn of the run loop is over.
++        dispatch_async(dispatch_get_main_queue(), ^{
++            self->_longPressTookTouch = NO;
++        });
+     }
+ }
+ 
+@@ -180,12 +345,19 @@
+     NSUInteger _index = [tabBarController.viewControllers indexOfObject:viewController];
+     BOOL isMoreTab = ![tabBarController.viewControllers containsObject:viewController];
+ 
++    if (_longPressTookTouch) {
++        // The finger that comes up did a long press, and its event is sent: no tap and no selection.
++        return NO;
++    }
++
+     [self.eventEmitter sendBottomTabPressed:@(_index)];
+ 
+     if ([[viewController resolveOptions].bottomTab.selectTabOnPress withDefault:YES] || isMoreTab) {
          return YES;
      }
  
@@ -566,6 +744,231 @@ index e7a4f2d..dea19fc 100644
 +    }
 +    CGRect bar = self.tabBarController.tabBar.frame;
 +    return bar.size.height > bar.size.width && bar.size.width > 0;
+ }
+ 
+ @end
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/BottomTabOptions.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/BottomTabOptions.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/BottomTabOptions.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/BottomTabOptions.java
+@@ -44,6 +44,7 @@ public class BottomTabOptions {
+         options.dotIndicator = DotIndicatorOptions.parse(context, json.optJSONObject("dotIndicator"));
+         options.selectTabOnPress = BoolParser.parse(json, "selectTabOnPress");
+         options.popToRoot = BoolParser.parse(json, "popToRoot");
++        options.longPressHint = TextParser.parse(json, "longPressHint");
+ 
+         return options;
+     }
+@@ -66,6 +67,7 @@ public class BottomTabOptions {
+     public Number selectedFontSize = new NullNumber();
+     public Bool selectTabOnPress = new NullBool();
+     public Bool popToRoot = new NullBool();
++    public Text longPressHint = new NullText();
+     public FontOptions font = new FontOptions();
+ 
+ 
+@@ -90,6 +92,7 @@ public class BottomTabOptions {
+         if (other.dotIndicator.hasValue()) dotIndicator = other.dotIndicator;
+         if (other.selectTabOnPress.hasValue()) selectTabOnPress = other.selectTabOnPress;
+         if (other.popToRoot.hasValue()) popToRoot = other.popToRoot;
++        if (other.longPressHint.hasValue()) longPressHint = other.longPressHint;
+     }
+ 
+     void mergeWithDefault(final BottomTabOptions defaultOptions) {
+@@ -113,6 +116,7 @@ public class BottomTabOptions {
+         if (!dotIndicator.hasValue()) dotIndicator = defaultOptions.dotIndicator;
+         if (!selectTabOnPress.hasValue()) selectTabOnPress = defaultOptions.selectTabOnPress;
+         if (!popToRoot.hasValue()) popToRoot = defaultOptions.popToRoot;
++        if (!longPressHint.hasValue()) longPressHint = defaultOptions.longPressHint;
+ 
+     }
+ 
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/react/events/EventEmitter.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/react/events/EventEmitter.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/react/events/EventEmitter.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/react/events/EventEmitter.java
+@@ -16,6 +16,7 @@ public class EventEmitter {
+     private static final String CommandCompleted = "RNN.CommandCompleted";
+     private static final String BottomTabSelected = "RNN.BottomTabSelected";
+     private static final String BottomTabPressed = "RNN.BottomTabPressed";
++    private static final String BottomTabLongPressed = "RNN.BottomTabLongPressed";
+     private static final String ComponentDidAppear = "RNN.ComponentDidAppear";
+     private static final String ComponentWillAppear = "RNN.ComponentWillAppear";
+     private static final String ComponentDidDisappear = "RNN.ComponentDidDisappear";
+@@ -77,6 +78,12 @@ public class EventEmitter {
+         emit(BottomTabPressed, event);
+     }
+ 
++    public void emitBottomTabLongPressed(int selectedTabIndex) {
++        WritableMap event = Arguments.createMap();
++        event.putInt("selectedTabIndex", selectedTabIndex);
++        emit(BottomTabLongPressed, event);
++    }
++
+     public void emitCommandCompleted(String commandName, String commandId, long completionTime) {
+         WritableMap event = Arguments.createMap();
+         event.putString("commandName", commandName);
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabPresenter.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabPresenter.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabPresenter.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabPresenter.java
+@@ -68,6 +68,7 @@ public class BottomTabPresenter {
+                 if (tab.fontSize.hasValue()) bottomTabs.setTitleInactiveTextSizeInSp(i, Float.valueOf(tab.fontSize.get()));
+                 if (tab.selectedFontSize.hasValue()) bottomTabs.setTitleActiveTextSizeInSp(i, Float.valueOf(tab.selectedFontSize.get()));
+                 if (tab.testId.hasValue()) bottomTabs.setTag(i, tab.testId.get());
++                bottomTabs.setLongPressHint(i, tab.longPressHint.get(null));
+                 if (shouldApplyDot(tab)) applyDotIndicator(i, tab.dotIndicator);
+                 if (tab.badge.hasValue()) applyBadge(i, tab);
+             }
+@@ -108,6 +109,7 @@ public class BottomTabPresenter {
+                     }
+                 });
+                 if (tab.testId.hasValue()) bottomTabs.setTag(index, tab.testId.get());
++                if (tab.longPressHint.hasValue()) bottomTabs.setLongPressHint(index, tab.longPressHint.get());
+                 if (shouldApplyDot(tab)) mergeDotIndicator(index, tab.dotIndicator); else mergeBadge(index, tab);
+             }
+         });
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsController.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsController.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsController.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsController.java
+@@ -91,6 +91,7 @@ public class BottomTabsController extends ParentController<BottomTabsLayout> imp
+         presenter.bindView(bottomTabsContainer, this);
+         tabPresenter.bindView(bottomTabs);
+         bottomTabs.setOnTabSelectedListener(this);
++        bottomTabs.setOnTabLongPressedListener(eventEmitter::emitBottomTabLongPressed);
+         root.addBottomTabsContainer(bottomTabsContainer);
+         bottomTabs.addItems(createTabs());
+         setInitialTab(resolveCurrentOptions);
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/views/bottomtabs/BottomTabs.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/views/bottomtabs/BottomTabs.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/views/bottomtabs/BottomTabs.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/views/bottomtabs/BottomTabs.java
+@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
+ import android.content.Context;
+ import android.graphics.Color;
+ import android.graphics.drawable.Drawable;
++import android.util.SparseArray;
+ import android.view.View;
+ import android.widget.LinearLayout;
+ 
+@@ -16,6 +17,9 @@ import java.util.ArrayList;
+ import java.util.List;
+ 
+ import androidx.annotation.IntRange;
++import androidx.annotation.Nullable;
++import androidx.core.view.ViewCompat;
++import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
+ 
+ import static com.reactnativenavigation.utils.CollectionUtils.*;
+ import static com.reactnativenavigation.utils.ViewUtils.findChildByClass;
+@@ -25,6 +29,12 @@ public class BottomTabs extends AHBottomNavigation {
+     private boolean itemsCreationEnabled = true;
+     private boolean shouldCreateItems = true;
+     private List<Runnable> onItemCreationEnabled = new ArrayList<>();
++    private final SparseArray<String> longPressHints = new SparseArray<>();
++    private OnTabLongPressedListener tabLongPressedListener;
++
++    public interface OnTabLongPressedListener {
++        void onTabLongPressed(int index);
++    }
+ 
+     public BottomTabs(Context context) {
+         super(context);
+@@ -62,6 +72,46 @@ public class BottomTabs extends AHBottomNavigation {
+ 
+     public void superCreateItems() {
+         super.createItems();
++        // The tab views are new after each creation: set their long press again.
++        for (int i = 0; i < getItemsCount(); i++) applyLongPress(i);
++    }
++
++    public void setOnTabLongPressedListener(@Nullable OnTabLongPressedListener listener) {
++        tabLongPressedListener = listener;
++    }
++
++    /**
++     * A tab with a hint has a long press: it sends the long press event and the tap that would
++     * follow is not done. A tab without a hint keeps the tap on release, however long the press.
++     * The hint is the name of the long press for accessibility services.
++     */
++    public void setLongPressHint(int index, @Nullable String hint) {
++        if (hint == null || hint.isEmpty()) {
++            longPressHints.remove(index);
++        } else {
++            longPressHints.put(index, hint);
++        }
++        applyLongPress(index);
++    }
++
++    private void applyLongPress(int index) {
++        View tab = getViewAtPosition(index);
++        if (tab == null) return;
++        String hint = longPressHints.get(index);
++        if (hint == null) {
++            tab.setOnLongClickListener(null);
++            tab.setLongClickable(false);
++            tab.setHapticFeedbackEnabled(true);
++            return;
++        }
++        // The haptic comes from the handler of the event, as on iOS: not a second one from the view.
++        tab.setHapticFeedbackEnabled(false);
++        tab.setOnLongClickListener(v -> {
++            if (tabLongPressedListener == null) return false;
++            tabLongPressedListener.onTabLongPressed(index);
++            return true;
++        });
++        ViewCompat.replaceAccessibilityAction(tab, AccessibilityActionCompat.ACTION_LONG_CLICK, hint, null);
+     }
+ 
+     @Override
+diff --git a/node_modules/react-native-navigation/lib/dist/src/interfaces/Options.d.ts b/node_modules/react-native-navigation/lib/dist/src/interfaces/Options.d.ts
+--- a/node_modules/react-native-navigation/lib/dist/src/interfaces/Options.d.ts
++++ b/node_modules/react-native-navigation/lib/dist/src/interfaces/Options.d.ts
+@@ -951,6 +951,11 @@ export interface OptionsBottomTab {
+      * instead it will emit a bottomTabPressedEvent
+      */
+     selectTabOnPress?: boolean;
++    /**
++     * The tab has a long press: it emits a bottomTabLongPressed event and the press does not
++     * select the tab. The text names what the long press does, for screen readers.
++     */
++    longPressHint?: string;
+     /**
+      * Pop to root of stack by tapping on already selected tab
+      * #### (Android specific)
+diff --git a/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.h b/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.h
+--- a/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.h
++++ b/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.h
+@@ -23,6 +23,7 @@
+ @property(nonatomic, strong) Number *fontSize;
+ @property(nonatomic, strong) Bool *visible;
+ @property(nonatomic, strong) Bool *selectTabOnPress;
++@property(nonatomic, strong) Text *longPressHint;
+ @property(nonatomic, strong) Text *sfSymbol;
+ @property(nonatomic, strong) Text *sfSelectedSymbol;
+ 
+diff --git a/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.m b/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.m
+--- a/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.m
++++ b/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.m
+@@ -29,6 +29,7 @@
+     self.fontSize = [NumberParser parse:dict key:@"fontSize"];
+     self.visible = [BoolParser parse:dict key:@"visible"];
+     self.selectTabOnPress = [BoolParser parse:dict key:@"selectTabOnPress"];
++    self.longPressHint = [TextParser parse:dict key:@"longPressHint"];
+     self.sfSymbol = [TextParser parse:dict key:@"sfSymbol"];
+     self.sfSelectedSymbol = [TextParser parse:dict key:@"sfSelectedSymbol"];
+ 
+@@ -72,6 +73,8 @@
+         self.visible = options.visible;
+     if (options.selectTabOnPress.hasValue)
+         self.selectTabOnPress = options.selectTabOnPress;
++    if (options.longPressHint.hasValue)
++        self.longPressHint = options.longPressHint;
+     if (options.sfSymbol.hasValue)
+         self.sfSymbol = options.sfSymbol;
+     if (options.sfSelectedSymbol.hasValue)
+@@ -85,7 +88,7 @@
+            self.iconColor.hasValue || self.selectedIconColor.hasValue ||
+            self.selectedTextColor.hasValue || self.iconInsets.hasValue || self.textColor.hasValue ||
+            self.visible.hasValue || self.selectTabOnPress.hasValue || self.sfSymbol.hasValue ||
+-           self.sfSelectedSymbol.hasValue;
++           self.sfSelectedSymbol.hasValue || self.longPressHint.hasValue;
  }
  
  @end

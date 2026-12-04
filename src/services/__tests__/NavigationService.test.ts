@@ -91,6 +91,7 @@ describe('NavigationService', () => {
         jest.replaceProperty(navigationService, 'modals', []); // @ts-ignore
 
         jest.replaceProperty(navigationService, 'overlays', []);
+        navigationService.setAppLocked(false);
     });
 
     it('should return correct component type', () => {
@@ -176,6 +177,96 @@ describe('NavigationService', () => {
         });
     });
 
+    describe('long press on a tab', () => {
+        const haptic = NativeModules.HapticFeedbackModule;
+        let showOverlaySpy: jest.SpyInstance;
+        let showModalSpy: jest.SpyInstance;
+
+        beforeEach(() => {
+            showOverlaySpy = jest.spyOn(Navigation, 'showOverlay').mockClear();
+            showModalSpy = jest.spyOn(Navigation, 'showModal').mockClear();
+            haptic.trigger = jest.fn();
+        });
+
+        it('opens the account switcher from the Home tab, with one haptic', () => {
+            navigationService.bottomTabLongPressedListener({ selectedTabIndex: 0 });
+
+            expect(showOverlaySpy).toHaveBeenCalledTimes(1);
+            expect(showOverlaySpy.mock.calls[0][0].component.name).toBe(AppScreens.Overlay.SwitchAccount);
+            expect(showModalSpy).not.toHaveBeenCalled();
+            expect(haptic.trigger).toHaveBeenCalledTimes(1);
+            expect(haptic.trigger).toHaveBeenCalledWith('impactLight');
+        });
+
+        it('opens the scanner from the centre tab, not the actions sheet, with one haptic', () => {
+            navigationService.bottomTabLongPressedListener({ selectedTabIndex: 2 });
+
+            expect(showModalSpy).toHaveBeenCalledTimes(1);
+            expect(showModalSpy.mock.calls[0][0].stack.id).toBe(AppScreens.Modal.Scan);
+            expect(showOverlaySpy).not.toHaveBeenCalled();
+            expect(haptic.trigger).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not open the account switcher a second time', () => {
+            navigationService.setCurrentOverlay(AppScreens.Overlay.SwitchAccount);
+
+            navigationService.bottomTabLongPressedListener({ selectedTabIndex: 0 });
+
+            expect(showOverlaySpy).not.toHaveBeenCalled();
+            expect(haptic.trigger).not.toHaveBeenCalled();
+        });
+
+        it('does not open the scanner a second time', () => {
+            navigationService.setCurrentModal(AppScreens.Modal.Scan);
+
+            navigationService.bottomTabLongPressedListener({ selectedTabIndex: 2 });
+
+            expect(showModalSpy).not.toHaveBeenCalled();
+            expect(haptic.trigger).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            [0, [AppScreens.Overlay.Lock]],
+            [2, [AppScreens.Overlay.Lock]],
+            [0, [AppScreens.Overlay.Lock, AppScreens.Overlay.Alert]],
+            [2, [AppScreens.Overlay.Lock, AppScreens.Overlay.Alert]],
+        ])('opens nothing while the app is locked (tab %s, overlays %j)', (selectedTabIndex, overlays) => {
+            overlays.forEach((overlay) => navigationService.setCurrentOverlay(overlay));
+
+            navigationService.bottomTabLongPressedListener({ selectedTabIndex });
+
+            expect(showOverlaySpy).not.toHaveBeenCalled();
+            expect(showModalSpy).not.toHaveBeenCalled();
+            expect(haptic.trigger).not.toHaveBeenCalled();
+        });
+
+        // The app is locked before its lock overlay is on the screen: the status counts, not only the overlay.
+        it.each([0, 2])('opens nothing while the app is locked and the lock overlay is not shown yet (tab %s)', (
+            selectedTabIndex,
+        ) => {
+            navigationService.setAppLocked(true);
+
+            navigationService.bottomTabLongPressedListener({ selectedTabIndex });
+
+            expect(showOverlaySpy).not.toHaveBeenCalled();
+            expect(showModalSpy).not.toHaveBeenCalled();
+            expect(haptic.trigger).not.toHaveBeenCalled();
+
+            navigationService.setAppLocked(false);
+            navigationService.bottomTabLongPressedListener({ selectedTabIndex });
+
+            expect(showOverlaySpy.mock.calls.length + showModalSpy.mock.calls.length).toBe(1);
+        });
+
+        it.each([1, 3, 4, 5, -1])('does nothing on a tab without a long press (%s)', (selectedTabIndex) => {
+            navigationService.bottomTabLongPressedListener({ selectedTabIndex });
+
+            expect(showOverlaySpy).not.toHaveBeenCalled();
+            expect(showModalSpy).not.toHaveBeenCalled();
+            expect(haptic.trigger).not.toHaveBeenCalled();
+        });
+    });
+
     it('should show home actions overlay when scan button pressed in tabbar', () => {
         const showOverlaySpy = jest.spyOn(Navigation, 'showOverlay');
 
@@ -197,6 +288,32 @@ describe('NavigationService', () => {
                 },
             },
         });
+    });
+
+    it.each([[[AppScreens.Overlay.Lock]], [[AppScreens.Overlay.Lock, AppScreens.Overlay.Alert]]])(
+        'does not open the home actions overlay while the app is locked (overlays %j)',
+        (overlays) => {
+            const showOverlaySpy = jest.spyOn(Navigation, 'showOverlay').mockClear();
+            overlays.forEach((overlay) => navigationService.setCurrentOverlay(overlay));
+
+            navigationService.bottomTabPressedListener({ tabIndex: 2 });
+
+            expect(showOverlaySpy).not.toHaveBeenCalled();
+        },
+    );
+
+    it('does not open the home actions overlay while the app is locked and the lock overlay is not shown yet', () => {
+        const showOverlaySpy = jest.spyOn(Navigation, 'showOverlay').mockClear();
+        navigationService.setAppLocked(true);
+
+        navigationService.bottomTabPressedListener({ tabIndex: 2 });
+
+        expect(showOverlaySpy).not.toHaveBeenCalled();
+
+        navigationService.setAppLocked(false);
+        navigationService.bottomTabPressedListener({ tabIndex: 2 });
+
+        expect(showOverlaySpy).toHaveBeenCalledTimes(1);
     });
 
     it('should set current overlay when shown', () => {

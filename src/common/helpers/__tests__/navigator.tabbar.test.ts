@@ -14,6 +14,8 @@ jest.mock('@services/LoggerService', () => ({
     default: { logEvent: jest.fn() },
     LogEvents: { LaunchingNavigator: 'LaunchingNavigator' },
 }));
+// the texts of the tabs as their keys: the test names the key of each long press
+jest.mock('@locale', () => ({ __esModule: true, default: { t: (key: string) => key } }));
 jest.mock('@services/NavigationService', () => ({
     __esModule: true,
     default: {
@@ -136,6 +138,9 @@ const expectTab = (runtime: Runtime, options: any, tab: string, glass: boolean, 
     else expect(options).not.toHaveProperty('fontSize');
     expect(options.selectTabOnPress).toBe(!center);
     expect(options.testID).toBe(`tab-${tab}`);
+    // Only Home (account switcher) and the centre tab (scanner) have a long press.
+    const longPress: Record<string, string> = { Home: 'account.switchAccount', Actions: 'global.scanAQRCode' };
+    expect(options.longPressHint).toBe(longPress[tab]);
     if (glass && !center) {
         expect(options.iconColor).toBe(muted);
         expect(options.selectedIconColor).toBe(runtime.StyleService.value('$textPrimary'));
@@ -153,6 +158,12 @@ const expectTab = (runtime: Runtime, options: any, tab: string, glass: boolean, 
 };
 
 afterEach(() => jest.restoreAllMocks());
+
+it('names the long presses with texts that exist', () => {
+    const en = jest.requireActual('@locale/en.json');
+    expect(en.account.switchAccount).toBe('Switch account');
+    expect(en.global.scanAQRCode).toBe('Scan QR code');
+});
 
 it.each(['26.5', '27.0.1'])(
     'uses smaller text-coloured side icons on iOS %s, including after a theme change', async (version) => {

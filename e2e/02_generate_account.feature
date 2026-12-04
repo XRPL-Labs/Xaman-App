@@ -170,3 +170,29 @@ Feature: Generate Account
         Then I go back from the AccountDelete warning and decline the request
         Given I should have 'home-tab-view'
         Given the AccountDelete sign request is declined, not signed
+
+    # Issue 672. The two long presses on the tab bar. Nothing is signed or sent.
+    Scenario: A long press on the Home tab opens the account switcher
+        Given I should have 'home-tab-view'
+        Then I long press the tab 'tab-Home'
+        Given the account switcher is open
+        Then I close the account switcher
+        Given I should have 'home-tab-view'
+
+    Scenario: A long press on the centre tab opens the scanner, and a tap still opens the actions sheet
+        Given I should have 'home-tab-view'
+        Then I long press the tab 'tab-Actions'
+        Given the scanner is open, not the actions sheet
+        Then I close the scanner
+        Given I should have 'home-tab-view'
+        Then I tap the tab 'tab-Actions'
+        Given I should have 'home-actions-overlay'
+        Then I close the actions sheet
+        Given I should have 'home-tab-view'
+
+    Scenario: A long press on a tab that has no long press stays a tap
+        Given I should have 'home-tab-view'
+        Then I long press the tab 'tab-Settings'
+        Given I should have 'settings-tab-screen'
+        Then I tap 'tab-Home'
+        Given I should have 'home-tab-view'

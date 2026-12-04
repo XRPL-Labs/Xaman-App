@@ -48,6 +48,8 @@
 # runs next to each other make both slow and their timing different (E2E_PARALLEL=yes: do not wait).
 
 set -eo pipefail # no -u: bash 3.2 (macOS) rejects empty arrays under it
+# Under pipefail a pipe never ends in `grep -q`: it stops at the first match, the command before it can then
+# die on its next line (SIGPIPE), and the match counts as no match. `grep ... >/dev/null` reads to the end.
 
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit "${1:-0}"; }
 
@@ -139,14 +141,14 @@ if [ "$PLATFORM" = android ]; then
         if [ "$PORT" -lt 5556 ] || [ "$PORT" -gt 5584 ] || [ $((PORT % 2)) -ne 0 ]; then
             die "--port must be even and within 5556-5584 (5554 is the developer emulator; adb ignores ports above 5584)"
         fi
-        if "$ADB" devices | grep -q "^emulator-$PORT[[:space:]]" && [ "$(owner_of "emulator-$PORT")" != "$NAME" ]; then
+        if "$ADB" devices | grep "^emulator-$PORT[[:space:]]" >/dev/null && [ "$(owner_of "emulator-$PORT")" != "$NAME" ]; then
             die "emulator-$PORT is already running; it is not this run's device"
         fi
     fi
     [ "$AVD" = Xaman_API36 ] && die "AVD Xaman_API36 is the developer emulator; pass another --avd"
     if [ -n "$USB_SERIAL" ]; then
         case "$USB_SERIAL" in emulator-*) die "--usb takes the serial of a USB phone, not an emulator" ;; esac
-        "$ADB" devices | grep -q "^$USB_SERIAL[[:space:]]*device" || die "no USB phone $USB_SERIAL in adb devices (connected, unlocked, USB debugging allowed?)"
+        "$ADB" devices | grep "^$USB_SERIAL[[:space:]]*device" >/dev/null || die "no USB phone $USB_SERIAL in adb devices (connected, unlocked, USB debugging allowed?)"
         [ -z "$PORT" ] || die "--port and --usb do not go together"
     fi
 else
@@ -168,7 +170,8 @@ else
             IPROXY="$(usb_tool iproxy)"
             [ -n "$IPROXY" ] || die "the iPhone has iOS $USB_IPHONE_OS: iproxy (libimobiledevice) is needed to reach WebDriverAgent on it"
         else
-            xcrun devicectl list devices 2>/dev/null | grep -q "$IOS_DEVICE" ||
+            # (with `grep -q` and a UTF-8 locale the phone that is there counted as not there)
+            xcrun devicectl list devices 2>/dev/null | grep "$IOS_DEVICE" >/dev/null ||
                 die "no iPhone $IOS_DEVICE in 'xcrun devicectl list devices' (on USB, unlocked, trusted, Developer Mode on? An iPhone with iOS 16 needs ios-deploy and iproxy)"
         fi
         [ -n "$IOS_APP" ] && [ -e "$IOS_APP" ] || die "--device needs --app FILE: the signed .ipa or .app to install on the phone"
@@ -177,7 +180,7 @@ else
         [ -z "${E2E_WDA_DEVELOPER_DIR:-}" ] || [ -x "$E2E_WDA_DEVELOPER_DIR/usr/bin/xcodebuild" ] ||
             die "E2E_WDA_DEVELOPER_DIR ($E2E_WDA_DEVELOPER_DIR) is not the Contents/Developer folder of an Xcode"
     else
-        xcrun simctl list devicetypes | grep -q "^$DEVICE_TYPE (" || die "no simulator type \"$DEVICE_TYPE\""
+        xcrun simctl list devicetypes | grep "^$DEVICE_TYPE (" >/dev/null || die "no simulator type \"$DEVICE_TYPE\""
     fi
 fi
 [ -z "$IOS_DEVICE" ] || [ "$PLATFORM" = ios ] || die "--device is for iOS"
@@ -307,7 +310,7 @@ if [ "$PLATFORM" = ios ] && [ -n "$IOS_DEVICE" ]; then
         [ -n "$TUNNEL" ] || die "the iPhone has no tunnel address (on USB and unlocked?)"
         export E2E_IOS_DEVICE="$IOS_DEVICE" E2E_WDA_URL="http://[$TUNNEL]:8100"
     fi
-    wda_ready() { curl -s -g -m 5 "$E2E_WDA_URL/status" 2>/dev/null | grep -q '"ready" *: *true'; }
+    wda_ready() { curl -s -g -m 5 "$E2E_WDA_URL/status" 2>/dev/null | grep '"ready" *: *true' >/dev/null; }
     if wda_ready; then
         log "WebDriverAgent is already running on the iPhone"
     else
@@ -361,7 +364,7 @@ else
         "$ADB" -s "$SERIAL" shell svc power stayon usb </dev/null >/dev/null 2>&1 || true
         "$ADB" -s "$SERIAL" shell input keyevent KEYCODE_WAKEUP </dev/null >/dev/null 2>&1 || true
         CLEANUP+=("'$ADB' -s $SERIAL shell settings put global stay_on_while_plugged_in ${STAY_ON:-0} </dev/null >/dev/null 2>&1")
-    elif [ -n "$KEPT" ] && "$ADB" devices | grep -q "^$KEPT[[:space:]]*device" && [ "$(owner_of "$KEPT")" = "$NAME" ] &&
+    elif [ -n "$KEPT" ] && "$ADB" devices | grep "^$KEPT[[:space:]]*device" >/dev/null && [ "$(owner_of "$KEPT")" = "$NAME" ] &&
         { [ -z "$PORT" ] || [ "$KEPT" = "emulator-$PORT" ]; }; then
         SERIAL="$KEPT"
         log "reusing this clone's emulator $SERIAL"
@@ -369,7 +372,7 @@ else
     else
         if [ -z "$PORT" ]; then
             for p in $(seq 5584 -2 5556); do
-                if ! "$ADB" devices | grep -q "^emulator-$p[[:space:]]" && ! nc -z localhost "$p" 2>/dev/null; then
+                if ! "$ADB" devices | grep "^emulator-$p[[:space:]]" >/dev/null && ! nc -z localhost "$p" 2>/dev/null; then
                     PORT=$p
                     break
                 fi
@@ -380,7 +383,7 @@ else
             die "--port must be even and within 5556-5584 (5554 is the developer emulator; adb ignores ports above 5584)"
         fi
         SERIAL="emulator-$PORT"
-        "$ADB" devices | grep -q "^$SERIAL[[:space:]]" && die "$SERIAL is already running; it is not this run's device"
+        "$ADB" devices | grep "^$SERIAL[[:space:]]" >/dev/null && die "$SERIAL is already running; it is not this run's device"
         if [ -z "$AVD" ]; then
             AVD="$("$EMULATOR" -list-avds | grep -v -x 'Xaman_API36' | head -1)"
         fi

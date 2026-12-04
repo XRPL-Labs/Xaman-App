@@ -1852,6 +1852,20 @@ const dragBounds = async (x1, y1, x2, y2, durationMs) => {
     cachedAt = 0;
 };
 
+// A long press on the element with this testID: a finger that stays at one place. The place comes from
+// the screen as it is now (the element where it stands still), never from a fixed position.
+const androidLongPressTestId = async (testId, durationMs = 1000) => {
+    await waitUntilAndroidTestId(testId, 10000);
+    await settledDumpFor(testId);
+    const bounds = await androidBoundsByTestId(testId);
+    if (!bounds) {
+        throw new Error(`android hierarchy has no bounds for ${testId}`);
+    }
+    const x = Math.round((bounds.x1 + bounds.x2) / 2);
+    const y = Math.round((bounds.y1 + bounds.y2) / 2);
+    await dragBounds(x, y, x, y, durationMs);
+};
+
 const androidSwipeTestId = async (testId, direction) => {
     await waitUntilAndroidTestId(testId, 10000);
     // a swipe starts at the element too: the place where it stands still
@@ -2535,6 +2549,7 @@ module.exports = {
     androidLayoutByTestId,
     androidHasTestId,
     androidSwipeTestId,
+    androidLongPressTestId,
     enterAndroidMnemonicWords,
     androidTypeText,
     androidClearFocusedField,

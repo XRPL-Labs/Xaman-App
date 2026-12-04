@@ -3,7 +3,8 @@ import BackendService from '../BackendService';
 import LinkingService from '../LinkingService';
 import NavigationService, { RootType } from '../NavigationService';
 import PushNotificationsService from '../PushNotificationsService';
-import AuthenticationService from '../AuthenticationService';
+import AuthenticationService, { LockStatus } from '../AuthenticationService';
+import { Navigator } from '@common/helpers/navigator';
 import * as tangemSession from '@common/utils/tangemSession';
 
 describe('AuthenticationService', () => {
@@ -101,6 +102,34 @@ describe('AuthenticationService', () => {
             emit(AppStateStatus.Active, AppStateStatus.Background);
             expect(check).toHaveBeenCalledTimes(2);
         });
+    });
+
+    it('tells the navigation that the app is locked before the lock overlay is sent, and when unlocked', async () => {
+        const order: string[] = [];
+        const locked = jest.spyOn(NavigationService, 'setAppLocked').mockImplementation((value: boolean) => {
+            order.push(`locked ${value}`);
+        });
+        const overlay = jest.spyOn(Navigator, 'showOverlay').mockImplementation((async () => {
+            order.push('lock overlay');
+        }) as any);
+
+        try {
+            // @ts-ignore
+            await authenticationService.showLockScreen();
+            expect(order).toEqual(['locked true', 'lock overlay']);
+            expect(authenticationService.isLocked).toBe(true);
+
+            // @ts-ignore
+            authenticationService.setLockStatus(LockStatus.UNLOCKED);
+            expect(locked).toHaveBeenLastCalledWith(false);
+        } finally {
+            // @ts-ignore
+            authenticationService.lockScreenTask = undefined;
+            // @ts-ignore
+            authenticationService.lockStatus = LockStatus.UNLOCKED;
+            locked.mockRestore();
+            overlay.mockRestore();
+        }
     });
 
     it('should run the required functions after success auth', async () => {
