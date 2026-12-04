@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
+import { utils as AccountLibUtils } from 'xrpl-accountlib';
 
 import { BaseTransaction } from '@common/libs/ledger/transactions/common';
 import { InfoMessage } from '@components/General/InfoMessage';
 import Localize from '@locale';
 import { AppStyles } from '@theme';
 import { readableHexText } from './extraFieldText';
+import AmountIssuer, { IssuedAmount, SameCodeWarning } from './Templates/genuine/AmountIssuer';
 import styles from './Templates/styles';
 
 const ExtraFieldValue = ({ value }: { value: string }) => {
@@ -31,8 +33,23 @@ const displayValue = (value: unknown) => (
     )
 );
 
+type FieldRow = { name: string; value: unknown; token?: IssuedAmount };
+
+/**
+ * The token that an object names: a currency code with the address of an issuer (an amount, or the asset of
+ * a pool). The row of its `issuer` then also gets the regular account block, so that a known issuer shows
+ * with its name (issue 638).
+ */
+const tokenOf = (value: Record<string, unknown>): IssuedAmount => {
+    const { currency, issuer } = value;
+    if (typeof currency !== 'string' || typeof issuer !== 'string' || !AccountLibUtils.isValidAddress(issuer)) {
+        return undefined;
+    }
+    return { currency, issuer };
+};
+
 /** One row per leaf. An unimplemented object or array is still shown field by field. */
-const fieldRows = (name: string, value: unknown): { name: string; value: unknown }[] => {
+const fieldRows = (name: string, value: unknown): FieldRow[] => {
     if (Array.isArray(value)) {
         if (!value.length) return [{ name, value: '[]' }];
         return value.flatMap((item, index) => fieldRows(`${name}[${index}]`, item));
@@ -40,7 +57,11 @@ const fieldRows = (name: string, value: unknown): { name: string; value: unknown
     if (value !== null && typeof value === 'object') {
         const entries = Object.entries(value as Record<string, unknown>);
         if (!entries.length) return [{ name, value: '{}' }];
-        return entries.flatMap(([key, child]) => fieldRows(`${name}.${key}`, child));
+        const token = tokenOf(value as Record<string, unknown>);
+        return entries.flatMap(([key, child]) => {
+            const rows = fieldRows(`${name}.${key}`, child);
+            return token && key === 'issuer' ? rows.map((row) => ({ ...row, token })) : rows;
+        });
     }
     return [{ name, value }];
 };
@@ -53,6 +74,7 @@ const fieldRows = (name: string, value: unknown): { name: string; value: unknown
 const ExtraFields = ({ transaction, omitIntro = false }: { transaction: BaseTransaction; omitIntro?: boolean }) => {
     const fields = transaction.ExtraFields;
     if (!fields.length) return null;
+    const rows = fields.flatMap(({ name, value }) => fieldRows(name, value));
 
     return (
         <View testID="payload-extra-fields">
@@ -64,10 +86,13 @@ const ExtraFields = ({ transaction, omitIntro = false }: { transaction: BaseTran
                     </View>
                 </>
             )}
-            {fields.flatMap(({ name, value }) => fieldRows(name, value)).map((field) => (
+            {/* the same currency code from two issuers: two different tokens that look the same */}
+            <SameCodeWarning amounts={rows.map((row) => row.token)} />
+            {rows.map((field) => (
                 <View key={field.name} style={styles.contentBox}>
                     <Text selectable style={[styles.value, AppStyles.bold]}>{field.name}</Text>
                     {displayValue(field.value)}
+                    {field.token && <AmountIssuer row={`field-${field.name}`} issuer={field.token.issuer} />}
                 </View>
             ))}
         </View>

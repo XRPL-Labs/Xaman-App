@@ -10,6 +10,7 @@ import Localize from '@locale';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import AmountIssuer from './AmountIssuer';
 import { AccountElement, MPTWidget } from '@components/Modules';
 import { AppStyles } from '@theme/index';
 import { ComponentTypes } from '@services/NavigationService';
@@ -82,9 +83,14 @@ class ClawbackTemplate extends Component<Props, State> {
             mptIssuanceDetails,
         } = this.state;
 
+        // A Clawback of an issued token has no Holder field: the `issuer` of its Amount is the account that
+        // holds the token, and the issuer of the token is the account of the transaction.
+        const issuedAmount = !transaction.Amount?.mpt_issuance_id && !!transaction.Amount?.issuer;
+        const holder = transaction.Holder ?? (issuedAmount ? transaction.Amount!.issuer : undefined);
+
         return (
             <>
-                {transaction.Holder && (
+                {holder && (
                     <>
                         <View style={styles.label}>
                             <Text style={[AppStyles.subtext, AppStyles.bold, AppStyles.colorGrey]}>
@@ -92,7 +98,7 @@ class ClawbackTemplate extends Component<Props, State> {
                             </Text>
                         </View>
                         <AccountElement
-                            address={transaction.Holder}
+                            address={holder}
                             containerStyle={[styles.contentBox, styles.addressContainer]}
                         />
                     </>
@@ -106,6 +112,7 @@ class ClawbackTemplate extends Component<Props, State> {
                         style={styles.amount}
                         immutable
                     />
+                    <AmountIssuer row="amount" issuer={issuedAmount ? transaction.Account : undefined} />
                 </View>
 
                 {mptIssuanceDetails && (

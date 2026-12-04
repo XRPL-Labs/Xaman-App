@@ -16,6 +16,10 @@ Feature: Payment: the review names the issuer of each amount
     # network switch before the first account, so this feature can not do that itself.) A run of this feature
     # alone is 01 + 02 + 19.
     #
+    # After the Payment scenarios: the same two tokens in the other transaction types with an issued amount
+    # (issue 638). A Check, an escrow and a payment channel name the issuer of their amount; a Remit with
+    # both tokens gets the warning; a Clawback names the holder and the issuer.
+    #
     # The sign requests are real payloads of the Xaman platform API. They need an API key and secret in
     # .e2e-xaman-api.json (see e2e/helpers/signRequests.js); without it every scenario here is skipped.
 
@@ -92,3 +96,51 @@ Feature: Payment: the review names the issuer of each amount
         Given I should wait 90 sec to see 'success-result-view'
         Then I tap 'close-button'
         Given the ledger should have spent the token of issuer "A" only
+
+    Scenario Outline: A <type> with the USD of issuer <issuer>: the review names that issuer and no other
+        Then I create a "<type>" request with the token of issuer "<issuer>"
+        Then I open the request
+        Given I should have 'review-transaction-modal'
+        Given the review should name issuer "<issuer>" for the "<row>"
+        Given the review should not name issuer "<other>"
+        Given the review should not warn about the issuers
+        Then I close the Remit review and decline the request
+        Given I should have 'home-tab-view'
+
+        Examples:
+            | type            | issuer | other | row          |
+            | Check           | A      | B     | Check amount |
+            | Check           | B      | A     | Check amount |
+            | escrow          | B      | A     | amount       |
+            | payment channel | A      | B     | amount       |
+
+    Scenario: The Check for the USD of issuer A, signed: the ledger has a Check for that token and no other
+        Then I create a "Check" request with the token of issuer "A"
+        Then I open the request
+        Given I should have 'review-transaction-modal'
+        Given the review should name issuer "A" for the "Check amount"
+        Then I bring the slide button of the payment review on screen
+        Then I slide right 'accept-button'
+        Then I type my passcode
+        Given I should wait 90 sec to see 'success-result-view'
+        Then I tap 'close-button'
+        Given the ledger should have a Check for the token of issuer "A" only
+
+    Scenario: A Remit with the USD of both issuers: both tokens show, with a warning
+        Then I create a Remit request with the tokens of both issuers
+        Then I open the request
+        Given I should have 'review-transaction-modal'
+        Given the review should warn that one currency code has two issuers
+        Given the Remit review should show the token of issuer "A"
+        Given the Remit review should show the token of issuer "B"
+        Then I close the Remit review and decline the request
+        Given I should have 'home-tab-view'
+
+    Scenario: A Clawback: the review names the holder, and the account itself as the issuer
+        Then I create a Clawback request with the destination as the holder
+        Then I open the request
+        Given I should have 'review-transaction-modal'
+        Given the review should name the "destination" as the holder
+        Given the review should name the "sender" as the issuer of the amount
+        Then I close the Remit review and decline the request
+        Given I should have 'home-tab-view'

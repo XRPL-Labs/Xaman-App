@@ -12,6 +12,7 @@ import Localize from '@locale';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import { SameCodeWarning } from './AmountIssuer';
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
     transaction: AMMDelete;
@@ -32,6 +33,9 @@ class AMMDeleteTemplate extends Component<Props, State> {
 
         return (
             <>
+                {/* the same currency code from two issuers: two different tokens that look the same */}
+                <SameCodeWarning amounts={[transaction.Asset, transaction.Asset2]} />
+
                 {!isUndefined(transaction.Asset) && (
                     <>
                         <Text style={styles.label}>{Localize.t('events.asset')}</Text>

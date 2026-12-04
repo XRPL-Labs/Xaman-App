@@ -13,6 +13,7 @@ import Localize from '@locale';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import AmountIssuer, { SameCodeWarning } from './AmountIssuer';
 
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
@@ -34,6 +35,17 @@ class AMMDepositTemplate extends Component<Props, State> {
 
         return (
             <>
+                {/* the same currency code from two issuers: two different tokens that look the same */}
+                <SameCodeWarning
+                    amounts={[
+                        transaction.Asset,
+                        transaction.Asset2,
+                        transaction.Amount,
+                        transaction.Amount2,
+                        transaction.EPrice,
+                    ]}
+                />
+
                 {!isUndefined(transaction.Asset) && (
                     <>
                         <Text style={styles.label}>{Localize.t('events.asset')}</Text>
@@ -65,6 +77,7 @@ class AMMDepositTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="amount" issuer={transaction.Amount.issuer} />
                         </View>
                     </>
                 )}
@@ -79,6 +92,7 @@ class AMMDepositTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="amount2" issuer={transaction.Amount2.issuer} />
                         </View>
                     </>
                 )}
@@ -93,6 +107,7 @@ class AMMDepositTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="eprice" issuer={transaction.EPrice.issuer} />
                         </View>
                     </>
                 )}
@@ -107,6 +122,7 @@ class AMMDepositTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="lptoken" issuer={transaction.LPTokenOut.issuer} />
                         </View>
                     </>
                 )}

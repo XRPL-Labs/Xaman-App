@@ -142,7 +142,11 @@ describe('Review templates', () => {
 
             expect(Object.keys(AMMClawback.Fields).sort()).toEqual(['Amount', 'Asset', 'Asset2', 'Holder']);
             expect(texts(tree)).toEqual(expect.arrayContaining(['Holder', 'Asset', 'Asset 2', 'Amount']));
-            expect(tree.root.findAllByType(AccountElement).map((node) => node.props.address)).toEqual([Holder]);
+            // the holder, and the issuer of the amount under the amount (issue 638)
+            expect(tree.root.findAllByType(AccountElement).map((node) => node.props.address)).toEqual([
+                Holder,
+                Issuer,
+            ]);
             expect(
                 tree.root
                     .findAllByType(CurrencyElement)

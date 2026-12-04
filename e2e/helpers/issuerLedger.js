@@ -109,10 +109,23 @@ const tokenBalance = (address, issuer) =>
         return line ? String(line.balance) : '0';
     });
 
+/** The Checks that `address` wrote and that are on the ledger now. */
+const checksOf = (address) =>
+    withLedger(async (request) => {
+        const objects = await request({
+            command: 'account_objects',
+            account: address,
+            type: 'check',
+            ledger_index: 'validated',
+        });
+        return (objects.account_objects || []).filter((entry) => entry.Account === address);
+    });
+
 module.exports = {
     CURRENCY,
     token,
     prepareIssuerAccounts,
     tokenBalance,
+    checksOf,
     waitForTransaction,
 };

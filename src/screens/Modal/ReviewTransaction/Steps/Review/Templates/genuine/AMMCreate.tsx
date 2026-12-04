@@ -12,6 +12,7 @@ import Localize from '@locale';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import AmountIssuer, { SameCodeWarning } from './AmountIssuer';
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
     transaction: AMMCreate;
@@ -32,6 +33,9 @@ class AMMCreateTemplate extends Component<Props, State> {
 
         return (
             <>
+                {/* the same currency code from two issuers: two different tokens that look the same */}
+                <SameCodeWarning amounts={[transaction.Amount, transaction.Amount2]} />
+
                 {!isUndefined(transaction.Amount) && (
                     <>
                         <Text style={styles.label}>{Localize.t('global.amount')}</Text>
@@ -42,6 +46,7 @@ class AMMCreateTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="amount" issuer={transaction.Amount.issuer} />
                         </View>
                     </>
                 )}
@@ -56,6 +61,7 @@ class AMMCreateTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="amount2" issuer={transaction.Amount2.issuer} />
                         </View>
                     </>
                 )}

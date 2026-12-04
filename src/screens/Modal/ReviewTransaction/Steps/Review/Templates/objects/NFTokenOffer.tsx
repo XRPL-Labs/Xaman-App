@@ -19,6 +19,7 @@ import { DecodeNFTokenID } from '@common/utils/codec';
 import Localize from '@locale';
 
 import styles from './styles';
+import AmountIssuer from '../genuine/AmountIssuer';
 import { AppStyles } from '@theme/index';
 import BackendService from '@services/BackendService';
 import { CoreRepository } from '@store/repositories';
@@ -266,6 +267,7 @@ class NFTokenOfferTemplate extends Component<Props, State> {
                                 ]}
                                 immutable
                             />
+                            <AmountIssuer row="offeramount" issuer={object!.Amount.issuer} />
                         </View>
                         {isAboutToPay && (Number(wantsPercentage || 0) || 0) > 50 && (
                             <View style={AppStyles.marginBottom}>

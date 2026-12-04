@@ -12,6 +12,7 @@ import NFTokenOfferTemplate from '../objects/NFTokenOffer';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import AmountIssuer from './AmountIssuer';
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
     transaction: NFTokenAcceptOffer;
@@ -73,6 +74,7 @@ class NFTokenAcceptOfferTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="brokerfee" issuer={transaction.NFTokenBrokerFee.issuer} />
                         </View>
                     </>
                 )}

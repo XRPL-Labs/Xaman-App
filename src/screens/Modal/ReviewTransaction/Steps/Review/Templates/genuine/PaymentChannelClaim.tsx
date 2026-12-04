@@ -10,6 +10,7 @@ import Localize from '@locale';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import AmountIssuer from './AmountIssuer';
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
     transaction: PaymentChannelClaim;
@@ -44,6 +45,7 @@ class PaymentChannelClaimTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="amount" issuer={transaction.Amount.issuer} />
                         </View>
                     </>
                 )}
@@ -58,6 +60,7 @@ class PaymentChannelClaimTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="balance" issuer={transaction.Balance.issuer} />
                         </View>
                     </>
                 )}

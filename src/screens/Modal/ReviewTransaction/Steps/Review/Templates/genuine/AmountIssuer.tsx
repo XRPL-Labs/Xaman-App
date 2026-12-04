@@ -18,15 +18,36 @@ import { Text, View } from 'react-native';
 
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
 
+import { InfoMessage } from '@components/General';
 import { AccountElement } from '@components/Modules';
 
 import Localize from '@locale';
 
+import { AppStyles } from '@theme';
 import styles from '../styles';
 
 /* Types ==================================================================== */
 // the row of the review that the amount is in: part of the test id, so that a test can tell the rows apart
-export type AmountIssuerRow = 'amount' | 'sendmax' | 'delivermin' | 'limit' | 'takergets' | 'takerpays';
+export type AmountIssuerRow =
+    // Payment and OfferCreate (issue 613)
+    | 'amount'
+    | 'sendmax'
+    | 'delivermin'
+    | 'limit'
+    | 'takergets'
+    | 'takerpays'
+    // the other transaction types (issue 638)
+    | 'amount2'
+    | 'checkamount'
+    | 'balance'
+    | 'eprice'
+    | 'lptoken'
+    | 'bidmin'
+    | 'bidmax'
+    | 'brokerfee'
+    | 'offeramount'
+    // a field of a transaction that has no screen of its own: the path of the field
+    | `field-${string}`;
 
 interface Props {
     row: AmountIssuerRow;
@@ -36,7 +57,13 @@ interface Props {
     anyIssuerOf?: 'sender' | 'destination';
 }
 
-type IssuedAmount = { currency?: string; issuer?: string; mpt_issuance_id?: string } | undefined;
+// an amount, or the two names of a token without a value (the `Asset` of an AMM)
+export type IssuedAmount = { currency?: string; issuer?: string; mpt_issuance_id?: string } | undefined;
+
+interface WarningProps {
+    // only amounts that are on screen and whose issuer names one issuer
+    amounts: IssuedAmount[];
+}
 
 /* Helpers ==================================================================== */
 // Characters that take no room on screen or only change the direction of the text. Two codes that differ in
@@ -141,7 +168,31 @@ export const anyIssuerOfPayment = (
     return destination && issuer === destination ? 'destination' : undefined;
 };
 
-/* Component ==================================================================== */
+/* Components ==================================================================== */
+/**
+ * The warning for one currency code from more than one issuer, for the amounts of one review.
+ * Nothing when each code has one issuer.
+ */
+export class SameCodeWarning extends PureComponent<WarningProps> {
+    render() {
+        const { amounts } = this.props;
+        const codes = currencyCodesWithMoreIssuers(amounts);
+
+        if (!codes.length) {
+            return null;
+        }
+
+        return (
+            <View testID="amount-same-code-warning" style={AppStyles.paddingBottomSml}>
+                <InfoMessage
+                    type="warning"
+                    label={Localize.t('payload.sameCurrencyCodeDifferentIssuers', { currency: codes.join(', ') })}
+                />
+            </View>
+        );
+    }
+}
+
 class AmountIssuer extends PureComponent<Props> {
     render() {
         const { row, issuer, currency, anyIssuerOf } = this.props;

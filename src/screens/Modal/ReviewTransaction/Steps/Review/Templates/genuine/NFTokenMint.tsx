@@ -16,6 +16,7 @@ import { AppStyles } from '@theme';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import AmountIssuer from './AmountIssuer';
 
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
@@ -61,6 +62,7 @@ class NFTokenMintTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="amount" issuer={transaction.Amount.issuer} />
                         </View>
                     </>
                 )}

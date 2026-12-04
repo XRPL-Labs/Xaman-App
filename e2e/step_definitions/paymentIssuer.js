@@ -1,5 +1,7 @@
 // The issuer of each amount in the review of a Payment (issue 613): two real sign requests that differ in
 // the issuer of SendMax only, what the review shows for each, and what the ledger did with the signed one.
+// The same for the other transaction types with an issued amount (issue 638): a Check, an escrow, a payment
+// channel, a Remit and a Clawback, with the two tokens of the Payment scenarios.
 // The sign requests are payloads of the Xaman platform API, see ../helpers/signRequests; the accounts and
 // the tokens are made on Xahau Testnet, see ../helpers/issuerLedger.
 const assert = require('assert');
@@ -10,7 +12,9 @@ const { element, by, waitFor, device } = require('detox');
 const { androidSerial } = require('../helpers/androidSerial');
 const { androidHasTestId, androidSwipeTestId, unlockAndroidPasscodeWhenItShows } = require('../helpers/tapById');
 const { createSignRequest, readSignedRequest } = require('../helpers/signRequests');
-const { token, prepareIssuerAccounts, tokenBalance, waitForTransaction } = require('../helpers/issuerLedger');
+const {
+    token, prepareIssuerAccounts, tokenBalance, waitForTransaction, checksOf,
+} = require('../helpers/issuerLedger');
 
 // the account steps keep the account they work with on their module object (address, seed)
 const accountSteps = require('./account');
@@ -36,7 +40,7 @@ const issuerOf = (name) => {
     return issuer;
 };
 // the rows of the review that hold an amount, as the feature names them
-const ROWS = { amount: 'amount', 'Send Max': 'sendmax' };
+const ROWS = { amount: 'amount', 'Send Max': 'sendmax', 'Check amount': 'sendmax' };
 const issuerLine = (name, row) => {
     assert(ROWS[row], `no review row named "${row}"`);
     return `amount-issuer-${ROWS[row]}-${issuerOf(name).address}`;
@@ -127,7 +131,7 @@ Then(
     },
 );
 
-Then('I open the payment request', async () => {
+const openRequest = async () => {
     const { url } = state.request;
     if (isAndroid()) {
         execFileSync(
@@ -141,7 +145,11 @@ Then('I open the payment request', async () => {
         return;
     }
     await device.openURL({ url });
-});
+};
+
+Then('I open the payment request', openRequest);
+// the same for a request of another transaction type
+Then('I open the request', openRequest);
 
 /* The review ==================================================================== */
 // On iOS an element exists also when it is off screen. On Android only what is on screen is known, so a
@@ -183,7 +191,9 @@ Given(
 Given('the review should not name issuer {string}', { timeout: 2 * 60 * 1000 }, async (name) => {
     // the review itself has to be there: a check on an empty screen proves nothing
     assert.strictEqual(await has('review-transaction-modal', 5000), true, 'the review is not on screen');
-    for (const row of Object.keys(ROWS)) {
+    // each row once: two names of the feature can be one row
+    const rows = Object.keys(ROWS).filter((row, index, all) => all.findIndex((r) => ROWS[r] === ROWS[row]) === index);
+    for (const row of rows) {
         assert.strictEqual(await isInReview(issuerLine(name, row)), false, `the review names issuer ${name} (${row})`);
     }
 });
@@ -232,6 +242,112 @@ Then('I bring the slide button of the payment review on screen', { timeout: 2 * 
         // at the end already
     }
     await sleep(600);
+});
+
+/* The other transaction types (issue 638) ==================================================================== */
+// One request for each type, with the token of the named issuer. The same accounts as the Payment scenarios.
+const OTHER_REQUESTS = {
+    // a Check that can take at most 10 USD from the sender
+    Check: (issuer) => ({
+        TransactionType: 'CheckCreate',
+        Destination: accounts().destination.address,
+        SendMax: token(issuer, 10),
+    }),
+    // Xahau: an escrow and a payment channel can hold an issued token
+    escrow: (issuer) => ({
+        TransactionType: 'EscrowCreate',
+        Destination: accounts().destination.address,
+        Amount: token(issuer, 5),
+        // one day from now, in seconds since 2000-01-01
+        CancelAfter: Math.floor(Date.now() / 1000) - 946684800 + 86400,
+    }),
+    'payment channel': (issuer) => ({
+        TransactionType: 'PaymentChannelCreate',
+        Destination: accounts().destination.address,
+        Amount: token(issuer, 5),
+        SettleDelay: 3600,
+        PublicKey: accounts().sender.publicKey,
+    }),
+};
+
+Then(
+    'I create a {string} request with the token of issuer {string}',
+    { timeout: 2 * 60 * 1000 },
+    async (type, name) => {
+        assert(OTHER_REQUESTS[type], `no request named "${type}"`);
+        state.request = await createSignRequest(
+            { Account: accounts().sender.address, ...OTHER_REQUESTS[type](issuerOf(name)) },
+            { submit: true },
+        );
+    },
+);
+
+// A Remit that sends 1 USD of issuer A and 1 USD of issuer B: two tokens with one code in one request
+Then('I create a Remit request with the tokens of both issuers', { timeout: 2 * 60 * 1000 }, async () => {
+    const { sender, destination, issuerA, issuerB } = accounts();
+    state.request = await createSignRequest(
+        {
+            TransactionType: 'Remit',
+            Account: sender.address,
+            Destination: destination.address,
+            Amounts: [{ AmountEntry: { Amount: token(issuerA, 1) } }, { AmountEntry: { Amount: token(issuerB, 1) } }],
+        },
+        { submit: true },
+    );
+});
+
+// A Clawback of an issued token has the holder in the `issuer` of its amount; the issuer is the account of
+// the transaction. The sender is no issuer with clawback on: this request is for the review only.
+Then('I create a Clawback request with the destination as the holder', { timeout: 2 * 60 * 1000 }, async () => {
+    const { sender, destination } = accounts();
+    state.request = await createSignRequest(
+        { TransactionType: 'Clawback', Account: sender.address, Amount: token(destination, 1) },
+        { submit: true },
+    );
+});
+
+const findInReview = async (testId, what) => {
+    for (let i = 0; i < 8; i += 1) {
+        if (await has(testId)) {
+            await bringIntoView(testId);
+            return;
+        }
+        await scrollReviewDown();
+    }
+    throw new Error(`the review does not show ${what}`);
+};
+
+// the block of one amount of a Remit: the token with its issuer
+Given('the Remit review should show the token of issuer {string}', { timeout: 2 * 60 * 1000 }, async (name) => {
+    await findInReview(`currency-${issuerOf(name).address}-USD`, `the USD of issuer ${name}`);
+});
+
+Given('the review should name the {string} as the holder', { timeout: 2 * 60 * 1000 }, async (who) => {
+    assert(accounts()[who], `no account named "${who}"`);
+    await findInReview(`recipient-${accounts()[who].address}`, `the ${who} as the holder`);
+});
+
+Given('the review should name the {string} as the issuer of the amount', { timeout: 2 * 60 * 1000 }, async (who) => {
+    assert(accounts()[who], `no account named "${who}"`);
+    await findInReview(`amount-issuer-amount-${accounts()[who].address}`, `the ${who} as the issuer`);
+});
+
+// The app signed and sent the Check: the ledger has a Check of the sender for that token and for no other
+const CHECK_ON_LEDGER = 'the ledger should have a Check for the token of issuer {string} only';
+Given(CHECK_ON_LEDGER, { timeout: 3 * 60 * 1000 }, async (name) => {
+    const { sender, destination } = accounts();
+    const signed = await readSignedRequest(state.request.uuid);
+    assert.strictEqual(signed.json.SendMax.issuer, issuerOf(name).address, 'the issuer of SendMax that was signed');
+
+    const result = await waitForTransaction(signed.txid);
+    assert.strictEqual(result, 'tesSUCCESS', `the ledger said: ${result || 'not validated'}`);
+
+    const checks = await checksOf(sender.address);
+    assert.deepStrictEqual(
+        checks.map((check) => ({ to: check.Destination, issuer: check.SendMax.issuer, value: check.SendMax.value })),
+        [{ to: destination.address, issuer: issuerOf(name).address, value: '10' }],
+        'the Checks of the sender on the ledger',
+    );
 });
 
 /* The ledger ==================================================================== */

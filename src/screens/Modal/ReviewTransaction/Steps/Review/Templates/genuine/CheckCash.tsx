@@ -19,6 +19,7 @@ import { AppStyles } from '@theme';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import AmountIssuer, { SameCodeWarning } from './AmountIssuer';
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
     transaction: CheckCash;
@@ -132,6 +133,9 @@ class CheckCashTemplate extends Component<Props, State> {
 
         return (
             <>
+                {/* the Check is for one token, the amount to cash names another: the same code, two issuers */}
+                <SameCodeWarning amounts={[checkObject?.SendMax, transaction[amountField]]} />
+
                 {checkObject && (
                     <>
                         <View style={styles.label}>
@@ -154,6 +158,7 @@ class CheckCashTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="checkamount" issuer={checkObject.SendMax?.issuer} />
                         </View>
                     </>
                 )}
@@ -198,6 +203,7 @@ class CheckCashTemplate extends Component<Props, State> {
                             />
                         )}
                     </TouchableOpacity>
+                    <AmountIssuer row="amount" issuer={transaction[amountField]?.issuer} />
                 </View>
 
                 {transaction.CheckID && (

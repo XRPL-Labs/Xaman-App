@@ -18,6 +18,7 @@ import styles from '../styles';
 
 import { TemplateProps } from '../types';
 import { remitContents, RemitContent } from './remitContents';
+import { SameCodeWarning } from './AmountIssuer';
 import { AppStyles } from '@theme';
 
 /* types ==================================================================== */
@@ -190,6 +191,9 @@ class RemitTemplate extends Component<Props, State> {
                         />
                     </>
                 )}
+
+                {/* the same currency code from two issuers: two different tokens that look the same */}
+                <SameCodeWarning amounts={transaction.Amounts || []} />
 
                 {/* what this Remit sends, transfers and mints: one block each */}
                 <Text style={styles.label}>{Localize.t('events.remitContents')}</Text>
