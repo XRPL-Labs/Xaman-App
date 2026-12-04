@@ -43,7 +43,7 @@ command public. iOS does not have the problem of issue #564.
 |---|---|
 | `src/common/utils/tangemSession.ts` | `TangemCard` (every card operation goes through it), `TangemWrongCardError`, `isTangemWrongCard`, `stopTangemSessionLater` |
 | `src/common/helpers/tangemWrongCard.ts` | `showTangemWrongCard(name)`: the alert |
-| `patches/tangem-sdk-react-native+2.3.1.patch` | `ExpectedCard`, sign without a card id, the sheet closes on Android |
+| `patches/tangem-sdk-react-native+2.3.1.patch` | `ExpectedCard`, sign without a card id, the sheet closes on Android, `TangemNfcSession` (the state of the NFC manager on Android) |
 | `src/common/libs/tangemBackup/native.ts` | Back-up flow: another card at the sign is `wrongSource`, at the wallet creation `cardChanged` |
 
 A new card operation: call it through `TangemCard`, and handle `isTangemWrongCard(error)` with
@@ -55,6 +55,41 @@ On Android `RNTangemSdk.stopSession` turns the NFC reader off. The vault stops t
 (the prompt needs time to close). A plain timer would end the scan of a new try that starts inside those 10 seconds,
 which is the normal thing to do after "Different card". `stopTangemSessionLater` drops the planned stop when a new
 session starts.
+
+### The NFC manager of the SDK on Android (issue #651)
+
+`NfcManager` of the Tangem SDK has two calls. `onStart()` registers a broadcast receiver, turns the NFC reader on
+and sets the listener of the reader. `onStop()` removes the receiver, ends the reader session, turns the reader
+off and clears the listener, in that order; it stops at the first step that throws, and a second `onStop()` throws
+"Receiver not registered". The module calls them from two threads: `startSession` / `stopSession` on the native
+modules thread, the pause and resume of the activity on the UI thread. An exception in the pause stops the app.
+
+The module did not know the state of the manager: it took "a session is started and the listener is set" as "the
+receiver is registered". That is wrong in the middle of an `onStop()` on the other thread, and after an `onStop()`
+that threw part way. A `stopSession` while the app was in the background threw too, so the session stayed
+"started" and the reader came on at every resume with no card screen open.
+
+`TangemNfcSession` (Kotlin, in the patch of the module) now keeps that state under one lock:
+
+| Rule | How |
+|---|---|
+| `onStart()` / `onStop()` run at most once per state, never two at a time | `managerStarted`, changed only under the lock |
+| A step of `onStop()` that throws does not leave a half state | After the call the receiver counts as gone; the steps that are left (reader session, reader mode, listener) are done one by one |
+| An `onStart()` that throws is taken back | `onStop()` after it, so no receiver stays registered |
+| No exception of the manager leaves a pause, resume or destroy | Caught and written to logcat (tag `RNTangemSdk`) |
+| A step that throws is not lost | Once per step and app run the module sends the event `TangemNfcManagerFailure`; `tangemSession.ts` records one non-fatal error "Tangem NFC manager: <step>" with the class of the exception and the place in the code. No message text, no card data |
+| The UI thread does not wait long for the lock | Under the lock on the native modules thread there is only `onStart()` / `onStop()`; the parts of the SDK (secure storage, view delegate) are made before the lock |
+| `stopSession` in the background ends the session | The manager is stopped already; only the state changes. The next resume does not turn the reader on |
+| A new activity | At a resume the manager must belong to the activity that is in front. If its activity is gone, or is another one, the old manager is stopped and a new one gets the started session |
+
+The JavaScript API and its answers (`ALREADY_STARTED`, `ALREADY_STOPPED`, `NOT_INITIALIZED`) are the same. The
+module keeps its field `sessionStarted`: the NFC transport module of the app reads it by name
+(`docs/nfc-transport.md`). iOS has no such manager and is not changed.
+
+JVM tests: `android/app/src/test/java/libs/tangem/TangemNfcSessionTest.java`
+(`./gradlew :app:testDebugUnitTest --tests 'libs.tangem.*'`). They run the state class with a fake manager that
+does what `NfcManager` 3.7.2 does, in every order of start / stop / pause / resume, with each step throwing and
+from two threads, and they run the same cases on a copy of the logic before the fix, where they must fail.
 
 ## How to test
 

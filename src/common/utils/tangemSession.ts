@@ -1,6 +1,37 @@
+import { DeviceEventEmitter, Platform } from 'react-native';
 import RNTangemSdk, { OptionsStartSession } from 'tangem-sdk-react-native';
 
+import LoggerService from '@services/LoggerService';
+
 let stopLater: ReturnType<typeof setTimeout> | undefined;
+
+/*
+ * Android: a call to the NFC manager of the Tangem SDK that threw (issue 651).
+ *
+ * The native module goes on after such a call (it finishes a stop step by step, it does not let the
+ * exception stop the app), so nothing else would show that it happened. It sends this event once per
+ * step and app run. It becomes one non-fatal error report with the step, the class of the exception and
+ * the place in the code. No message text and no card data: the module does not send them.
+ */
+export const TANGEM_NFC_MANAGER_FAILURE = 'TangemNfcManagerFailure';
+
+// the steps that the native module names (TangemNfcSession.kt)
+const MANAGER_STEPS = ['onStart', 'onStop', 'reader stopSession', 'disableReaderMode', 'clear listener', 'onDestroy'];
+
+// a class name, or a place "Class.method:line": names from code only
+const codeName = (value: unknown): string =>
+    typeof value === 'string' && /^[\w.$<>]{1,120}(:-?\d{1,6})?$/.test(value) ? value : 'unknown';
+
+export const reportTangemNfcManagerFailure = (event?: { step?: unknown; exception?: unknown; at?: unknown }) => {
+    const step = MANAGER_STEPS.includes(event?.step as string) ? (event?.step as string) : 'unknown';
+    const exception = new Error(`${codeName(event?.exception)} at ${codeName(event?.at)}`);
+    exception.name = 'TangemNfcManagerFailure';
+    LoggerService.recordError(`Tangem NFC manager: ${step}`, exception);
+};
+
+if (Platform.OS === 'android') {
+    DeviceEventEmitter.addListener(TANGEM_NFC_MANAGER_FAILURE, reportTangemNfcManagerFailure);
+}
 
 /** Every Tangem card action starts here so attestation stays offline. */
 export const startTangemOfflineSession = (

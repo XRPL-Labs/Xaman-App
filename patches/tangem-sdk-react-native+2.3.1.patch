@@ -1,8 +1,16 @@
 diff --git a/node_modules/tangem-sdk-react-native/android/src/main/java/com/tangem/RNTangemSdk/RNTangemSdkModule.kt b/node_modules/tangem-sdk-react-native/android/src/main/java/com/tangem/RNTangemSdk/RNTangemSdkModule.kt
-index c3c1a8d..5d71503 100644
+index c3c1a8d..b061eec 100644
 --- a/node_modules/tangem-sdk-react-native/android/src/main/java/com/tangem/RNTangemSdk/RNTangemSdkModule.kt
 +++ b/node_modules/tangem-sdk-react-native/android/src/main/java/com/tangem/RNTangemSdk/RNTangemSdkModule.kt
-@@ -17,11 +17,16 @@ import com.tangem.common.hdWallet.DerivationPath
+@@ -8,6 +8,7 @@ import android.content.IntentFilter
+ import android.nfc.NfcAdapter
+ import android.os.Handler
+ import android.os.Looper
++import android.util.Log
+ import com.facebook.react.bridge.*
+ import com.facebook.react.modules.core.DeviceEventManagerModule.RCTDeviceEventEmitter
+ 
+@@ -17,11 +18,16 @@ import com.tangem.common.hdWallet.DerivationPath
  import com.tangem.common.card.EllipticCurve
  import com.tangem.common.core.TangemSdkError
  import com.tangem.common.core.Config
@@ -19,7 +27,7 @@ index c3c1a8d..5d71503 100644
  import com.tangem.tangem_sdk_new.DefaultSessionViewDelegate
  import com.tangem.tangem_sdk_new.extensions.localizedDescription
  import com.tangem.tangem_sdk_new.nfc.NfcManager
-@@ -37,6 +42,7 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
+@@ -37,9 +43,42 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
      ReactContextBaseJavaModule(reactContext), LifecycleEventListener {
      private lateinit var nfcManager: NfcManager
      private lateinit var sdk: TangemSdk
@@ -27,15 +35,241 @@ index c3c1a8d..5d71503 100644
      private val handler = Handler(Looper.getMainLooper())
      private val converter = MoshiJsonConverter.INSTANCE
  
-@@ -69,6 +75,7 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
++    // The state of the NFC manager, and the one lock for every call that changes it (issue 651).
++    private val session = TangemNfcSession { step, ex, first ->
++        Log.w(TAG, "nfcManager " + step + " failed: " + ex)
++        if (first) {
++            reportManagerFailure(step, ex)
++        }
++    }
++
++    // The module goes on after a call to the manager that threw, so nothing else would show it. The app
++    // gets one event per step and app run and records it as a non-fatal error: the step, the class of
++    // the exception and the place in the code. No message text (it can hold data).
++    private fun reportManagerFailure(step: String, ex: Exception) {
++        try {
++            val frame = ex.stackTrace.firstOrNull { it.className == NfcManager::class.java.name }
++                ?: ex.stackTrace.firstOrNull()
++            val payload = Arguments.createMap()
++            payload.putString("step", step)
++            payload.putString("exception", ex.javaClass.name)
++            payload.putString(
++                "at",
++                if (frame == null) "" else
++                    frame.className.substringAfterLast('.') + "." + frame.methodName + ":" + frame.lineNumber
++            )
++            sendEvent("TangemNfcManagerFailure", payload)
++        } catch (ignored: Exception) {
++            // the report must not change what the module does
++        }
++    }
++
++    // A copy of session.sessionStarted, written under the lock of `session`. The NFC transport module
++    // of the app reads this field by its name: keep the name and the type.
++    @Volatile
+     private var sessionStarted = false
  
-         val viewDelegate = DefaultSessionViewDelegate(nfcManager, nfcManager.reader, activity)
+     override fun getName(): String {
+@@ -54,7 +93,9 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
+     }
+ 
+ 
+-    private fun initSdk(){
++    // The parts are made before the lock (the secure storage of the SDK can take long, and the pause of
++    // the activity waits for the lock on the UI thread); under the lock they only change places.
++    private fun initSdk() {
+         val activity = currentActivity
+         wActivity = WeakReference(currentActivity)
+ 
+@@ -62,51 +103,72 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
+             return
+         }
+ 
+-        nfcManager = NfcManager().apply { setCurrentActivity(activity) }
++        val manager = NfcManager().apply { setCurrentActivity(activity) }
+ 
+         val config = Config()
+         val secureStorage = SecureStorage.create(activity)
+ 
+-        val viewDelegate = DefaultSessionViewDelegate(nfcManager, nfcManager.reader, activity)
++        val viewDelegate = DefaultSessionViewDelegate(manager, manager.reader, activity)
          viewDelegate.sdkConfig = config
-+        this.viewDelegate = viewDelegate
  
-         sdk = TangemSdk(
-             reader = nfcManager.reader,
-@@ -209,10 +216,11 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
+-        sdk = TangemSdk(
+-            reader = nfcManager.reader,
++        val tangemSdk = TangemSdk(
++            reader = manager.reader,
+             viewDelegate = viewDelegate,
+             secureStorage = secureStorage,
+             config = config,
+         )
++
++        synchronized(session) {
++            // the manager before this one is stopped here, this one is not started yet
++            session.attach(SdkNfcManager(manager, activity))
++            nfcManager = manager
++            this.viewDelegate = viewDelegate
++            sdk = tangemSdk
++        }
+     }
+ 
++    // The three activity events run on the UI thread, startSession / stopSession on the native modules
++    // thread. `session` keeps them apart and knows if the manager is started; no exception of the
++    // manager leaves these events (an exception here stops the app: issue 651).
+     override fun onHostResume() {
+-        if (::nfcManager.isInitialized) {
+-            // check if activity is destroyed
+-            val activity = wActivity.get()
+-            activity ?: let {
+-                return
+-            }
+-            // if activity destroyed initialize again
+-            if (activity.isDestroyed || activity.isFinishing) {
+-                initSdk()
+-            } else {
+-                if (sessionStarted) {
+-                    nfcManager.onStart()
++        try {
++            synchronized(session) {
++                if (!::nfcManager.isInitialized) {
++                    return
++                }
++                // The activity of the manager is gone, or it is not the activity that is in front now (a
++                // new one can come before the old one is destroyed): make a manager for the activity of
++                // now. A manager that is started on another activity loses its receiver when Android
++                // destroys that activity, and its reader mode never works.
++                val activity = wActivity.get()
++                if (activity == null || activity !== currentActivity || activity.isDestroyed || activity.isFinishing) {
++                    try {
++                        initSdk()
++                    } catch (ex: Exception) {
++                        Log.w(TAG, "initSdk at resume failed: " + ex)
++                    }
+                 }
++                // a started session gets its reader back
++                session.hostResume()
+             }
++        } catch (ex: Exception) {
++            Log.w(TAG, "onHostResume failed: " + ex)
+         }
+     }
+ 
+     override fun onHostPause() {
+-        if (::nfcManager.isInitialized) {
+-            if (sessionStarted && nfcManager.reader.listener != null) {
+-                nfcManager.onStop()
+-            }
++        try {
++            session.hostPause()
++        } catch (ex: Exception) {
++            Log.w(TAG, "onHostPause failed: " + ex)
+         }
+     }
+ 
+     override fun onHostDestroy() {
+-        if (::nfcManager.isInitialized) {
+-            nfcManager.onDestroy()
++        try {
++            session.hostDestroy()
++        } catch (ex: Exception) {
++            Log.w(TAG, "onHostDestroy failed: " + ex)
+         }
+     }
+ 
+@@ -114,7 +176,23 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
+     @ReactMethod
+     fun startSession(options: ReadableMap, promise: Promise) {
+         try {
+-            if (sessionStarted) {
++            // Before the lock: this can take long (the secure storage of the SDK), and the pause of the
++            // activity waits for the lock on the UI thread.
++            if (!::sdk.isInitialized) {
++                initialize()
++            }
++        } catch (ex: Exception) {
++            promise.reject(ex)
++            return
++        }
++        synchronized(session) {
++            startSessionLocked(options, promise)
++        }
++    }
++
++    private fun startSessionLocked(options: ReadableMap, promise: Promise) {
++        try {
++            if (session.sessionStarted) {
+                 // session already started
+                 promise.reject("ALREADY_STARTED", "session is already started", null)
+                 return
+@@ -152,10 +230,10 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
+             }
+             // set the new config to the SDK
+             sdk.config = config
+-            // start the nfc manager
+-            nfcManager.onStart()
+-            // set the flag
+-            sessionStarted = true
++            // start the nfc manager (when it throws, the session is not started and the manager is
++            // stopped again), then set the flag
++            session.startSession()
++            sessionStarted = session.sessionStarted
+ 
+             promise.resolve(null)
+         } catch (ex: Exception) {
+@@ -166,23 +244,37 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
+     @ReactMethod
+     fun stopSession(promise: Promise) {
+         try {
+-            if (!sessionStarted) {
+-                // session already stopped
+-                promise.reject("ALREADY_STOPPED", "session is already stopped", null)
+-                return
++            var failure: Exception? = null
++            synchronized(session) {
++                if (!session.sessionStarted) {
++                    // session already stopped
++                    promise.reject("ALREADY_STOPPED", "session is already stopped", null)
++                    return
++                }
++                // if session is started
++                // and nfcManager is initialized
++                if (!::nfcManager.isInitialized) {
++                    promise.reject("NOT_INITIALIZED", "nfcManager is not initialized", null)
++                    return
++                }
++                try {
++                    // set the default config for the SDk
++                    if (::sdk.isInitialized) {
++                        sdk.config = Config()
++                    }
++                } finally {
++                    // Stop nfcManager and set the flag. The session is over after this in every
++                    // case: also in the background (the manager is stopped already, it is not
++                    // stopped again) and when a step of the manager throws.
++                    failure = session.stopSession().failure
++                    sessionStarted = session.sessionStarted
++                }
+             }
+-            // if session is started
+-            // and nfcManager is initialized
+-            if (::nfcManager.isInitialized) {
+-                // set the default config for the SDk
+-                sdk.config = Config()
+-                // stop nfcManager
+-                nfcManager.onStop()
+-                // set the flag
+-                sessionStarted = false
+-                promise.resolve(null)
++            if (failure != null) {
++                // the reader could not be turned off, not by the manager and not step by step
++                promise.reject(failure)
+             } else {
+-                promise.reject("NOT_INITIALIZED", "nfcManager is not initialized", null)
++                promise.resolve(null)
+             }
+         } catch (ex: Exception) {
+             promise.reject(ex)
+@@ -209,10 +301,11 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
          UiThreadUtil.runOnUiThread {
              try {
                  val optionsParser = OptionsParser(options)
@@ -51,7 +285,7 @@ index c3c1a8d..5d71503 100644
                  ) { handleResult(it, promise) }
              } catch (ex: Exception) {
                  handleException(ex, promise)
-@@ -244,7 +252,8 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
+@@ -244,7 +337,8 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
                  sdk.sign(
                      hashes = optionsParser.getHashes(),
                      walletPublicKey = optionsParser.getWalletPublicKey(),
@@ -61,7 +295,7 @@ index c3c1a8d..5d71503 100644
                      derivationPath = optionsParser.getDerivationPath(),
                      initialMessage = optionsParser.getInitialMessage()
                  ) { handleResult(it, promise) }
-@@ -260,10 +269,14 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
+@@ -260,10 +354,14 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
          UiThreadUtil.runOnUiThread {
              try {
                  val optionsParser = OptionsParser(options)
@@ -80,7 +314,7 @@ index c3c1a8d..5d71503 100644
                  ) { handleResult(it, promise) }
              } catch (ex: Exception) {
                  handleException(ex, promise)
-@@ -276,10 +289,14 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
+@@ -276,10 +374,14 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
          UiThreadUtil.runOnUiThread {
              try {
                  val optionsParser = OptionsParser(options)
@@ -99,7 +333,7 @@ index c3c1a8d..5d71503 100644
                  ) { handleResult(it, promise) }
              } catch (ex: Exception) {
                  handleException(ex, promise)
-@@ -292,9 +309,11 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
+@@ -292,9 +394,11 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
          UiThreadUtil.runOnUiThread {
              try {
                  val optionsParser = OptionsParser(options)
@@ -114,7 +348,7 @@ index c3c1a8d..5d71503 100644
                  ) { handleResult(it, promise) }
              } catch (ex: Exception) {
                  handleException(ex, promise)
-@@ -428,7 +447,18 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
+@@ -428,7 +532,18 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
                  } else {
                      error.customMessage
                  }
@@ -133,7 +367,45 @@ index c3c1a8d..5d71503 100644
                      promise.reject("${error.code}", errorMessage, null)
                  }
              }
-@@ -459,6 +489,38 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
+@@ -451,14 +566,76 @@ class RNTangemSdkModule(private val reactContext: ReactApplicationContext) :
+ 
+ 
+     companion object {
++        private const val TAG = "RNTangemSdk"
++
+         lateinit var wActivity: WeakReference<Activity?>
+     }
+ }
+ 
+ 
++/** The NFC manager of the Tangem SDK, as TangemNfcSession calls it. */
++private class SdkNfcManager(private val nfcManager: NfcManager, activity: Activity) :
++    TangemNfcSession.Manager {
++    private val activity = WeakReference(activity)
++
++    override fun start() = nfcManager.onStart()
++
++    override fun stop() = nfcManager.onStop()
++
++    override fun endReaderSession() = nfcManager.reader.stopSession(true)
++
++    override fun readerModeOff() {
++        val activity = this.activity.get() ?: return
++        // a destroyed activity has no reader mode, and the NFC adapter throws for it
++        if (activity.isDestroyed) {
++            return
++        }
++        NfcAdapter.getDefaultAdapter(activity)?.disableReaderMode(activity)
++    }
++
++    override fun clearListener() {
++        nfcManager.reader.listener = null
++    }
++
++    override fun destroy() = nfcManager.onDestroy()
++}
++
++
  class RequiredArgumentException(arg: String) : Exception(arg)
  
  
@@ -172,7 +444,7 @@ index c3c1a8d..5d71503 100644
  class OptionsParser(options: ReadableMap) {
      val options: ReadableMap = options
  
-@@ -494,6 +556,11 @@ class OptionsParser(options: ReadableMap) {
+@@ -494,6 +671,11 @@ class OptionsParser(options: ReadableMap) {
          return cardId
      }
  
@@ -184,6 +456,217 @@ index c3c1a8d..5d71503 100644
      fun getAccessCode(): String? {
          val accessCode = options.getString("accessCode")
          if (accessCode.isNullOrEmpty()) {
+diff --git a/node_modules/tangem-sdk-react-native/android/src/main/java/com/tangem/RNTangemSdk/TangemNfcSession.kt b/node_modules/tangem-sdk-react-native/android/src/main/java/com/tangem/RNTangemSdk/TangemNfcSession.kt
+new file mode 100644
+index 0000000..71fe77f
+--- /dev/null
++++ b/node_modules/tangem-sdk-react-native/android/src/main/java/com/tangem/RNTangemSdk/TangemNfcSession.kt
+@@ -0,0 +1,205 @@
++package com.tangem.RNTangemSdk
++
++/**
++ * The state of the NFC manager of the Tangem SDK, for RNTangemSdkModule.
++ *
++ * The manager (`NfcManager`) has no state of its own that is safe to ask. `onStart()` registers a
++ * broadcast receiver, turns the NFC reader on and sets the listener of the reader; `onStop()` removes
++ * the receiver, ends the reader session, turns the reader off and clears the listener, in that order,
++ * and it stops at the first step that throws. A second `onStop()` throws "Receiver not registered".
++ * The module calls the manager from two threads: `startSession` / `stopSession` on the native modules
++ * thread, the activity events on the UI thread.
++ *
++ * So the state is kept here, under one lock:
++ *  - `sessionStarted`: JavaScript started a session and did not stop it;
++ *  - `managerStarted`: `onStart()` ran on this manager and `onStop()` did not run after it.
++ * `onStart()` runs only when the manager is not started, `onStop()` only when it is started, and never
++ * two calls at the same time. After `onStop()` the receiver is gone, also when a later step threw: the
++ * steps that are left are then done here one by one. No exception of the manager leaves an activity
++ * event.
++ *
++ * This class has no Android types, so that JVM tests can run it:
++ * android/app/src/test/java/libs/tangem/TangemNfcSessionTest.java (in the app).
++ */
++class TangemNfcSession @JvmOverloads constructor(
++    /**
++     * Told about every call to the manager that threw. `first` is true for the first failure of that
++     * step since the app started (for a report that must not repeat).
++     */
++    private val onFailure: ((step: String, ex: Exception, first: Boolean) -> Unit)? = null
++) {
++    /** The calls to one `NfcManager`. Each of them can throw. */
++    interface Manager {
++        /** `NfcManager.onStart()` */
++        fun start()
++
++        /** `NfcManager.onStop()` */
++        fun stop()
++
++        /** The steps of `onStop()` after the receiver, for an `onStop()` that threw part way. */
++        fun endReaderSession()
++        fun readerModeOff()
++        fun clearListener()
++
++        /** `NfcManager.onDestroy()` */
++        fun destroy()
++    }
++
++    private var manager: Manager? = null
++    private val reportedSteps = HashSet<String>()
++
++    @get:Synchronized
++    var sessionStarted = false
++        private set
++
++    @get:Synchronized
++    var managerStarted = false
++        private set
++
++    @Synchronized
++    fun hasManager(): Boolean = manager != null
++
++    /**
++     * A new manager (the first one, or the one for a new activity). The manager before it is stopped
++     * first. The new one is not started here: `hostResume()` or `startSession()` does that.
++     */
++    @Synchronized
++    fun attach(next: Manager) {
++        if (managerStarted) {
++            stopManager()
++        }
++        manager = next
++    }
++
++    /**
++     * JavaScript starts a session. Throws what the manager threw: the session is then not started and
++     * the part of the start that was done is undone.
++     *
++     * @return false when a session was started already (nothing is done)
++     */
++    @Synchronized
++    fun startSession(): Boolean {
++        if (sessionStarted) {
++            return false
++        }
++        // no session means that the manager is not started. The flag comes after the reader is on, as before
++        startManager()
++        sessionStarted = true
++        return true
++    }
++
++    /** The result of `stopSession()`. */
++    class Stopped(
++        /** false: no session was started (nothing is done) */
++        @JvmField val wasStarted: Boolean,
++        /** not null: the reader could not be turned off in the normal way and not step by step */
++        @JvmField val failure: Exception?
++    )
++
++    /**
++     * JavaScript stops the session. The session is over after this call in every case, also when the
++     * app is in the background (the manager is stopped already) and when the manager throws.
++     */
++    @Synchronized
++    fun stopSession(): Stopped {
++        if (!sessionStarted) {
++            return Stopped(false, null)
++        }
++        val failure = if (managerStarted) stopManager() else null
++        sessionStarted = false
++        return Stopped(true, failure)
++    }
++
++    /** The activity is in front: the reader goes on again when a session is started. Never throws. */
++    @Synchronized
++    fun hostResume() {
++        if (sessionStarted && !managerStarted) {
++            try {
++                startManager()
++            } catch (ex: Exception) {
++                // not started (startManager told onFailure): the next resume tries again
++            }
++        }
++    }
++
++    /** The activity leaves the front: the reader goes off, the session stays. Never throws. */
++    @Synchronized
++    fun hostPause() {
++        if (managerStarted) {
++            stopManager()
++        }
++    }
++
++    /** The activity is destroyed. Never throws. */
++    @Synchronized
++    fun hostDestroy() {
++        if (managerStarted) {
++            stopManager()
++        }
++        try {
++            manager?.destroy()
++        } catch (ex: Exception) {
++            report("onDestroy", ex)
++        }
++    }
++
++    private fun startManager() {
++        val current = manager ?: throw IllegalStateException("nfcManager is not initialized")
++        try {
++            current.start()
++            managerStarted = true
++        } catch (ex: Exception) {
++            report("onStart", ex)
++            // onStart() registers the receiver before the step that can throw: take it all back
++            stopManager()
++            throw ex
++        }
++    }
++
++    /**
++     * @return null when the reader is off and the listener is cleared (by `onStop()`, or step by step
++     *   after `onStop()` threw); else the first exception
++     */
++    private fun stopManager(): Exception? {
++        val current = manager
++        // onStop() removes the receiver first: after the call it is gone, whatever comes after it
++        managerStarted = false
++        if (current == null) {
++            return null
++        }
++        try {
++            current.stop()
++            return null
++        } catch (ex: Exception) {
++            report("onStop", ex)
++            var failure: Exception? = null
++            try {
++                current.endReaderSession()
++            } catch (step: Exception) {
++                report("reader stopSession", step)
++                failure = ex
++            }
++            try {
++                current.readerModeOff()
++            } catch (step: Exception) {
++                report("disableReaderMode", step)
++                failure = ex
++            }
++            try {
++                current.clearListener()
++            } catch (step: Exception) {
++                report("clear listener", step)
++                failure = ex
++            }
++            return failure
++        }
++    }
++
++    private fun report(step: String, ex: Exception) {
++        try {
++            onFailure?.invoke(step, ex, reportedSteps.add(step))
++        } catch (ignored: Exception) {
++            // the log must not change the state
++        }
++    }
++}
 diff --git a/node_modules/tangem-sdk-react-native/ios/SwiftTangemSdkPluging.swift b/node_modules/tangem-sdk-react-native/ios/SwiftTangemSdkPluging.swift
 index b9c7e6c..03cee38 100644
 --- a/node_modules/tangem-sdk-react-native/ios/SwiftTangemSdkPluging.swift
