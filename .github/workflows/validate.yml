@@ -13,6 +13,8 @@ on:
     # release branches too: work goes to main through a release branch, so a lint or type error has to
     # show on the pull request to that branch, not only at the end of the cycle
     branches: [ main, 'update/**', 'release/**' ]
+    # ready_for_review: the job does not run for a draft, so it must start when a draft is marked ready
+    types: [ opened, synchronize, reopened, ready_for_review ]
 
 jobs:
   lint:
