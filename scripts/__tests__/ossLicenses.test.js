@@ -9,6 +9,8 @@
  *    text of a package changes, and when the hand-kept file names something that is gone.
  * 3. The check on this repository: the committed list is what the generator gives. This is the test that stops a
  *    new dependency without its notice.
+ * 4. The scope (issue 678): only what the app adds is shown, not the React Native base, not the dependencies of
+ *    dependencies, and not a component whose licence asks for no notice in a compiled app.
  */
 const fs = require('node:fs');
 const os = require('node:os');
@@ -20,6 +22,7 @@ const text = require('../oss-licenses/text');
 const collect = require('../oss-licenses/collect');
 const { openZip } = require('../oss-licenses/zip');
 const { buildData, serialize, textOf, chunksOf } = require('../oss-licenses/build');
+const scopeOf = require('../oss-licenses/scope');
 
 const root = path.join(__dirname, '..', '..');
 const cli = path.join(root, 'scripts', 'oss-licenses.js');
@@ -963,6 +966,19 @@ describe('the data file', () => {
 
 /* 2. the check on a small project ==================================================================== */
 
+/** A scope.json for a small project: React Native is the base, nothing for Android. */
+const FIXTURE_SCOPE = {
+    base: {
+        npm: { roots: [], declaredToo: {} },
+        pods: { npmPackages: ['react-native'], names: [] },
+        // the mark of no files
+        maven: { from: [], mark: 'e3b0c44298fc1c14', roots: [] },
+    },
+    android: { usedByOthers: {} },
+    declaredForBuildSettings: { pods: [] },
+    noticeNotNeeded: { licences: { 'CC0-1.0': 'no condition', Zlib: 'not for a product' } },
+};
+
 describe('the check, on a small project', () => {
     const lock = (packages) => ({
         name: 'fixture',
@@ -1008,6 +1024,8 @@ describe('the check, on a small project', () => {
             'ios/Podfile.lock': 'PODS:\n\nSPEC CHECKSUMS:\n\nCOCOAPODS: 1.15.2\n',
             'ios/Pods/Manifest.lock': 'PODS:\n\nSPEC CHECKSUMS:\n\nCOCOAPODS: 1.15.2\n',
             'classpath.json': { modules: [], projects: [], files: [] },
+            'package.json': { name: 'fixture', dependencies: { alpha: '1.0.0', 'ios-only': '1.1.0' } },
+            'scripts/oss-licenses/scope.json': FIXTURE_SCOPE,
             'src/app.ts': 'import alpha from "alpha";\nimport "./local";\n',
             'vendor/lib/code.c': '/* vendored */',
             'vendor/lib/LICENSE': BSD3,
@@ -1060,6 +1078,10 @@ describe('the check, on a small project', () => {
                 ['tool', '9.9.9', true],
                 ['newcomer', '0.1.0'],
             ]),
+            'package.json': {
+                name: 'fixture',
+                dependencies: { alpha: '1.0.0', 'ios-only': '1.1.0', newcomer: '0.1.0' },
+            },
             'node_modules/newcomer/package.json': { name: 'newcomer', version: '0.1.0', license: 'MIT' },
             'src/app.ts': 'import alpha from "alpha";\nimport newcomer from "newcomer";\n',
         });
@@ -1172,12 +1194,16 @@ describe('the check, on a small project', () => {
         // a font of a component that is in the list
         manual.components[0].fonts = ['NewFont-*'];
         fs.writeFileSync(file, JSON.stringify(manual));
+        // manual.json is an input with a mark (issue 678): make the list again, then the check passes
+        expect(generate(dir).status).toBe(0);
         expect(check(dir).status).toBe(0);
 
         // or a font that is kept out of the list
         delete manual.components[0].fonts;
         manual.notListed = [{ match: 'font:NewFont-Bold.otf', reason: 'not open source: used under its own terms' }];
         fs.writeFileSync(file, JSON.stringify(manual));
+        // manual.json is an input with a mark (issue 678): make the list again, then the check passes
+        expect(generate(dir).status).toBe(0);
         expect(check(dir).status).toBe(0);
 
         // an entry for a font that is gone
@@ -1350,21 +1376,17 @@ describe('the check, on a small project', () => {
             },
         });
         expect(generate(dir).status).toBe(0);
-        expect(check(dir).status).toBe(0);
-        expect(dataOf(dir).components.map((component) => component.n)).toEqual([
-            'alpha',
-            'ios-only',
-            'Lib One',
-            'Lib Two',
-            'Vendored Lib',
-        ]);
+        expect(check(dir).stderr).toBe('');
+        // the notices inside a library are what a dependency brings (issue 678): in the state file, not shown
+        expect(dataOf(dir).components.map((component) => component.n)).toEqual(['alpha', 'ios-only', 'Vendored Lib']);
+        expect(fs.readFileSync(path.join(dir, 'scripts/oss-licenses/state.json'), 'utf8')).toContain('"Lib Two"');
 
-        // one id of a paragraph is another id: the text of "Lib Two" is no longer the text of the state file
+        // one id of a paragraph is another id: the text of "alpha" is no longer its text
         const dataFile = path.join(dir, 'src/screens/Settings/OpenSourceLicenses/licenses.json');
         const good = fs.readFileSync(dataFile, 'utf8');
         const data = JSON.parse(good);
-        const libTwo = data.components.find((component) => component.n === 'Lib Two');
-        const [first, second] = data.texts[libTwo.t[0]];
+        const alpha = data.components.find((component) => component.n === 'alpha');
+        const [first, second] = data.texts[alpha.t[0]];
         fs.writeFileSync(dataFile, good.split(`"${first}","${second}"`).join(`"${second}","${first}"`));
         const changed = check(dir);
         expect(changed.status).toBe(1);
@@ -1565,7 +1587,11 @@ describe('the check, on a small project', () => {
 /* 2b. the step of the pre-commit hook ==================================================================== */
 
 describe('the step of the pre-commit hook (scripts/oss-licenses/hook.sh)', () => {
-    const FILES = ['src/screens/Settings/OpenSourceLicenses/licenses.json', 'scripts/oss-licenses/state.json'];
+    const FILES = [
+        'src/screens/Settings/OpenSourceLicenses/licenses.json',
+        'scripts/oss-licenses/state.json',
+        'scripts/oss-licenses/scope.json',
+    ];
     // The unit tests can run inside a git hook, and git gives a hook GIT_DIR, GIT_INDEX_FILE and more. With those
     // a `git add` of a test would go to the real repository: the tests give their git a clean environment.
     const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
@@ -1580,6 +1606,7 @@ describe('the step of the pre-commit hook (scripts/oss-licenses/hook.sh)', () =>
             'scripts/oss-licenses.js': 'require("fs").writeFileSync("check-ran.txt", "yes");\n',
             [FILES[0]]: '{"format": 2}\n',
             [FILES[1]]: '{"marks": {}}\n',
+            [FILES[2]]: '{"base": {}}\n',
         });
         expect(git(dir, 'init', '-q').status).toBe(0);
         expect(git(dir, 'add', '-A').status).toBe(0);
@@ -1613,7 +1640,9 @@ describe('the step of the pre-commit hook (scripts/oss-licenses/hook.sh)', () =>
         fs.writeFileSync(path.join(dir, FILES[0]), '{"format": 2, "components": []}\n');
         const result = hook(dir);
         expect(result.status).toBe(1);
-        expect(result.stdout).toContain('the Open Source Licenses list was made again and is not staged');
+        expect(result.stdout).toContain(
+            'the Open Source Licenses list (or the scope or hand-kept file it was made from) changed and is not staged',
+        );
         expect(result.stdout).toContain(FILES[0]);
         expect(result.stdout).toContain(`Run: git add ${FILES.join(' ')}`);
         expect(ran(dir)).toBe(false);
@@ -1621,6 +1650,16 @@ describe('the step of the pre-commit hook (scripts/oss-licenses/hook.sh)', () =>
         expect(git(dir, 'add', FILES[0]).status).toBe(0);
         expect(hook(dir).status).toBe(0);
         expect(ran(dir)).toBe(true);
+    });
+
+    it('fails when the scope file that the list was made from is not staged (issue 678)', () => {
+        const dir = checkout();
+        fs.mkdirSync(path.join(dir, 'node_modules'));
+        fs.writeFileSync(path.join(dir, FILES[2]), '{"base": {"npm": {}}}\n');
+        const result = hook(dir);
+        expect(result.status).toBe(1);
+        expect(result.stdout).toContain(FILES[2]);
+        expect(ran(dir)).toBe(false);
     });
 
     it('the tests of the hook do not see the git environment of a hook that runs them', () => {
@@ -1727,7 +1766,9 @@ describe('the list of this repository', () => {
     });
 
     it('has a name, a licence and a full text for every component, on a known platform', () => {
-        expect(data.components.length).toBeGreaterThan(400);
+        // issue 678: only what the app adds; 654 before
+        expect(data.components.length).toBeGreaterThan(30);
+        expect(data.components.length).toBeLessThan(120);
         const bad = data.components.filter(
             (component) =>
                 !component.n ||
@@ -1761,18 +1802,8 @@ describe('the list of this repository', () => {
 
     it('names a licence only where the text is that licence', () => {
         const byName = (name) => data.components.filter((component) => component.n === name);
-        // the three Java API jars hold the text of CDDL 1.0 (and the GPL 2 with the Classpath exception)
-        ['javax.el:javax.el-api', 'javax.interceptor:javax.interceptor-api', 'javax.servlet:javax.servlet-api'].forEach(
-            (name) => {
-                const [component] = byName(name);
-                expect([name, component.l]).toEqual([name, 'CDDL-1.0 OR GPL-2.0-only WITH Classpath-exception-2.0']);
-                expect(textOf(data, component.t[0])).toContain(
-                    'COMMON DEVELOPMENT AND DISTRIBUTION LICENSE (CDDL) Version 1.0',
-                );
-            },
-        );
         // a package that ships only a notice has the Apache-2.0 text with it
-        ['@react-native-firebase/app', 'RNFBApp', 'com.squareup.okhttp3:okhttp'].forEach((name) => {
+        ['@react-native-firebase/app', 'realm'].forEach((name) => {
             const [component] = byName(name);
             expect([name, component.l]).toEqual([name, 'Apache-2.0']);
             expect(component.t.map((id) => textOf(data, id)).join('\n')).toContain('Apache License\n');
@@ -1780,10 +1811,48 @@ describe('the list of this repository', () => {
                 'TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION',
             );
         });
-        // notices with the texts of more licences have no id of one of them
-        ['ICU4C', 'Kotlin', 'J2ObjC'].forEach((name) => {
-            expect(byName(name).map((component) => [component.n, component.l])).toEqual([[name, 'See the text']]);
+    });
+
+    it('shows what the app adds, and not React Native, the dependencies of dependencies or the build tools (issue 678)', () => {
+        const names = data.components.map((component) => component.n);
+        const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+        // every dependency of package.json that ships is in it, except React Native itself
+        ['realm', 'tangem-sdk-react-native', 'expo-updates', 'xrpl-accountlib', '@react-native-firebase/app'].forEach(
+            (name) => {
+                expect([name, Object.keys(packageJson.dependencies).includes(name), names.includes(name)]).toEqual([
+                    name,
+                    true,
+                    true,
+                ]);
+            },
+        );
+        // the React Native base, dependencies of dependencies, notices inside Google libraries, a pod that is the
+        // native side of a package (one row: the package), and build tools
+        [
+            'react',
+            'react-native',
+            '@babel/runtime',
+            'hermes-engine',
+            'React-Core',
+            'RNFBApp',
+            'androidx.appcompat:appcompat',
+            'com.squareup.okhttp3:okhttp',
+            'org.jetbrains.kotlin:kotlin-stdlib',
+            'junit:junit',
+            'javax.servlet:javax.servlet-api',
+            'elliptic',
+            'Kotlin',
+            'ICU4C',
+            'metro',
+            '@babel/core',
+        ].forEach((name) => {
+            expect([name, names.includes(name)]).toEqual([name, false]);
         });
+        // a licence that asks for no notice in a compiled app: not shown (CC0-1.0 OR Apache-2.0, and its LICENSE file
+        // holds the texts of these two)
+        expect(names).not.toContain('Argon2');
+        // the same expression, and its LICENSE file names no licence that the generator knows: shown (fail safe)
+        expect(names).toContain('pqov (UOV signatures)');
     });
 
     it('has components for iOS and for Android, and the hand-kept ones are in it', () => {
@@ -1791,10 +1860,31 @@ describe('the list of this repository', () => {
             data.components
                 .filter((component) => component.p === platform || component.p === 'both')
                 .map((component) => component.n);
-        expect(names('ios').length).toBeGreaterThan(200);
-        expect(names('android').length).toBeGreaterThan(300);
+        expect(names('ios').length).toBeGreaterThan(20);
+        expect(names('android').length).toBeGreaterThan(20);
         const manual = JSON.parse(fs.readFileSync(path.join(root, 'scripts/oss-licenses/manual.json'), 'utf8'));
-        manual.components.forEach((entry) => {
+        const { noticeNotNeeded } = JSON.parse(
+            fs.readFileSync(path.join(root, 'scripts/oss-licenses/scope.json'), 'utf8'),
+        );
+        const shown = manual.components.filter(
+            (entry) =>
+                !entry.scope &&
+                scopeOf.noticeNeededFor(
+                    entry.licence,
+                    entry.texts.map((file) => fs.readFileSync(path.join(root, file), 'utf8')),
+                    noticeNotNeeded,
+                ),
+        );
+        expect(shown.length).toBeGreaterThan(10);
+        manual.components
+            .filter((entry) => !shown.includes(entry))
+            .forEach((entry) =>
+                expect([entry.name, names('ios').concat(names('android')).includes(entry.name)]).toEqual([
+                    entry.name,
+                    false,
+                ]),
+            );
+        shown.forEach((entry) => {
             const platforms = entry.platform === 'both' ? ['ios', 'android'] : [entry.platform];
             platforms.forEach((platform) =>
                 expect([entry.name, platform, names(platform).includes(entry.name)]).toEqual([
@@ -1804,5 +1894,800 @@ describe('the list of this repository', () => {
                 ]),
             );
         });
+    });
+});
+
+/* 4. the scope (issue 678) ==================================================================== */
+
+describe('the scope: only what the app adds (issue 678)', () => {
+    // package-lock.json "packages" of a small app on React Native
+    const LOCK = {
+        '': { name: 'app' },
+        'node_modules/react': { version: '18.2.0' },
+        'node_modules/react-native': {
+            version: '0.74.2',
+            dependencies: { 'base-dep': '1', shared: '1' },
+            peerDependencies: { react: '18', 'peer-only': '1' },
+        },
+        'node_modules/base-dep': { version: '1.0.0' },
+        'node_modules/peer-only': { version: '1.0.0' },
+        'node_modules/shared': { version: '1.0.0' },
+        'node_modules/ours': { version: '2.0.0', dependencies: { 'dep-of-ours': '1', shared: '1', nested: '2' } },
+        'node_modules/dep-of-ours': { version: '1.0.0' },
+        'node_modules/nested': { version: '1.0.0' },
+        'node_modules/ours/node_modules/nested': { version: '2.0.0' },
+    };
+    const SCOPE = {
+        base: {
+            npm: { roots: ['react', 'react-native'], declaredToo: {} },
+            pods: { npmPackages: ['react-native'], names: ['React-Codegen'] },
+            maven: { roots: ['androidx.appcompat:appcompat'] },
+        },
+        android: {
+            usedByOthers: { 'androidx.webkit:webkit': 'declared by the Gradle project of react-native-ours' },
+        },
+        declaredForBuildSettings: { pods: ['FirebaseCore'] },
+        noticeNotNeeded: { licences: { '0BSD': '', 'BSL-1.0': '', 'CC0-1.0': '', Unlicense: '', Zlib: '' } },
+    };
+
+    describe('npm', () => {
+        const npm = scopeOf.npmScopes({
+            lock: LOCK,
+            scope: SCOPE,
+            declared: scopeOf.declaredNpmNames({
+                packageJson: { dependencies: { react: '18', 'react-native': '0.74.2', ours: '2', shared: '1' } },
+            }),
+        });
+        const scopeOfPath = npm.scopeOf;
+
+        it('React Native and what it needs are base, also a package that we declare too (the tie rule)', () => {
+            expect(
+                ['react', 'react-native', 'base-dep', 'shared'].map((name) => scopeOfPath(`node_modules/${name}`)),
+            ).toEqual(['base', 'base', 'base', 'base']);
+            // such a package.json dependency is named, so that a person sees it (the check fails without a reason)
+            expect(npm.declaredInBase).toEqual(['shared']);
+        });
+
+        it('a peer dependency of React Native is not part of it: the user of a package brings its peers', () => {
+            expect(scopeOfPath('node_modules/peer-only')).toBe('transitive');
+        });
+
+        it('a dependency of package.json is direct; what it brings is transitive, also a copy deeper in the tree', () => {
+            expect(scopeOfPath('node_modules/ours')).toBe('direct');
+            expect(scopeOfPath('node_modules/dep-of-ours')).toBe('transitive');
+            expect(scopeOfPath('node_modules/ours/node_modules/nested')).toBe('transitive');
+            expect(scopeOfPath('node_modules/nested')).toBe('transitive');
+        });
+
+        it('a package that the code imports and package.json does not name is not ours', () => {
+            expect(scopeOf.declaredNpmNames({ packageJson: { dependencies: { ours: '2' } } })).toEqual(['ours']);
+        });
+
+        it('finds a package the way Node does: the nearest node_modules first', () => {
+            expect(scopeOf.resolveLockPackage(LOCK, 'node_modules/ours', 'nested')).toBe(
+                'node_modules/ours/node_modules/nested',
+            );
+            expect(scopeOf.resolveLockPackage(LOCK, 'node_modules/ours', 'shared')).toBe('node_modules/shared');
+            expect(scopeOf.resolveLockPackage(LOCK, 'node_modules/ours', 'missing')).toBe(null);
+        });
+    });
+
+    describe('pods', () => {
+        const PODFILE_LOCK = [
+            'PODS:',
+            '  - boost (1.83.0)',
+            '  - FirebaseCore (10.0.0):',
+            '    - GoogleUtilities',
+            '  - GoogleUtilities (7.0.0)',
+            '  - OurPod (1.0.0):',
+            '    - Helper',
+            '  - Helper (1.0.0)',
+            '  - React-Codegen (0.74.2)',
+            '  - React-Core (0.74.2):',
+            '    - boost',
+            '    - React-Core/Default (= 0.74.2)',
+            '    - SocketRocket',
+            '  - RNOurs (2.0.0):',
+            '    - React-Core',
+            '    - FirebaseCore',
+            '  - RNTransitive (1.0.0)',
+            '  - SocketRocket (0.7.0)',
+            '',
+            'DEPENDENCIES:',
+            '  - boost (from `../node_modules/react-native/third-party-podspecs/boost.podspec`)',
+            '  - FirebaseCore',
+            '  - OurPod (from `../vendor/our-pod`)',
+            '  - React-Core (from `../node_modules/react-native/`)',
+            '  - RNOurs (from `../node_modules/ours`)',
+            '  - RNTransitive (from `../node_modules/dep-of-ours`)',
+            '',
+            'COCOAPODS: 1.15.2',
+            '',
+        ].join('\n');
+        const npmScope = scopeOf.npmScopes({ lock: LOCK, scope: SCOPE, declared: ['ours'] }).scopeOf;
+        const packages = {
+            boost: 'node_modules/react-native',
+            'React-Core': 'node_modules/react-native',
+            RNOurs: 'node_modules/ours',
+            RNTransitive: 'node_modules/dep-of-ours',
+        };
+        const podScope = scopeOf.podScopes({
+            graph: scopeOf.podGraph(PODFILE_LOCK),
+            scope: SCOPE,
+            packageOfPod: (name) => packages[name] || null,
+            npmScope,
+        });
+
+        it('reads the edges (a subspec is its pod) and the DEPENDENCIES of Podfile.lock', () => {
+            const graph = scopeOf.podGraph(PODFILE_LOCK);
+            // sorted by code unit: the same on every machine
+            expect(graph.edges['React-Core']).toEqual(['SocketRocket', 'boost']);
+            expect(graph.declared).toEqual(['FirebaseCore', 'OurPod', 'RNOurs', 'RNTransitive', 'React-Core', 'boost']);
+        });
+
+        it('the pods of React Native and what they need are base', () => {
+            expect(['boost', 'React-Core', 'SocketRocket', 'React-Codegen'].map(podScope)).toEqual([
+                'base',
+                'base',
+                'base',
+                'base',
+            ]);
+        });
+
+        it('a pod of the Podfile and the pod of a package that we declare are direct', () => {
+            expect(podScope('OurPod')).toBe('direct');
+            expect(podScope('RNOurs')).toBe('direct');
+        });
+
+        it('a pod named only for a build setting, what a pod brings, and the pod of a transitive package are not', () => {
+            expect(['FirebaseCore', 'GoogleUtilities', 'Helper', 'RNTransitive'].map(podScope)).toEqual([
+                'transitive',
+                'transitive',
+                'transitive',
+                'transitive',
+            ]);
+        });
+
+        it('a new subspec line of a pod that is named for a build setting makes that pod ours', () => {
+            const withSubspec = PODFILE_LOCK.replace('DEPENDENCIES:\n', 'DEPENDENCIES:\n  - FirebaseCore/Extra\n');
+            expect(scopeOf.podGraph(withSubspec).declared).toContain('FirebaseCore/Extra');
+            const scope = scopeOf.podScopes({
+                graph: scopeOf.podGraph(withSubspec),
+                scope: SCOPE,
+                packageOfPod: (name) => packages[name] || null,
+                npmScope,
+            });
+            expect(scope('FirebaseCore')).toBe('direct');
+        });
+    });
+
+    describe('Android', () => {
+        const graph = {
+            direct: [
+                'androidx.appcompat:appcompat',
+                'androidx.core:core',
+                'androidx.webkit:webkit',
+                'com.google.firebase:firebase-messaging',
+                'com.squareup.okhttp3:okhttp-tls',
+                'org.jetbrains.kotlinx:kotlinx-coroutines-core',
+                'project::react-native-ours',
+            ],
+            edges: {
+                'androidx.appcompat:appcompat': ['androidx.core:core'],
+                'com.google.firebase:firebase-messaging': ['com.google.firebase:firebase-common'],
+                'com.squareup.okhttp3:okhttp-tls': ['com.squareup.okio:okio'],
+                'project::react-native-ours': ['androidx.webkit:webkit', 'our.vendored:sdk', 'some.other:library'],
+            },
+        };
+        const mavenScope = scopeOf.mavenScopes({ graph, scope: SCOPE, repositoryModules: ['our.vendored:sdk'] });
+
+        it('the React Native roots and what they bring are base, also a line of ours for one of them (the tie rule)', () => {
+            expect(['androidx.appcompat:appcompat', 'androidx.core:core'].map(mavenScope)).toEqual(['base', 'base']);
+        });
+
+        it('a line of ours that another module declares too is transitive; a line of ours alone is direct (N1)', () => {
+            expect(mavenScope('androidx.webkit:webkit')).toBe('transitive');
+            // declared by us, used by no code, still shipped: direct
+            expect(mavenScope('com.squareup.okhttp3:okhttp-tls')).toBe('direct');
+            // what it brings is not ours
+            expect(mavenScope('com.squareup.okio:okio')).toBe('transitive');
+        });
+
+        it('lists the first-level modules of :app that are base through the tie rule (N7)', () => {
+            expect(scopeOf.baseThroughTheTieRule({ graph, scope: SCOPE })).toEqual(['androidx.core:core']);
+        });
+
+        it('our own line and a module of this repository are direct', () => {
+            expect(mavenScope('com.google.firebase:firebase-messaging')).toBe('direct');
+            expect(mavenScope('our.vendored:sdk')).toBe('direct');
+        });
+
+        it('what our line brings and what a package brings are transitive', () => {
+            expect(['com.google.firebase:firebase-common', 'some.other:library'].map(mavenScope)).toEqual([
+                'transitive',
+                'transitive',
+            ]);
+        });
+
+        it('finds the Maven modules of this repository by their POM', () => {
+            const dir = makeDir();
+            write(dir, {
+                'vendor/sdk/maven/our/vendored/sdk/1.0/sdk-1.0.pom':
+                    '<project><parent><groupId>our.parent</groupId></parent><groupId>our.vendored</groupId><artifactId>sdk</artifactId><dependencies><dependency><groupId>x</groupId><artifactId>y</artifactId></dependency></dependencies></project>',
+                'vendor/sdk/maven/our/vendored/core/1.0/core-1.0.pom':
+                    '<project><parent><groupId>our.vendored</groupId><artifactId>parent</artifactId></parent><artifactId>core</artifactId></project>',
+            });
+            expect(scopeOf.repositoryMavenModules(dir)).toEqual(['our.vendored:core', 'our.vendored:sdk']);
+        });
+    });
+
+    describe('all records', () => {
+        const dir = makeDir();
+        write(dir, { 'vendor/README': 'no Maven files' });
+        const classify = (records) =>
+            scopeOf.classify(records, {
+                root: dir,
+                scope: SCOPE,
+                lock: LOCK,
+                packageJson: { dependencies: { 'react-native': '0.74.2', ours: '2' } },
+                podLock:
+                    'PODS:\n  - FirebaseCore (10.0.0)\n  - OurPod (1.0.0)\n  - React-Codegen (0.74.2)\n\nDEPENDENCIES:\n  - FirebaseCore\n  - OurPod (from `../vendor/our-pod`)\n',
+                podPackages: {},
+                androidGraph: { direct: [], edges: {} },
+            });
+
+        it('gives each kind its scope; a notice inside a library is transitive; a hand-kept entry says its own', () => {
+            const { records, problems } = classify([
+                { id: 'npm:ours', name: 'ours', kind: 'npm', path: 'node_modules/ours' },
+                { id: 'npm:react-native', name: 'react-native', kind: 'npm', path: 'node_modules/react-native' },
+                { id: 'pod:OurPod', name: 'OurPod', kind: 'pod' },
+                { id: 'maven:a:b#Kotlin', name: 'Kotlin', kind: 'bundled', inside: 'a:b' },
+                { id: 'manual:New Lib', name: 'New Lib', kind: 'vendored', scope: null },
+                { id: 'manual:folly', name: 'folly', kind: 'prebuilt', scope: 'base' },
+                { id: 'manual:OpenSSL', name: 'OpenSSL', kind: 'prebuilt', scope: 'transitive' },
+            ]);
+            expect(problems).toEqual([]);
+            expect(records.map((record) => [record.name, record.scope])).toEqual([
+                ['ours', 'direct'],
+                ['react-native', 'base'],
+                ['OurPod', 'direct'],
+                ['Kotlin', 'transitive'],
+                ['New Lib', 'direct'],
+                ['folly', 'base'],
+                ['OpenSSL', 'transitive'],
+            ]);
+        });
+
+        it('refuses a scope in manual.json that it does not know', () => {
+            const { problems } = classify([{ id: 'manual:X', name: 'X', kind: 'vendored', scope: 'maybe' }]);
+            expect(problems.map((problem) => problem.message)).toEqual([
+                'X: "scope" in manual.json must be direct, base, transitive',
+            ]);
+        });
+    });
+
+    describe('the licence: only what asks for a notice in a compiled app', () => {
+        const table = SCOPE.noticeNotNeeded;
+
+        it('MIT, ISC, BSD, Apache-2.0, MPL-2.0, UFL-1.0 and a text without a name ask for it', () => {
+            ['MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'MPL-2.0', 'UFL-1.0', 'See the text'].forEach(
+                (licence) => expect([licence, scopeOf.noticeNeeded(licence, table)]).toEqual([licence, true]),
+            );
+        });
+
+        it('CC0-1.0, Unlicense, 0BSD, BSL-1.0 and Zlib do not', () => {
+            ['CC0-1.0', 'Unlicense', '0BSD', 'BSL-1.0', 'Zlib'].forEach((licence) =>
+                expect([licence, scopeOf.noticeNeeded(licence, table)]).toEqual([licence, false]),
+            );
+        });
+
+        it('A OR B: no notice when one choice needs none; A AND B: only when no part needs one', () => {
+            expect(scopeOf.noticeNeeded('CC0-1.0 OR Apache-2.0', table)).toBe(false);
+            expect(scopeOf.noticeNeeded('(CC0-1.0 OR Apache-2.0)', table)).toBe(false);
+            expect(scopeOf.noticeNeeded('Apache-2.0 OR ISC OR MIT', table)).toBe(true);
+            expect(scopeOf.noticeNeeded('IJG AND BSD-3-Clause AND Zlib', table)).toBe(true);
+            expect(scopeOf.noticeNeeded('Zlib AND BSL-1.0', table)).toBe(false);
+        });
+
+        it('the data file leaves such a component out and names it in the report', () => {
+            const built = buildData(
+                [
+                    {
+                        id: 'a',
+                        name: 'a',
+                        version: '1',
+                        declared: 'MIT',
+                        kind: 'npm',
+                        platform: 'both',
+                        texts: [{ from: 'x', text: MIT('A') }],
+                    },
+                    {
+                        id: 'b',
+                        name: 'b',
+                        version: '1',
+                        declared: 'CC0-1.0',
+                        kind: 'vendored',
+                        platform: 'both',
+                        texts: [{ from: 'y', text: 'CC0 1.0 Universal\n\nNo Copyright' }],
+                    },
+                ],
+                { needsNotice: (licence) => scopeOf.noticeNeeded(licence, table) },
+            );
+            expect(built.data.components.map((component) => component.n)).toEqual(['a']);
+            expect(built.report.noNotice).toEqual([{ id: 'b', name: 'b', version: '1', licence: 'CC0-1.0' }]);
+        });
+    });
+
+    describe('on a small project', () => {
+        const generateIn = (dir) =>
+            run([
+                'generate',
+                '--root',
+                dir,
+                '--maps',
+                path.join(dir, 'maps'),
+                '--classpath',
+                path.join(dir, 'classpath.json'),
+            ]);
+        const namesOf = (dir) =>
+            JSON.parse(
+                fs.readFileSync(path.join(dir, 'src/screens/Settings/OpenSourceLicenses/licenses.json'), 'utf8'),
+            ).components.map((component) => component.n);
+        const project = () => {
+            const dir = makeDir();
+            write(dir, {
+                'package-lock.json': {
+                    name: 'app',
+                    lockfileVersion: 3,
+                    packages: {
+                        '': { name: 'app' },
+                        'node_modules/react-native': { version: '0.74.2', dependencies: { 'base-dep': '1' } },
+                        'node_modules/base-dep': { version: '1.0.0' },
+                        'node_modules/ours': { version: '2.0.0', dependencies: { 'dep-of-ours': '1' } },
+                        'node_modules/dep-of-ours': { version: '1.0.0' },
+                    },
+                },
+                'package.json': { name: 'app', dependencies: { 'react-native': '0.74.2', ours: '2.0.0' } },
+                ...Object.fromEntries(
+                    [
+                        ['react-native', '0.74.2'],
+                        ['base-dep', '1.0.0'],
+                        ['ours', '2.0.0'],
+                        ['dep-of-ours', '1.0.0'],
+                    ].flatMap(([name, version]) => [
+                        [`node_modules/${name}/package.json`, { name, version, license: 'MIT' }],
+                        [`node_modules/${name}/LICENSE`, MIT(name)],
+                    ]),
+                ),
+                'maps/ios.map': {
+                    sources: [
+                        'node_modules/react-native/a.js',
+                        'node_modules/base-dep/a.js',
+                        'node_modules/ours/a.js',
+                        'node_modules/dep-of-ours/a.js',
+                    ],
+                },
+                'maps/android.map': {
+                    sources: [
+                        'node_modules/react-native/a.js',
+                        'node_modules/base-dep/a.js',
+                        'node_modules/ours/a.js',
+                        'node_modules/dep-of-ours/a.js',
+                    ],
+                },
+                'ios/Podfile.lock': 'PODS:\n\nSPEC CHECKSUMS:\n\nCOCOAPODS: 1.15.2\n',
+                'ios/Pods/Manifest.lock': 'PODS:\n\nSPEC CHECKSUMS:\n\nCOCOAPODS: 1.15.2\n',
+                'classpath.json': { modules: [], projects: [], files: [], direct: [], edges: {} },
+                'src/app.ts': 'import ours from "ours";\n',
+                'vendor/lib/code.c': '/* vendored */',
+                'vendor/lib/LICENSE': BSD3,
+                'scripts/oss-licenses/scope.json': {
+                    ...FIXTURE_SCOPE,
+                    base: { ...FIXTURE_SCOPE.base, npm: { roots: ['react-native'], declaredToo: {} } },
+                },
+                'scripts/oss-licenses/manual.json': { components: [], npm: {}, pods: {}, maven: {}, notListed: [] },
+            });
+            const made = generateIn(dir);
+            expect([made.status, made.stderr]).toEqual([0, '']);
+            return dir;
+        };
+
+        it('shows our dependency only: not React Native, not what it or our dependency brings', () => {
+            const dir = project();
+            expect(namesOf(dir)).toEqual(['ours']);
+            expect(run(['check', '--root', dir]).status).toBe(0);
+        });
+
+        it('a new dependency of ours fails the check until the list is made again, then it is shown', () => {
+            const dir = project();
+            const lockFile = JSON.parse(fs.readFileSync(path.join(dir, 'package-lock.json'), 'utf8'));
+            lockFile.packages['node_modules/newcomer'] = { version: '0.1.0' };
+            write(dir, {
+                'package-lock.json': lockFile,
+                'package.json': {
+                    name: 'app',
+                    dependencies: { 'react-native': '0.74.2', ours: '2.0.0', newcomer: '0.1.0' },
+                },
+                'node_modules/newcomer/package.json': { name: 'newcomer', version: '0.1.0', license: 'MIT' },
+                'node_modules/newcomer/LICENSE': MIT('Newcomer'),
+                'src/app.ts': 'import ours from "ours";\nimport newcomer from "newcomer";\n',
+            });
+            const result = run(['check', '--root', dir]);
+            expect(result.status).toBe(1);
+            expect(result.stderr).toContain('package-lock.json has other production packages');
+
+            const map = {
+                sources: ['node_modules/react-native/a.js', 'node_modules/ours/a.js', 'node_modules/newcomer/a.js'],
+            };
+            write(dir, { 'maps/ios.map': map, 'maps/android.map': map });
+            expect(generateIn(dir).status).toBe(0);
+            expect(namesOf(dir)).toEqual(['newcomer', 'ours']);
+            expect(run(['check', '--root', dir]).status).toBe(0);
+        });
+
+        it('a new vendored library in manual.json fails the check until the list is made again', () => {
+            const dir = project();
+            write(dir, {
+                'scripts/oss-licenses/manual.json': {
+                    components: [
+                        {
+                            name: 'Vendored Lib',
+                            version: '1',
+                            licence: 'BSD-3-Clause',
+                            platform: 'both',
+                            kind: 'vendored',
+                            texts: ['vendor/lib/LICENSE'],
+                            present: ['vendor/lib/code.c'],
+                        },
+                    ],
+                    npm: {},
+                    pods: {},
+                    maven: {},
+                    notListed: [],
+                },
+            });
+            const result = run(['check', '--root', dir]);
+            expect(result.status).toBe(1);
+            expect(result.stderr).toContain('the committed list is not what the generator gives');
+            expect(generateIn(dir).status).toBe(0);
+            expect(namesOf(dir)).toEqual(['ours', 'Vendored Lib']);
+        });
+
+        it('fails when the React Native files that the Android base list was read from change', () => {
+            const dir = project();
+            write(dir, {
+                'scripts/oss-licenses/scope.json': {
+                    ...FIXTURE_SCOPE,
+                    base: {
+                        ...FIXTURE_SCOPE.base,
+                        maven: { ...FIXTURE_SCOPE.base.maven, from: ['node_modules/react-native/build.gradle.kts'] },
+                    },
+                },
+            });
+            const result = run(['check', '--root', dir]);
+            expect(result.status).toBe(1);
+            expect(result.stderr).toContain('React Native changed (node_modules/react-native/build.gradle.kts)');
+        });
+    });
+});
+
+describe('the scope: the rules of the audit of PR 681 (issue 678)', () => {
+    const TABLE = { licences: { '0BSD': '', 'BSL-1.0': '', 'CC0-1.0': '', Unlicense: '', Zlib: '' } };
+    const QUOTE = String.fromCharCode(39);
+    const CC0 = 'CC0 1.0 Universal\n\nStatement of Purpose';
+    const ZLIB = (third) =>
+        [
+            `This software is provided ${QUOTE}as-is${QUOTE}, without any express or implied`,
+            'warranty.',
+            '',
+            '1. The origin of this software must not be misrepresented; you must not',
+            `   claim that you wrote the original software. If you use this software in a product, ${third}`,
+        ].join('\n');
+
+    it('every Android line that scope.json takes out of "direct" says who uses it (M1)', () => {
+        const scope = JSON.parse(fs.readFileSync(path.join(root, 'scripts/oss-licenses/scope.json'), 'utf8'));
+        const entries = Object.entries(scope.android.usedByOthers);
+        expect(entries.map(([name]) => name)).toEqual([
+            'androidx.sqlite:sqlite',
+            'androidx.webkit:webkit',
+            'com.squareup.okhttp3:logging-interceptor',
+        ]);
+        // N1: no scope for a line that no code uses: declared by us and shipped is direct
+        expect(scope.android.usedByNobody).toBeUndefined();
+        expect(scopeOf.SCOPES).toEqual(['direct', 'base', 'transitive']);
+        // N7: the version pins are base first; the list for them is gone
+        expect(scope.declaredForBuildSettings.maven).toBeUndefined();
+        entries.forEach(([name, reason]) => {
+            expect([name, typeof reason === 'string' && reason.length > 30]).toEqual([name, true]);
+        });
+        // the stand-in list of the first round is gone: React Native's own list decides the base
+        expect(scope.base.maven.inPlaceOfTheAar).toBeUndefined();
+        expect(scope.base.maven.roots).not.toContain('androidx.autofill:autofill');
+    });
+
+    it('a stale entry of scope.json fails, and so does a line without its reason (L4)', () => {
+        const scope = {
+            base: {
+                npm: { roots: ['react-native', 'gone'], declaredToo: { 'not-ours': 'reason' } },
+                pods: { npmPackages: ['react-native'], names: ['NoSuchPod'] },
+                maven: { roots: ['a:on', 'a:off'] },
+            },
+            android: { usedByOthers: { 'a:other': 'short', 'a:on': 'declared by a:x, it says so' } },
+            declaredForBuildSettings: { pods: ['Firebase'] },
+        };
+        const problems = scopeOf
+            .staleEntries({
+                scope,
+                lock: { 'node_modules/react-native': {} },
+                packageJson: { dependencies: {} },
+                podLock: 'PODS:\n  - Firebase (1)\n\nDEPENDENCIES:\n  - Firebase/Auth\n',
+                androidGraph: { direct: ['a:on'], edges: { 'a:on': ['a:x'] } },
+            })
+            .map((problem) => problem.message);
+        expect(problems).toEqual([
+            'scope.json: base.npm.roots names gone, and package-lock.json has no such package',
+            'scope.json: base.npm.declaredToo names not-ours, and package.json does not',
+            'scope.json: base.pods.names names NoSuchPod, and ios/Podfile.lock has no such pod',
+            'scope.json: declaredForBuildSettings.pods names Firebase, and no such line is in the DEPENDENCIES of ios/Podfile.lock',
+            'scope.json: base.maven.roots names a:off, and it is not on the release runtime classpath',
+            'scope.json: android.usedByOthers names a:other, and android/app/build.gradle does not declare it',
+            'scope.json: android.usedByOthers names a:on, and no other module or project of the classpath declares it',
+            'scope.json: android.usedByOthers.a:other needs its reason (what declares it)',
+        ]);
+    });
+
+    it('a package.json dependency that React Native brings too fails the check until scope.json says why (L2)', () => {
+        const scope = {
+            base: {
+                npm: { roots: ['react-native'], declaredToo: {} },
+                pods: { npmPackages: ['react-native'], names: [] },
+                maven: { roots: [] },
+            },
+            android: { usedByOthers: {} },
+            declaredForBuildSettings: { pods: [] },
+        };
+        const inputs = {
+            root: makeDir(),
+            scope,
+            lock: {
+                'node_modules/react-native': { dependencies: { debug: '4' } },
+                'node_modules/debug': {},
+            },
+            packageJson: { dependencies: { 'react-native': '0.74.2', debug: '4' } },
+            podLock: 'PODS:\n\nDEPENDENCIES:\n',
+            androidGraph: { direct: [], edges: {} },
+        };
+        const record = { id: 'npm:debug', name: 'debug', kind: 'npm', path: 'node_modules/debug' };
+        const before = scopeOf.classify([record], inputs);
+        expect(before.records[0].scope).toBe('base');
+        expect(before.problems.map((problem) => problem.message)).toEqual([
+            'package.json names debug, and React Native brings it too, so it is not shown: say why in scope.json "base.npm.declaredToo", or take it out of package.json',
+        ]);
+        scope.base.npm.declaredToo.debug = 'React Native ships it without our line';
+        expect(scopeOf.classify([record], inputs).problems).toEqual([]);
+    });
+
+    it('reads a licence expression with nested parentheses: AND needs every part, OR one (L1)', () => {
+        expect(scopeOf.noticeNeeded('(CC0-1.0 OR MIT) AND (Apache-2.0 OR BSD-3-Clause)', TABLE)).toBe(true);
+        expect(scopeOf.noticeNeeded('(CC0-1.0 OR MIT) AND (Zlib OR BSD-3-Clause)', TABLE)).toBe(false);
+        expect(scopeOf.noticeNeeded('((CC0-1.0 AND (Zlib OR MIT)))', TABLE)).toBe(false);
+        expect(scopeOf.noticeNeeded('MIT AND (CC0-1.0 OR Zlib)', TABLE)).toBe(true);
+        expect(scopeOf.noticeNeeded('GPL-2.0-only WITH Classpath-exception-2.0 OR CC0-1.0', TABLE)).toBe(false);
+        // an expression that can not be read keeps the component (fail safe)
+        ['(CC0-1.0', 'CC0-1.0)', 'CC0-1.0 OR', '', 'AND CC0-1.0', 'CC0-1.0 OR OR MIT', 'CC0-1.0 AND OR Zlib'].forEach(
+            (broken) => expect([broken, scopeOf.noticeNeeded(broken, TABLE)]).toEqual([broken, true]),
+        );
+        // the shown name stays as written; only parentheses around the whole of it go
+        expect(text.chooseLicence('(CC0-1.0 OR MIT) AND (Apache 2.0 OR BSD-3-Clause)', []).licence).toBe(
+            '(CC0-1.0 OR MIT) AND (Apache-2.0 OR BSD-3-Clause)',
+        );
+        expect(text.chooseLicence('((MIT OR Apache 2.0))', []).licence).toBe('MIT OR Apache-2.0');
+    });
+
+    it('drops a component only when its expression and every text of it ask for no notice (M3)', () => {
+        // declared CC0, and the text is CC0
+        expect(scopeOf.noticeNeededFor('CC0-1.0', [CC0], TABLE)).toBe(false);
+        // the text of the other choice of an OR is no duty of its own
+        expect(scopeOf.noticeNeededFor('CC0-1.0 OR Apache-2.0', [CC0, REAL_APACHE], TABLE)).toBe(false);
+        // declared Zlib, and a text holds MIT or BSL as well: shown
+        expect(
+            scopeOf.noticeNeededFor(
+                'Zlib',
+                [
+                    ZLIB('an acknowledgment in the product documentation would be appreciated but is not required.'),
+                    MIT('X'),
+                ],
+                TABLE,
+            ),
+        ).toBe(true);
+        // a text that holds no known licence: shown (fail safe)
+        expect(scopeOf.noticeNeededFor('CC0-1.0', ['You may do anything with this.'], TABLE)).toBe(true);
+        // the zlib variant that asks for the acknowledgment needs a notice; the plain zlib text does not
+        const asks = ZLIB('an acknowledgment in the product documentation is required.');
+        const plain = ZLIB('an acknowledgment in the product documentation would be appreciated but is not required.');
+        expect(text.detectLicences(asks)).toEqual(['zlib-acknowledgement']);
+        expect(text.detectLicences(plain)).toEqual(['Zlib']);
+        expect(scopeOf.noticeNeededFor('Zlib', [asks], TABLE)).toBe(true);
+        expect(scopeOf.noticeNeededFor('Zlib', [plain], TABLE)).toBe(false);
+    });
+
+    it('drops a component only when every text of it is recognised: a part that is not known keeps it (N5)', () => {
+        const other = (name) =>
+            `${name}\n\n${'Terms of another licence that the generator does not know. '.repeat(40)}`;
+        const unlicense = fs.readFileSync(path.join(root, 'scripts/oss-licenses/texts/Unlicense.txt'), 'utf8');
+        const cc0 = fs.readFileSync(path.join(root, 'scripts/oss-licenses/texts/CC0-1.0.txt'), 'utf8');
+        // the known text alone: recognised
+        expect(scopeOf.textFindings(text.normalizeText(unlicense))).toEqual({ found: ['Unlicense'], recognised: true });
+        expect(scopeOf.noticeNeededFor('Unlicense', [text.normalizeText(unlicense)], TABLE)).toBe(false);
+        // with an LGPL or OFL text in the same file: not recognised, listed
+        const withLgpl = text.normalizeText(`${unlicense}\n\n${other('GNU LESSER GENERAL PUBLIC LICENSE')}`);
+        const withOfl = text.normalizeText(`${cc0}\n\n${other('SIL OPEN FONT LICENSE Version 1.1')}`);
+        expect(scopeOf.textFindings(withLgpl).recognised).toBe(false);
+        expect(scopeOf.noticeNeededFor('Unlicense', [withLgpl], TABLE)).toBe(true);
+        expect(scopeOf.noticeNeededFor('CC0-1.0', [withOfl], TABLE)).toBe(true);
+        // the plain zlib text and the variant that asks for the acknowledgment in ONE file: both found, listed
+        const plain = ZLIB('an acknowledgment in the product documentation would be appreciated but is not required.');
+        const asks = ZLIB('an acknowledgment in the product documentation is required.');
+        const both = `${plain}\n\n${asks}`;
+        expect(text.detectLicences(both)).toEqual(['Zlib', 'zlib-acknowledgement']);
+        expect(scopeOf.noticeNeededFor('Zlib', [both], TABLE)).toBe(true);
+        // the Argon2 file holds the CC0 and the Apache texts and its copyright lines: recognised
+        const argon2 = text.normalizeText(
+            fs.readFileSync(path.join(root, 'ios/Xaman/Libs/Security/Crypto/vendor/argon2/LICENSE'), 'utf8'),
+        );
+        expect(scopeOf.textFindings(argon2)).toEqual({ found: ['Apache-2.0', 'CC0-1.0'], recognised: true });
+    });
+
+    // a project with a direct pod, a direct Maven module and a native-only package that we declare, all CC0
+    const freeProject = () => {
+        const dir = makeDir();
+        const podLock = [
+            'PODS:',
+            '  - FreePkg (2.0.0)',
+            '  - FreePod (1.0.0)',
+            '',
+            'DEPENDENCIES:',
+            '  - FreePkg (from `../node_modules/free-pkg`)',
+            '  - FreePod (from `../vendor/free-pod`)',
+            '',
+            'EXTERNAL SOURCES:',
+            '  FreePkg:',
+            '    :path: "../node_modules/free-pkg"',
+            '',
+            'SPEC CHECKSUMS:',
+            '  FreePkg: 2222222222222222222222222222222222222222',
+            '  FreePod: 1111111111111111111111111111111111111111',
+            '',
+            'COCOAPODS: 1.15.2',
+            '',
+        ].join('\n');
+        const jar = path.join(dir, 'cache/our.lib/core/1.0/bbb/core-1.0.jar');
+        write(dir, {
+            'package-lock.json': {
+                name: 'app',
+                lockfileVersion: 3,
+                packages: {
+                    '': { name: 'app' },
+                    'node_modules/ours': { version: '1.0.0' },
+                    'node_modules/free-pkg': { version: '2.0.0' },
+                },
+            },
+            'package.json': { name: 'app', dependencies: { ours: '1.0.0', 'free-pkg': '2.0.0' } },
+            'node_modules/ours/package.json': { name: 'ours', version: '1.0.0', license: 'MIT' },
+            'node_modules/ours/LICENSE': MIT('Ours'),
+            'node_modules/free-pkg/package.json': { name: 'free-pkg', version: '2.0.0', license: 'CC0-1.0' },
+            'node_modules/free-pkg/LICENSE': CC0,
+            'maps/ios.map': { sources: ['node_modules/ours/a.js'] },
+            'maps/android.map': { sources: ['node_modules/ours/a.js'] },
+            'ios/Podfile.lock': podLock,
+            'ios/Pods/Manifest.lock': podLock,
+            'ios/Pods/FreePod/LICENSE': CC0,
+            'cache/our.lib/core/1.0/aaa/core-1.0.pom':
+                '<project><licenses><license><name>CC0 1.0 Universal</name></license></licenses></project>',
+            'cache/our.lib/core/1.0/bbb/core-1.0.jar': makeZip({ 'META-INF/LICENSE': CC0 }),
+            'classpath.json': {
+                modules: [{ group: 'our.lib', name: 'core', version: '1.0', pom: null, files: [jar] }],
+                projects: [],
+                files: [],
+                direct: ['our.lib:core'],
+                edges: {},
+            },
+            'src/app.ts': 'import ours from "ours";\n',
+            'scripts/oss-licenses/scope.json': FIXTURE_SCOPE,
+            'scripts/oss-licenses/manual.json': { components: [], npm: {}, pods: {}, maven: {}, notListed: [] },
+        });
+        const made = run([
+            'generate',
+            '--root',
+            dir,
+            '--maps',
+            path.join(dir, 'maps'),
+            '--classpath',
+            path.join(dir, 'classpath.json'),
+        ]);
+        expect([made.status, made.stderr]).toEqual([0, '']);
+        return dir;
+    };
+    const stateOf = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'scripts/oss-licenses/state.json'), 'utf8'));
+
+    it('a direct pod, a direct Maven module and the pod of a declared package, all notice-free: generate, then check (M2, N4)', () => {
+        const dir = freeProject();
+        const data = JSON.parse(
+            fs.readFileSync(path.join(dir, 'src/screens/Settings/OpenSourceLicenses/licenses.json'), 'utf8'),
+        );
+        expect(data.components.map((component) => component.n)).toEqual(['ours']);
+        // one id form: the pod of free-pkg keeps the id of the pod
+        expect(stateOf(dir).noNotice.map((entry) => entry.id)).toEqual([
+            'maven:our.lib:core',
+            'pod:FreePkg',
+            'pod:FreePod',
+        ]);
+        // with what the decision was made from: the licence, and per text its hash, recognised, what was found
+        expect(stateOf(dir).noNotice[2]).toEqual({
+            id: 'pod:FreePod',
+            licence: 'CC0-1.0',
+            texts: [[text.hashText(text.normalizeText(CC0)), 1, 'CC0-1.0']],
+        });
+        const checked = run(['check', '--root', dir]);
+        expect([checked.status, checked.stderr]).toEqual([0, '']);
+    });
+
+    it('the fast check decides the licence rule again: a change of noticeNotNeeded asks for generate (N3)', () => {
+        const dir = freeProject();
+        write(dir, {
+            'scripts/oss-licenses/scope.json': {
+                ...FIXTURE_SCOPE,
+                noticeNotNeeded: { licences: { Zlib: 'not for a product' } },
+            },
+        });
+        const result = run(['check', '--root', dir]);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('scripts/oss-licenses/scope.json or manual.json changed');
+        expect(result.stderr).toContain('FreePod: the licence rule shows it now');
+        expect(result.stderr).toContain('Run: node scripts/oss-licenses.js generate');
+    });
+
+    it('an entry of noNotice that is not about the same texts does not count (N3)', () => {
+        const dir = freeProject();
+        const file = path.join(dir, 'scripts/oss-licenses/state.json');
+        const before = fs.readFileSync(file, 'utf8');
+        const hash = text.hashText(text.normalizeText(CC0));
+        fs.writeFileSync(
+            file,
+            before.replace(
+                `{"id":"pod:FreePod","licence":"CC0-1.0","texts":[["${hash}"`,
+                '{"id":"pod:FreePod","licence":"CC0-1.0","texts":[["0000000000000000"',
+            ),
+        );
+        const result = run(['check', '--root', dir]);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('FreePod: its licence text (ios/Pods/FreePod/LICENSE) is not in');
+    });
+
+    it('the repository: report lists the first-level Android modules that are base through the tie rule (N7)', () => {
+        const result = run(['report']);
+        expect(result.status).toBe(0);
+        const state = JSON.parse(fs.readFileSync(path.join(root, 'scripts/oss-licenses/state.json'), 'utf8'));
+        const scope = JSON.parse(fs.readFileSync(path.join(root, 'scripts/oss-licenses/scope.json'), 'utf8'));
+        const tie = scopeOf.baseThroughTheTieRule({
+            graph: { direct: state.androidDirect, edges: Object.fromEntries(state.androidEdges) },
+            scope,
+        });
+        expect(tie).toEqual([
+            'androidx.core:core',
+            'androidx.fragment:fragment',
+            'com.facebook.fresco:drawee',
+            'com.facebook.fresco:fbcore',
+            'com.facebook.fresco:imagepipeline',
+            'com.facebook.fresco:memory-type-ashmem',
+            'com.facebook.fresco:memory-type-java',
+            'com.facebook.fresco:memory-type-native',
+            'org.jetbrains.kotlinx:kotlinx-coroutines-android',
+            'org.jetbrains.kotlinx:kotlinx-coroutines-core',
+        ]);
+        expect(result.stdout).toContain(
+            `first-level Android modules of :app that are base through the tie rule (${tie.length}):`,
+        );
+        tie.forEach((name) => expect(result.stdout).toContain(`  ${name}\n`));
     });
 });

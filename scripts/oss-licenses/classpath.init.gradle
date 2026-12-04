@@ -9,7 +9,8 @@
  * The task resolves `releaseRuntimeClasspath` of :app and writes one JSON file with
  *   - every Maven module: group, name, version, the artifact file and the POM file (in the Gradle cache),
  *   - every project module (the React Native / Expo packages that have Android code),
- *   - every local file (the prebuilt AAR files in android/app/libs).
+ *   - every local file (the prebuilt AAR files in android/app/libs),
+ *   - the first-level dependencies of :app and the edges between the components (issue 678, scope.js).
  * It compiles nothing: only module files from the Gradle cache are asked for. A module file that is not there
  * stops the task (the views are not lenient), and a dependency that did not resolve is in `unresolved`.
  */
@@ -95,8 +96,36 @@ gradle.projectsEvaluated {
                 .unique()
                 .sort()
 
+            // issue 678: what :app declares itself (its first-level dependencies) and the edges of the graph, so
+            // that scope.js can tell our dependencies from what they bring. A key is group:name or project:<path>.
+            def keyOf = { cid ->
+                if (cid instanceof ModuleComponentIdentifier) return "${cid.group}:${cid.module}".toString()
+                if (cid instanceof ProjectComponentIdentifier) return "project:${cid.projectPath}".toString()
+                return null
+            }
+            def targetsOf = { component ->
+                component.dependencies
+                    // a constraint (of a BOM or a platform) only sets a version: it is not a dependency
+                    .findAll { it instanceof org.gradle.api.artifacts.result.ResolvedDependencyResult && !it.constraint }
+                    .collect { keyOf(it.selected.id) }
+                    .findAll { it != null }
+                    .unique()
+                    .sort()
+            }
+            def rootComponent = conf.incoming.resolutionResult.root
+            def direct = targetsOf(rootComponent).findAll { it != 'project::app' }
+            def edges = new TreeMap()
+            components.each { component ->
+                def key = keyOf(component.id)
+                if (key == null || key == 'project::app') return
+                def to = targetsOf(component).findAll { it != key }
+                if (!to.isEmpty()) edges[key] = to
+            }
+
             def result = [
                 configuration: 'releaseRuntimeClasspath',
+                direct: direct,
+                edges: edges,
                 unresolved: unresolved,
                 modules: modules.values().sort { a, b -> "${a.group}:${a.name}" <=> "${b.group}:${b.name}" },
                 projects: projects.sort { a, b -> a.path <=> b.path },

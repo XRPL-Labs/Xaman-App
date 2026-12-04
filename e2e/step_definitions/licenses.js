@@ -1,6 +1,8 @@
 /* eslint-disable no-await-in-loop */
 // Settings > Open Source Licenses (issue 645): the long list.
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const { execFileSync } = require('child_process');
 const { Then, Given } = require('@cucumber/cucumber');
 const { element, by, waitFor, device } = require('detox');
@@ -93,6 +95,32 @@ Given(
     async (position, words) => {
         const text = await waitForText(`oss-license-paragraph-0-${position}`, 15000);
         assert.equal(text.trim(), words);
+    },
+);
+
+// The first paragraph of the first entry, as the data file of the app has it (issue 678: the step follows the data,
+// it does not name a package). The screen joins the fixed line ends of a plain paragraph and can cut a very long
+// one into rows: the words of the row on screen are the first words of that paragraph.
+Then(
+    'paragraph 0 of the first entry of the Open Source Licenses list should be the start of its licence text',
+    { timeout: 60 * 1000 },
+    async () => {
+        const data = JSON.parse(
+            fs.readFileSync(
+                path.join(__dirname, '..', '..', 'src/screens/Settings/OpenSourceLicenses/licenses.json'),
+                'utf8',
+            ),
+        );
+        const platform = device.getPlatform();
+        const first = data.components.find((component) => component.p === 'both' || component.p === platform);
+        const words = (text) => text.split(/\s+/).filter(Boolean).join(' ');
+        const expected = words(data.chunks[data.texts[first.t[0]][0]]);
+        const shown = words(await waitForText('oss-license-paragraph-0-0', 15000));
+        assert.ok(shown.length > 0, 'the first paragraph is empty');
+        assert.ok(
+            expected.startsWith(shown),
+            `paragraph 0 of ${first.n} is "${shown}", the data file has "${expected}"`,
+        );
     },
 );
 

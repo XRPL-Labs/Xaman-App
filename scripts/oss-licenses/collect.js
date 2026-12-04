@@ -745,6 +745,8 @@ const collectManual = (root, manual, problems) =>
             texts,
             kind: entry.kind || 'vendored',
             platform: entry.platform,
+            // code inside a binary of another party: not a component of this app (scope.js, issue 678)
+            scope: entry.scope || null,
             // a text file of scripts/oss-licenses/texts was put there by hand; a file of the repository was not
             byHand: (entry.texts || []).some((file) => file.startsWith('scripts/oss-licenses/texts/upstream/'))
                 ? entry.origin || 'hand-kept'

@@ -81,10 +81,12 @@ const joinBundled = (records) => {
  * Records (see collect.js) → { data, report, problems }.
  * Records with `notListed` are not in the data: they are in the report.
  */
-const buildData = (allRecords) => {
+const buildData = (allRecords, options = {}) => {
     const problems = [];
     const merged = new Map();
-    const report = { mismatches: [], byHand: [], notListed: [], counts: {} };
+    const report = { mismatches: [], byHand: [], notListed: [], noNotice: [], counts: {} };
+    // issue 678: a licence that asks for no notice in a compiled app (scope.js)
+    const needsNotice = options.needsNotice || (() => true);
 
     joinBundled(allRecords).forEach((record) => {
         if (record.notListed) {
@@ -113,6 +115,10 @@ const buildData = (allRecords) => {
             });
             return;
         }
+        if (!needsNotice(licence, texts)) {
+            report.noNotice.push({ id: record.id, name: record.name, version: record.version, licence });
+            return;
+        }
         if (mismatch) {
             report.mismatches.push({
                 id: record.id,
@@ -122,7 +128,9 @@ const buildData = (allRecords) => {
                 shown: licence,
             });
         }
-        if (record.byHand) {
+        // one line for a component, also when it ships on two platforms or as a package and its native part
+        const listedByHand = report.byHand.some((entry) => entry.id === record.id && entry.version === record.version);
+        if (record.byHand && !listedByHand) {
             report.byHand.push({
                 id: record.id,
                 name: record.name,

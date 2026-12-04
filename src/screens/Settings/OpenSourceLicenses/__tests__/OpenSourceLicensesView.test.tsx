@@ -19,6 +19,7 @@ import {
     fullText,
     ROW_LINES,
     ROW_CHARACTERS,
+    LicensesData,
 } from '../data';
 
 jest.mock('@services/StyleService', () => ({
@@ -81,7 +82,10 @@ describe('Open Source Licenses screen', () => {
         '%s: the list has every component of the data file for that platform',
         (platform) => {
             const expected = componentsForPlatform(data, platform);
-            expect(expected.length).toBeGreaterThan(200);
+            // issue 678: only what the app adds (scope.json), not the React Native base and not the dependencies
+            // of dependencies
+            expect(expected.length).toBeGreaterThan(20);
+            expect(expected.length).toBeLessThan(120);
             // nothing of the other platform, nothing left out
             expect(expected).toEqual(
                 data.components.filter((component) => component.p !== (platform === 'ios' ? 'android' : 'ios')),
@@ -140,11 +144,12 @@ describe('Open Source Licenses screen', () => {
         const paragraphs = rowsOf(tree).filter((row) => row.type === 'paragraph');
         const first = paragraphs.find((row) => row.testID === 'oss-license-paragraph-0-0');
         const last = paragraphs.find((row) => row.testID === 'oss-license-paragraph-last-0');
-        // the first entry is @babel/runtime (MIT): feature 20 of the e2e suite reads these words
-        expect(components[0].n).toBe('@babel/runtime');
-        expect(renderRow(tree, first).root.findByProps({ testID: 'oss-license-paragraph-0-0' }).props.children).toBe(
-            'MIT License',
+        // the first row of the first entry is the start of its first text: feature 20 of the e2e suite reads it
+        const shown = words(
+            String(renderRow(tree, first).root.findByProps({ testID: 'oss-license-paragraph-0-0' }).props.children),
         );
+        expect(shown.length).toBeGreaterThan(0);
+        expect(words(data.chunks[data.texts[components[0].t[0]][0]]).startsWith(shown)).toBe(true);
         expect(
             String(
                 renderRow(tree, last).root.findByProps({ testID: 'oss-license-paragraph-last-0' }).props.children,
@@ -174,12 +179,19 @@ describe('Open Source Licenses screen', () => {
         (platform) => {
             const components = componentsForPlatform(data, platform);
             // an entry with copyright lines and a long text, an entry inside a library (Android), the first and the last
-            const picks = new Set([
+            // the entry with the most texts, and of those the one with the most copyright lines (from the data)
+            const most = components.reduce(
+                (best, component, index) =>
+                    component.t.length * 100 + component.c.length >
+                    components[best].t.length * 100 + components[best].c.length
+                        ? index
+                        : best,
                 0,
-                components.length - 1,
-                components.findIndex((component) => component.c.length > 1 && component.t.length > 1),
-            ]);
-            if (platform === 'android') picks.add(components.findIndex((component) => !!component.i));
+            );
+            const picks = new Set([0, components.length - 1, most]);
+            // an entry inside a library (issue 645); since issue 678 the list shows none, the format still has them
+            const inside = components.findIndex((component) => !!component.i);
+            if (inside >= 0) picks.add(inside);
 
             picks.forEach((index) => {
                 expect(index).toBeGreaterThanOrEqual(0);
@@ -339,18 +351,24 @@ describe('the paragraphs of a licence text on the screen', () => {
         });
         expect(largest.lines).toBeLessThanOrEqual(ROW_LINES);
         expect(largest.characters).toBeLessThanOrEqual(ROW_CHARACTERS);
-        // the data has paragraphs that are larger: 28,000 characters in 720 lines, and two of 10,000 characters
-        const chunks = Object.values(data.chunks);
-        expect(Math.max(...chunks.map((chunk) => chunk.length))).toBeGreaterThan(20000);
+        expect(largest.rows).toBeGreaterThan(100);
     });
 
     it('the next part of a long paragraph goes on with no space above it', () => {
-        const component = data.components.find((entry) => entry.n === 'Eigen 3');
-        expect(component).toBeDefined();
-        const paragraphs = paragraphsOf(data, component!);
+        // a notice of 600 lines in one paragraph (issue 645 had one: Eigen 3, inside a Google library)
+        const long = Array.from({ length: 600 }, (_, line) => `Line ${line} of a long notice`).join('\n');
+        const longData = {
+            format: data.format,
+            chunks: { c1: long },
+            texts: { t1: ['c1'] },
+            components: [{ n: 'Long notice', v: '', l: 'MIT', c: [], t: ['t1'], p: 'both', k: 'vendored' }],
+        } as unknown as LicensesData;
+        const component = longData.components[0];
+        const paragraphs = paragraphsOf(longData, component);
         expect(paragraphs.filter((paragraph) => paragraph.more).length).toBeGreaterThan(10);
         expect(paragraphs[0]).toMatchObject({ first: true, more: false });
-        expect(paragraphs.filter((paragraph) => paragraph.first)).toHaveLength(component!.t.length);
+        expect(paragraphs.filter((paragraph) => paragraph.first)).toHaveLength(component.t.length);
+        expect(paragraphs.map((paragraph) => paragraph.text).join('\n')).toBe(long);
     });
 
     it('every text of the data file comes back whole from its paragraphs', () => {

@@ -63,11 +63,48 @@ const SIGNATURES = [
     ['OpenSSL', /OpenSSL License\s/],
 ];
 
+/**
+ * About the longest form of each licence text that SIGNATURES knows, in characters. scope.js uses it to see that a
+ * file holds known licences and not much more (issue 678).
+ */
+const LICENCE_TEXT_LENGTH = {
+    'Apache-2.0': 11500,
+    'MPL-2.0': 16800,
+    MIT: 1300,
+    ISC: 900,
+    '0BSD': 700,
+    'BSD-2-Clause': 1500,
+    'BSD-3-Clause': 1700,
+    'BSL-1.0': 1400,
+    Unlicense: 1250,
+    'CC0-1.0': 7100,
+    'Unicode-DFS-2016': 2600,
+    Zlib: 1000,
+    'zlib-acknowledgement': 1000,
+    'EPL-1.0': 11800,
+    'CDDL-1.0': 17000,
+    'CDDL-1.1': 17500,
+    'UFL-1.0': 4700,
+    OpenSSL: 6500,
+};
+
 const detectLicences = (text) => {
     const flat = String(text).replace(/[ \t]*\n[ \t>*#/]*/g, ' ');
     const found = [];
     SIGNATURES.forEach(([id, pattern]) => {
         if (!pattern.test(flat)) return;
+        // the zlib licence says that an acknowledgment in a product "would be appreciated but is not required"; a
+        // variant (SPDX zlib-acknowledgement) asks for it: that one needs a notice (issue 678)
+        if (id === 'Zlib') {
+            // each copy of the zlib text in the file, and each one that says the acknowledgment is "not required"
+            const copies = flat.match(/This software is provided 'as-is', without any express or implied\s+warranty/g);
+            const plain = flat.match(
+                /acknowledg(?:e)?ment in the product documentation would be\s+appreciated but is not required/gi,
+            );
+            if (plain) found.push('Zlib');
+            if (copies.length > (plain ? plain.length : 0)) found.push('zlib-acknowledgement');
+            return;
+        }
         if (id === 'BSD') {
             const three =
                 /Neither the names? of|may not be used to endorse or promote|may be used to endorse or promote/i.test(
@@ -169,6 +206,25 @@ const plainLicenceOf = (texts) => {
  * Without a declared name the id comes from the text, and only when the text is one plain licence text.
  * Returns { licence, mismatch } where mismatch is the declared name when the text won.
  */
+/** `(A OR B)` → `A OR B`; `(A OR B) AND (C OR D)` stays: its first parenthesis does not close at the end. */
+const withoutOuterParentheses = (expression) => {
+    let text = expression.trim();
+    for (;;) {
+        if (!text.startsWith('(') || !text.endsWith(')')) return text;
+        let depth = 0;
+        let closesAt = -1;
+        for (let i = 0; i < text.length && closesAt < 0; i++) {
+            if (text[i] === '(') depth += 1;
+            if (text[i] === ')') {
+                depth -= 1;
+                if (depth === 0) closesAt = i;
+            }
+        }
+        if (closesAt !== text.length - 1) return text;
+        text = text.slice(1, -1).trim();
+    }
+};
+
 const chooseLicence = (declared, texts) => {
     const detected = [];
     texts.forEach((text) => {
@@ -181,23 +237,24 @@ const chooseLicence = (declared, texts) => {
         return { licence: plainLicenceOf(texts), mismatch: null };
     }
 
-    // a name with AND / OR in it is kept as it is, with each known part in its one form
+    // a name with AND / OR in it is kept as it is written (with its parentheses), with each known part in its one
+    // form; only parentheses around the whole expression go
     const known = canonicalLicenceName(clean);
     const expression = known && / (?:AND|OR) /.test(known) ? known : clean;
     if (/ (?:AND|OR) /.test(expression)) {
         const bsd = detected.filter((id) => id.startsWith('BSD-'));
         const cddl = detected.filter((id) => id.startsWith('CDDL-'));
-        const parts = expression
-            .replace(/^\((.*)\)$/, '$1')
-            .split(/ (AND|OR) /)
+        const parts = withoutOuterParentheses(expression)
+            .split(/(\(|\)| AND | OR )/)
             .map((part) => {
-                if (part === 'AND' || part === 'OR') return part;
-                if (/^bsd(?: license)?$/i.test(part) && bsd.length === 1) return bsd[0];
+                if (part === '' || part === '(' || part === ')' || part === ' AND ' || part === ' OR ') return part;
+                const name = part.trim();
+                if (/^bsd(?: license)?$/i.test(name) && bsd.length === 1) return bsd[0];
                 // the text says which version of the CDDL it is
-                if (part === 'CDDL' && cddl.length === 1) return cddl[0];
-                return canonicalLicenceName(part) || part;
+                if (name === 'CDDL' && cddl.length === 1) return cddl[0];
+                return canonicalLicenceName(name) || name;
             });
-        return { licence: parts.join(' '), mismatch: null };
+        return { licence: parts.join(''), mismatch: null };
     }
 
     if (detected.length === 1 && detected[0] !== known) {
@@ -244,9 +301,11 @@ module.exports = {
     hashText,
     isLicenceFileName,
     detectLicences,
+    LICENCE_TEXT_LENGTH,
     referencedLicences,
     canonicalLicenceName,
     chooseLicence,
+    withoutOuterParentheses,
     plainLicenceOf,
     extractCopyright,
 };

@@ -1,7 +1,8 @@
 # Open Source Licenses (Settings)
 
-Settings > Open Source Licenses shows every open source component in the app with its copyright lines and its
-licence text (issue 645). The list is a data file that a script makes. Nobody edits it by hand.
+Settings > Open Source Licenses shows the open source components that Xaman adds for its own functions, with
+their copyright lines and licence texts (issue 645, scope of issue 678). The list is a data file that a script
+makes. Nobody edits it by hand.
 
 | File | What |
 |---|---|
@@ -9,6 +10,7 @@ licence text (issue 645). The list is a data file that a script makes. Nobody ed
 | `scripts/oss-licenses.js`, `scripts/oss-licenses/*.js` | The generator and the check |
 | `scripts/oss-licenses/state.json` | What the generator found, and marks of its inputs (made by the script) |
 | `scripts/oss-licenses/manual.json` | Hand-kept: vendored code, prebuilt binaries, fonts, data, icons, and a text for a component that ships without one |
+| `scripts/oss-licenses/scope.json`, `scope.js` | Which shipped components the screen shows (issue 678) |
 | `scripts/oss-licenses/texts/` | The licence texts that `manual.json` names; `SOURCES.md` says where each comes from |
 
 ## Where the list comes from
@@ -22,6 +24,44 @@ licence text (issue 645). The list is a data file that a script makes. Nobody ed
 
 Build and test tools are not in the list: an npm package is in it only when it is in a bundle, an Android
 library only when it is on the release runtime classpath.
+
+## What the screen shows (issue 678)
+
+The generator collects everything that ships (above), and then gives each component a scope
+(`scripts/oss-licenses/scope.js`, data in `scope.json`):
+
+| Scope | What | Shown |
+|---|---|---|
+| direct | What we declare ourselves: `package.json` "dependencies" (the copy at the top of `node_modules`), the DEPENDENCIES of `ios/Podfile.lock`, the first-level dependencies of `:app` (`android/app/build.gradle`), Maven modules whose POM is in `vendor/`, and the components of `manual.json` (code in this repository, fonts, icons, data). A local pod or Gradle project of an npm package is that package (one row) | yes, when its licence asks for a notice |
+| base | React Native and what it needs: `scope.json` "base" (the npm roots `react`, `react-native` with their dependencies and optional dependencies, not their peers; the pods whose podspec is in `node_modules/react-native`; the Android modules that React Native declares for its local AAR), with every dependency of these | no |
+| transitive | What a dependency brings: dependencies of dependencies, the notices inside the Google libraries, the Podfile lines only for a build setting (`scope.json` "declaredForBuildSettings"), a Gradle line that another module of the classpath declares too (`scope.json` "android.usedByOthers", with what declares it), and a `manual.json` entry with `"scope": "transitive"` (code inside a binary of another party) | no |
+
+The tie rule: what the base brings is base, also when we declare it too. `node scripts/oss-licenses.js report` lists
+the first-level Android modules of `:app` that are base through this rule. A `package.json`
+dependency that the React Native base brings too must be in `scope.json` "base.npm.declaredToo" with its reason:
+the check fails otherwise, so that nobody hides a dependency of ours by chance. An entry of `scope.json` that names
+something that is no longer there (not in the lock file, not on the classpath, not declared) fails the check too.
+
+Then the licence: a direct component is not listed when its licence asks for no notice when the app is given out as
+a compiled app (`scope.json` "noticeNotNeeded": CC0-1.0, Unlicense, 0BSD, BSL-1.0, Zlib). The expression is read with
+its parentheses: `A OR B` needs one such choice, `A AND B` needs every part. Fail safe: every licence text of the
+component must also be recognised (it holds known licences and not much more than their length) and hold only such
+licences, or a licence that the expression names as a choice. A text that is not recognised, or the zlib variant
+that asks for an acknowledgment, keeps the component listed. MIT, ISC, BSD, Apache-2.0, MPL-2.0, UFL-1.0 and the
+others ask for their notice in every copy and stay. `node scripts/oss-licenses.js report` prints the counts of each
+scope and the components that the licence rule leaves out.
+
+React Native for Android is a local AAR, so Gradle does not know what it needs. "base.maven.roots" is the list
+that React Native declares in `node_modules/react-native/ReactAndroid/build.gradle.kts` (and Hermes). Its mark
+(`base.maven.mark`) is a mark of those files: when React Native changes, the check fails until somebody reads the
+files again, corrects the list and writes the new mark.
+
+`state.json` keeps every collected component (all scopes), the Android graph (`androidDirect`, `androidEdges`; a
+constraint of a BOM is not an edge) and the direct components that the licence rule left out (`noNotice`, each with
+its licence and, per text, the hash and what was found in it), so the fast check can decide the scopes and the
+licence rule again without Gradle. `licenses.json` holds only what the screen shows. `scope.json` and `manual.json`
+are inputs with a mark (`js.scope`): a change asks for `generate --only js`. The hook also stops a commit of a list
+that was made from a `scope.json` or `manual.json` that is not staged.
 
 Font files have no lock file: the check looks for every font file in `ios/Xaman` and `android/app/src/main`.
 Each one must be a font of a component of `manual.json` (`fonts`) or be under `notListed`.
@@ -42,7 +82,9 @@ It takes half a second and needs only `node_modules`. It fails when:
   of the app in `android/app/build.gradle` does not count: a build number bump passes),
 - the app code has another import from a package (`lodash/get`; a new file of the app itself does not count),
 - a component has no licence text, or a font file is in no entry,
-- the committed files are not what the generator gives,
+- the committed files are not what the generator gives (also after a change of `scope.json` or of a "scope" in
+  `manual.json`),
+- the React Native files that "base.maven.roots" was read from changed,
 - `manual.json` names something that is gone, or a text file that it names changed.
 
 The message says what to run:

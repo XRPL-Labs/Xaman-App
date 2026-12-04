@@ -16,7 +16,7 @@
 #     the committed files and the check come from the same program.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
-FILES="src/screens/Settings/OpenSourceLicenses/licenses.json scripts/oss-licenses/state.json"
+FILES="src/screens/Settings/OpenSourceLicenses/licenses.json scripts/oss-licenses/state.json scripts/oss-licenses/scope.json scripts/oss-licenses/manual.json"
 
 if [ ! -d node_modules ]; then
     echo "Open Source Licenses check skipped: no node_modules in this checkout"
@@ -26,7 +26,7 @@ fi
 # shellcheck disable=SC2086
 notStaged=$(git diff --name-only -- $FILES)
 if [ -n "$notStaged" ]; then
-    echo "ERROR: the Open Source Licenses list was made again and is not staged:"
+    echo "ERROR: the Open Source Licenses list (or the scope or hand-kept file it was made from) changed and is not staged:"
     echo "$notStaged"
     echo "Run: git add $FILES"
     exit 1

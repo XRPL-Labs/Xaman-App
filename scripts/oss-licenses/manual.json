@@ -1,5 +1,5 @@
 {
-    "about": "Hand-kept part of the Open Source Licenses list (issue 645). scripts/oss-licenses.js reads it. components: what is in this repository or inside a prebuilt binary and has no lock file. npm / pods / maven: a licence text or a licence name for a component that ships without one (the key is a name; for Android libraries of one project, a group that ends with *). notListed: components and font files (font:<file name>) that ship and are not in the list. Every other entry says why. texts/SOURCES.md says where each text file comes from.",
+    "about": "Hand-kept part of the Open Source Licenses list (issue 645). scripts/oss-licenses.js reads it. scope (issue 678): base = part of React Native, transitive = inside a binary of another party; not shown. No scope = shown. components: what is in this repository or inside a prebuilt binary and has no lock file. npm / pods / maven: a licence text or a licence name for a component that ships without one (the key is a name; for Android libraries of one project, a group that ends with *). notListed: components and font files (font:<file name>) that ship and are not in the list. Every other entry says why. texts/SOURCES.md says where each text file comes from.",
     "components": [
         {
             "name": "scrypt",
@@ -196,6 +196,7 @@
         },
         {
             "name": "react-native",
+            "scope": "base",
             "version": "0.74.2",
             "licence": "MIT",
             "platform": "android",
@@ -207,6 +208,7 @@
         },
         {
             "name": "hermes-engine",
+            "scope": "base",
             "version": "0.74.2",
             "licence": "MIT",
             "platform": "android",
@@ -218,6 +220,7 @@
         },
         {
             "name": "boost",
+            "scope": "base",
             "version": "1.83.0",
             "licence": "BSL-1.0",
             "platform": "android",
@@ -228,6 +231,7 @@
         },
         {
             "name": "DoubleConversion",
+            "scope": "base",
             "version": "1.1.6",
             "licence": "BSD-3-Clause",
             "platform": "android",
@@ -238,6 +242,7 @@
         },
         {
             "name": "fmt",
+            "scope": "base",
             "version": "9.1.0",
             "licence": "MIT",
             "platform": "android",
@@ -248,6 +253,7 @@
         },
         {
             "name": "glog",
+            "scope": "base",
             "version": "0.3.5",
             "licence": "BSD-3-Clause",
             "platform": "android",
@@ -258,6 +264,7 @@
         },
         {
             "name": "folly",
+            "scope": "base",
             "version": "2024.01.01.00",
             "licence": "Apache-2.0",
             "platform": "android",
@@ -278,6 +285,7 @@
         },
         {
             "name": "OpenSSL (in Realm Core)",
+            "scope": "transitive",
             "version": "3.3.1",
             "licence": "Apache-2.0",
             "platform": "android",
@@ -288,6 +296,7 @@
         },
         {
             "name": "libjpeg-turbo (in Fresco)",
+            "scope": "transitive",
             "version": "2.1.5.1",
             "licence": "IJG AND BSD-3-Clause AND Zlib",
             "platform": "android",
@@ -298,6 +307,7 @@
         },
         {
             "name": "giflib (in Fresco)",
+            "scope": "transitive",
             "version": "5.2.1",
             "licence": "MIT",
             "platform": "android",

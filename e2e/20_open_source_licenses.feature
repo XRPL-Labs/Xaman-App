@@ -10,11 +10,11 @@ Feature: Open Source Licenses
         Given I should have 'open-source-licenses-screen'
         Given I should see 'oss-license-row-0'
 
-    # The first entry is @babel/runtime (MIT): its text starts with the paragraph "MIT License".
+    # The first entry shows the first paragraph of its licence text, as the data file has it.
     Scenario: An entry shows its licence text
         Then I tap 'oss-license-row-0'
         Given I should see 'oss-license-text-0'
-        Given paragraph 0 of the first entry of the Open Source Licenses list should be 'MIT License'
+        Given paragraph 0 of the first entry of the Open Source Licenses list should be the start of its licence text
         Then I close the first entry of the Open Source Licenses list
         Given I should not have 'oss-license-text-0'
 

@@ -1,0 +1,83 @@
+{
+    "about": "Which components the Open Source Licenses screen lists (issue 678). scripts/oss-licenses/scope.js reads it. Listed: what this app declares for its own functions (package.json dependencies, the Podfile, android/app/build.gradle) and code in this repository, when the licence asks for a notice in a compiled app. Not listed: the React Native platform base ('base') and what our dependencies bring with them ('transitive'). Only what is in a JS bundle, on the release runtime classpath or in ios/Podfile.lock is collected. What the base brings is base, also when we declare it too.",
+    "base": {
+        "npm": {
+            "about": "The npm packages of React Native. These and every package that they need at run time (dependencies and optionalDependencies in package-lock.json, not peerDependencies) are base. A package.json dependency that this base brings too must be in declaredToo with its reason; the check fails otherwise.",
+            "roots": [
+                "react",
+                "react-native"
+            ],
+            "declaredToo": {}
+        },
+        "pods": {
+            "about": "A pod whose podspec is inside one of these npm packages is base (the pods of use_react_native!), and so is every pod that a base pod depends on (ios/Podfile.lock). React-Codegen is the code that the React Native codegen writes into ios/build/generated.",
+            "npmPackages": [
+                "react-native"
+            ],
+            "names": [
+                "React-Codegen"
+            ]
+        },
+        "maven": {
+            "about": "React Native for Android is a local AAR (android/app/libs/ReactAndroid-release.aar, hermes-engine-release.aar), so Gradle does not know its dependencies. roots: the dependencies that React Native declares for it in the files under 'from' and that are on the release runtime classpath, and the Kotlin standard library of its Kotlin code. These modules and every module that they depend on are base. mark: a mark of the files under 'from'; when React Native changes, read the files again, correct roots, and write the new mark.",
+            "from": [
+                "node_modules/react-native/ReactAndroid/build.gradle.kts",
+                "node_modules/react-native/ReactAndroid/hermes-engine/build.gradle.kts",
+                "node_modules/react-native/gradle/libs.versions.toml"
+            ],
+            "mark": "4a91319e72fe5420",
+            "roots": [
+                "androidx.annotation:annotation",
+                "androidx.appcompat:appcompat",
+                "androidx.appcompat:appcompat-resources",
+                "androidx.swiperefreshlayout:swiperefreshlayout",
+                "androidx.tracing:tracing",
+                "com.facebook.fbjni:fbjni",
+                "com.facebook.fresco:fresco",
+                "com.facebook.fresco:imagepipeline-okhttp3",
+                "com.facebook.fresco:middleware",
+                "com.facebook.fresco:ui-common",
+                "com.facebook.infer.annotation:infer-annotation",
+                "com.facebook.soloader:soloader",
+                "com.facebook.yoga:proguard-annotations",
+                "com.google.code.findbugs:jsr305",
+                "com.squareup.okhttp3:okhttp",
+                "com.squareup.okhttp3:okhttp-urlconnection",
+                "com.squareup.okio:okio",
+                "javax.inject:javax.inject",
+                "org.jetbrains.kotlin:kotlin-stdlib"
+            ]
+        }
+    },
+    "android": {
+        "about": "Lines of android/app/build.gradle that another module or project of the release runtime classpath declares too. The value says what declares it. The check fails when the line or that other declaration is gone.",
+        "usedByOthers": {
+            "androidx.sqlite:sqlite": "declared by androidx.room:room-runtime, which expo-updates declares",
+            "androidx.webkit:webkit": "declared by the Gradle project of react-native-webview",
+            "com.squareup.okhttp3:logging-interceptor": "declared by the Tangem SDK core POM (com.github.tangem.tangem-sdk-android:core)"
+        }
+    },
+    "declaredForBuildSettings": {
+        "about": "Podfile lines that only give a build setting (:modular_headers) to a pod that @react-native-firebase brings. An exact line of the DEPENDENCIES of ios/Podfile.lock: another line of the same pod (Firebase/Auth) makes the pod ours. The check fails when a line is gone.",
+        "pods": [
+            "Firebase",
+            "FirebaseCore",
+            "FirebaseCoreExtension",
+            "FirebaseCoreInternal",
+            "FirebaseInstallations",
+            "GoogleDataTransport",
+            "GoogleUtilities",
+            "nanopb"
+        ]
+    },
+    "noticeNotNeeded": {
+        "about": "Licences that ask for no notice when the app is given out in compiled form. A component with only these is not listed. For 'A OR B' one such choice is enough, for 'A AND B' every part must be one. Every text of the component must be recognised (known licences and not much more) and hold only these licences or the other choice of its expression; anything else keeps the component listed. MIT, ISC, BSD, Apache-2.0, MPL-2.0, EPL-1.0, UFL-1.0 and the others ask for their notice or licence text with each copy and stay.",
+        "licences": {
+            "0BSD": "Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted: no condition.",
+            "BSL-1.0": "The notice must be in all copies 'unless such copies or derivative works are solely in the form of machine-executable object code generated by a source language processor'.",
+            "CC0-1.0": "A waiver of all rights to the extent the law allows: no condition.",
+            "Unlicense": "Released into the public domain: no condition.",
+            "Zlib": "For a product, an acknowledgment 'would be appreciated but is not required'; the notice must stay only in a source distribution."
+        }
+    }
+}
