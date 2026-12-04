@@ -16,6 +16,10 @@ import androidx.annotation.Nullable;
  * is registered by then). A release before that is kept and done at that word. The word always comes: the
  * connection (the link is there already), or "not connected" when the link went or the client was refused.
  *
+ * Safe on every thread: release() comes on the thread of the module, the word of the stack on a thread of the
+ * system (the module gives the client no handler, so that the word also comes when the thread of the module
+ * ended). The two calls of the client are made outside the lock, one time.
+ *
  * JVM tests: android/app/src/test/java/libs/bluetoothle/BluetoothLeHoldTest.java
  */
 public final class BluetoothLeHold {
@@ -77,11 +81,6 @@ public final class BluetoothLeHold {
             target = client;
         }
         end(target, true);
-    }
-
-    /** true when release() came and the end waits for the first word of the stack. */
-    public synchronized boolean waits() {
-        return released && !closed;
     }
 
     private static void end(Client target, boolean disconnect) {

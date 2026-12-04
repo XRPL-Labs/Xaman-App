@@ -1152,10 +1152,6 @@ public class BluetoothLeModule extends ReactContextBaseJavaModule implements Blu
 
     /** true: this device has a hold now (made here, or there already). */
     private boolean hold(String centralId, @Nullable BluetoothDevice device) {
-        final Handler target;
-        synchronized (threadLock) {
-            target = handler;
-        }
         if (device == null) {
             return false;
         }
@@ -1165,8 +1161,12 @@ public class BluetoothLeModule extends ReactContextBaseJavaModule implements Blu
         Hold hold = new Hold(centralId);
         // in the list before the stack can answer: its answer takes the hold out of the list
         holds.put(centralId, hold);
+        // No handler: the word of the stack comes on a thread of the system, NOT on the thread of the module.
+        // A release can wait for that word (BluetoothLeHold), and the thread of the module ends at a reload
+        // (invalidate): a word that is posted to a thread that ended is dropped, and the client would stay for
+        // as long as the app lives. Hold touches only state that is safe on every thread.
         BluetoothGatt gatt = device.connectGatt(
-                getReactApplicationContext(), false, hold, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, target);
+                getReactApplicationContext(), false, hold, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, null);
         if (gatt == null) {
             holds.remove(centralId, hold);
             return false;
@@ -1203,7 +1203,10 @@ public class BluetoothLeModule extends ReactContextBaseJavaModule implements Blu
         };
     }
 
-    /** The GATT client object of one hold, and its end (BluetoothLeHold). */
+    /**
+     * The GATT client object of one hold, and its end (BluetoothLeHold). Its callback runs on a thread of the
+     * system (see hold()): only `state` (synchronized) and `holds` (a concurrent map) are used here.
+     */
     private final class Hold extends BluetoothGattCallback {
         final String centralId;
         final BluetoothLeHold state = new BluetoothLeHold();

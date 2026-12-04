@@ -603,7 +603,9 @@ The same call with the same input gives the same result on both platforms, with 
     after closed"). Seen on a Pixel 5 (Android 14, patch level 2023-11); not on a Samsung M21 (Android 12),
     which ended the client itself. A hold is ended only after the first `onConnectionStateChange` of its
     client; a release before that is done at that word (`BluetoothLeHold`, with JVM tests). This is also the
-    end of the hold of a central (a central that makes a request and leaves in the same moment);
+    end of the hold of a central (a central that makes a request and leaves in the same moment). The client
+    of a hold gets no handler: that word comes on a thread of the system, so it also comes when the thread of
+    the module ended at a reload (a word that is posted to a thread that ended is dropped);
   - with `holdNewConnectionsMs` (and only then) the server callback tells the core each new link while the
     advertisement is on, with its device object (the module keeps nothing of a new link), and the core takes
     the same hold on it at once (only a hold that was made is counted): for the time of the option, for 8

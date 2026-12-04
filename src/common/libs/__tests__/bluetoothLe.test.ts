@@ -925,6 +925,17 @@ describe('BluetoothLe', () => {
                 // one place makes a hold, and it is in the list before the stack can answer
                 expect(code.match(/\.connectGatt\(/g)?.length).toBe(2);
                 expect(code).toMatch(/holds\.put\(centralId, hold\);\s+BluetoothGatt gatt = device\.connectGatt\(/);
+                // The client of a hold gets NO handler: its first word must also come when the thread of the
+                // module ended (a reload), or a release that waits for it is never done. So its callback runs
+                // on a thread of the system, and may use only state that is safe there.
+                expect(code).toMatch(
+                    /device\.connectGatt\(\s+getReactApplicationContext\(\), false, hold, BluetoothDevice\.TRANSPORT_LE, BluetoothDevice\.PHY_LE_1M_MASK, null\);/,
+                );
+                expect(hold).not.toMatch(/\bcore\.|\bhandler\b|\bcentrals\b|\bgatts\b|\bserver\b/);
+                expect(javaModule).toMatch(/private final Map<String, Hold> holds = new ConcurrentHashMap<>\(\);/);
+                expect(read('android/app/src/main/java/libs/bluetoothle/BluetoothLeHold.java')).toMatch(
+                    /public boolean onState\([^)]*\) \{[\s\S]*?synchronized \(this\) \{[\s\S]*?public void release\(\) \{[\s\S]*?synchronized \(this\) \{/,
+                );
             });
 
             it('Android: the permission question does not use the one listener of the activity', () => {

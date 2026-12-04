@@ -51,7 +51,6 @@ public class BluetoothLeHoldTest {
 
         hold.release();
         assertEquals(Arrays.asList("disconnect", "close"), client.calls);
-        assertFalse(hold.waits());
 
         // a second release, and the word of the stack about the end: nothing more
         hold.release();
@@ -67,12 +66,10 @@ public class BluetoothLeHoldTest {
         // would connect after them
         hold.release();
         assertEquals("nothing is called on a client that the stack does not know", Collections.emptyList(), client.calls);
-        assertTrue(hold.waits());
 
         // the client is registered and connected: now it can be ended, and it is
         assertTrue("the hold is over", hold.onState(client, false));
         assertEquals(Arrays.asList("disconnect", "close"), client.calls);
-        assertFalse(hold.waits());
         assertTrue(hold.onState(client, true));
         assertEquals(Arrays.asList("disconnect", "close"), client.calls);
     }
@@ -118,6 +115,71 @@ public class BluetoothLeHoldTest {
         hold.made(client);
         assertTrue(hold.onState(client, false));
         assertEquals(Arrays.asList("client disconnect", "client close"), all);
+    }
+
+    /**
+     * The release comes on the thread of the module and the first word of the stack on a thread of the system,
+     * in any order and at the same moment: the client is ended one time, and never before the stack knows it.
+     */
+    @Test
+    public void aReleaseAndTheFirstWordOnTwoThreads() throws Exception {
+        for (int round = 0; round < 2000; round++) {
+            final BluetoothLeHold hold = new BluetoothLeHold();
+            final List<String> calls = Collections.synchronizedList(new ArrayList<String>());
+            final java.util.concurrent.atomic.AtomicBoolean known = new java.util.concurrent.atomic.AtomicBoolean();
+            final List<String> early = Collections.synchronizedList(new ArrayList<String>());
+            final BluetoothLeHold.Client racing = new BluetoothLeHold.Client() {
+                @Override
+                public void disconnect() {
+                    if (!known.get()) {
+                        early.add("disconnect before the stack knows the client");
+                    }
+                    calls.add("disconnect");
+                }
+
+                @Override
+                public void close() {
+                    if (!known.get()) {
+                        early.add("close before the stack knows the client");
+                    }
+                    calls.add("close");
+                }
+            };
+            hold.made(racing);
+            final java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+            final boolean connected = round % 2 == 0;
+            Thread module = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        start.await();
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    hold.release();
+                }
+            });
+            Thread system = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        start.await();
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    // the stack knows the client from here on
+                    known.set(true);
+                    hold.onState(racing, !connected);
+                }
+            });
+            module.start();
+            system.start();
+            start.countDown();
+            module.join(10000);
+            system.join(10000);
+            assertEquals("round " + round, Collections.emptyList(), early);
+            assertEquals("round " + round, connected ? Arrays.asList("disconnect", "close") : Arrays.asList("close"), calls);
+        }
     }
 
     @Test
