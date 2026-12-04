@@ -434,6 +434,10 @@ tasks.register('buildUovHostLibrary', Exec) {
     // the same library holds the ML-DSA engine
     inputs.files(fileTree(cryptoDir) { include 'Mldsa.c', 'Mldsa.h', 'MldsaConfig.h', 'vendor/mldsa-native/**' })
     outputs.dir(uovHostLibraryDir)
+    // A build that failed leaves this folder empty (see doLast). Gradle would then take the empty folder as the
+    // result of these inputs, and skip the task as up to date in every later run on this machine, also after the
+    // cause (the C compiler, the selected Xcode) was repaired. So: up to date only when the library is there.
+    outputs.upToDateWhen { uovHostLibraryDir.listFiles()?.any { it.name.startsWith('libxamancrypto.') } ?: false }
     environment 'JAVA_HOME', System.getProperty('java.home')
     commandLine 'bash', script.absolutePath, uovHostLibraryDir.absolutePath
     ignoreExitValue true

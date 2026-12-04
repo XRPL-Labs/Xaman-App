@@ -1009,6 +1009,78 @@ class CryptoPrimitivesTest: XCTestCase {
     }
   }
 
+  /// scripts/crypto-vectors/vectors-uov-ledger.json: the known answers of a ledger implementation of UOV
+  /// (README.md there, "UOV, ledger vectors"). No value of the file was made with this engine: the public key of
+  /// a seed is checked by the hashes of its key form, a fixed signature must verify and must come again with its
+  /// salt, and the seed of a family seed is the first half of its SHA-512.
+  func testUovLedgerVectors() throws {
+    let url = CryptoPrimitivesTest.repoRoot.appendingPathComponent("scripts/crypto-vectors/vectors-uov-ledger.json")
+    let file = try JSONSerialization.jsonObject(with: try Data(contentsOf: url)) as! [String: Any]
+    let uovParams = file["params"] as! [String: Any]
+    let prefix = file["keyFormPrefix"] as! String
+    var problems: [String] = []
+    var seeds = 0
+    var keys = 0
+    var signatures = 0
+    for entry in file["cases"] as! [[String: Any]] {
+      let name = "ledger case \(entry["id"]!)"
+      let seed = entry["seed"] as! String
+      if let family = entry["familySeed"] as? String {
+        seeds += 1
+        let half = CryptoPrimitives.hex(Data(Data(SHA512.hash(data: try hexData(family))).prefix(32)))
+        if half != seed {
+          problems.append("\(name): wrong seed of the family seed")
+        }
+      }
+      guard let keyFormHash = entry["keyFormSha256"] as? String else { continue }
+      keys += 1
+      let publicKey = try perform("uovPublicKey", ["params": uovParams, "secretSeed": seed]) as! String
+      let keyForm = prefix + publicKey
+      if sha256Hex(keyForm) != keyFormHash {
+        problems.append("\(name): wrong public key (SHA-256 of the key form)")
+      }
+      let keyHash = CryptoPrimitives.hex(Data(Data(SHA512.hash(data: try hexData(keyForm))).prefix(32)))
+      if keyHash != entry["keyHash"] as? String {
+        problems.append("\(name): wrong public key (SHA-512Half of the key form)")
+      }
+      guard let expected = entry["sig"] as? String else { continue }
+      signatures += 1
+      let message = entry["msg"] as! String
+      let salt = entry["salt"] as! String
+      let verify = { (text: String, sig: String) -> Any? in
+        try? self.perform("uovVerify", ["params": uovParams, "publicKey": publicKey, "message": text, "signature": sig])
+      }
+      if verify(message, expected) as? Bool != true {
+        problems.append("\(name): the signature of the ledger implementation is refused")
+      }
+      let (status, signature) = try engineSign(uovParams, seed: seed, message: message, salt: salt)
+      if status != XAMAN_UOV_OK || signature != expected {
+        problems.append("\(name): wrong signature (\(status))")
+      }
+      let (statusWithKey, withKey) = try engineSign(uovParams, seed: seed, message: message, salt: salt, publicKey: publicKey)
+      if statusWithKey != XAMAN_UOV_OK || withKey != expected {
+        problems.append("\(name): wrong signature with the public key (\(statusWithKey))")
+      }
+      let changed = (expected.hasPrefix("0") ? "1" : "0") + expected.dropFirst()
+      if !isFalse(verify(message, changed)) {
+        problems.append("\(name): a changed signature is accepted")
+      }
+      if !isFalse(verify(message + "00", expected)) {
+        problems.append("\(name): a changed message is accepted")
+      }
+      // the call of the module (a random salt): its signature verifies with the key of the ledger vector
+      let random = try perform("uovSign", ["params": uovParams, "secretSeed": seed, "message": message, "publicKey": publicKey]) as! String
+      if verify(message, random) as? Bool != true || random == expected {
+        problems.append("\(name): the signature of the module is refused, or has the salt of the vector")
+      }
+    }
+    print("UOV-LEDGER-VECTORS ios: \(seeds) seed rules, \(keys) public keys, \(signatures) signatures, \(problems.count) problems")
+    XCTAssertEqual(problems.count, 0, problems.joined(separator: "\n"))
+    XCTAssertEqual(seeds, 2)
+    XCTAssertEqual(keys, 4)
+    XCTAssertEqual(signatures, 3)
+  }
+
   /// The limits that JS reads are the limits of the C engine, and the engine refuses one step above each.
   func testUovLimitsAreTheLimitsOfTheEngine() {
     let limits = (CryptoPrimitives.capabilities() as! [String: Any])["limits"] as! [String: Any]

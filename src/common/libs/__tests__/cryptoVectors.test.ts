@@ -15,6 +15,9 @@
  * scripts/crypto-vectors/vectors-uov.json (the UOV engine and SHAKE): the SHAKE values are checked against Node;
  * Node has no UOV, so the UOV cases are checked for their form only. Their values come from the pqov library
  * itself (build-uov-vectors.js checks the published SHA-256 of its response files).
+ *
+ * scripts/crypto-vectors/vectors-uov-ledger.json (UOV as a ledger implementation uses it): the form of the cases,
+ * and the values that need no UOV engine (the seed of a family seed, the address of a key id).
  */
 
 import crypto from 'crypto';
@@ -345,5 +348,83 @@ describe('UOV vector file', () => {
         const refusals = groups.find((group) => group.op === 'uovPublicKey' && group.source === 'module rule').cases;
         expect(refusals.length).toBeGreaterThanOrEqual(30);
         for (const entry of refusals) expect(entry).toMatchObject({ x: 'invalid', e: 'INVALID_INPUT' });
+    });
+});
+
+describe('UOV ledger vector file', () => {
+    const file = JSON.parse(fs.readFileSync(path.join(VECTOR_DIR, 'vectors-uov-ledger.json'), 'utf8'));
+    const sha256 = (data: Buffer) => crypto.createHash('sha256').update(data).digest();
+    const sha512Half = (data: Buffer) => crypto.createHash('sha512').update(data).digest().subarray(0, 32);
+    // Base58Check of the XRP Ledger: a type byte, the payload, 4 bytes of a double SHA-256
+    const base58Check = (type: number, payload: Buffer) => {
+        const alphabet = 'rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz';
+        const body = Buffer.concat([Buffer.from([type]), payload]);
+        const bytes = Buffer.concat([body, sha256(sha256(body)).subarray(0, 4)]);
+        let number = BigInt(`0x${bytes.toString('hex')}`);
+        let text = '';
+        while (number > 0n) {
+            text = alphabet[Number(number % 58n)] + text;
+            number /= 58n;
+        }
+        for (const byte of bytes) {
+            if (byte !== 0) break;
+            text = alphabet[0] + text;
+        }
+        return text;
+    };
+
+    it('is for the parameter set of the ledger proposals, with the library commit of the engine', () => {
+        expect(file.pqovCommit).toBe('fac2ec1fe6d8ea508eab4b98eb5341e1eed930a4');
+        expect(file.params).toEqual({
+            field: 256,
+            n: 119,
+            m: 45,
+            hash: 'shake256',
+            expander: 'aes128ctr',
+            saltBytes: 16,
+            secretSeedBytes: 32,
+            publicSeedBytes: 16,
+            keyForm: 'compressed',
+        });
+        expect(uovSizes(file.params)).toMatchObject({ publicKeyBytes: 46591, signatureBytes: 135 });
+        expect(file.keyFormPrefix).toBe('f001');
+    });
+
+    it('has cases of the correct form, and the values that need no UOV engine are correct', () => {
+        const { signatureBytes } = uovSizes(file.params);
+        const ids = new Set<number>();
+        let seeds = 0;
+        let keys = 0;
+        let signatures = 0;
+        for (const entry of file.cases) {
+            expect(ids.has(entry.id)).toBe(false);
+            ids.add(entry.id);
+            expect(entry.where).toMatch(/^src\/test/);
+            expect(entry.seed).toMatch(/^[0-9a-f]{64}$/);
+            if (entry.familySeed) {
+                seeds += 1;
+                expect(entry.familySeed).toMatch(/^[0-9a-f]{32}$/);
+                // the seed rule: the first half of SHA-512 of the 16 bytes
+                expect(sha512Half(hex(entry.familySeed)).toString('hex')).toBe(entry.seed);
+                if (entry.familySeedText) expect(base58Check(0x21, hex(entry.familySeed))).toBe(entry.familySeedText);
+            }
+            if (entry.keyFormSha256) {
+                keys += 1;
+                expect(entry.keyFormSha256).toMatch(/^[0-9a-f]{64}$/);
+                expect(entry.keyHash).toMatch(/^[0-9a-f]{64}$/);
+                expect(entry.keyId).toMatch(/^[0-9a-f]{40}$/);
+                // the key id is RIPEMD-160 of the SHA-256 of the key form
+                expect(crypto.createHash('ripemd160').update(hex(entry.keyFormSha256)).digest('hex')).toBe(entry.keyId);
+                if (entry.address) expect(base58Check(0x00, hex(entry.keyId))).toBe(entry.address);
+            }
+            if (entry.sig) {
+                signatures += 1;
+                expect(entry.sig).toMatch(new RegExp(`^[0-9a-f]{${signatureBytes * 2}}$`));
+                expect(entry.msg).toMatch(/^([0-9a-f]{2})+$/);
+                expect(entry.salt).toHaveLength(file.params.saltBytes * 2);
+                expect(entry.sig.endsWith(entry.salt)).toBe(true);
+            }
+        }
+        expect([seeds, keys, signatures]).toEqual([2, 4, 3]);
     });
 });

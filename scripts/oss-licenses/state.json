@@ -6,7 +6,7 @@
   "js.patches": "e95af788e6c27177",
   "ios.packages": "9f8aa604e0014857",
   "ios.podfileLock": "a79616ec69b19107",
-  "android.gradle": "b980fa817fd068e0",
+  "android.gradle": "11c6efc536e962a5",
   "android.packages": "9f8aa604e0014857",
   "android.patches": "e95af788e6c27177"
 },

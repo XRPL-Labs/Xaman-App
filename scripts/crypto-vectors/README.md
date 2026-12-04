@@ -17,6 +17,7 @@ directory is part of the app.
 | `check-kdf-symbols.sh` | Checks that an iOS binary has no global symbol of the vendored scrypt / Argon2 code without the prefix `xaman_kdf_` |
 | `vectors-uov.json` | 882 cases of the UOV engine and SHAKE, see "UOV" |
 | `build-uov-vectors.js` | Makes `vectors-uov.json` from the `pqov` library |
+| `vectors-uov-ledger.json` | 5 cases of UOV as a ledger implementation uses it (hand-written from its test files), see "UOV, ledger vectors" |
 | `uov-host/` | A check of the UOV engine on the build machine: all cases of the response files of the library, sanitizers, a fuzz program, the failure paths, a timing program |
 | `build-uov-host-library.sh` | Builds the UOV engine + its JNI layer for the build machine, for the Android JVM unit tests |
 | `check-uov-symbols.sh` | Checks that the object of `Uov.c` / an iOS binary has no global symbol of the vendored `pqov` code without the prefix `xaman_uov_` |
@@ -129,6 +130,35 @@ bash scripts/crypto-vectors/uov-host/run.sh /tmp/uov-work/kat
 
 The script also checks that the vendored files (`ios/Xaman/Libs/Security/Crypto/vendor/pqov`) are byte for byte
 the files of the checkout.
+
+
+## UOV, ledger vectors
+
+`vectors-uov-ledger.json` holds known answers of a **ledger implementation** of UOV: the test vectors of
+XRPLF/rippled pull request 8825 (amendment `QuantumUOV`; head commit `7e8166c5b1ce46da7ccdbe261541c9c934b7c862`,
+read 2026-12-04; its UOV code is the port of Xahau/xahaud pull request 892). The file is written by hand: every
+value is a copy from the test files of that commit (`where` names the file and line), and no value was made with
+the engine of the app. `vectors-uov.json` proves the engine against the library; this file proves that the engine,
+with the parameters and the rules that a ledger uses, gives the keys and signatures of that ledger code.
+
+**The pull request is open, not final.** When its rules or vectors change, change this file by hand from the new
+test files, and say the commit in `source`. A network with other rules gets its own cases.
+
+| Value of a case | Rule | Checked by |
+|---|---|---|
+| `seed` of `familySeed` | The first half of SHA-512 of the 16 bytes of the family seed | the two native tests, jest |
+| `keyFormSha256`, `keyHash` | SHA-256 and SHA-512Half of the key form: `keyFormPrefix` (`f0` + the type byte `01`) + `uovPublicKey(params, seed)` | the two native tests |
+| `keyId` | RIPEMD-160 of `keyFormSha256` (the account ID of the key) | jest |
+| `address`, `familySeedText` | Base58Check of the key id / of the family seed | jest |
+| `sig` | `uovVerify` accepts it for `msg`; the engine with `salt` gives the same bytes; a signature of the module (random salt) verifies with the same key | the two native tests |
+
+Cases 0 to 2: a seed, the hashes of its key, and a signature with a fixed salt. Case 3: the chain of a wallet
+(family seed → seed → key → address). Case 4: the seed rule only. `msg` is signed as it is: the ledger code gives
+the full signing data to UOV, with no hash before it.
+
+The readers are `testUovLedgerVectors` (iOS), `uovLedgerVectors` (Android JVM, needs the host library) and
+`cryptoVectors.test.ts`. The first check of these vectors was a host program with `Uov.c` (2026-12-04): all the
+same.
 
 ## ML-DSA
 

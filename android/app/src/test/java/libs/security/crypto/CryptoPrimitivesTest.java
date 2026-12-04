@@ -1029,6 +1029,89 @@ public class CryptoPrimitivesTest {
         }
     }
 
+    private static String sha512HalfHex(String hex) throws Exception {
+        byte[] hash = MessageDigest.getInstance("SHA-512").digest(Crypto.HexToBytes(hex));
+        return Crypto.BytesToHex(java.util.Arrays.copyOf(hash, 32));
+    }
+
+    /**
+     * scripts/crypto-vectors/vectors-uov-ledger.json: the known answers of a ledger implementation of UOV
+     * (README.md there, "UOV, ledger vectors"). No value of the file was made with this engine: the public key
+     * of a seed is checked by the hashes of its key form, a fixed signature must verify and must come again
+     * with its salt, and the seed of a family seed is the first half of its SHA-512.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void uovLedgerVectors() throws Exception {
+        requireUov();
+        String text = new String(Files.readAllBytes(repoFile("scripts/crypto-vectors/vectors-uov-ledger.json").toPath()), StandardCharsets.UTF_8);
+        Map<String, Object> file = (Map<String, Object>) MiniJson.parse(text);
+        Map<String, Object> uovParams = new TreeMap<>((Map<String, Object>) file.get("params"));
+        String prefix = (String) file.get("keyFormPrefix");
+        List<String> problems = new ArrayList<>();
+        int seeds = 0;
+        int keys = 0;
+        int signatures = 0;
+        for (Object caseObject : (List<Object>) file.get("cases")) {
+            Map<String, Object> entry = (Map<String, Object>) caseObject;
+            String name = "ledger case " + entry.get("id");
+            String seed = (String) entry.get("seed");
+            if (entry.get("familySeed") != null) {
+                seeds++;
+                if (!seed.equalsIgnoreCase(sha512HalfHex((String) entry.get("familySeed")))) {
+                    problems.add(name + ": wrong seed of the family seed");
+                }
+            }
+            if (entry.get("keyFormSha256") == null) {
+                continue;
+            }
+            keys++;
+            String publicKey = (String) perform("uovPublicKey", "params", uovParams, "secretSeed", seed);
+            String keyForm = prefix + publicKey;
+            if (!sha256Hex(keyForm).equalsIgnoreCase((String) entry.get("keyFormSha256"))) {
+                problems.add(name + ": wrong public key (SHA-256 of the key form)");
+            }
+            if (!sha512HalfHex(keyForm).equalsIgnoreCase((String) entry.get("keyHash"))) {
+                problems.add(name + ": wrong public key (SHA-512Half of the key form)");
+            }
+            String expected = (String) entry.get("sig");
+            if (expected == null) {
+                continue;
+            }
+            signatures++;
+            String message = (String) entry.get("msg");
+            byte[] salt = Crypto.HexToBytes((String) entry.get("salt"));
+            if (!Boolean.TRUE.equals(perform("uovVerify", "params", uovParams, "publicKey", publicKey, "message", message, "signature", expected))) {
+                problems.add(name + ": the signature of the ledger implementation is refused");
+            }
+            if (!expected.equalsIgnoreCase(engineSign(uovParams, seed, message, salt, null))) {
+                problems.add(name + ": wrong signature");
+            }
+            if (!expected.equalsIgnoreCase(engineSign(uovParams, seed, message, salt, publicKey))) {
+                problems.add(name + ": wrong signature (with the public key)");
+            }
+            String changed = (expected.charAt(0) == '0' ? "1" : "0") + expected.substring(1);
+            if (!Boolean.FALSE.equals(perform("uovVerify", "params", uovParams, "publicKey", publicKey, "message", message, "signature", changed))) {
+                problems.add(name + ": a changed signature is accepted");
+            }
+            if (!Boolean.FALSE.equals(perform("uovVerify", "params", uovParams, "publicKey", publicKey, "message", message + "00", "signature", expected))) {
+                problems.add(name + ": a changed message is accepted");
+            }
+            // the call of the module (a random salt): its signature verifies with the key of the ledger vector
+            String random = (String) perform("uovSign", "params", uovParams, "secretSeed", seed, "message", message, "publicKey", publicKey);
+            if (!Boolean.TRUE.equals(perform("uovVerify", "params", uovParams, "publicKey", publicKey, "message", message, "signature", random))
+                    || random.equalsIgnoreCase(expected)) {
+                problems.add(name + ": the signature of the module is refused, or has the salt of the vector");
+            }
+        }
+        System.out.println("UOV-LEDGER-VECTORS android: " + seeds + " seed rules, " + keys + " public keys, " + signatures
+                + " signatures, " + problems.size() + " problems");
+        assertEquals(problems.size() + " problems: " + problems, 0, problems.size());
+        assertEquals(2, seeds);
+        assertEquals(4, keys);
+        assertEquals(3, signatures);
+    }
+
     /** The limits in the Java code are the limits of the C engine. */
     @Test
     @SuppressWarnings("unchecked")
