@@ -7,6 +7,7 @@ const { device } = require('detox');
 
 const { androidSerial } = require('../helpers/androidSerial');
 const {
+    androidDumpIncludes,
     androidHasTestId,
     androidReadTextByTestId,
     clickAndroidTextIncludes,
@@ -53,6 +54,56 @@ Then('I leave the app, the node gets blocked, and I come back', { timeout: 3 * 6
     adb('shell', 'am', 'start', '-n', 'com.xrpllabs.xumm/.LaunchActivity');
     await unlockAndroidPasscodeWhenItShows();
 });
+
+// The same leave, and the app stays locked at the return: what the app has to say about the connection
+// in that time must wait for the user in the unlocked app.
+Then(
+    'I leave the app, the node gets blocked, and I come back to the lock screen',
+    { timeout: 3 * 60 * 1000 },
+    async () => {
+        const adb = (...args) => execFileSync('adb', ['-s', androidSerial(), ...args], { timeout: 15000 });
+        adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
+        await sleep(22000);
+        await blockHost(NODE_HOST);
+        adb('shell', 'am', 'start', '-n', 'com.xrpllabs.xumm/.LaunchActivity');
+    },
+);
+
+// the first words of the connection problem message of the app
+const CONNECTION_PROBLEM_TEXT = 'Looks like you\'re offline';
+
+// The whole time: the lock screen is up and the message is not on the screen. One look is not enough: the
+// attempts of the client fail some seconds after the return.
+Given(
+    'no connection problem message comes over the lock screen in {int} sec',
+    { timeout: 5 * 60 * 1000 },
+    async (seconds) => {
+        const deadline = Date.now() + seconds * 1000;
+        while (Date.now() < deadline) {
+            assert(await androidHasTestId('lock-overlay'), 'the lock screen is not on the screen');
+            assert(
+                !(await androidDumpIncludes(CONNECTION_PROBLEM_TEXT)),
+                'the connection problem message is on the screen while the app is locked',
+            );
+            await sleep(2500);
+        }
+    },
+);
+
+Given(
+    'the connection problem message should show within {int} sec',
+    { timeout: 5 * 60 * 1000 },
+    async (seconds) => {
+        const deadline = Date.now() + seconds * 1000;
+        while (Date.now() < deadline) {
+            if (await androidDumpIncludes(CONNECTION_PROBLEM_TEXT)) {
+                return;
+            }
+            await sleep(1500);
+        }
+        throw new Error(`no connection problem message within ${seconds} s`);
+    },
+);
 
 Then('I unblock the node of the network', async () => {
     unblockAll();

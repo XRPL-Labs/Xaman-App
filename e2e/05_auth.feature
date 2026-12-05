@@ -148,6 +148,32 @@ Feature: Lock
         Then I tap 'close-button'
         Given I should have 'home-tab-view'
 
+    # The message of the app about the connection ("Looks like you're offline") waits for the user in the
+    # unlocked app too: it does not come over the lock screen, and when it is on the screen at the moment
+    # of a lock, the lock screen is over it. The node is blocked on the device: an Android emulator with
+    # root only, on every other device this scenario is skipped.
+    Scenario: The connection problem message does not come over the lock screen
+        Given this device can block the node of the network
+        Given I should have 'home-tab-view'
+        Given the node connection should say "Connected" within 90 sec
+        Then I leave the app, the node gets blocked, and I come back to the lock screen
+        Given I should have 'lock-overlay'
+        # the attempts of the client fail in this time: the app has its connection problem while locked
+        Given no connection problem message comes over the lock screen in 60 sec
+        Given the lock screen is the only content for assistive technology
+        Then I enter my passcode
+        Given the connection problem message should show within 30 sec
+        # the message is on the screen when the lock comes
+        Then I send the app to the background
+        Then I wait 8 sec and then bring the app to foreground
+        Given I should have 'lock-overlay'
+        Given the lock screen is the only content for assistive technology
+        Then I enter my passcode
+        Given the connection problem message should show within 10 sec
+        Then I close the connection problem message if it shows
+        Then I unblock the node of the network
+        Given the node connection should say "Connected" within 90 sec
+
     # An alert and a prompt of the app that are open when the lock comes: they go, with the answer "no".
     Scenario: An alert of the app that is open when the lock comes
         Then I open the url 'https://xumm.app/tx/1200032280000000240000003241833237B8665D2F4E00135E8DE646589F68400000000000000C732103709723A5967EAAED571B71DB511D87FA44CC7CDDF827A37F457A25E14D862BCD74473045022100C6A6999BD33153C6A236D78438D1BFEEEC810CFE05D0E41339B577560C9143CA022074F07881F559F56593FF680049C12FC3BCBB0B73CE02338651522891D95886F981146078086881F39B191D63B528D914FEA7F8CA2293F9EA7C06636C69656E747D15426974686F6D7020746F6F6C20762E20302E302E337E0A706C61696E2F74657874E1F1'
