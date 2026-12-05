@@ -9,6 +9,9 @@
 // - 02 makes the first account, puts the app on Xahau Testnet and leaves a Home screen with an account:
 //   features 03 to 19 start from there;
 // - 04 ends with an account that has no token: feature 05 adds one.
+// - 07 signs its template with the passcode: after 01 and 02 alone the account of the app has a password,
+//   the vault shows "Enter password" and the step "I type my passcode" waits for keys that do not come.
+//   After 03, 04, 05 and 06 in their order it passes (Android and iOS). A smaller set is not proven.
 // A new feature that builds on another one gets its line here.
 const NEEDS = {
     '02': ['01'],
@@ -16,7 +19,7 @@ const NEEDS = {
     '04': ['01', '02'],
     '05': ['01', '02', '04'],
     '06': ['01', '02'],
-    '07': ['01', '02'],
+    '07': ['01', '02', '03', '04', '05', '06'],
     '08': ['01', '02'],
     '09': ['01', '02'],
     '10': ['01', '02'],

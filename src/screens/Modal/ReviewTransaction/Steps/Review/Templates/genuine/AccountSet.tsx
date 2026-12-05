@@ -5,6 +5,8 @@ import { View, Text } from 'react-native';
 import { InfoMessage } from '@components/General';
 
 import { AccountSet } from '@common/libs/ledger/transactions';
+import { TransactionTypes } from '@common/libs/ledger/types/enums';
+import { flagLabel } from '@common/libs/ledger/parser/common/flag';
 
 import Localize from '@locale';
 
@@ -28,13 +30,17 @@ class AccountSetTemplate extends Component<Props, State> {
             return <Text style={[styles.value, AppStyles.colorRed]}>{transaction.SetFlag}</Text>;
         }
 
-        return <Text style={styles.value}>{transaction.SetFlag}</Text>;
+        return <Text style={styles.value}>{this.flagText(transaction.SetFlag)}</Text>;
     };
+
+    // the name of the flag; a name that only the network gives, with its mark; a value without a name, as it is
+    flagText = (flag?: string) =>
+        (flag ? flagLabel(TransactionTypes.AccountSet, flag, 'TRANSACTION_FLAGS_INDICES') : flag);
 
     renderClearFlag = () => {
         const { transaction } = this.props;
 
-        return <Text style={styles.value}>{transaction.ClearFlag}</Text>;
+        return <Text style={styles.value}>{this.flagText(transaction.ClearFlag)}</Text>;
     };
 
     renderNoOperation = () => {

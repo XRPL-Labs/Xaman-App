@@ -62,6 +62,11 @@ const errorKey = (error: TangemBackupErrorCode) => {
     if (['unavailable', 'failed', 'expired'].includes(error)) return 'retry';
     return error;
 };
+// the text of an error: the node of the network gives details that do not match (no signature on that node)
+const errorText = (error: TangemBackupErrorCode) =>
+    error === 'nodeDefinitions'
+        ? Localize.t('payload.nodeDefinitionsRejected')
+        : Localize.t(`tangemBackup.${errorKey(error)}`);
 
 class BackupTangemCardView extends Component<Props, State> {
     static screenName = AppScreens.Account.Edit.BackupTangemCard;
@@ -263,7 +268,7 @@ class BackupTangemCardView extends Component<Props, State> {
                     : Localize.t('tangemBackup.sourceTitle')
                 : error === 'cardNotRead'
                   ? Localize.t('account.tangemCardNotReadExplain')
-                  : Localize.t(`tangemBackup.${errorKey(error)}`);
+                  : errorText(error);
         const warning = ['cancelled', 'feeChanged'].includes(error);
         Navigator.showAlertModal({
             testID: 'backup-error-alert',

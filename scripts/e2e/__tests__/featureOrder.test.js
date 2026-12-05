@@ -79,6 +79,8 @@ describe('the order of the selected features', () => {
         [['01', '02', '12', '14']],
         [['01', '20']],
         [['01']],
+        [['01', '02', '03', '04', '05', '06', '07']],
+        [['01', '02', '03', '04', '05', '06', '07', '13', '15', '16', '19']],
     ])('the selection %p can pass', (numbers) => {
         expect(featureOrderProblems(f(...numbers), {})).toEqual([]);
         expect(featureOrderError(f(...numbers), {})).toBeUndefined();
@@ -90,6 +92,9 @@ describe('the order of the selected features', () => {
         [['01', '13'], '13_multi_sign.feature needs feature 02'],
         [['01', '02', '05', '04'], '05_auth.feature needs feature 04'],
         [['05'], '05_auth.feature needs feature 01 and 02 and 04'],
+        // the template is signed with the passcode: the account after 01 and 02 alone has a password
+        [['01', '02', '07', '13'], '07_transaction_template.feature needs feature 03 and 04 and 05 and 06'],
+        [['01', '02', '03', '07'], '07_transaction_template.feature needs feature 04 and 05 and 06'],
     ])('the selection %p is refused', (numbers, text) => {
         expect(featureOrderProblems(f(...numbers), {}).join('\n')).toContain(text);
     });

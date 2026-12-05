@@ -19,6 +19,7 @@ import {
 import { waitForTangemIdentifyCleanup } from '@common/utils/tangemIdentifyNavigation';
 import { Navigator } from '@common/helpers/navigator';
 import { NormalizeFeeDataSet, PrepareTxForHookFee } from '@common/utils/fee';
+import { assertSignedAsShown } from '@common/libs/ledger/utils/signedAsShown';
 import {
     backupCardSerial,
     savedBackupCard,
@@ -71,6 +72,8 @@ export const nativeBackupDependencies = (source: AccountModel, valid: () => bool
     return {
         network: backupNetwork,
         valid: current,
+        // no back-up on a node whose definitions do not agree with the built-in table: no signature there
+        blocked: () => (NetworkService.hasRejectedDefinitions?.() ? 'nodeDefinitions' : undefined),
         accounts: () => Array.from(AccountRepository.getAccounts()),
         root: async (address) => {
             check();
@@ -206,8 +209,11 @@ export const nativeBackupDependencies = (source: AccountModel, valid: () => bool
         },
         sign: async (original, transaction) => {
             check();
+            // no signature on a node whose definitions do not agree with the built-in table (issue 627)
+            if (NetworkService.hasRejectedDefinitions?.()) throw new TangemBackupError('nodeDefinitions');
             const publicKey = GetWalletDerivedPublicKey(original);
             if (utils.deriveAddress(publicKey) !== source.address) throw new TangemBackupError('cardChanged');
+            assertSignedAsShown(transaction, definitions);
             const prepared = rawSigning.prepare(transaction, publicKey, false, definitions);
             const result = await TangemCard.sign({
                 ...GetSignOptions(original, prepared.hashToSign),

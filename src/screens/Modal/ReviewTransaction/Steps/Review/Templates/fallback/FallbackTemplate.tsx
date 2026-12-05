@@ -9,6 +9,7 @@ import { Clipboard } from '@common/helpers/clipboard';
 import { Toast } from '@common/helpers/interface';
 
 import { AmountParser } from '@common/libs/ledger/parser/common';
+import FlagParser, { flagLabel } from '@common/libs/ledger/parser/common/flag';
 
 import { FeePicker } from '@components/Modules';
 import { Button } from '@components/General';
@@ -77,6 +78,26 @@ class FallbackTemplate extends Component<Props, State> {
         });
     };
 
+    // The flags that are set, by name or by value: the JSON view has them only as one number.
+    renderFlags = () => {
+        const { transaction } = this.props;
+        const json = transaction.JsonForSigning as Record<string, any>;
+        if (typeof json?.Flags !== 'number' || typeof json?.TransactionType !== 'string') return null;
+        const flags = new FlagParser(json.TransactionType as any, json.Flags).get();
+        const set = Object.keys(flags).filter((name) => flags[name]);
+        if (!set.length) return null;
+        return (
+            <>
+                <Text style={styles.label}>{Localize.t('global.flags')}</Text>
+                <View testID="universal-transaction-flags" style={styles.contentBox}>
+                    {set.map((name) => (
+                        <Text key={name} style={styles.value}>{flagLabel(json.TransactionType, name)}</Text>
+                    ))}
+                </View>
+            </>
+        );
+    };
+
     render() {
         const { transaction, source } = this.props;
         const { transactionJsonData, showFeePicker } = this.state;
@@ -108,6 +129,8 @@ class FallbackTemplate extends Component<Props, State> {
                         light
                     />
                 </View>
+
+                {this.renderFlags()}
 
                 {/* Raw JSON stays below the warning. It is the developer view of the same fields. */}
                 <View testID="universal-transaction-json" style={styles.jsonTreeContainer}>

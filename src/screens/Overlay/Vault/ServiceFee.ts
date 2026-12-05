@@ -1,6 +1,7 @@
 import { type SignableTransaction } from '@common/libs/ledger/transactions/types';
 import { type SignedObjectType } from '@common/libs/ledger/types';
 import { serviceFeeLastLedgerSequence, serviceFeeSequence } from '@common/libs/ledger/serviceFee/rules';
+import { assertSignedAsShown } from '@common/libs/ledger/utils/signedAsShown';
 import LedgerService from '@services/LedgerService';
 import * as AccountLib from 'xrpl-accountlib';
 import AppConfig from '@common/constants/config';
@@ -88,6 +89,9 @@ const getServiceFeeTx = async (
         }
 
         // console.log(feeTrx);
+
+        // also this transaction is signed as it is made here
+        assertSignedAsShown(feeTrx, definitions);
 
         if (!signerInstance && method === AuthMethods.TANGEM) {
             return {

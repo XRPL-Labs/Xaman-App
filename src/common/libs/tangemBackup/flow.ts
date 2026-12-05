@@ -42,6 +42,7 @@ export type BackupState = {
 export interface BackupDependencies {
     network: () => BackupNetwork;
     valid: () => boolean;
+    blocked?: () => TangemBackupErrorCode | undefined;
     root: (address: string) => Promise<BackupRoot>;
     fee: (transaction: BackupTransaction) => Promise<string>;
     ledger: () => { Fee: number; LastLedger: number };
@@ -103,6 +104,9 @@ export class TangemBackupFlow {
         this.update({ busy: true, error: undefined });
         try {
             this.check();
+            // a reason not to start (and not to ask for a card): the code of its text
+            const blocked = this.deps.blocked?.();
+            if (blocked) throw new TangemBackupError(blocked);
             await operation();
         } catch (error: any) {
             const cancelled =

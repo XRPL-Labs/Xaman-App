@@ -1,3 +1,4 @@
+import BigNumber from 'bignumber.js';
 import { isEmpty, isUndefined } from 'lodash';
 import React, { Component } from 'react';
 import { View, Text } from 'react-native';
@@ -21,6 +22,15 @@ export interface Props extends Omit<TemplateProps, 'transaction'> {
 export interface State {}
 
 /* Component ==================================================================== */
+// The price is a field of 64 bits: the codec reads text as hex. The review shows the number that is signed,
+// not the text of the request.
+export const signedNumber = (value: unknown): string => {
+    if (typeof value === 'number') return String(value);
+    const hex = typeof value === 'string' && /^[0-9a-fA-F]{1,16}$/.test(value);
+    const number = hex ? new BigNumber(value as string, 16) : undefined;
+    return number && !number.isNaN() ? number.toFixed() : String(value);
+};
+
 class OracleSetTemplate extends Component<Props, State> {
     constructor(props: Props) {
         super(props);
@@ -62,7 +72,7 @@ class OracleSetTemplate extends Component<Props, State> {
                             <View style={AppStyles.flex1}>
                                 <Text style={styles.label}>{Localize.t('global.assetPrice')}</Text>
                                 <View style={styles.contentBox}>
-                                    <Text style={styles.value}>{priceData.AssetPrice}</Text>
+                                    <Text style={styles.value}>{signedNumber(priceData.AssetPrice)}</Text>
                                 </View>
                             </View>
                         )}

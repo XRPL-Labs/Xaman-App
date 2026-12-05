@@ -152,6 +152,24 @@ describe('native Tangem back-up adapter', () => {
         expect(RNTangemSdk.sign).toHaveBeenCalledWith(expect.objectContaining({ hashes: [expect.any(String)] }));
         expect(jest.mocked(RNTangemSdk.sign).mock.calls[0][0]).not.toHaveProperty('cardId');
     });
+    it('refuses on a node with details that do not match: its own error code, and no card signature', async () => {
+        (NetworkService as any).hasRejectedDefinitions = jest.fn(() => true);
+        const deps = nativeBackupDependencies(source, () => true);
+        expect(deps.blocked!()).toBe('nodeDefinitions');
+        await expect(deps.sign(card as any, tx)).rejects.toMatchObject({ code: 'nodeDefinitions' });
+        expect(RNTangemSdk.sign).not.toHaveBeenCalled();
+        (NetworkService as any).hasRejectedDefinitions = jest.fn(() => false);
+        expect(deps.blocked!()).toBeUndefined();
+        delete (NetworkService as any).hasRejectedDefinitions;
+    });
+
+    it('refuses a transaction that the bytes would not carry as it is made', async () => {
+        const deps = nativeBackupDependencies(source, () => true);
+        await expect(deps.sign(card as any, { ...tx, NotAFieldOfTheLedger: 'AB' } as any))
+            .rejects.toThrow('NotAFieldOfTheLedger');
+        expect(RNTangemSdk.sign).not.toHaveBeenCalled();
+    });
+
     it('signs an Ed25519 original card using the complete signing message', async () => {
         const ed = derive.privatekey(`ED${'01'.repeat(32)}`);
         const edCard = {

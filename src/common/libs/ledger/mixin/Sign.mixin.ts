@@ -302,7 +302,7 @@ export function SignMixin<TBase extends Constructor>(Base: TBase) {
                         await this.prepare(account);
                     }
 
-                    this.assertSigningFields();
+                    this.assertSigningFields(false, multiSign);
 
                     // if transaction aborted then don't continue
                     if (this.isAborted) {

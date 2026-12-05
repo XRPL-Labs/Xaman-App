@@ -175,12 +175,20 @@ class PreflightStep extends Component<Props, State> {
         const { payload, setTransaction } = this.context;
         // Network switches reconnect asynchronously. Learn the network's current
         // fields before taking the immutable review/signing definitions snapshot.
-        await NetworkService.updateNetworkDefinitions();
+        const refresh = NetworkService.updateNetworkDefinitions();
+        // A node that is marked (issue 627) is asked again, and the review does not wait long for its answer:
+        // the request is refused below when the mark is still there.
+        await (NetworkService.hasRejectedDefinitions?.()
+            ? Promise.race([refresh, new Promise((resolve) => { setTimeout(resolve, 3000); })])
+            : refresh);
         if (!isActive()) return;
         // A newly introduced type can arrive before the normal cache expires. Check once before pinning it.
         if (!payload.isPseudoTransaction() &&
             !NetworkService.getNetworkDefinitions().transactionNames.includes(payload.getTransactionType())) {
-            await NetworkService.updateNetworkDefinitions(true);
+            const forced = NetworkService.updateNetworkDefinitions(true);
+            await (NetworkService.hasRejectedDefinitions?.()
+                ? Promise.race([forced, new Promise((resolve) => { setTimeout(resolve, 3000); })])
+                : forced);
         }
         if (!isActive()) return;
         await this.checkForcedNetwork();
@@ -188,6 +196,8 @@ class PreflightStep extends Component<Props, State> {
         const transaction = payload.getTransaction();
         // Capture now, so fee estimation, review and both signers use one schema.
         transaction.assertSigningContext();
+        // and what the review shows is what the signature will be over
+        transaction.assertSigningFields?.(true, payload.isMultiSign());
         setTransaction(transaction);
     };
 

@@ -32,7 +32,8 @@ export type TangemBackupErrorCode =
     | 'insufficientFee'
     | 'feeChanged'
     | 'failed'
-    | 'expired';
+    | 'expired'
+    | 'nodeDefinitions';
 
 export class TangemBackupError extends Error {
     constructor(public code: TangemBackupErrorCode) {

@@ -15,7 +15,12 @@ import {
     EscrowCreate,
     FallbackTransaction,
     LedgerStateFix,
+    OracleSet,
 } from '@common/libs/ledger/transactions';
+import { withBuiltInFlagNames } from '@common/libs/ledger/utils/checkDefinitions';
+import { createNetworkDefinitions } from '@common/libs/ledger/utils/normalizeDefinitions';
+import realXrpl from '@common/libs/ledger/utils/__tests__/fixtures/definitions/real-2026-12-04/xrpl-mainnet-2.json';
+import realXahau from '@common/libs/ledger/utils/__tests__/fixtures/definitions/real-2026-12-04/xahau-mainnet.json';
 
 import { AmountText, JsonTree } from '@components/General';
 import { AccountElement, CurrencyElement, FeePicker } from '@components/Modules';
@@ -26,6 +31,7 @@ import ClawbackTemplate from '../Clawback';
 import EscrowCreateTemplate from '../EscrowCreate';
 import LedgerStateFixTemplate from '../LedgerStateFix';
 import BatchTemplate from '../Batch';
+import OracleSetTemplate, { signedNumber } from '../OracleSet';
 import { FallbackTemplate } from '../../fallback';
 
 jest.mock('@services/NetworkService');
@@ -333,6 +339,67 @@ describe('Review templates', () => {
             expect(template.findAllByProps({ testID: 'amount-same-code-warning' }).length).toBeGreaterThan(0);
             // each value stays on screen as text too
             expect(texts(tree)).toEqual(expect.arrayContaining(['Amount.issuer', Issuer, 'Amount.value', '4']));
+        });
+    });
+
+    describe('A transaction type without a screen: its flags', () => {
+        const definitions = (source: any, family: 'xrpl' | 'xahau', asset: string) =>
+            createNetworkDefinitions(
+                withBuiltInFlagNames(createNetworkDefinitions(source, asset).rawDefinitions, family),
+            );
+        const flagsOf = (json: Record<string, any>) => {
+            const tree = render(FallbackTemplate, new FallbackTransaction(json as any));
+            const boxes = tree.root.findAllByProps({ testID: 'universal-transaction-flags' });
+            return boxes.length ? [...new Set(boxes.flatMap((box) => box.findAllByType(Text))
+                .map((node) => ([] as any[]).concat(node.props.children).join('')))] : undefined;
+        };
+        const future = { TransactionType: 'FutureType', Account: Holder, Fee: '12', Sequence: 5 };
+
+        it('each set flag is shown, by its name or by its value; the JSON view has them only as one number', () => {
+            jest.mocked(NetworkService.getNetworkDefinitions).mockReturnValue(definitions(realXrpl, 'xrpl', 'XRP'));
+            // a type that no table knows: bits without a name
+            expect(flagsOf({ ...future, Flags: 0x00010008 }))
+                .toEqual(['Unknown flag 0x00000008', 'Unknown flag 0x00010000']);
+            // a type with a flag group: the names, and a bit without a name
+            expect(flagsOf({ ...future, TransactionType: 'Payment', Flags: 0x00020008 }))
+                .toEqual(['tfPartialPayment', 'Unknown flag 0x00000008']);
+            // a name that only the network gives, with its mark before the name
+            const group = (realXrpl as any).result.TRANSACTION_FLAGS.SponsorshipSet as Record<string, number>;
+            const [name, value] = Object.entries(group)[0];
+            expect(flagsOf({ ...future, TransactionType: 'SponsorshipSet', Flags: value }))
+                .toEqual([`(name from the network) ${name}`]);
+            // no flags, and only the flags of every transaction: no block
+            expect(flagsOf({ ...future })).toBeUndefined();
+            expect(flagsOf({ ...future, Flags: 0 })).toBeUndefined();
+            expect(flagsOf({ ...future, Flags: 0x80000000 })).toBeUndefined();
+            expect(flagsOf({ ...future, Flags: 0x40000000 })).toBeUndefined();
+        });
+
+        it('a bit that is a flag of every transaction on one network is a bit without a name on another', () => {
+            jest.mocked(NetworkService.getNetworkDefinitions).mockReturnValue(definitions(realXahau, 'xahau', 'XAH'));
+            expect(flagsOf({ ...future, Flags: 0x40000000 })).toEqual(['Unknown flag 0x40000000']);
+        });
+    });
+
+    describe('OracleSet: the price that is shown is the number that is signed', () => {
+        it.each([['64', '100'], ['1f', '31'], ['2E4', '740'], ['00000000000002e4', '740'], [740, '740'], [0, '0'],
+            ['ffffffffffffffff', '18446744073709551615']] as [any, string][])('%p is shown as %s', (value, shown) => {
+            expect(signedNumber(value)).toBe(shown);
+            // what the codec makes of the value
+            const tx = {
+                TransactionType: 'OracleSet', Account: Holder, Fee: '12', Sequence: 5, OracleDocumentID: 1,
+                LastUpdateTime: 800000000,
+                PriceDataSeries: [{ PriceData: { BaseAsset: 'XRP', QuoteAsset: 'USD', AssetPrice: value, Scale: 3 } }],
+            };
+            const signed = binary.decode(binary.encode(tx)).PriceDataSeries as any[];
+            expect(BigInt(`0x${signed[0].PriceData.AssetPrice}`).toString()).toBe(shown);
+            const tree = render(OracleSetTemplate, new OracleSet(tx as any));
+            expect(texts(tree)).toContain(shown);
+            if (String(value) !== shown) expect(texts(tree)).not.toContain(String(value));
+        });
+
+        it('a value that is not a number of the codec stays the text of the request', () => {
+            expect(signedNumber('not hex')).toBe('not hex');
         });
     });
 

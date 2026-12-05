@@ -12,14 +12,18 @@ import { createPropertyConfig } from '@common/libs/ledger/parser/fields/factory'
 import { InstanceTypes } from '@common/libs/ledger/types/enums';
 import { binary, XrplDefinitions } from 'xrpl-accountlib';
 import NetworkService from '@services/NetworkService';
+import LoggerService from '@services/LoggerService';
 import Localize from '@locale';
 import {
     definitionExtraFields,
     definitionJson,
     ExtraField,
     unsupportedDefinitionFields,
-    unserializedDefinitionFields,
 } from '@common/libs/ledger/utils/definitionFields';
+import {
+    compareWithBytes, isBuiltInBytesField, notEncodable, notSignedAsShownText, shortList, SIGNATURE_NAMES,
+    signingKind, UnknownRequestNames,
+} from '@common/libs/ledger/utils/signedAsShown';
 
 export abstract class BaseTransaction {
     InstanceType!: InstanceTypes;
@@ -54,6 +58,10 @@ export abstract class BaseTransaction {
     }
 
     assertSigningContext(): void {
+        // no signature on a node whose definitions do not agree with the built-in table (issue 627)
+        if (NetworkService.hasRejectedDefinitions?.()) {
+            throw new Error(Localize.t('payload.nodeDefinitionsRejected'));
+        }
         const definitions = this.SigningDefinitions;
         const current = NetworkService.getNetworkDefinitions();
         if (this.signingNetworkId !== NetworkService.getNetworkId() ||
@@ -80,11 +88,100 @@ export abstract class BaseTransaction {
         return unsupportedDefinitionFields(this.JsonForSigning, this.SigningDefinitions);
     }
 
-    assertSigningFields(): void {
+    /**
+     * The JSON for signing, with all that the request has inside its objects and lists. The review reads those
+     * from the request (the memos, the signers, the inner transactions of a Batch), so a name inside them that
+     * the bytes would not carry has to be found. The bytes of this JSON are the bytes of the JSON for signing.
+     */
+    protected get JsonAsShown(): Record<string, any> {
+        const request = (this._tx ?? {}) as Record<string, any>;
+        return Object.fromEntries(Object.entries(this.JsonForSigning).map(([name, value]) => [
+            name,
+            value && typeof value === 'object' && request[name] && typeof request[name] === 'object'
+                ? request[name] : value,
+        ]));
+    }
+
+    // the names at the top of the request that are not in the JSON for signing and that the definitions do not
+    // have: no table knows them, and the review does not show them
+    protected get NamesNotKnown(): string[] {
+        const request = (this._tx ?? {}) as Record<string, any>;
+        const signing = this.JsonForSigning as Record<string, any>;
+        const fields = this.SigningDefinitions?.field as unknown as Record<string, { isSerialized?: boolean }>;
+        return Object.keys(request).filter((name) =>
+            request[name] !== undefined && !Object.prototype.hasOwnProperty.call(signing, name) &&
+            !(fields && Object.prototype.hasOwnProperty.call(fields, name)) && name !== 'hash');
+    }
+
+    /**
+     * What the review shows against the bytes that would be signed (issue 627).
+     * @returns `notAsShown`: names that the review shows and the signed bytes would not carry as shown;
+     * `notKnown`: names of the request that no table knows and that the review does not show
+     * @param multiSign the signature is the signature of one of several signers
+     * @throws when the codec can not make the bytes
+     */
+    signingDifferences(multiSign = false): { notAsShown: string[]; notKnown: string[] } {
+        const json = this.JsonForSigning as Record<string, any>;
+        const result = compareWithBytes(this.JsonAsShown, this.SigningDefinitions, json);
+        // The signing library signs a claim of a payment channel for some JSON forms. Only the review of such
+        // a claim is the review of a claim.
+        const claim = (this as any).Type === 'PaymentChannelAuthorize';
+        const kind = signingKind(json);
+        if ((kind === 'claim') !== claim) {
+            const names = ['Channel', 'Amount', 'channel', 'amount', 'command', 'TransactionType']
+                .filter((name) => json[name] !== undefined);
+            result.notAsShown.push(...(names.length ? names : ['TransactionType']));
+        }
+        // A signature is not a part of a request. One case stays as it was: a request for one of several
+        // signers can have the signatures of the other signers (`Signers`), and the signature of this signer
+        // is put next to them.
+        result.notAsShown.push(...SIGNATURE_NAMES
+            .filter((name) => json[name] !== undefined && !(multiSign && name === 'Signers')));
+        // A name at the top of the request that is not in the JSON for signing: a field that a built-in table
+        // has in the bytes is a field that the app knows, so its loss is refused; a name that no table knows is
+        // left out as before.
+        const left = this.NamesNotKnown;
+        return {
+            notAsShown: [...new Set([...result.notAsShown, ...left.filter(isBuiltInBytesField)])],
+            notKnown: [...new Set([...left.filter((name) => !isBuiltInBytesField(name)), ...result.notKnown])],
+        };
+    }
+
+    /**
+     * The transaction that is shown is the transaction that is signed: every name that the review shows, at
+     * every depth, is in the signed bytes with its value. Called before each signature.
+     * @param atReview where the review is prepared: a JSON that the codec can not make into bytes yet is left
+     * to the check before the signature
+     * @param multiSign the signature is the signature of one of several signers
+     */
+    assertSigningFields(atReview = false, multiSign = false): void {
         const unsupported = this.unsignableFields();
-        const fields = unsupported.length ? unsupported
-            : unserializedDefinitionFields(this.JsonForSigning, this.SigningDefinitions);
-        if (fields.length) throw new Error(`Xaman cannot sign this transaction yet: it carries ${fields.join(', ')}.`);
+        if (unsupported.length) {
+            if (atReview) return; // the review says so itself, and the signature is refused
+            throw new Error(`Xaman cannot sign this transaction yet: it carries ${unsupported.join(', ')}.`);
+        }
+        let result: { notAsShown: string[]; notKnown: string[] };
+        try {
+            result = this.signingDifferences(multiSign);
+        } catch (error) {
+            // The codec can not make the bytes. When the value of a field is the cause, the refusal names that
+            // field, also where the review is prepared: the request can not be signed as it is.
+            const names = notEncodable(this.JsonForSigning, this.SigningDefinitions);
+            if (names.length) throw new Error(notSignedAsShownText(names));
+            if (atReview) return;
+            // no text of the codec for the user (it can hold values): the details go to the log
+            LoggerService.createLogger('Signing').warn('The codec can not make the bytes of this request', error);
+            throw new Error(notSignedAsShownText(['…']));
+        }
+        // Names of the request that no table knows and that the review does not show: at the top the
+        // transaction class leaves them out, inside an object the codec does. As before, with a log line.
+        if (result.notKnown.length && !atReview) {
+            LoggerService.createLogger('Signing')
+                .warn(`Names of the request that are not shown and not signed: ${shortList(result.notKnown)}`);
+        }
+        const fields = UnknownRequestNames.mode === 'refuse'
+            ? [...result.notAsShown, ...result.notKnown] : result.notAsShown;
+        if (fields.length) throw new Error(notSignedAsShownText(fields));
     }
 
     public static Fields: { [key: string]: FieldConfig } = {};

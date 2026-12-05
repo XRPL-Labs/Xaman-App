@@ -9,6 +9,7 @@ import {
 } from '@common/libs/ledger/transactions/genuine/EscrowCreate/escrowCreateWarning';
 import { TransactionTypes } from '@common/libs/ledger/types/enums';
 import { AmountParser } from '@common/libs/ledger/parser/common';
+import { flagLabel } from '@common/libs/ledger/parser/common/flag';
 
 import NetworkService from '@services/NetworkService';
 
@@ -152,7 +153,7 @@ class GlobalTemplate extends Component<Props, State> {
             if (value) {
                 flags.push(
                     <Text key={key} style={styles.value}>
-                        {key}
+                        {flagLabel(transaction.TransactionType, key)}
                     </Text>,
                 );
             }

@@ -131,6 +131,22 @@ describe('Tangem back-up card security and lifecycle', () => {
         expect(flow.state).toMatchObject({ step: 'ready', backup: { createdWallet: true, newlyAdded: true } });
         expect(deps.save).toHaveBeenCalledTimes(1);
     });
+    it('does not start, and asks for no card, when the flow is blocked (node details that do not match)', async () => {
+        const { flow, deps } = setup();
+        let blocked: 'nodeDefinitions' | undefined = 'nodeDefinitions';
+        deps.blocked = () => blocked;
+        await flow.start();
+        await flow.scanSource();
+        expect(flow.state).toMatchObject({ busy: false, error: 'nodeDefinitions' });
+        expect(deps.scan).not.toHaveBeenCalled();
+        expect(deps.sign).not.toHaveBeenCalled();
+        // not blocked any more: the flow goes on
+        blocked = undefined;
+        await flow.start();
+        await flow.scanSource();
+        expect(deps.scan).toHaveBeenCalledTimes(1);
+        expect(flow.state.error).toBeUndefined();
+    });
     it('lets an empty-card import be declined without a false scan-cancelled error or wallet creation', async () => {
         const { flow, deps } = setup();
         await flow.start();
