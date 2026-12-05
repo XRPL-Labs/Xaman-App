@@ -68,11 +68,11 @@ RCT_EXPORT_MODULE();
 }
 
 // The app on an iPad (issue 553). The app is an iPhone app; an iPad runs it in a window of the system.
-// - iPadOS 27: the window is a real window. The user can make it larger and smaller, and the app gets the real
-//   screen of the iPad. The app then keeps one phone layout, in a box (src/common/helpers/sideSafeArea.tsx), and
-//   asks the system to keep the window at that size (SceneDelegate.m).
-// - older iPadOS: the app gets the screen of a phone, and the system scales that. Nothing is different from a
-//   phone there, so no layout size is told.
+// - iPadOS 27 with "Windowed Apps" or "Stage Manager": the window is a real window. The user can make it larger
+//   and smaller, and the app gets the real screen of the iPad. The app then keeps one phone layout, in a box that
+//   is shown as large as the window lets it be (src/common/helpers/sideSafeArea.tsx).
+// - older iPadOS, and iPadOS 27 with "Full Screen Apps": the app gets the screen of a phone, and the system scales
+//   that. Nothing is different from a phone there, so no layout size is told.
 + (BOOL)isPadDevice
 {
   static BOOL isPad = NO;
@@ -105,11 +105,11 @@ static const CGFloat XamanPadShortSideMin = 600.0;
   if ([ScreenFactsLayoutRules padLayoutSize:&sizeFromJS]) {
     return sizeFromJS;
   }
-  // The height has to fit on the screen in landscape too, so it is not more than the short side of the screen.
-  // The sizes are those of iPhones: 430 x 932 (Pro Max), 390 x 844, and 375 wide for a lower screen.
-  CGFloat height = MIN(932.0, floor(shortSide));
-  CGFloat width = height >= 932.0 ? 430.0 : (height >= 844.0 ? 390.0 : 375.0);
-  return CGSizeMake(width, height);
+  // The largest phone layout of the app: 430 x 932 (iPhone Pro Max), on every iPad. The JavaScript side makes the
+  // layout of each start from it and from the window the app starts in: not wider than this, and with the shape of
+  // that window (src/common/helpers/padLayout.ts, issue 706). The layout is then shown as a whole in the window,
+  // made larger or smaller to fit, so its size does not have to fit on the screen of the iPad.
+  return CGSizeMake(430.0, 932.0);
 }
 
 // {width: 0, height: 0} when the app has no layout size of its own (every iPhone).

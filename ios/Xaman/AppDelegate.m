@@ -114,15 +114,32 @@
   return configuration;
 }
 
+// The window takes the size of the scene only when it is new in that scene, or when UIKit did not lay it out yet
+// (no root view controller). After that UIKit keeps the window at the right size itself.
+// Issue 706: this method runs a second time when the over-the-air check is done. On an iPad that gives the app the
+// screen of a phone (iPadOS 27, "Full Screen Apps") and is held in landscape, the scene still has its first size at
+// that moment (844 x 390, landscape), while UIKit has the window in portrait already (390 x 844: the app has
+// portrait only there). The scene gets its portrait size a moment later. A window that was set to the size of the
+// scene in between stayed 844 x 390 in a portrait area of 390 x 844: only a part of the app was on the screen.
++ (BOOL)windowTakesSceneBounds:(UIWindow *)window newInScene:(BOOL)newInScene
+{
+  return newInScene || window.rootViewController == nil;
+}
+
 - (void)startReactNativeForScene:(UIWindowScene *)windowScene
                connectionOptions:(UISceneConnectionOptions *)connectionOptions
 {
+  BOOL windowIsNewInScene = NO;
   if (self.window == nil) {
     self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
+    windowIsNewInScene = YES;
   } else if (self.window.windowScene != windowScene) {
     self.window.windowScene = windowScene;
+    windowIsNewInScene = YES;
   }
-  self.window.frame = windowScene.coordinateSpace.bounds;
+  if ([AppDelegate windowTakesSceneBounds:self.window newInScene:windowIsNewInScene]) {
+    self.window.frame = windowScene.coordinateSpace.bounds;
+  }
 
   if (!self.otaReady) {
     // expo-updates is still picking the bundle; otaDidStart continues from here

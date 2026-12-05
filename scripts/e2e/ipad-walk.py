@@ -11,6 +11,8 @@
 #
 # THE SIMULATOR IS ERASED: give it a simulator made for this, for example
 #   xcrun simctl create walk-ipad "iPad (A16)" com.apple.CoreSimulator.SimRuntime.iOS-27-2
+# The walk runs in the mode the simulator is in (Settings > Multitasking & Gestures; a new simulator has
+# "Windowed Apps"): docs/ipad.md has the three modes and what to look at in each (issue 706).
 # Everything goes through WebDriverAgent (touches of the system; the resize handle of the window is an element of
 # the system), so it works with a Release build. WebDriverAgent as for compare-screens.py: built for the simulator in
 # $E2E_WDA_DIR (default $E2E_WORK/wda), derived data in "dd-sim".

@@ -11,6 +11,7 @@
 
 #import <React/RCTBridge.h>
 
+#import "../Xaman/AppDelegate.h"
 #import "../Xaman/SceneDelegate.h"
 #import "../Xaman/Libs/Utils/DeviceUtils.h"
 #import "../Xaman/Libs/Utils/ScreenFacts/ScreenFactsChangeGate.h"
@@ -1258,6 +1259,74 @@ static RCTBridge *HostBridge(UIView *view) {
   [_defaults setObject:@"not a dictionary" forKey:@"XamanScreenFactsLayoutRules"];
   XCTAssertEqualObjects([ScreenFactsLayoutRules stored], @{});
   XCTAssertEqual([ScreenFactsLayoutRules padShortSideMinOr:600.0], 600.0);
+}
+
+#pragma mark issue 706: the window and the size of the scene
+
+// The window takes the size of the scene only while UIKit did not lay it out yet. On an iPad that gives the app
+// the screen of a phone and is held in landscape, the scene has a landscape size for a moment at the start, and a
+// window that was set to that size stayed 844 x 390 in a portrait area of 390 x 844.
+- (void)testWindowTakesSceneBoundsOnlyBeforeUIKitLaidItOut {
+  UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 390, 844)];
+  // no root view controller yet
+  XCTAssertTrue([AppDelegate windowTakesSceneBounds:window newInScene:YES]);
+  XCTAssertTrue([AppDelegate windowTakesSceneBounds:window newInScene:NO]);
+  window.rootViewController = [UIViewController new];
+  // new in its scene (made for it, or moved to it)
+  XCTAssertTrue([AppDelegate windowTakesSceneBounds:window newInScene:YES]);
+  // laid out by UIKit in its scene: it keeps its size
+  XCTAssertFalse([AppDelegate windowTakesSceneBounds:window newInScene:NO]);
+}
+
+// The start call of the app delegate, a second time (it runs again when the over-the-air check is done): the
+// window of the running app keeps the size it has, also when that is not the size the scene tells.
+- (void)testSecondStartCallKeepsTheWindowAsUIKitLaidItOut {
+  AppDelegate *delegate = (AppDelegate *)UIApplication.sharedApplication.delegate;
+  UIWindow *window = [ScreenFactsSnapshot appWindow];
+  UIWindowScene *scene = window.windowScene;
+  if (window == nil || scene == nil || window != delegate.window || window.rootViewController == nil) {
+    XCTSkip(@"the host app has no window with a root view controller in a scene");
+  }
+  CGRect before = window.frame;
+  // the size the scene would tell in the fault: the two sides the other way round
+  CGRect other = CGRectMake(before.origin.x, before.origin.y, before.size.height, before.size.width);
+  window.frame = other;
+  [delegate startReactNativeForScene:scene connectionOptions:nil];
+  XCTAssertTrue(CGRectEqualToRect(window.frame, other), @"%@", NSStringFromCGRect(window.frame));
+  window.frame = before;
+  [delegate startReactNativeForScene:scene connectionOptions:nil];
+  XCTAssertTrue(CGRectEqualToRect(window.frame, before), @"%@", NSStringFromCGRect(window.frame));
+}
+
+// An iPad with a window of its own: the largest phone layout, on every iPad. Any other device: no layout size.
+- (void)testPadLayoutSizeIsTheLargestPhoneLayout {
+  CGSize size = [DeviceUtilsModule padLayoutSize];
+  CGSize screen = UIScreen.mainScreen.bounds.size;
+  if ([DeviceUtilsModule isPadDevice] && MIN(screen.width, screen.height) >= 600.0) {
+    XCTAssertTrue(CGSizeEqualToSize(size, CGSizeMake(430, 932)), @"%@", NSStringFromCGSize(size));
+  } else {
+    XCTAssertTrue(CGSizeEqualToSize(size, CGSizeZero), @"%@", NSStringFromCGSize(size));
+  }
+}
+
+// The app asks for no window size of its own: with nothing from JS, the limits of the scene are those of the system.
+- (void)testNoWindowSizeRequestWithoutValuesFromJS {
+  UIWindowScene *scene = [ScreenFactsSnapshot appWindow].windowScene;
+  UISceneSizeRestrictions *restrictions = scene.sizeRestrictions;
+  if (restrictions == nil) {
+    XCTSkip(@"this device has no window size request (an iPhone): run this test on an iPad simulator");
+  }
+  [ScreenFactsLayoutRules set:nil];
+  [SceneDelegate keepPadWindowSize:scene];
+  CGSize minimum = restrictions.minimumSize;
+  CGSize maximum = restrictions.maximumSize;
+  // not the size of the phone layout (the request of before issue 706)
+  XCTAssertFalse(CGSizeEqualToSize(maximum, CGSizeMake(430, 932)), @"%@", NSStringFromCGSize(maximum));
+  XCTAssertFalse(CGSizeEqualToSize(minimum, CGSizeMake(430, 932)), @"%@", NSStringFromCGSize(minimum));
+  // and the rule changes nothing when it runs again
+  [SceneDelegate keepPadWindowSize:scene];
+  XCTAssertTrue(CGSizeEqualToSize(restrictions.minimumSize, minimum));
+  XCTAssertTrue(CGSizeEqualToSize(restrictions.maximumSize, maximum));
 }
 
 // The rules of the app without a value from JS, and with one.

@@ -49,8 +49,9 @@ sh("xcrun", "simctl", "ui", U, "appearance", "light", check=False)
 time.sleep(20)  # a new simulator is busy for a while after its first start
 sh("xcrun", "simctl", "install", U, APP)
 
-# WebDriverAgent for this simulator
-subprocess.run("pkill -f 'xcodebuild test-without-building -project package/WebDriverAgent' ; true", shell=True)
+# WebDriverAgent for this simulator. Only an older one of THIS simulator is stopped: another simulator on the
+# machine can have its own WebDriverAgent (a walk or a run of someone else), and that one must go on.
+subprocess.run(f"pkill -f 'xcodebuild test-without-building -project package/WebDriverAgent.*id={U}' ; true", shell=True)
 time.sleep(2)
 log = open(os.path.join(OUT, "wda.log"), "w")
 wda = subprocess.Popen(["xcodebuild", "test-without-building", "-project", "package/WebDriverAgent.xcodeproj", "-scheme", "WebDriverAgentRunner", "-destination", f"id={U}", "-derivedDataPath", "dd-sim"],
@@ -95,6 +96,21 @@ def tap(tid, seconds=40):
     e = wait(tid, seconds)
     if not e: raise SystemExit(f"{LABEL}: no element {tid}")
     call("POST", f"/session/{sid}/element/{e}/click", {})
+
+def tap_tab(name, title, seconds=40):
+    # A tab of the tab bar. With a badge on it, iOS gives the tab no identifier (the Events tab with a number):
+    # it is found by its title then.
+    end = time.time() + seconds
+    while time.time() < end:
+        e = find("tab-" + name)
+        if not e:
+            v = call("POST", f"/session/{sid}/elements",
+                     {"using": "predicate string", "value": f'type == "XCUIElementTypeButton" AND label == "{title}"'})
+            e = v[0]["ELEMENT"] if isinstance(v, list) and v else None
+        if e:
+            call("POST", f"/session/{sid}/element/{e}/click", {}); return
+        time.sleep(1)
+    raise SystemExit(f"{LABEL}: no tab {name}")
 
 n = [0]
 def shot(name, settle=2.5):
@@ -145,11 +161,11 @@ shot("agreement-ready", 1)
 call("POST", f"/session/{sid}/element/{e}/click", {})
 if not wait("home-tab-empty-view", 60): raise SystemExit(f"{LABEL}: no home screen")
 shot("home-empty", 5)
-tap("tab-Settings"); wait("settings-tab-screen"); shot("settings")
-tap("tab-Events"); shot("events", 4)
-tap("tab-XApps"); shot("xapps-tab-bar-only", 6)
-tap("tab-Home"); wait("home-tab-empty-view"); shot("home-again", 2)
-tap("tab-Settings"); wait("settings-tab-screen")
+tap_tab("Settings", "Settings"); wait("settings-tab-screen"); shot("settings")
+tap_tab("Events", "Events"); shot("events", 4)
+tap_tab("XApps", "xApps"); shot("xapps-tab-bar-only", 6)
+tap_tab("Home", "Home"); wait("home-tab-empty-view"); shot("home-again", 2)
+tap_tab("Settings", "Settings"); wait("settings-tab-screen")
 tap("advanced-button"); wait("advanced-settings-screen"); shot("settings-advanced")
 # the lock screen: the app comes back from the home screen of iOS after the lock time, or on a new start
 sh("xcrun", "simctl", "terminate", U, BUNDLE, check=False); time.sleep(1)
