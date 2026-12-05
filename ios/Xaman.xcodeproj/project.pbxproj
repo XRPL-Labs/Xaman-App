@@ -78,6 +78,7 @@
 		5EC0F6062F10A10000C5E00D /* ScreenFactsLayoutRules.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F6062F10A10000C5E008 /* ScreenFactsLayoutRules.m */; };
 		5EC0F6062F10A10000C5E012 /* ScreenFactsChangeGate.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F6062F10A10000C5E011 /* ScreenFactsChangeGate.m */; };
 		5EC0F6062F10A10000C5E00E /* ScreenFactsTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F6062F10A10000C5E009 /* ScreenFactsTest.m */; };
+		5EC0F6602F20A10000C5E00E /* DeviceClockTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F6602F20A10000C5E009 /* DeviceClockTest.m */; };
 		A2B145CB243E935F00E952B6 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = A2B145CA243E935F00E952B6 /* LaunchScreen.storyboard */; };
 		A2B9D13E2449BAA400259841 /* SharedPreferences.m in Sources */ = {isa = PBXBuildFile; fileRef = A2B9D13D2449B83C00259841 /* SharedPreferences.m */; };
 		A2BE295B2C0C977600F66E10 /* InAppPurchase+ProductRequestHandler.m in Sources */ = {isa = PBXBuildFile; fileRef = A2BE295A2C0C977600F66E10 /* InAppPurchase+ProductRequestHandler.m */; };
@@ -235,6 +236,7 @@
 		5EC0F6062F10A10000C5E010 /* ScreenFactsChangeGate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScreenFactsChangeGate.h; sourceTree = "<group>"; };
 		5EC0F6062F10A10000C5E011 /* ScreenFactsChangeGate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScreenFactsChangeGate.m; sourceTree = "<group>"; };
 		5EC0F6062F10A10000C5E009 /* ScreenFactsTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScreenFactsTest.m; sourceTree = "<group>"; };
+		5EC0F6602F20A10000C5E009 /* DeviceClockTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = DeviceClockTest.m; sourceTree = "<group>"; };
 		A2B145CA243E935F00E952B6 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		A2B145CC243F734600E952B6 /* Xaman.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = Xaman.entitlements; path = Xaman/Xaman.entitlements; sourceTree = "<group>"; };
 		A2B9D13C2449B83900259841 /* SharedPreferences.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SharedPreferences.h; sourceTree = "<group>"; };
@@ -313,6 +315,7 @@
 				A2021F6828E591F300506772 /* XamanTests-Bridging-Header.h */,
 				A2021F7428E5C53000506772 /* CipherTest.m */,
 				5EC0F6062F10A10000C5E009 /* ScreenFactsTest.m */,
+				5EC0F6602F20A10000C5E009 /* DeviceClockTest.m */,
 				A2021F7628E6DF9700506772 /* VaultMangerTest.m */,
 				5E588A110000000000C5E006 /* VaultStoreTest.swift */,
 				5EC0F1E12F00A10000C5E005 /* CaptureShieldViewTest.m */,
@@ -1226,6 +1229,7 @@
 				A21FD5D928EDA7D900030EF0 /* PerformanceLogger.m in Sources */,
 				A2021F7528E5C53000506772 /* CipherTest.m in Sources */,
 				5EC0F6062F10A10000C5E00E /* ScreenFactsTest.m in Sources */,
+				5EC0F6602F20A10000C5E00E /* DeviceClockTest.m in Sources */,
 				A2021F6A28E591F300506772 /* CryptoTest.swift in Sources */,
 				5E589A110000000000C5E007 /* CryptoPrimitivesTest.swift in Sources */,
 				5EC0F5862F10A10000C5E00A /* NFCTransportTest.swift in Sources */,

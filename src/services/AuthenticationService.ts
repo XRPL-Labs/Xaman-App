@@ -7,9 +7,10 @@ import { AppState, AppStateStatus as RawAppState, NativeEventEmitter, NativeModu
 import { AppScreens } from '@common/constants';
 
 import { Navigator } from '@common/helpers/navigator';
-import { GetElapsedRealtime } from '@common/helpers/device';
+import { GetBootId, GetElapsedRealtime } from '@common/helpers/device';
 import { ExitApp } from '@common/helpers/app';
-import { autoLockRequired, ZERO_SECONDS_AWAY_LIMIT } from '@common/utils/autoLock';
+import { autoLockRequired, UnlockRun, ZERO_SECONDS_AWAY_LIMIT } from '@common/utils/autoLock';
+import Preferences from '@common/libs/preferences';
 import CrashReporter from '@common/libs/crash';
 
 import { Biometric, BiometricErrors } from '@common/libs/biometric';
@@ -44,6 +45,14 @@ const HEARTBEAT_MS = 2000;
 // the elapsed real time (whole seconds, read with a native call: one second more).
 const HEARTBEAT_LATE_MS = HEARTBEAT_MS + 500;
 const HEARTBEAT_LATE_SECONDS = 4;
+
+// Log lines for a state that nothing else shows: the device gave no identity of its run (the wall
+// clock is then the witness of a stored unlock), or the witness of an unlock was not stored (the
+// next start in a new process then asks for the passcode). Fixed texts: no identity, no time, no
+// stored value.
+const NO_RUN_IDENTITY_AT_UNLOCK = 'the device gave no identity of its run: the unlock is stored without one';
+const NO_RUN_IDENTITY_AT_CHECK = 'the device gave no identity of its run: the wall clock is the witness';
+const UNLOCK_WITNESS_NOT_STORED = 'the witness of the unlock could not be stored';
 
 interface Leave {
     // elapsed real time at the leave, seconds; NaN = the clock gave no answer, which locks
@@ -449,11 +458,13 @@ class AuthenticationService extends EventEmitter {
             lastPasscodeFailedTimestamp: 0,
             lastUnlockedTimestamp: ts,
         });
+        await this.storeUnlockWitness(ts);
         this.lockScreenTask = undefined;
         if (this.rawActive) {
             // the user is here now: a leave from before counts no more
             this.leave = undefined;
             this.present = true;
+            this.lastSeenInFrontAt = Math.max(this.lastSeenInFrontAt ?? 0, ts);
         } else {
             // The app is not in front (the authentication ended a moment after a leave, or its
             // prompt paused the app): the user was here at this moment, and the time away counts
@@ -465,6 +476,58 @@ class AuthenticationService extends EventEmitter {
 
         // run services/functions need to run after success auth
         this.runAfterSuccessAuth();
+    };
+
+    /**
+     * What goes with the stored time of an unlock: the run of the device (the elapsed real time
+     * starts again at each start of the device) and the wall clock. Stored after the time itself
+     * and tied to it (`at`): a witness that could not be stored is one of another unlock, and the
+     * next check without a leave on record locks.
+     */
+    private storeUnlockWitness = async (ts: number): Promise<void> => {
+        try {
+            const boot = await GetBootId();
+            // the native call is there and gave nothing: this line is the only trace of it
+            if (boot === null) this.logger.warn(NO_RUN_IDENTITY_AT_UNLOCK);
+            await Preferences.set(
+                Preferences.keys.LAST_UNLOCK_WITNESS,
+                JSON.stringify({ at: ts, boot: typeof boot === 'string' ? boot : null, wall: Date.now() }),
+            );
+        } catch {
+            // (the same result for the user: the next start in a new process asks for the passcode)
+            this.logger.warn(UNLOCK_WITNESS_NOT_STORED);
+        }
+    };
+
+    /**
+     * Can the stored time of the last unlock be compared with the time now?
+     */
+    private readUnlockRun = async (
+        lastUnlocked?: number,
+    ): Promise<{ unlockRun: UnlockRun; wallSinceUnlock?: number }> => {
+        try {
+            const stored = await Preferences.get(Preferences.keys.LAST_UNLOCK_WITNESS);
+            const witness = stored ? JSON.parse(stored) : undefined;
+            // nothing stored, or the witness of another unlock
+            if (!witness || typeof witness !== 'object' || witness.at !== lastUnlocked) {
+                return { unlockRun: 'not-same-run' };
+            }
+            const boot = await GetBootId();
+            if (typeof boot !== 'string') {
+                // No identity from the native side (native code from before the call, or a device
+                // that gives none): the wall clock of the unlock is the witness.
+                if (boot === null) this.logger.warn(NO_RUN_IDENTITY_AT_CHECK);
+                const wall = typeof witness.wall === 'number' ? (Date.now() - witness.wall) / 1000 : NaN;
+                return { unlockRun: 'no-identity', wallSinceUnlock: wall };
+            }
+            if (typeof witness.boot !== 'string' || witness.boot !== boot) {
+                return { unlockRun: 'not-same-run' };
+            }
+            return { unlockRun: 'same-run' };
+        } catch (error) {
+            this.logger.error('readUnlockRun', error);
+            return { unlockRun: 'not-same-run' };
+        }
     };
 
     /**
@@ -617,11 +680,17 @@ class AuthenticationService extends EventEmitter {
         const nothingWasAway = this.present && !leave && inFront;
 
         let requiresLock = true;
+        let checkedAt: number | undefined;
+        const period = this.frontPeriod;
         try {
             const coreSettings = CoreRepository.getSettings();
             // first the time of the leave, then the time now: the time away is never negative
             const leftAt = leave ? await leave.at : undefined;
+            // only the case with no leave on record compares with the stored unlock time
+            const stored =
+                leave || nothingWasAway ? undefined : await this.readUnlockRun(coreSettings.lastUnlockedTimestamp);
             const realTime = await GetElapsedRealtime();
+            checkedAt = realTime;
             requiresLock = autoLockRequired({
                 now: realTime,
                 left: !!leave,
@@ -630,6 +699,8 @@ class AuthenticationService extends EventEmitter {
                 lastUnlocked: coreSettings.lastUnlockedTimestamp,
                 minutesAutoLock: coreSettings.minutesAutoLock,
                 nothingWasAway,
+                unlockRun: stored?.unlockRun,
+                wallSinceUnlock: stored?.wallSinceUnlock,
             });
         } catch (error) {
             // An unavailable clock/settings record cannot establish that the time away was short.
@@ -644,6 +715,11 @@ class AuthenticationService extends EventEmitter {
             if (inFront && this.rawActive && this.leave === leave) {
                 this.leave = undefined;
                 this.present = true;
+                // The clock value of this check is the first witness of this time in front: a
+                // leave before the first heartbeat answer has one too.
+                if (checkedAt !== undefined && period === this.frontPeriod) {
+                    this.lastSeenInFrontAt = Math.max(this.lastSeenInFrontAt ?? 0, checkedAt);
+                }
             }
             this.runAfterSuccessAuth();
         }

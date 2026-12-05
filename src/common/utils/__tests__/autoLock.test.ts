@@ -1,4 +1,4 @@
-import { autoLockRequired, ZERO_SECONDS_AWAY_LIMIT } from '../autoLock';
+import { autoLockRequired, WALL_CLOCK_TOLERANCE_SECONDS, ZERO_SECONDS_AWAY_LIMIT } from '../autoLock';
 
 // every value that Settings > Security > Auto lock offers, minutes ("0 seconds" has its own tests)
 const SETTINGS_VALUES = [1, 5, 10, 15, 30, 60, 240, 480, 1440, 10080];
@@ -90,6 +90,7 @@ describe('auto lock rule (issue 660)', () => {
                         lastUnlocked: 4990,
                         minutesAutoLock: 1,
                         awayByWallClock: 3600,
+                        unlockRun: 'same-run',
                     }),
                 ).toBe(false);
             });
@@ -98,7 +99,7 @@ describe('auto lock rule (issue 660)', () => {
 
     describe('no leave on record (a new process): the time since the last unlock decides, as before', () => {
         it.each(SETTINGS_VALUES)('auto lock %s min: inside the time no lock, 1 s over it locks', (m) => {
-            const base = { left: false, lastUnlocked: 700, minutesAutoLock: m };
+            const base = { left: false, lastUnlocked: 700, minutesAutoLock: m, unlockRun: 'same-run' as const };
             expect(autoLockRequired({ ...base, now: 700 })).toBe(false);
             expect(autoLockRequired({ ...base, now: 700 + m * 60 })).toBe(false);
             expect(autoLockRequired({ ...base, now: 700 + m * 60 + 1 })).toBe(true);
@@ -106,23 +107,101 @@ describe('auto lock rule (issue 660)', () => {
 
         it.each([undefined, null, NaN, Infinity, 0, -1, '700'])('a stored time of %p locks', (lastUnlocked) => {
             expect(
-                autoLockRequired({ now: 701, left: false, lastUnlocked: lastUnlocked as any, minutesAutoLock: 10080 }),
+                autoLockRequired({
+                    now: 701,
+                    left: false,
+                    lastUnlocked: lastUnlocked as any,
+                    minutesAutoLock: 10080,
+                    unlockRun: 'same-run',
+                }),
             ).toBe(true);
         });
 
         it('a clock that went back (the phone started again) locks', () => {
-            expect(autoLockRequired({ now: 12, left: false, lastUnlocked: 700, minutesAutoLock: 10080 })).toBe(true);
+            const run = 'same-run' as const;
+            const facts = { now: 12, left: false, lastUnlocked: 700, minutesAutoLock: 10080, unlockRun: run };
+            expect(autoLockRequired(facts)).toBe(true);
         });
 
         it('a time of a leave is not read: only the stored unlock time counts', () => {
             expect(
-                autoLockRequired({ now: 5000, left: false, leftAt: 4999, lastUnlocked: 700, minutesAutoLock: 1 }),
+                autoLockRequired({
+                    now: 5000,
+                    left: false,
+                    leftAt: 4999,
+                    lastUnlocked: 700,
+                    minutesAutoLock: 1,
+                    unlockRun: 'same-run',
+                }),
             ).toBe(true);
         });
 
         it('"0 seconds": locks 1 s after the unlock, as before', () => {
-            expect(autoLockRequired({ now: 701, left: false, lastUnlocked: 700, minutesAutoLock: 0 })).toBe(true);
-            expect(autoLockRequired({ now: 700, left: false, lastUnlocked: 700, minutesAutoLock: 0 })).toBe(false);
+            const base = { left: false, lastUnlocked: 700, minutesAutoLock: 0, unlockRun: 'same-run' as const };
+            expect(autoLockRequired({ ...base, now: 701 })).toBe(true);
+            expect(autoLockRequired({ ...base, now: 700 })).toBe(false);
+        });
+    });
+
+    describe('no leave on record: the stored unlock time must be of this run of the device', () => {
+        // 30 s since the unlock by the elapsed real time, auto lock 1 minute: inside the time
+        const base = { now: 730, left: false, lastUnlocked: 700, minutesAutoLock: 1 };
+
+        it('the same run: the time since the unlock decides', () => {
+            expect(autoLockRequired({ ...base, unlockRun: 'same-run' })).toBe(false);
+            expect(autoLockRequired({ ...base, now: 761, unlockRun: 'same-run' })).toBe(true);
+        });
+
+        it.each(['not-same-run', undefined, null, 'other', true])('a run that is %p locks', (unlockRun) => {
+            expect(autoLockRequired({ ...base, unlockRun: unlockRun as any })).toBe(true);
+            expect(autoLockRequired({ ...base, minutesAutoLock: 10080, unlockRun: unlockRun as any })).toBe(true);
+        });
+
+        describe('no identity of the run (native code from before): the wall clock is the witness', () => {
+            const none = { ...base, unlockRun: 'no-identity' as const };
+
+            it('the tolerance is 10 s', () => {
+                expect(WALL_CLOCK_TOLERANCE_SECONDS).toBe(10);
+            });
+
+            it('the wall clock shows the same time since the unlock: the time decides', () => {
+                expect(autoLockRequired({ ...none, wallSinceUnlock: 30 })).toBe(false);
+                expect(autoLockRequired({ ...none, wallSinceUnlock: 21 })).toBe(false);
+                expect(autoLockRequired({ ...none, wallSinceUnlock: 39.9 })).toBe(false);
+                expect(autoLockRequired({ ...none, now: 761, wallSinceUnlock: 61 })).toBe(true);
+            });
+
+            it.each([undefined, null, NaN, Infinity, '30'])('a wall clock time of %p locks', (wallSinceUnlock) => {
+                expect(autoLockRequired({ ...none, wallSinceUnlock: wallSinceUnlock as any })).toBe(true);
+            });
+
+            it('a wall clock that is before the unlock locks', () => {
+                expect(autoLockRequired({ ...none, wallSinceUnlock: -1 })).toBe(true);
+            });
+
+            it('a wall clock time over the auto lock time locks, whatever the elapsed real time says', () => {
+                expect(autoLockRequired({ ...none, wallSinceUnlock: 61 })).toBe(true);
+                expect(autoLockRequired({ ...none, wallSinceUnlock: 86400 })).toBe(true);
+            });
+
+            it('two clocks that do not agree lock', () => {
+                expect(autoLockRequired({ ...none, wallSinceUnlock: 41 })).toBe(true);
+                expect(autoLockRequired({ ...none, wallSinceUnlock: 19 })).toBe(true);
+                expect(autoLockRequired({ ...none, minutesAutoLock: 10080, wallSinceUnlock: 3600 })).toBe(true);
+            });
+
+            it('"0 seconds": any time by the wall clock locks', () => {
+                expect(autoLockRequired({ ...none, now: 700, minutesAutoLock: 0, wallSinceUnlock: 0 })).toBe(false);
+                expect(autoLockRequired({ ...none, now: 700, minutesAutoLock: 0, wallSinceUnlock: 0.5 })).toBe(true);
+            });
+        });
+
+        it('with a leave on record, or in front since a check that passed, the run is not asked', () => {
+            const left = { now: 5001, left: true, leftAt: 5000, lastUnlocked: 700, minutesAutoLock: 1 };
+            expect(autoLockRequired({ ...left, unlockRun: 'not-same-run' })).toBe(false);
+            expect(autoLockRequired({ ...left })).toBe(false);
+            const front = { now: 9000, left: false, lastUnlocked: 700, minutesAutoLock: 1, nothingWasAway: true };
+            expect(autoLockRequired({ ...front, unlockRun: 'not-same-run' })).toBe(false);
         });
     });
 

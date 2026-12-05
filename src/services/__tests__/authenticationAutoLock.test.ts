@@ -17,8 +17,10 @@ import RNTangemSdk from 'tangem-sdk-react-native';
 
 import { AppScreens } from '@common/constants';
 import { Navigator } from '@common/helpers/navigator';
+import * as DeviceHelpers from '@common/helpers/device';
 import { Biometric } from '@common/libs/biometric';
 import { InAppPurchase } from '@common/libs/iap';
+import Preferences from '@common/libs/preferences';
 import { TangemCard } from '@common/utils/tangemSession';
 import CoreRepository from '@store/repositories/core';
 
@@ -44,6 +46,11 @@ let settings: any;
 let clock: number;
 let clockRead: jest.Mock;
 let nativeTimer: jest.Mock;
+// the identity of this run of the device (the native call), and what is stored with the last unlock:
+// 'of-this-run' = a witness that fits the stored unlock time (same run, wall clock in step)
+// (undefined = this native build has no such call)
+let bootNow: string | null | undefined;
+let witness: string | null | 'of-this-run';
 
 const service = AuthenticationService as any;
 const status = () => service.lockStatus as LockStatus;
@@ -180,6 +187,19 @@ beforeEach(async () => {
     jest.spyOn(InAppPurchase, 'isUserPurchasing').mockReturnValue(false);
     jest.spyOn(Navigator, 'showOverlay').mockResolvedValue(AppScreens.Overlay.Lock);
     jest.spyOn(AuthenticationService, 'runAfterSuccessAuth').mockImplementation(() => {});
+    bootNow = 'run-1';
+    witness = 'of-this-run';
+    jest.spyOn(DeviceHelpers, 'GetBootId').mockImplementation(async () => bootNow);
+    jest.spyOn(Preferences, 'get').mockImplementation(async (key) => {
+        if (key !== Preferences.keys.LAST_UNLOCK_WITNESS) return null;
+        if (witness !== 'of-this-run') return witness;
+        const at = settings.lastUnlockedTimestamp;
+        return JSON.stringify({ at, boot: bootNow ?? null, wall: Date.now() - (clock - at) * 1000 });
+    });
+    jest.spyOn(Preferences, 'set').mockImplementation(async (key, value) => {
+        if (key === Preferences.keys.LAST_UNLOCK_WITNESS) witness = value;
+        return true;
+    });
 
     // The usual start of a test: a process that started a moment after the unlock at 1000. Its
     // lock check at the start passed, and it shows the main screens.
@@ -694,6 +714,36 @@ describe('the handler of a leave runs late (audit M3)', () => {
         expect(status()).toBe(LockStatus.UNLOCKED);
     });
 
+    it('a leave right after a return, before the first heartbeat answered: the check is its witness', async () => {
+        pass(600);
+        // a return: its check passes; the clock read of its heartbeat does not answer
+        await os('background');
+        pass(2);
+        await settle();
+        clockRead.mockImplementationOnce(() => new Promise<string>(() => {}));
+        await os('active');
+        expect(inFrontSinceCheck()).toBe(true);
+        expect(service.lastSeenInFrontAt).toBe(clock);
+        // the process is suspended at once; the leave is handled 300 s late, the wall clock went back
+        suspended(300);
+        wallOnly(-3600 * 1000);
+        await os('background');
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('an unlock in front is a witness too: a leave that is handled late right after it', async () => {
+        await leaveAndReturn(61);
+        clockRead.mockImplementation(async () => `${clock}`);
+        await unlock();
+        expect(service.lastSeenInFrontAt).toBe(clock);
+        suspended(300);
+        wallOnly(-3600 * 1000);
+        await os('background');
+        await os('active');
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
     it('the same with 40 s: no lock', async () => {
         pass(600);
         suspended(40);
@@ -1028,6 +1078,363 @@ describe('a new process (cold start): no leave on record', () => {
     });
 });
 
+describe('no leave on record: the stored unlock time must be of this run of the device', () => {
+    beforeEach(() => {
+        newProcess();
+        settings.minutesAutoLock = 10080;
+    });
+    const storedWitness = () => JSON.parse(witness as string);
+
+    it('an unlock stores the run of the device and the wall clock with the time of the unlock', async () => {
+        pass(50);
+        await unlock();
+        expect(Preferences.set).toHaveBeenCalledTimes(1);
+        expect(storedWitness()).toEqual({ at: clock, boot: 'run-1', wall: Date.now() });
+        expect(settings.lastUnlockedTimestamp).toBe(clock);
+    });
+
+    it('the same run, inside the auto lock time: no lock', async () => {
+        await unlock();
+        newProcess();
+        pass(3600);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('another run of the device, at a clock value inside the auto lock time: lock', async () => {
+        await unlock();
+        // the device starts again; the new process starts when the clock is past the stored value
+        newProcess();
+        bootNow = 'run-2';
+        pass(3600);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('nothing stored with the unlock (the first start after the update): lock one time', async () => {
+        witness = null;
+        pass(30);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+        // the unlock stores it; the next start in the same run does not lock
+        await unlock();
+        newProcess();
+        pass(30);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('the witness is of another unlock (its write did not happen): lock', async () => {
+        await unlock();
+        // a later unlock stored its time, and the witness could not be stored
+        settings.lastUnlockedTimestamp = clock + 5;
+        newProcess();
+        pass(30);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it.each(['', 'not json', '{}', 'null', '[]', '"text"'])('a stored witness of %p: lock', async (stored) => {
+        witness = stored;
+        pass(30);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the system gives no identity now, the wall clock is in step: no lock', async () => {
+        await unlock();
+        newProcess();
+        bootNow = null;
+        pass(30);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('the system gives no identity now, the wall clock is not in step: lock', async () => {
+        await unlock();
+        newProcess();
+        bootNow = null;
+        clock += 30;
+        wallOnly(2 * 86400 * 1000);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the unlock was stored with no identity, and now there is one: lock', async () => {
+        bootNow = null;
+        await unlock();
+        expect(storedWitness().boot).toBeNull();
+        newProcess();
+        bootNow = 'run-1';
+        pass(30);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('an identity in another form than the stored one (a build with another source): lock one time', async () => {
+        bootNow = 'A1B2C3D4-0000-4000-8000-000000000001';
+        await unlock();
+        newProcess();
+        bootNow = '00112233445566ff';
+        pass(30);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+        await unlock();
+        expect(storedWitness().boot).toBe('00112233445566ff');
+        newProcess();
+        pass(30);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('the stored witness can not be read: lock', async () => {
+        (Preferences.get as jest.Mock).mockRejectedValue(new Error('no store'));
+        pass(30);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    it('the witness can not be stored at an unlock: the unlock works, the next start locks', async () => {
+        (Preferences.set as jest.Mock).mockRejectedValue(new Error('no store'));
+        witness = JSON.stringify({ at: 1000, boot: 'run-1', wall: Date.now() });
+        pass(50);
+        await unlock();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        newProcess();
+        pass(30);
+        await AuthenticationService.checkLockScreen();
+        expect(status()).toBe(LockStatus.LOCKED);
+    });
+
+    // The states below change what the user sees and nothing else shows them: one log line each,
+    // a fixed text with no value in it.
+    describe('a log line for a state with no other trace', () => {
+        let warn: jest.SpyInstance;
+        beforeEach(() => {
+            warn = jest.spyOn(service.logger, 'warn').mockImplementation(() => {});
+        });
+        const lines = () => warn.mock.calls.map((call) => call[0]);
+
+        it('an unlock with an identity that is stored: no line', async () => {
+            await unlock();
+            newProcess();
+            pass(30);
+            await AuthenticationService.checkLockScreen();
+            expect(status()).toBe(LockStatus.UNLOCKED);
+            expect(warn).not.toHaveBeenCalled();
+        });
+
+        it('the system gives no identity at an unlock: one line, the text only', async () => {
+            bootNow = null;
+            await unlock();
+            expect(lines()).toEqual(['the device gave no identity of its run: the unlock is stored without one']);
+            expect(warn.mock.calls[0]).toHaveLength(1);
+        });
+
+        it('the system gives no identity at the check: one line, the text only', async () => {
+            await unlock();
+            warn.mockClear();
+            newProcess();
+            bootNow = null;
+            pass(30);
+            await AuthenticationService.checkLockScreen();
+            expect(status()).toBe(LockStatus.UNLOCKED);
+            expect(lines()).toEqual(['the device gave no identity of its run: the wall clock is the witness']);
+            expect(warn.mock.calls[0]).toHaveLength(1);
+        });
+
+        it('the witness can not be stored: one line, the text only (not the error, not the witness)', async () => {
+            (Preferences.set as jest.Mock).mockRejectedValue(new Error('no store: {"at":1050,"boot":"run-1"}'));
+            pass(50);
+            await unlock();
+            expect(status()).toBe(LockStatus.UNLOCKED);
+            expect(lines()).toEqual(['the witness of the unlock could not be stored']);
+            expect(warn.mock.calls[0]).toHaveLength(1);
+        });
+
+        it('native code that has no identity call: no line (that is not a fault of the device)', async () => {
+            bootNow = undefined;
+            await unlock();
+            newProcess();
+            pass(30);
+            await AuthenticationService.checkLockScreen();
+            expect(status()).toBe(LockStatus.UNLOCKED);
+            expect(warn).not.toHaveBeenCalled();
+        });
+
+        it('no line holds the identity or a time', async () => {
+            bootNow = null;
+            await unlock();
+            newProcess();
+            await AuthenticationService.checkLockScreen();
+            (Preferences.set as jest.Mock).mockRejectedValue(new Error('no store'));
+            bootNow = 'run-1';
+            await unlock();
+            expect(lines().length).toBeGreaterThanOrEqual(3);
+            lines().forEach((line) => {
+                expect(line).not.toMatch(/run-1|\d/);
+            });
+        });
+    });
+
+    it('a wrong passcode stores no witness and leaves the stored one as it is', async () => {
+        await unlock();
+        const before = witness;
+        (Preferences.set as jest.Mock).mockClear();
+        pass(20);
+        await expect(AuthenticationService.authenticatePasscode('wrong')).rejects.toThrow();
+        await settle();
+        expect(Preferences.set).not.toHaveBeenCalled();
+        expect(witness).toBe(before);
+        expect(settings.lastUnlockedTimestamp).toBe(clock - 20);
+    });
+
+    // The witness is stored between the stored time of the unlock and the state in memory.
+    describe('while the witness of an unlock is on its way to the store', () => {
+        let stored: () => void;
+        beforeEach(async () => {
+            // the app is locked, and the store answers only when the test says so
+            newProcess();
+            settings.minutesAutoLock = 1;
+            pass(3600);
+            await startOfTheApp();
+            expect(status()).toBe(LockStatus.LOCKED);
+            (Preferences.set as jest.Mock).mockImplementation(
+                (key, value) =>
+                    new Promise((resolve) => {
+                        stored = () => {
+                            if (key === Preferences.keys.LAST_UNLOCK_WITNESS) witness = value;
+                            resolve(true);
+                        };
+                    }),
+            );
+        });
+
+        it('the app stays locked until the store has answered', async () => {
+            const unlocking = AuthenticationService.authenticatePasscode('correct');
+            await settle();
+            expect(status()).toBe(LockStatus.LOCKED);
+            stored();
+            await unlocking;
+            await settle();
+            expect(status()).toBe(LockStatus.UNLOCKED);
+        });
+
+        it('a leave in that time, a short time away: unlocked at the return', async () => {
+            const unlocking = AuthenticationService.authenticatePasscode('correct');
+            await settle();
+            await os('background');
+            expect(status()).toBe(LockStatus.LOCKED);
+            stored();
+            await unlocking;
+            await settle();
+            pass(5);
+            await os('active');
+            expect(status()).toBe(LockStatus.UNLOCKED);
+        });
+
+        it('a leave in that time, a long time away: the time away counts from the unlock, lock', async () => {
+            const unlocking = AuthenticationService.authenticatePasscode('correct');
+            await settle();
+            await os('background');
+            stored();
+            await unlocking;
+            await settle();
+            expect(status()).toBe(LockStatus.UNLOCKED);
+            pass(61);
+            await os('active');
+            expect(status()).toBe(LockStatus.LOCKED);
+        });
+
+        it('a leave and a return in that time: still locked, then unlocked by the answer of the store', async () => {
+            const unlocking = AuthenticationService.authenticatePasscode('correct');
+            await settle();
+            await os('background');
+            pass(2);
+            await os('active');
+            expect(status()).toBe(LockStatus.LOCKED);
+            stored();
+            await unlocking;
+            await settle();
+            expect(status()).toBe(LockStatus.UNLOCKED);
+        });
+
+        it('a store that never answers: the app stays locked (no unlock without the witness step)', async () => {
+            AuthenticationService.authenticatePasscode('correct').catch(() => {});
+            await settle();
+            pass(600);
+            await settle();
+            expect(status()).toBe(LockStatus.LOCKED);
+        });
+    });
+
+    it('a leave on record does not read the stored witness (the same process is the same run)', async () => {
+        await startOfTheApp();
+        (Preferences.get as jest.Mock).mockClear();
+        witness = null;
+        await leaveAndReturn(5);
+        expect(status()).toBe(LockStatus.UNLOCKED);
+        expect(Preferences.get).not.toHaveBeenCalled();
+    });
+
+    // undefined: native code that has no identity call (the JavaScript came later).
+    // null: the call is there and the device gives no identity.
+    describe.each([
+        ['native code that has no identity call', undefined],
+        ['a device that gives no identity', null],
+    ])('%s: the wall clock is the witness', (_name, answer) => {
+        beforeEach(() => {
+            bootNow = answer;
+        });
+
+        it('an unlock stores the wall clock, with no identity', async () => {
+            await unlock();
+            expect(storedWitness()).toEqual({ at: clock, boot: null, wall: Date.now() });
+        });
+
+        it('both clocks show the same short time since the unlock: no lock', async () => {
+            await unlock();
+            newProcess();
+            pass(3600);
+            await AuthenticationService.checkLockScreen();
+            expect(status()).toBe(LockStatus.UNLOCKED);
+        });
+
+        it('the wall clock shows a longer time than the elapsed real time (the device was off): lock', async () => {
+            await unlock();
+            newProcess();
+            // the elapsed real time of the new run is 30 s past the stored value; two days went by
+            clock += 30;
+            wallOnly(2 * 86400 * 1000);
+            await AuthenticationService.checkLockScreen();
+            expect(status()).toBe(LockStatus.LOCKED);
+        });
+
+        it('the wall clock is before the unlock: lock', async () => {
+            await unlock();
+            newProcess();
+            clock += 30;
+            wallOnly(-60 * 1000);
+            await AuthenticationService.checkLockScreen();
+            expect(status()).toBe(LockStatus.LOCKED);
+        });
+
+        it('a stored witness with no wall clock: lock', async () => {
+            witness = JSON.stringify({ at: 1000, boot: null });
+            pass(30);
+            await AuthenticationService.checkLockScreen();
+            expect(status()).toBe(LockStatus.LOCKED);
+        });
+
+        it('nothing stored: lock', async () => {
+            witness = null;
+            pass(30);
+            await AuthenticationService.checkLockScreen();
+            expect(status()).toBe(LockStatus.LOCKED);
+        });
+    });
+});
+
 describe('the lock screen and the authentication of the app itself', () => {
     it('a pause while the app is locked shows no second lock screen', async () => {
         await leaveAndReturn(61);
@@ -1107,6 +1514,34 @@ describe('after the passcode set-up (fresh install)', () => {
         await finishSetup();
         expect(settings.lastUnlockedTimestamp).toBe(clock);
         expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('the end of the set-up stores the witness of that unlock too', async () => {
+        witness = null;
+        await finishSetup();
+        await settle();
+        expect(JSON.parse(witness as unknown as string)).toEqual({ at: clock, boot: 'run-1', wall: Date.now() });
+    });
+
+    it('a new process right after the set-up, the same run of the device: no lock', async () => {
+        witness = null;
+        await finishSetup();
+        await settle();
+        newProcess();
+        pass(20);
+        await startOfTheApp();
+        expect(status()).toBe(LockStatus.UNLOCKED);
+    });
+
+    it('a new process after the set-up in another run of the device: lock', async () => {
+        witness = null;
+        await finishSetup();
+        await settle();
+        newProcess();
+        bootNow = 'run-2';
+        pass(20);
+        await startOfTheApp();
+        expect(status()).toBe(LockStatus.LOCKED);
     });
 
     it('a pause right after the set-up does not lock', async () => {

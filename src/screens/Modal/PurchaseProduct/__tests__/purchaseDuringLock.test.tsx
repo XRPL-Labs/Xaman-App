@@ -7,6 +7,8 @@ import { Alert, NativeModules } from 'react-native';
 
 import { AppScreens } from '@common/constants';
 import { Navigator } from '@common/helpers/navigator';
+import * as DeviceHelpers from '@common/helpers/device';
+import Preferences from '@common/libs/preferences';
 import { InAppPurchase } from '@common/libs/iap';
 import CoreRepository from '@store/repositories/core';
 import { ProfileRepository } from '@store/repositories';
@@ -73,6 +75,11 @@ beforeEach(async () => {
     jest.spyOn(CoreRepository, 'hashPasscode').mockResolvedValue('hash');
     jest.spyOn(NativeModules.DeviceUtilsModule, 'getElapsedRealtime').mockImplementation(async () => `${clock}`);
     jest.spyOn(NativeModules.AppUtilsModule, 'timeoutEvent').mockImplementation(() => {});
+    jest.spyOn(DeviceHelpers, 'GetBootId').mockResolvedValue('run-1');
+    jest.spyOn(Preferences, 'set').mockResolvedValue(true);
+    jest.spyOn(Preferences, 'get').mockImplementation(async () =>
+        JSON.stringify({ at: settings.lastUnlockedTimestamp, boot: 'run-1', wall: Date.now() }),
+    );
     jest.spyOn(Navigator, 'showOverlay').mockResolvedValue(AppScreens.Overlay.Lock);
     jest.spyOn(Navigator, 'dismissModal').mockResolvedValue(true as any);
     jest.spyOn(AuthenticationService, 'runAfterSuccessAuth').mockImplementation(() => {});

@@ -117,6 +117,8 @@ stubs = {
       public int getIdentifier(String name,String type,String owner){return name.equals("bottomTabs")?42:0;}
       public float getDimension(int id){return (id==1?64:80)*metrics.density;}
     }''',
+    'libs/utils/BootIdentity.java': '''package libs.utils;
+      public final class BootIdentity { public static String read(android.content.Context c){return "android-boot-1";} }''',
     'android/content/Context.java': '''package android.content;
       import android.content.pm.PackageManager; import android.content.res.Resources;
       import android.hardware.SensorManager; import android.hardware.display.DisplayManager;

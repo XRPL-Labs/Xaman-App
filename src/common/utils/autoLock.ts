@@ -15,7 +15,8 @@
  * - The app is in front without a break since a check that passed: nothing was away, no lock.
  * - Every other case (a new process, a return that nobody saw start): the time counts from the
  *   last unlock, which is stored. The app was unlocked and in front at that moment, so the time
- *   away is never longer than this time. This is the rule from before issue 660.
+ *   away is never longer than this time. This is the rule from before issue 660. The stored time
+ *   counts only when it is of this run of the device (`unlockRun`).
  *
  * Any doubt locks: a time that is missing, zero or not valid, a clock that went back (the phone
  * started again), a setting that is not valid.
@@ -29,8 +30,21 @@
 // pause that the system makes (a permission question, the share sheet, the 0.15 s after a card
 // session on Android) is shorter and does not lock.
 export const ZERO_SECONDS_AWAY_LIMIT = 5;
+// The wall clock as the witness for the stored unlock time (only when the native code of this
+// build has no identity for the run of the device): the two clocks must agree within this time.
+export const WALL_CLOCK_TOLERANCE_SECONDS = 10;
 
 /* Types ==================================================================== */
+/**
+ * Can the stored time of the last unlock be compared with the time now? Both are the elapsed real
+ * time, which starts again with each start of the device.
+ * - 'same-run': the identity of the run that was stored with the unlock is the one of now;
+ * - 'not-same-run': another identity, none stored, not the one of this unlock, or none readable;
+ * - 'no-identity': the native side gives no identity (a build with no such call, or a device that
+ *   gives none); the wall clock of the unlock is the witness.
+ */
+export type UnlockRun = 'same-run' | 'not-same-run' | 'no-identity';
+
 export interface AutoLockFacts {
     // elapsed real time now, seconds
     now: number;
@@ -43,6 +57,10 @@ export interface AutoLockFacts {
     awayByWallClock?: number;
     // elapsed real time at the last unlock, seconds (stored in the core settings)
     lastUnlocked?: number;
+    // with no leave on record: can `lastUnlocked` be compared with `now`? Not given = no.
+    unlockRun?: UnlockRun;
+    // the time since the last unlock by the wall clock, seconds (only read for 'no-identity')
+    wallSinceUnlock?: number;
     // the auto lock time of the Settings, minutes; 0 = "0 seconds"
     minutesAutoLock: number;
     // no leave is on record because the app is in front without a break since a check that passed
@@ -57,6 +75,7 @@ const validTime = (value: unknown): value is number =>
 /* Rule ==================================================================== */
 export const autoLockRequired = (facts: AutoLockFacts): boolean => {
     const { now, left, leftAt, awayByWallClock, lastUnlocked, minutesAutoLock, nothingWasAway } = facts;
+    const { unlockRun, wallSinceUnlock } = facts;
 
     if (typeof minutesAutoLock !== 'number' || !Number.isFinite(minutesAutoLock) || minutesAutoLock < 0) {
         return true;
@@ -84,6 +103,18 @@ export const autoLockRequired = (facts: AutoLockFacts): boolean => {
     // "0 seconds" with a leave on record: 5 s away. With no leave on record it is 0, as before: a
     // new process locks when any time passed since the last unlock.
     const limit = left && minutesAutoLock === 0 ? ZERO_SECONDS_AWAY_LIMIT : minutesAutoLock * 60;
+
+    if (!left) {
+        // The stored unlock time and the time now must be of one run of the device.
+        if (unlockRun === 'no-identity') {
+            // the wall clock is the second witness: it must show the same time since the unlock
+            if (typeof wallSinceUnlock !== 'number' || !Number.isFinite(wallSinceUnlock)) return true;
+            if (wallSinceUnlock < 0 || wallSinceUnlock > limit) return true;
+            if (Math.abs(wallSinceUnlock - away) > WALL_CLOCK_TOLERANCE_SECONDS) return true;
+        } else if (unlockRun !== 'same-run') {
+            return true;
+        }
+    }
 
     return away > limit;
 };

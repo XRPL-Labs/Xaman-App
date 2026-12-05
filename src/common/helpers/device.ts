@@ -345,6 +345,23 @@ const GetElapsedRealtime = async (): Promise<number> => {
 };
 
 /**
+ * The identity of this run of the device: the same for the whole time the device runs, another one
+ * after each start of the device. The elapsed real time starts again at each start of the device,
+ * so two of its values can only be compared inside one run.
+ * @returns the identity; null when the system gives none; undefined when this native build has no
+ * such call (the JavaScript of the app can be newer than its native code)
+ */
+const GetBootId = async (): Promise<string | null | undefined> => {
+    if (typeof DeviceUtilsModule?.getBootId !== 'function') return undefined;
+    try {
+        const identity: unknown = await DeviceUtilsModule.getBootId();
+        return typeof identity === 'string' && identity.trim() !== '' ? identity : null;
+    } catch {
+        return null;
+    }
+};
+
+/**
  * Get device unique id
  * @returns string
  */
@@ -378,6 +395,7 @@ export {
     GetDeviceTimeZone,
     GetDeviceLocaleSettings,
     GetElapsedRealtime,
+    GetBootId,
     GetDeviceBrand,
     GetDeviceOSVersion,
     GetDeviceUniqueId,

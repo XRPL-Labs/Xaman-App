@@ -137,6 +137,15 @@ public class DeviceUtilsModule extends ReactContextBaseJavaModule {
         promise.resolve(Long.toString(time / 1000));
     }
 
+    /**
+     * The identity of this run of the phone (see BootIdentity): the elapsed real time of two runs
+     * can not be compared. Resolves null when the system gives none.
+     */
+    @ReactMethod
+    public void getBootId(Promise promise) {
+        promise.resolve(BootIdentity.read(getReactApplicationContext()));
+    }
+
 
     @ReactMethod
     public void getTimeZone(Promise promise) {

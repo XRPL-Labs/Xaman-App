@@ -19,6 +19,9 @@ enum Keys {
     DEGEN_VAULTS = 'DEGEN_VAULTS',
     // the update that the update-needed screen restarted the app for (UpdateService.fetchRequiredUpdate)
     OTA_REQUIRED_RESTART_ID = 'OTA_REQUIRED_RESTART_ID',
+    // what goes with the stored time of the last unlock, so that it can be compared later
+    // (AuthenticationService: the run of the device and the wall clock of that unlock)
+    LAST_UNLOCK_WITNESS = 'LAST_UNLOCK_WITNESS',
 }
 
 /* Lib ==================================================================== */
