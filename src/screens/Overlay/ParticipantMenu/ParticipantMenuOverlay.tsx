@@ -77,7 +77,7 @@ class ParticipantMenuOverlay extends Component<Props, State> {
             onClose();
         }
 
-        Navigator.dismissOverlay();
+        Navigator.dismissOverlay(AppScreens.Overlay.ParticipantMenu);
     };
 
     onRecipientInfoUpdate = (info: AccountNameResolveType) => {

@@ -179,7 +179,7 @@ class EnterDestinationTagOverlay extends Component<Props, State> {
             onClose();
         }
 
-        Navigator.dismissOverlay();
+        Navigator.dismissOverlay(AppScreens.Overlay.EnterDestinationTag);
     };
 
     onFinish = async () => {
@@ -188,7 +188,7 @@ class EnterDestinationTagOverlay extends Component<Props, State> {
         const { onFinish } = this.props;
 
         // close overlay
-        await Navigator.dismissOverlay();
+        await Navigator.dismissOverlay(AppScreens.Overlay.EnterDestinationTag);
 
         if (typeof onFinish === 'function') {
             onFinish(destinationTag);

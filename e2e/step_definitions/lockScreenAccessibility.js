@@ -5,6 +5,7 @@ const assert = require('assert');
 const { Given, Then } = require('@cucumber/cucumber');
 const { element, by, waitFor, device } = require('detox');
 
+const { appWindowCount } = require('../helpers/androidAlert');
 const {
     androidAccessibilityDumpXml,
     androidKeyThenDump,
@@ -246,4 +247,44 @@ Given('the keyboard reaches the main screen again', { timeout: 180000 }, async (
         seen.push(focused ? label(focused) : '(none)');
     }
     assert.fail(`the keyboard focus did not reach the main screen after the unlock: ${seen.join(', ')}`);
+});
+
+// A dialog of the system (an alert, a prompt, an action sheet) is a window of its own, over every screen of
+// the app. Android: the app has more than one window. iOS: an alert controller is on the screen.
+const systemDialogIsUp = async () => {
+    if (device.getPlatform() === 'android') {
+        return appWindowCount(device.id) >= 2;
+    }
+    try {
+        await waitFor(element(by.type('_UIAlertControllerActionView')).atIndex(0)).toExist().withTimeout(500);
+        return true;
+    } catch (e) {
+        return false;
+    }
+};
+
+const waitForSystemDialog = async (wanted, timeoutMs) => {
+    const deadline = Date.now() + timeoutMs;
+    do {
+        if ((await systemDialogIsUp()) === wanted) return true;
+        await new Promise((resolve) => { setTimeout(resolve, 300); });
+    } while (Date.now() < deadline);
+    return false;
+};
+
+Given('a system dialog of the app is on the screen', async () => {
+    assert(await waitForSystemDialog(true, 10000), 'no system dialog of the app is on the screen');
+});
+
+Given('no system dialog of the app is on the screen', async () => {
+    assert(await waitForSystemDialog(false, 10000), 'a system dialog of the app is on the screen');
+});
+
+// For some time: a dialog that waits for the unlock must not come while the app is locked.
+Given('no system dialog of the app comes in {int} sec', { timeout: 120 * 1000 }, async (seconds) => {
+    const deadline = Date.now() + seconds * 1000;
+    do {
+        assert(!(await systemDialogIsUp()), 'a system dialog of the app came on the screen');
+        await new Promise((resolve) => { setTimeout(resolve, 300); });
+    } while (Date.now() < deadline);
 });

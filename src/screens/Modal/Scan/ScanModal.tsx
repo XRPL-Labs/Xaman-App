@@ -4,7 +4,6 @@
 
 import React, { Component } from 'react';
 import {
-    AccessibilityInfo,
     AppState,
     View,
     ImageBackground,
@@ -30,6 +29,7 @@ import { AccountRepository, CoreRepository, NetworkRepository } from '@store/rep
 import { AppScreens } from '@common/constants';
 
 import { VibrateHapticFeedback, Prompt } from '@common/helpers/interface';
+import { Announce } from '@common/helpers/accessibility';
 import { AppScreenKeys, Navigator } from '@common/helpers/navigator';
 import { Clipboard } from '@common/helpers/clipboard';
 import CrashReporter from '@common/libs/crash';
@@ -137,6 +137,18 @@ class ScanModal extends Component<Props, State> {
         if (this.mounted) this.setState({ cameraVisible: false });
     }
 
+    /**
+     * A dialog of the scanner. Its buttons start the reading again. When it goes with no button (the
+     * app locks while it is open), the scanner reads again too: after the unlock.
+     */
+    prompt = (title: string, message: string, buttons: any[], options?: any) => {
+        Prompt(title, message, buttons, {
+            type: 'default',
+            ...options,
+            onDismiss: () => this.setShouldRead(true),
+        });
+    };
+
     setShouldRead = (value: boolean) => {
         this.shouldRead = value && this.mounted && !this.closing;
         if (!value) this.readGeneration++;
@@ -151,6 +163,7 @@ class ScanModal extends Component<Props, State> {
             // Invalidate work before React commits the paused camera view.
             this.readGeneration++;
             this.cameraActivityEpoch++;
+            // (a dialog of the scanner that is open goes when the app locks: see `prompt`)
             const { isLoading } = this.state;
             if (isLoading) this.shouldRead = true;
             this.setState({ cameraVisible: false, torchEnabled: false, isLoading: false });
@@ -229,7 +242,7 @@ class ScanModal extends Component<Props, State> {
                     // close scan modal
                     Navigator.dismissModal();
                 } else {
-                    Prompt(
+                    this.prompt(
                         'Error',
                         'Unable to load the translations, the request is not valid!',
                         [{ text: 'OK', onPress: () => this.setShouldRead(true) }],
@@ -240,7 +253,7 @@ class ScanModal extends Component<Props, State> {
             .catch(() => {
                 if (!this.canContinueRead(generation)) return;
                 // ignore
-                Prompt(
+                this.prompt(
                     'Error',
                     'Unable to load the translations, Please try again!',
                     [{ text: 'OK', onPress: () => this.setShouldRead(true) }],
@@ -262,7 +275,7 @@ class ScanModal extends Component<Props, State> {
             return;
         }
 
-        Prompt(
+        this.prompt(
             'Translation detected',
             'XUMM Translation Portal language file detected. Do you want to load it into the app?' +
                 '(To revert to the default translation, force quit XUMM and start XUMM again)',
@@ -312,10 +325,12 @@ class ScanModal extends Component<Props, State> {
             );
         } catch (e: any) {
             if (!this.canContinueRead(generation)) return;
-            Prompt(Localize.t('global.error'), e.message, [{ text: 'OK', onPress: () => this.setShouldRead(true) }], {
-                cancelable: false,
-                type: 'default',
-            });
+            this.prompt(
+                Localize.t('global.error'),
+                e.message,
+                [{ text: 'OK', onPress: () => this.setShouldRead(true) }],
+                { cancelable: false, type: 'default' },
+            );
             this.setState({
                 isLoading: false,
             });
@@ -419,7 +434,7 @@ class ScanModal extends Component<Props, State> {
             //
         }
 
-        Prompt(
+        this.prompt(
             Localize.t('global.error'),
             errorMsg,
             [{ text: 'OK', onPress: () => this.setShouldRead(true) }],
@@ -442,7 +457,7 @@ class ScanModal extends Component<Props, State> {
             // ignore
         }
 
-        Prompt(
+        this.prompt(
             Localize.t('global.signedTransaction'),
             Localize.t('global.signedTransactionDetectedSubmit'),
             [
@@ -497,7 +512,7 @@ class ScanModal extends Component<Props, State> {
 
             // unable to parse the address, probably not a valid address
             if (!to) {
-                Prompt(
+                this.prompt(
                     Localize.t('global.warning'),
                     Localize.t('scan.invalidQRTryNewOneOrTryAgain'),
                     [{ text: 'OK', onPress: () => this.setShouldRead(true) }],
@@ -582,7 +597,7 @@ class ScanModal extends Component<Props, State> {
 
             _continue();
         } else {
-            Prompt(
+            this.prompt(
                 Localize.t('global.error'),
                 Localize.t('global.noSpendableAccountIsAvailableForSendingPayment'),
                 [{ text: 'OK', onPress: () => this.setShouldRead(true) }],
@@ -632,7 +647,7 @@ class ScanModal extends Component<Props, State> {
 
         // Feature: allow import of Secret Numbers without Checksum
         if (feature === 'secret' && type === 'offline-secret-numbers') {
-            Prompt(
+            this.prompt(
                 Localize.t('global.warning'),
                 Localize.t('account.importSecretWithoutChecksumWarning'),
                 [
@@ -674,7 +689,7 @@ class ScanModal extends Component<Props, State> {
         }
 
         // show error message base on origin
-        Prompt(
+        this.prompt(
             Localize.t('global.warning'),
             clipboard
                 ? Localize.t('scan.invalidClipboardDateTryNewOneOrTryAgain')
@@ -758,10 +773,12 @@ class ScanModal extends Component<Props, State> {
                         : Localize.t('scan.theQRIsNotWhatWeExpect');
             }
 
-            Prompt(Localize.t('global.error'), message, [{ text: 'OK', onPress: () => this.setShouldRead(true) }], {
-                cancelable: false,
-                type: 'default',
-            });
+            this.prompt(
+                Localize.t('global.error'),
+                message,
+                [{ text: 'OK', onPress: () => this.setShouldRead(true) }],
+                { cancelable: false, type: 'default' },
+            );
             return;
         }
 
@@ -813,7 +830,7 @@ class ScanModal extends Component<Props, State> {
             }
 
             // screen readers: the code was read; never what it says (it can be a secret)
-            AccessibilityInfo.announceForAccessibility(Localize.t('accessibility.qrCodeScanned'));
+            Announce(Localize.t('accessibility.qrCodeScanned'));
 
             // handle the content
             this.handle(data);

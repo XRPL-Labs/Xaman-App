@@ -12,6 +12,7 @@ import NavigationService, { ComponentTypes, RootType } from '@services/Navigatio
 import { Payload, PayloadOrigin, XAppOrigin } from '@common/libs/payload';
 import { Navigator, AppScreenKeys } from '@common/helpers/navigator';
 import { Prompt } from '@common/helpers/interface';
+import { isUserInApp, waitingLine, whenUserInApp } from '@common/helpers/lockGate';
 import CrashReporter from '@common/libs/crash';
 import { AppScreens } from '@common/constants';
 
@@ -89,6 +90,9 @@ class LinkingService {
         inheritedIdentify?: TangemIdentifyRoute,
     ) => {
         const delay = presentationDelay ?? 10;
+        // The work before this route (a request to the backend) took time: the app can be locked or
+        // away now. The route closes and shows nothing then: it waits for the user in the unlocked app.
+        if (!isUserInApp()) await whenUserInApp();
         const currentOverlay = NavigationService.getCurrentOverlay();
         const identifyInitially = !!inheritedIdentify?.needsPreparation() || hasTangemIdentifyExit();
         const presentationAt = Date.now() + delay;
@@ -116,7 +120,8 @@ class LinkingService {
                 return;
             }
             if (currentOverlay && currentOverlay !== AppScreens.Overlay.Lock) {
-                await Navigator.dismissOverlay();
+                // by its id: the overlay that was there at the start of this route, not the newest one of now
+                await Navigator.dismissOverlay(currentOverlay as AppScreenKeys);
             }
             if (identify?.needsPreparation() && !await identify.prepare()) {
                 releaseGuard();
@@ -135,6 +140,8 @@ class LinkingService {
             if (type === ComponentTypes.Modal || type === ComponentTypes.Screen) {
                 const present = async () => {
                     try {
+                        // (the delay and the work above took time: the user in the unlocked app again)
+                        if (!isUserInApp()) await whenUserInApp();
                         if (!identify && hasTangemIdentifyExit()) identify = captureTangemIdentifyRoute();
                         if (identify?.needsPreparation() && !await identify.prepare()) return;
                         if (!canRoute()) return;
@@ -678,7 +685,11 @@ class LinkingService {
         Alert.alert(Localize.t('global.error'), error?.message);
     };
 
-    handle = (url: string, identify?: TangemIdentifyRoute) => {
+    /**
+     * @returns the work of the link when it goes on after this call (a request to the backend, then
+     * the route), else nothing
+     */
+    handle = (url: string, identify?: TangemIdentifyRoute): Promise<void> | undefined => {
         const detected = new StringTypeDetector(url);
         const parsed = new StringDecoder(detected).getAny();
         const identifyArgs: [] | [TangemIdentifyRoute] = identify ? [identify] : [];
@@ -692,18 +703,15 @@ class LinkingService {
                 this.handleTransactionTemplate(parsed, ...identifyArgs);
                 break;
             case StringType.XummPayloadReference:
-                this.handlePayloadReference(parsed.uuid, ...identifyArgs).catch(this.onAsyncDeepLinkError);
-                break;
+                return this.handlePayloadReference(parsed.uuid, ...identifyArgs).catch(this.onAsyncDeepLinkError);
             case StringType.XrplSignedTransaction:
                 this.handleSignedTransaction(parsed.txblob);
                 break;
             case StringType.XrplDestination:
             case StringType.PayId:
-                this.handleXrplDestination(parsed, ...identifyArgs).catch(this.onAsyncDeepLinkError);
-                break;
+                return this.handleXrplDestination(parsed, ...identifyArgs).catch(this.onAsyncDeepLinkError);
             case StringType.XummXapp:
-                this.handleXAPPLink(url, parsed, ...identifyArgs).catch(this.onAsyncDeepLinkError);
-                break;
+                return this.handleXAPPLink(url, parsed, ...identifyArgs).catch(this.onAsyncDeepLinkError);
             case StringType.XrplAltFamilySeedAlphabet:
                 this.handleAlternativeSeedCodec(parsed, ...identifyArgs);
                 break;
@@ -713,23 +721,50 @@ class LinkingService {
             default:
                 break;
         }
+        return undefined;
     };
 
     handleDeepLink = async ({ url }: { url: string }) => {
         // ignore if the app is not initialized or not url
         if (!url || typeof url !== 'string') return;
 
+        // A link shows nothing and changes nothing while the app is locked or away, or before the lock
+        // check of a return has passed: it waits for the user in the unlocked app and is handled then,
+        // one time. Links that waited are handled one after the other, in the order they came: the
+        // next one starts when the work of the one before it has ended. (With the user in the app
+        // there is no wait at all: the link is handled in the same turn, as before.)
+        if (!isUserInApp()) {
+            await this.linksInOrder(async () => {
+                const { work } = await this.startHandle(url);
+                await work;
+            });
+            return;
+        }
+
+        await this.startHandle(url);
+    };
+
+    // the links that came while the user was not in the unlocked app
+    private linksInOrder = waitingLine();
+
+    /**
+     * Starts the handling of a link, as before.
+     * @returns the work of the link that goes on after this call, if there is such work
+     */
+    private startHandle = async (url: string): Promise<{ work?: Promise<void> }> => {
         if (hasTangemIdentifyExit()) {
             const identify = captureTangemIdentifyRoute();
             try {
                 // Includes confirmation prompts that precede the destination route.
-                if (await identify.prepare()) this.handle(url, identify);
+                if (await identify.prepare()) return { work: this.handle(url, identify) };
             } catch (error: any) {
                 Alert.alert(Localize.t('global.error'), error?.message);
             } finally {
                 identify.release();
             }
-        } else this.handle(url);
+            return {};
+        }
+        return { work: this.handle(url) };
     };
 }
 

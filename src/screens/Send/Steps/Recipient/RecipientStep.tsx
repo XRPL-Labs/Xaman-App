@@ -538,7 +538,8 @@ class RecipientStep extends Component<Props, State> {
                                                 // dismiss the modal
                                                 Navigator.dismissModal();
                                                 requestAnimationFrame(() => {
-                                                    Navigator.dismissOverlay();
+                                                    // (this alert)
+                                                    Navigator.dismissOverlay(AppScreens.Overlay.Alert);
                                                     setTimeout(() => {
                                                         Navigator.showModal<XAppBrowserModalProps>(
                                                             AppScreens.Modal.XAppBrowser,

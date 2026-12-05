@@ -100,7 +100,7 @@ class SwitchAccountOverlay extends Component<Props, State> {
         }
 
         // dismiss the modal
-        Navigator.dismissOverlay();
+        Navigator.dismissOverlay(AppScreens.Overlay.SwitchAccount);
     };
 
     onAddPressed = () => {

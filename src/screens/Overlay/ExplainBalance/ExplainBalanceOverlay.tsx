@@ -383,7 +383,7 @@ class ExplainBalanceOverlay extends Component<Props, State> {
         return (
             <ActionPanel
                 height={AppSizes.heightPercentageToDP(88)}
-                onSlideDown={Navigator.dismissOverlay}
+                onSlideDown={() => Navigator.dismissOverlay(AppScreens.Overlay.ExplainBalance)}
                 ref={this.actionPanelRef}
             >
                 <View style={[AppStyles.row, AppStyles.centerAligned, AppStyles.paddingBottomSml]}>

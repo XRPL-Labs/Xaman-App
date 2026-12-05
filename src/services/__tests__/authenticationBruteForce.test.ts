@@ -64,9 +64,10 @@ it.each([0, 5, 8, 9, 10])('uses one committed attempt count after %s previous fa
     expect(Navigator.showAlertModal).toHaveBeenCalledTimes(previous === 8 ? 1 : 0);
     expect(AuthenticationService.resetApp).toHaveBeenCalledTimes(previous >= 9 ? 1 : 0);
     if (previous === 8) {
+        // (the second argument: an alert of the lock screen itself, it shows while the app is locked)
         expect(Navigator.showAlertModal).toHaveBeenCalledWith(expect.objectContaining({
             text: Localize.t('global.autoWipeAlert', { times: 9 }),
-        }));
+        }), true);
     }
 });
 

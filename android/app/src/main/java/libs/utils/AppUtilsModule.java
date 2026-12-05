@@ -22,6 +22,9 @@ import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.module.annotations.ReactModule;
 import com.facebook.react.modules.core.DeviceEventManagerModule;
 
+import com.reactnativecommunity.webview.RNCWebChromeClient;
+import libs.ui.OpenDialogs;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -207,6 +210,38 @@ public class AppUtilsModule extends ReactContextBaseJavaModule {
     public void exitApp() {
         android.os.Process.killProcess(android.os.Process.myPid());
         System.exit(1);
+    }
+
+    /**
+     * Closes the dialogs that are a window of their own (alerts, the prompt, the action sheet): the
+     * app calls this when it locks, because such a window is over the lock screen.
+     */
+    @ReactMethod
+    public void closeOpenDialogs(final Promise promise) {
+        final Activity activity = getCurrentActivity();
+        if (activity == null) {
+            promise.resolve(0);
+            return;
+        }
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    promise.resolve(OpenDialogs.closeAll(activity));
+                } catch (Exception e) {
+                    promise.resolve(0);
+                }
+            }
+        });
+    }
+
+    /**
+     * The pages of the web views can / can not show a dialog (alert(), confirm(), the camera
+     * question). Not while the app is locked: such a dialog is a window over the lock screen.
+     */
+    @ReactMethod
+    public void refuseWebDialogs(final boolean refuse) {
+        RNCWebChromeClient.xamanRefuseDialogs(refuse);
     }
 
     @ReactMethod

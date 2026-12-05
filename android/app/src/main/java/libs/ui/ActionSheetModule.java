@@ -26,6 +26,7 @@ import com.facebook.react.bridge.WritableMap;
 
 import java.util.List;
 import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.xrpllabs.xumm.R;
 
@@ -111,9 +112,15 @@ public class ActionSheetModule extends ReactContextBaseJavaModule {
 
         AlertDialog.Builder builder = new AlertDialog.Builder(currentActivity, dialogStyle);
 
+        // One answer goes to JavaScript (a second call of the callback is an error): an item, or the
+        // cancel (also the cancel that comes when the app closes the dialog at the lock).
+        final AtomicBoolean answered = new AtomicBoolean(false);
+
         builder.setAdapter(adapter, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface dialog, int index) {
-                callback.invoke(index);
+                if (answered.compareAndSet(false, true)) {
+                    callback.invoke(index);
+                }
             }
         });
 
@@ -127,11 +134,13 @@ public class ActionSheetModule extends ReactContextBaseJavaModule {
             @Override
             public void onCancel(DialogInterface dialog) {
                 dialog.dismiss();
-                callback.invoke();
+                if (answered.compareAndSet(false, true)) {
+                    callback.invoke();
+                }
             }
         });
 
-        // show dialog
-        dialog.show();
+        // show dialog (the app closes it when it locks: see OpenDialogs)
+        OpenDialogs.show(dialog);
     }
 }

@@ -4,6 +4,8 @@ import LinkingService from '../LinkingService';
 import NavigationService, { RootType } from '../NavigationService';
 import PushNotificationsService from '../PushNotificationsService';
 import AuthenticationService, { LockStatus } from '../AuthenticationService';
+import { NativeModules } from 'react-native';
+
 import { Navigator } from '@common/helpers/navigator';
 
 describe('AuthenticationService', () => {
@@ -88,6 +90,13 @@ describe('AuthenticationService', () => {
         const overlay = jest.spyOn(Navigator, 'showOverlay').mockImplementation((async () => {
             order.push('lock overlay');
         }) as any);
+        // dialogs of the system that are open go when the lock comes
+        const { AppUtilsModule } = NativeModules;
+        const closeDialogsBefore = AppUtilsModule.closeOpenDialogs;
+        AppUtilsModule.closeOpenDialogs = jest.fn(async () => {
+            order.push('close dialogs');
+            return 1;
+        });
 
         try {
             // The lock check of a test before this one can have locked the service (the check runs when
@@ -106,7 +115,7 @@ describe('AuthenticationService', () => {
 
             // @ts-ignore
             await authenticationService.showLockScreen();
-            expect(order).toEqual(['locked true', 'lock overlay']);
+            expect(order).toEqual(['locked true', 'close dialogs', 'lock overlay']);
             expect(authenticationService.isLocked).toBe(true);
             // the lock screen is the only content for assistive technology
             expect(overlay).toHaveBeenCalledTimes(1);
@@ -128,6 +137,7 @@ describe('AuthenticationService', () => {
             authenticationService.lockStatus = LockStatus.UNLOCKED;
             locked.mockRestore();
             overlay.mockRestore();
+            AppUtilsModule.closeOpenDialogs = closeDialogsBefore;
         }
     });
 

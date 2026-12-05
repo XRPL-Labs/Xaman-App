@@ -16,6 +16,7 @@ import { AccountRepository, CoreRepository, NetworkRepository } from '@store/rep
 import { AccountModel, NetworkModel } from '@store/models';
 
 import { AppScreenKeys, Navigator } from '@common/helpers/navigator';
+import { isUserInApp, waitingLine, whenUserInApp } from '@common/helpers/lockGate';
 import CrashReporter from '@common/libs/crash';
 import { AppScreens } from '@common/constants';
 
@@ -315,6 +316,9 @@ class PushNotificationsService extends EventEmitter {
         screenType?: ComponentTypes,
         presentationDelay = 10,
     ) => {
+        // The work before this route (a request to the backend) took time: the app can be locked or
+        // away now. The route closes and shows nothing then: it waits for the user in the unlocked app.
+        if (!isUserInApp()) await whenUserInApp();
         const currentOverlay = NavigationService.getCurrentOverlay();
         const identifyInitially = hasTangemIdentifyExit();
         const presentationAt = Date.now() + presentationDelay;
@@ -336,7 +340,8 @@ class PushNotificationsService extends EventEmitter {
             // Delayed routes also record context before a new Identify can open.
             if (hasTangemIdentifyExit() || presentationDelay > 0) identify = captureTangemIdentifyRoute();
             if (currentOverlay && currentOverlay !== AppScreens.Overlay.Lock) {
-                await Navigator.dismissOverlay();
+                // by its id: the overlay that was there at the start of this route, not the newest one of now
+                await Navigator.dismissOverlay(currentOverlay as AppScreenKeys);
             }
             if (identify?.needsPreparation() && !await identify.prepare()) {
                 releaseGuard();
@@ -355,6 +360,8 @@ class PushNotificationsService extends EventEmitter {
             if (type === ComponentTypes.Modal || type === ComponentTypes.Screen) {
                 const present = async () => {
                     try {
+                        // (the delay and the work above took time: the user in the unlocked app again)
+                        if (!isUserInApp()) await whenUserInApp();
                         if (!identify && hasTangemIdentifyExit()) identify = captureTangemIdentifyRoute();
                         if (identify?.needsPreparation() && !await identify.prepare()) return;
                         if (!canRoute()) return;
@@ -452,6 +459,10 @@ class PushNotificationsService extends EventEmitter {
     applyPushAccountAndNetwork = async (
         notification: FirebaseMessagingTypes.RemoteMessage,
     ): Promise<{ account?: AccountModel; network?: NetworkModel }> => {
+        // (the work before this took time: no change of the account or the network while the user is not
+        // in the unlocked app)
+        if (!isUserInApp()) await whenUserInApp();
+
         const { account, network } = this.resolvePushAccountAndNetwork(notification);
 
         if (account) {
@@ -504,6 +515,8 @@ class PushNotificationsService extends EventEmitter {
 
         // if already in xapp try to load the xApp from notification and close the current one
         if (NavigationService.getCurrentModal() === AppScreens.Modal.XAppBrowser) {
+            // (the work above took time: the xApp of the user is closed only with the user in the app)
+            if (!isUserInApp()) await whenUserInApp();
             await Navigator.dismissModal();
             // looks like a bug in navigation library, need to add a delay before showing the modal
             delay = 300;
@@ -584,7 +597,7 @@ class PushNotificationsService extends EventEmitter {
      * Handle notifications when app is open from the notification
      * @param notification
      */
-    handleNotificationOpen = (notification: FirebaseMessagingTypes.RemoteMessage) => {
+    handleNotificationOpen = async (notification: FirebaseMessagingTypes.RemoteMessage) => {
         // check if we already handled this notification
         if (!notification || notification.messageId === this.lastOpenedMessageId) {
             return;
@@ -593,6 +606,26 @@ class PushNotificationsService extends EventEmitter {
         // assign last message id
         this.lastOpenedMessageId = notification.messageId;
 
+        // An opened notification shows nothing and changes nothing (the default account, the network)
+        // while the app is locked or away, or before the lock check of a return has passed: it waits
+        // for the user in the unlocked app and is handled then, one time. Notifications that waited are
+        // handled one after the other, in the order they came. (With the user in the app there is no
+        // wait at all.)
+        if (!isUserInApp()) {
+            await this.opensInOrder(() => this.handleOpenNow(notification));
+            return;
+        }
+
+        this.handleOpenNow(notification);
+    };
+
+    // the notifications that were opened while the user was not in the unlocked app
+    private opensInOrder = waitingLine();
+
+    /**
+     * @returns the work of the notification that goes on after this call, if there is such work
+     */
+    private handleOpenNow = (notification: FirebaseMessagingTypes.RemoteMessage): Promise<void> | undefined => {
         CrashReporter.breadcrumb(`push opened ${this.getNotificationType(notification) ?? 'unknown'}`);
 
         const url = get(notification, ['data', 'deeplink']) as string;
@@ -608,17 +641,15 @@ class PushNotificationsService extends EventEmitter {
                 });
                 break;
             case NotificationType.SignRequest:
-                this.handleSingRequest(notification);
-                break;
+                return this.handleSingRequest(notification);
             case NotificationType.OpenXApp:
-                this.handleOpenXApp(notification);
-                break;
+                return this.handleOpenXApp(notification);
             case NotificationType.OpenTx:
-                this.handleOpenTx(notification);
-                break;
+                return this.handleOpenTx(notification);
             default:
                 break;
         }
+        return undefined;
     };
 }
 

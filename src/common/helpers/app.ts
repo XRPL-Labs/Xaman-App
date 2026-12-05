@@ -79,8 +79,37 @@ const ExitApp = (): void => {
     AppUtilsModule.exitApp();
 };
 
+/**
+ * Close the dialogs of the system that are on the screen (alerts, the prompt, the action sheet): they
+ * are a window of their own, over every screen of the app. The app calls this when it locks. No button
+ * answer goes to the code that asked for the dialog.
+ * @returns the number of dialogs that were closed
+ */
+const CloseOpenDialogs = async (): Promise<number> => {
+    try {
+        return (await NativeModules.AppUtilsModule?.closeOpenDialogs?.()) ?? 0;
+    } catch {
+        return 0;
+    }
+};
+
+/**
+ * Tell the web views if their pages can show a dialog (`alert()`, `confirm()`, the camera question).
+ * While the app is locked they can not: such a dialog is a window over the lock screen. A page that
+ * asks in that time gets the answer "no" at once.
+ */
+const RefuseWebDialogs = (refuse: boolean): void => {
+    try {
+        NativeModules.AppUtilsModule?.refuseWebDialogs?.(refuse);
+    } catch {
+        // a build with no such method: nothing to tell
+    }
+};
+
 /* Export ==================================================================== */
 export {
+    CloseOpenDialogs,
+    RefuseWebDialogs,
     GetAppVersionCode,
     GetAppBuildNumber,
     GetAppReadableVersion,

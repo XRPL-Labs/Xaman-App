@@ -1,6 +1,9 @@
-import { AccessibilityActionEvent, AccessibilityInfo, Alert } from 'react-native';
+import { AccessibilityActionEvent, AccessibilityInfo } from 'react-native';
 
 import Localize from '@locale';
+
+import { alertUntilAnswered } from './alertGate';
+import { isUserInApp, whenUserInApp } from './lockGate';
 
 /**
  * Call when a screen that shows or takes a secret opens. A screen reader reads the secret out
@@ -18,7 +21,13 @@ const WarnSecretReadAloud = async (): Promise<void> => {
     }
 
     if (screenReaderEnabled) {
-        Alert.alert(Localize.t('global.warning'), Localize.t('account.secretReadAloudWarning'));
+        // The user must hear this warning: when it goes with no answer (the app locked, another alert
+        // in its place), it comes again when the user is in the app again.
+        alertUntilAnswered(
+            Localize.t('global.warning'),
+            Localize.t('account.secretReadAloudWarning'),
+            Localize.t('global.ok'),
+        );
     }
 };
 
@@ -65,6 +74,24 @@ const IconAccessibilityLabel = (icon?: string): string | undefined => {
  * view has no onAccessibilityAction setter, so React Native drops the whole UI update and the screen
  * stays blank (seen in e2e on the review screen of build 474).
  */
+/**
+ * Says a message to screen readers, for a screen of the app. Nothing is spoken for a screen that is
+ * under the lock screen or while the app is away: with `wait` the message is spoken when the user is
+ * in the unlocked app again (and `stillWanted` says so), without it the message is dropped.
+ *
+ * The lock screen says its own messages with AccessibilityInfo itself.
+ */
+const Announce = (message: string, wait?: { stillWanted: () => boolean }) => {
+    if (isUserInApp()) {
+        AccessibilityInfo.announceForAccessibility(message);
+        return;
+    }
+    if (!wait) return;
+    whenUserInApp().then(() => {
+        if (wait.stillWanted()) AccessibilityInfo.announceForAccessibility(message);
+    });
+};
+
 const spaced = (text: string) => text.split('').join(' ');
 
 const AddressAccessibilityProps = (address?: string) => {
@@ -81,10 +108,10 @@ const AddressAccessibilityProps = (address?: string) => {
         accessibilityActions: [{ name: 'spellOut', label: Localize.t('accessibility.spellOutAddress') }],
         onAccessibilityAction: (event: AccessibilityActionEvent) => {
             if (event.nativeEvent.actionName === 'spellOut') {
-                AccessibilityInfo.announceForAccessibility(spaced(address));
+                Announce(spaced(address));
             }
         },
     };
 };
 
-export { WarnSecretReadAloud, IconAccessibilityLabel, AddressAccessibilityProps };
+export { WarnSecretReadAloud, IconAccessibilityLabel, AddressAccessibilityProps, Announce };

@@ -61,7 +61,8 @@ describe('accessibility guardrails', () => {
     it('only reviewed places announce to screen readers', () => {
         const announcers = sourceFiles(SRC)
             .filter((file) =>
-                /announceForAccessibility|<ScreenReaderAnnouncement\b/.test(fs.readFileSync(file, 'utf8')),
+                // (`Announce` is the helper that speaks only with the user in the unlocked app)
+                /announceForAccessibility|<ScreenReaderAnnouncement\b|\bAnnounce\(/.test(fs.readFileSync(file, 'utf8')),
             )
             .map((file) => path.relative(SRC, file).split(path.sep).join('/'))
             .sort();

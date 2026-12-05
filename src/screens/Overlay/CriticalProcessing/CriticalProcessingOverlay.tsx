@@ -98,7 +98,7 @@ class CriticalProcessingOverlay extends Component<Props, State> {
                 duration: 200,
                 useNativeDriver: true,
             }).start(async () => {
-                await Navigator.dismissOverlay();
+                await Navigator.dismissOverlay(AppScreens.Overlay.CriticalProcessing);
                 resolve();
             });
         });

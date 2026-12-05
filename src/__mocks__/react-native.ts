@@ -105,6 +105,8 @@ ReactNative.NativeModules.AppUtilsModule = {
     restartBundle: jest.fn(() => {}),
     exitApp: jest.fn(() => {}),
     timeoutEvent: jest.fn((key, delay) => {}),
+    closeOpenDialogs: jest.fn(() => Promise.resolve(0)),
+    refuseWebDialogs: jest.fn((refuse) => {}),
 };
 
 ReactNative.NativeModules.UniqueIdProviderModule = {

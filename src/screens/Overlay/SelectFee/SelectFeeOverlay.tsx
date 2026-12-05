@@ -86,7 +86,7 @@ class SelectFeeOverlay extends Component<Props, State> {
             <ActionPanel
                 ref={this.actionPanelRef}
                 height={AppSizes.moderateScale(520)}
-                onSlideDown={Navigator.dismissOverlay}
+                onSlideDown={() => Navigator.dismissOverlay(AppScreens.Overlay.SelectFee)}
                 contentStyle={AppStyles.centerAligned}
                 extraBottomInset
             >

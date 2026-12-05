@@ -196,7 +196,7 @@ class VaultOverlay extends Component<Props, State> {
 
     close = () => {
         Keyboard.dismiss();
-        Navigator.dismissOverlay();
+        Navigator.dismissOverlay(AppScreens.Overlay.Vault);
     };
 
     dismiss = () => {

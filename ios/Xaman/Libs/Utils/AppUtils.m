@@ -151,6 +151,56 @@ RCT_EXPORT_METHOD(exitApp)
   exit(0);
 }
 
+// Closes the alerts of React Native (the alert and the prompt of the app's JavaScript) that are on
+// the screen: the app calls this when it locks, because such an alert is in a window over every
+// window of the app, also over the lock screen. No button answer goes to JavaScript.
+//
+// Only that class: an alert of another owner (a page in a web view, WebKit, a library) has a
+// handler that must run, and it is closed by its owner only. An action sheet of the app is closed
+// from JavaScript with React Native's own call.
+RCT_EXPORT_METHOD(closeOpenDialogs:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    NSInteger closed = 0;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+      if (![scene isKindOfClass:[UIWindowScene class]]) {
+        continue;
+      }
+      for (UIWindow *window in [((UIWindowScene *)scene).windows copy]) {
+        UIViewController *top = window.rootViewController;
+        while (top.presentedViewController != nil) {
+          top = top.presentedViewController;
+        }
+        Class alertOfReactNative = NSClassFromString(@"RCTAlertController");
+        if (alertOfReactNative == nil || ![top isKindOfClass:alertOfReactNative]) {
+          continue;
+        }
+        [top dismissViewControllerAnimated:NO completion:nil];
+        // an alert of React Native is in a window of its own: that window goes too
+        SEL hide = NSSelectorFromString(@"hide");
+        if ([top respondsToSelector:hide]) {
+          ((void (*)(id, SEL))[top methodForSelector:hide])(top, hide);
+        }
+        closed += 1;
+      }
+    }
+    resolve(@(closed));
+  });
+}
+
+
+// The pages of the web views can / can not show a dialog (alert(), confirm(), the camera question).
+// Not while the app is locked: such a dialog comes over the lock screen. The web view library has
+// the switch (see its patch); it is found by name, so this file has no import of that library.
+RCT_EXPORT_METHOD(refuseWebDialogs:(BOOL)refuse)
+{
+  Class webView = NSClassFromString(@"RNCWebViewImpl");
+  SEL selector = NSSelectorFromString(@"xamanRefuseDialogs:");
+  if (webView != nil && [webView respondsToSelector:selector]) {
+    ((void (*)(id, SEL, BOOL))[webView methodForSelector:selector])(webView, selector, refuse);
+  }
+}
 
 RCT_EXPORT_METHOD(timeoutEvent:(NSString *)timeoutId timeout:(int)timeout
                   resolver:(RCTPromiseResolveBlock)resolve

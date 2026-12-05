@@ -296,7 +296,7 @@ class XAppInfoOverlay extends Component<Props, State> {
         return (
             <ActionPanel
                 height={AppSizes.heightPercentageToDP(80)}
-                onSlideDown={Navigator.dismissOverlay}
+                onSlideDown={() => Navigator.dismissOverlay(AppScreens.Overlay.XAppInfo)}
                 testID="xapp-info-overlay"
                 ref={this.actionPanelRef}
             >

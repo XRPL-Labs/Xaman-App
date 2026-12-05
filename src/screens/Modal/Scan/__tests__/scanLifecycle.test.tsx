@@ -224,6 +224,41 @@ it('pauses on lock, turns off the torch and invalidates the captured camera epoc
     expect(scanner().props.canUseCamera(scanner().props.activityEpoch)).toBe(true);
 });
 
+it('a lock with an overlay of the scanner open (no dialog of the system) does not start the reading again', () => {
+    mount(); appear();
+    // the scanner asked its question in an overlay (the network switch): it does not read
+    act(() => modal.setShouldRead(false));
+    act(() => {
+        locked = true; AuthenticationService.emit('lockStateChange', LockStatus.LOCKED);
+        locked = false; AuthenticationService.emit('lockStateChange', LockStatus.UNLOCKED);
+    });
+    act(() => scanner().props.onRead('behind-the-overlay'));
+    expect(handle).not.toHaveBeenCalled();
+});
+
+it('a dialog of the scanner that the lock closed (no button): the reading starts again after the unlock', () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mount(); appear();
+    act(() => {
+        modal.setShouldRead(false);
+        modal.prompt('Error', 'text', [{ text: 'OK', onPress: () => modal.setShouldRead(true) }], {
+            cancelable: false,
+            type: 'default',
+        });
+    });
+    expect(alert).toHaveBeenCalledTimes(1);
+    const options = alert.mock.calls[0][3] as any;
+    act(() => {
+        locked = true; AuthenticationService.emit('lockStateChange', LockStatus.LOCKED);
+        // the app closes the dialog at the lock: the "no" of the dialog
+        options.onDismiss();
+        locked = false; AuthenticationService.emit('lockStateChange', LockStatus.UNLOCKED);
+    });
+    act(() => scanner().props.onRead('after-the-unlock'));
+    expect(handle).toHaveBeenCalledWith('after-the-unlock');
+    alert.mockRestore();
+});
+
 it('does not restart a hidden or closing scanner when authentication unlocks', () => {
     mount(); appear();
     act(() => {

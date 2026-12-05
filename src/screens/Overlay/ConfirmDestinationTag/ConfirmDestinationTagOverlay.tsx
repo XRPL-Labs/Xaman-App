@@ -85,7 +85,7 @@ class ConfirmDestinationTagOverlay extends Component<Props, State> {
                 useNativeDriver: false,
             }),
         ]).start(() => {
-            Navigator.dismissOverlay();
+            Navigator.dismissOverlay(AppScreens.Overlay.ConfirmDestinationTag);
 
             if (typeof onDismissed === 'function') {
                 onDismissed();

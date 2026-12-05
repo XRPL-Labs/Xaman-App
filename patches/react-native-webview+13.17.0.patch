@@ -1,17 +1,18 @@
 diff --git a/node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java b/node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
-index 07f73fd..5f3a648 100644
 --- a/node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
 +++ b/node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
-@@ -3,6 +3,8 @@ package com.reactnativecommunity.webview;
+@@ -3,7 +3,10 @@ package com.reactnativecommunity.webview;
  import android.Manifest;
  import android.annotation.TargetApi;
  import android.app.Activity;
 +import android.app.AlertDialog;
 +import android.content.DialogInterface;
  import android.content.pm.PackageManager;
++import android.content.res.Resources;
  import android.net.Uri;
  import android.os.Build;
-@@ -12,6 +14,8 @@ import android.view.View;
+ import android.os.Message;
+@@ -12,6 +15,8 @@ import android.view.View;
  import android.view.ViewGroup;
  import android.webkit.ConsoleMessage;
  import android.webkit.GeolocationPermissions;
@@ -20,7 +21,161 @@ index 07f73fd..5f3a648 100644
  import android.webkit.PermissionRequest;
  import android.webkit.ValueCallback;
  import android.webkit.WebChromeClient;
-@@ -148,45 +152,92 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
+@@ -35,6 +40,9 @@ import com.reactnativecommunity.webview.events.TopOpenWindowEvent;
+ import java.util.ArrayList;
+ import java.util.Collections;
+ import java.util.List;
++import java.util.Set;
++import java.util.WeakHashMap;
++import java.util.concurrent.atomic.AtomicBoolean;
+ 
+ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEventListener {
+     protected static final FrameLayout.LayoutParams FULLSCREEN_LAYOUT_PARAMS = new FrameLayout.LayoutParams(
+@@ -50,6 +58,133 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
+ 
+     protected static final int COMMON_PERMISSION_REQUEST = 3;
+ 
++    // xaman-locked: a dialog of a page (alert(), confirm(), the camera question) is a window over
++    // every screen of the app, also over its lock screen. While the app says so (it is locked, or
++    // its lock state is not known), a page shows no dialog: it gets the answer "no" at once. The
++    // dialogs that are open are known here, so that the app can close them when it locks: each
++    // one then gives its "no" to the page.
++    private static volatile boolean xamanDialogsRefused = false;
++    private static final Set<AlertDialog> xamanDialogs =
++            Collections.newSetFromMap(new WeakHashMap<AlertDialog, Boolean>());
++
++    /** The app tells if the pages can show dialogs. */
++    public static void xamanRefuseDialogs(boolean refuse) {
++        xamanDialogsRefused = refuse;
++    }
++
++    /**
++     * Closes the dialogs of pages that are on the screen, each with the "no" of the page. On the UI
++     * thread.
++     *
++     * @return the number of dialogs that were closed
++     */
++    public static int xamanCloseDialogs() {
++        ArrayList<AlertDialog> open;
++        synchronized (xamanDialogs) {
++            open = new ArrayList<>(xamanDialogs);
++            xamanDialogs.clear();
++        }
++        int closed = 0;
++        for (AlertDialog dialog : open) {
++            if (dialog != null && dialog.isShowing()) {
++                // (cancel: the cancel listener of the dialog gives the "no")
++                dialog.cancel();
++                closed += 1;
++            }
++        }
++        return closed;
++    }
++
++    private static void xamanShow(AlertDialog dialog) {
++        synchronized (xamanDialogs) {
++            xamanDialogs.add(dialog);
++            dialog.show();
++        }
++    }
++
++    // a text of the dialogs that the system makes for a page, in the language of the device
++    private static String xamanSystemText(String name, String fallback, Object... arguments) {
++        try {
++            Resources system = Resources.getSystem();
++            int id = system.getIdentifier(name, "string", "android");
++            if (id != 0) {
++                return arguments.length > 0 ? system.getString(id, arguments) : system.getString(id);
++            }
++        } catch (Exception e) {
++            // the fall-back
++        }
++        return fallback;
++    }
++
++    // alert(), confirm() and the "leave this page?" question of a page, as a dialog that the app
++    // can close. The texts are the ones of the dialog that the system makes for a page ("The page
++    // at … says:", in the language of the device), with the origin of the page that asks.
++    private static final int XAMAN_ALERT = 0;
++    private static final int XAMAN_CONFIRM = 1;
++    private static final int XAMAN_BEFORE_UNLOAD = 2;
++
++    private boolean xamanJsDialog(WebView view, String url, String message, final JsResult result, int kind) {
++        if (kind != XAMAN_BEFORE_UNLOAD && (xamanDialogsRefused || view.getProgress() < 100)) {
++            result.cancel();
++            return true;
++        }
++        String origin = "";
++        try {
++            Uri uri = Uri.parse(url);
++            if (uri.getScheme() != null && uri.getHost() != null) {
++                origin = uri.getScheme() + "://" + uri.getHost();
++            }
++        } catch (Exception e) {
++            // no origin
++        }
++        String title = origin.isEmpty() ? origin : xamanSystemText("js_dialog_title", origin, origin);
++        String text = message;
++        String positive = xamanSystemText("ok", "OK");
++        String negative = xamanSystemText("cancel", "Cancel");
++        if (kind == XAMAN_BEFORE_UNLOAD) {
++            title = xamanSystemText("js_dialog_before_unload_title", "Confirm Navigation");
++            text = xamanSystemText("js_dialog_before_unload", message, message);
++            positive = xamanSystemText("js_dialog_before_unload_positive_button", "Leave this Page");
++            negative = xamanSystemText("js_dialog_before_unload_negative_button", "Stay on this Page");
++        }
++        final AtomicBoolean answered = new AtomicBoolean(false);
++        try {
++            AlertDialog.Builder builder = new AlertDialog.Builder(this.mWebView.getThemedReactContext());
++            builder.setTitle(title)
++                    .setMessage(text)
++                    .setPositiveButton(positive, (dialog, id) -> {
++                        if (answered.compareAndSet(false, true)) {
++                            result.confirm();
++                        }
++                    })
++                    .setOnCancelListener(dialog -> {
++                        if (answered.compareAndSet(false, true)) {
++                            result.cancel();
++                        }
++                    })
++                    // a dialog that goes in another way (its activity ends) also gives the "no"
++                    .setOnDismissListener(dialog -> {
++                        if (answered.compareAndSet(false, true)) {
++                            result.cancel();
++                        }
++                    });
++            if (kind != XAMAN_ALERT) {
++                builder.setNegativeButton(negative, (dialog, id) -> {
++                    if (answered.compareAndSet(false, true)) {
++                        result.cancel();
++                    }
++                });
++            }
++            xamanShow(builder.create());
++        } catch (Exception e) {
++            // no window to show it in: the page gets the "no"
++            if (answered.compareAndSet(false, true)) {
++                result.cancel();
++            }
++        }
++        return true;
++    }
++
+     protected RNCWebView mWebView;
+ 
+     protected View mVideoView;
+@@ -145,48 +280,117 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
+     @Override
+     public void onPermissionRequest(final PermissionRequest request) {
+ 
++        // xaman-locked: no question of a page (and no permission prompt of the system) while the
++        // app is locked: the page gets a normal refusal.
++        if (xamanDialogsRefused) {
++            request.deny();
++            return;
++        }
++
          grantedPermissions = new ArrayList<>();
  
          ArrayList<String> requestedAndroidPermissions = new ArrayList<>();
@@ -100,34 +255,49 @@ index 07f73fd..5f3a648 100644
 +                    }
 +                    continue;
 +                }
++                // xaman-locked: one answer per question. The app closes the question when it locks
++                // (a cancel): that is the answer of the "Cancel" button.
++                final AtomicBoolean answered = new AtomicBoolean(false);
++                final Runnable refused = () -> {
++                    processedPermissions.add(permission);
++                    if (processedPermissions.size() == alreadyGrantedResources.size()) {
++                        if (finalGrantedPermissions.isEmpty()) {
++                            request.deny();
++                        } else {
++                            request.grant(finalGrantedPermissions.toArray(new String[0]));
++                        }
++                    }
++                };
 +                AlertDialog.Builder builder = new AlertDialog.Builder(this.mWebView.getThemedReactContext());
 +                builder.setMessage(String.format("Allow Browser to use your %s?", permissionName))
 +                        .setCancelable(false)
 +                        .setPositiveButton("Yes", new DialogInterface.OnClickListener() {
 +                            public void onClick(DialogInterface dialog, int id) {
-+                                processedPermissions.add(permission);
-+                                finalGrantedPermissions.add(permission);
-+                                if (processedPermissions.size() == alreadyGrantedResources.size()) {
-+                                    request.grant(finalGrantedPermissions.toArray(new String[0]));
++                                if (answered.compareAndSet(false, true)) {
++                                    processedPermissions.add(permission);
++                                    finalGrantedPermissions.add(permission);
++                                    if (processedPermissions.size() == alreadyGrantedResources.size()) {
++                                        request.grant(finalGrantedPermissions.toArray(new String[0]));
++                                    }
 +                                }
 +                                dialog.dismiss();
 +                            }
 +                        })
 +                        .setNegativeButton("Cancel", new DialogInterface.OnClickListener() {
 +                            public void onClick(DialogInterface dialog, int id) {
-+                                processedPermissions.add(permission);
-+                                if (processedPermissions.size() == alreadyGrantedResources.size()) {
-+                                    if (finalGrantedPermissions.isEmpty()) {
-+                                        request.deny();
-+                                    } else {
-+                                        request.grant(finalGrantedPermissions.toArray(new String[0]));
-+                                    }
++                                if (answered.compareAndSet(false, true)) {
++                                    refused.run();
 +                                }
-+                                dialog.cancel();
++                                dialog.dismiss();
++                            }
++                        })
++                        .setOnCancelListener(dialog -> {
++                            if (answered.compareAndSet(false, true)) {
++                                refused.run();
 +                            }
 +                        });
 +                AlertDialog alert = builder.create();
-+                alert.show();
++                xamanShow(alert);
 +            }
              grantedPermissions = null;
              return;
@@ -138,7 +308,7 @@ index 07f73fd..5f3a648 100644
          this.permissionRequest = request;
  
          requestPermissions(requestedAndroidPermissions);
-@@ -195,21 +246,32 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
+@@ -195,21 +399,35 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
  
      @Override
      public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
@@ -153,26 +323,28 @@ index 07f73fd..5f3a648 100644
 -             */
 -            geolocationPermissionCallback = callback;
 -            geolocationPermissionOrigin = origin;
--
--            requestPermissions(Collections.singletonList(Manifest.permission.ACCESS_FINE_LOCATION));
 +    @Override
 +    public boolean onJsAlert(WebView view, String url, String message, final JsResult result) {
-+        if (view.getProgress() < 100) {
-+            result.cancel();
-+            return true;
-+        }
-+        return super.onJsAlert(view, url, message, result);
++        return xamanJsDialog(view, url, message, result, XAMAN_ALERT);
++    }
+ 
+-            requestPermissions(Collections.singletonList(Manifest.permission.ACCESS_FINE_LOCATION));
++    @Override
++    public boolean onJsConfirm(WebView view, String url, String message, final JsResult result) {
++        return xamanJsDialog(view, url, message, result, XAMAN_CONFIRM);
 +    }
  
 -        } else {
 -            callback.invoke(origin, true, false);
 +    @Override
-+    public boolean onJsConfirm(WebView view, String url, String message, final JsResult result) {
-+        if (view.getProgress() < 100) {
-+            result.cancel();
++    public boolean onJsBeforeUnload(WebView view, String url, String message, final JsResult result) {
++        // xaman-locked: no "leave this page?" dialog over the lock screen: the page is left.
++        if (xamanDialogsRefused) {
++            result.confirm();
 +            return true;
          }
-+        return super.onJsConfirm(view, url, message, result);
++        // (when the app closes this dialog at the lock, the answer is "stay")
++        return xamanJsDialog(view, url, message, result, XAMAN_BEFORE_UNLOAD);
 +    }
 +
 +    @Override
@@ -183,6 +355,21 @@ index 07f73fd..5f3a648 100644
      }
  
      private PermissionAwareActivity getPermissionAwareActivity() {
+@@ -303,7 +521,13 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
+         if (shouldAnswerToPermissionRequest
+                 && permissionRequest != null
+                 && grantedPermissions != null) {
+-            permissionRequest.grant(grantedPermissions.toArray(new String[0]));
++            if (xamanDialogsRefused) {
++                // xaman-locked: the question of the system was open when the app locked. Its answer
++                // comes now, with the app locked: the page gets a refusal.
++                permissionRequest.deny();
++            } else {
++                permissionRequest.grant(grantedPermissions.toArray(new String[0]));
++            }
+             permissionRequest = null;
+             grantedPermissions = null;
+         }
 diff --git a/node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java b/node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
 index 80c6803..e443687 100644
 --- a/node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
@@ -1134,7 +1321,6 @@ index 974337f..5db2815 100644
      public void setInjectedJavaScript(RNCWebViewWrapper view, @Nullable String value) {
          mRNCWebViewManagerImpl.setInjectedJavaScript(view, value);
 diff --git a/node_modules/react-native-webview/apple/RNCWebViewImpl.h b/node_modules/react-native-webview/apple/RNCWebViewImpl.h
-index 1f637c1..50c2fa4 100644
 --- a/node_modules/react-native-webview/apple/RNCWebViewImpl.h
 +++ b/node_modules/react-native-webview/apple/RNCWebViewImpl.h
 @@ -113,6 +113,8 @@ shouldStartLoadForRequest:(NSMutableDictionary<NSString *, id> *)request
@@ -1146,8 +1332,16 @@ index 1f637c1..50c2fa4 100644
  @property (nonatomic, copy) RCTDirectEventBlock onCustomMenuSelection;
  #if !TARGET_OS_OSX
  @property (nonatomic, assign) WKDataDetectorTypes dataDetectorTypes;
+@@ -142,6 +144,8 @@ shouldStartLoadForRequest:(NSMutableDictionary<NSString *, id> *)request
+ 
+ + (void)setClientAuthenticationCredential:(nullable NSURLCredential*)credential;
+ + (void)setCustomCertificatesForHost:(nullable NSDictionary *)certificates;
++// xaman-locked: the app tells if the pages can show dialogs (not while the app is locked)
+++ (void)xamanRefuseDialogs:(BOOL)refuse;
+ - (void)postMessage:(NSString *_Nullable)message;
+ - (void)injectJavaScript:(NSString *_Nullable)script;
+ - (void)goForward;
 diff --git a/node_modules/react-native-webview/apple/RNCWebViewImpl.m b/node_modules/react-native-webview/apple/RNCWebViewImpl.m
-index 3890426..9319395 100644
 --- a/node_modules/react-native-webview/apple/RNCWebViewImpl.m
 +++ b/node_modules/react-native-webview/apple/RNCWebViewImpl.m
 @@ -6,6 +6,7 @@
@@ -1158,7 +1352,14 @@ index 3890426..9319395 100644
  #import <React/RCTConvert.h>
  #import <React/RCTAutoInsetsProtocol.h>
  #import "RNCWKProcessPoolManager.h"
-@@ -25,6 +26,33 @@
+@@ -22,9 +23,40 @@ static NSString *const HistoryShimName = @"ReactNativeHistoryShim";
+ static NSString *const MessageHandlerName = @"ReactNativeWebView";
+ static NSURLCredential* clientAuthenticationCredential;
+ static NSDictionary* customCertificatesForHost;
++// xaman-locked: a dialog of a page (alert(), confirm(), the camera question) is shown over the
++// screen that is in front, also over the lock screen of the app. While the app says so (it is
++// locked, or its lock state is not known), a page shows no dialog: it gets the answer "no" at once.
++static BOOL xamanDialogsRefused = NO;
  
  NSString *const CUSTOM_SELECTOR = @"_CUSTOM_SELECTOR_";
  
@@ -1192,7 +1393,7 @@ index 3890426..9319395 100644
  #if TARGET_OS_IOS
  // runtime trick to remove WKWebView keyboard default toolbar
  // see: http://stackoverflow.com/questions/19033292/ios-7-uiwebview-keyboard-issue/19042279#19042279
-@@ -55,6 +83,17 @@ @interface RNCWKWebView : WKWebView
+@@ -55,6 +87,17 @@ NSString *const CUSTOM_SELECTOR = @"_CUSTOM_SELECTOR_";
  #endif // !TARGET_OS_OSX
  @end
  @implementation RNCWKWebView
@@ -1210,7 +1411,7 @@ index 3890426..9319395 100644
  #if !TARGET_OS_OSX
  - (NSString *)stringFromAction:(SEL) action {
    NSString *sel = NSStringFromSelector(action);
-@@ -152,6 +191,7 @@ @implementation RNCWebViewImpl
+@@ -152,6 +195,7 @@ RCTAutoInsetsProtocol>
  #if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 130000 /* __IPHONE_13_0 */
    BOOL _savedAutomaticallyAdjustsScrollIndicatorInsets;
  #endif
@@ -1218,7 +1419,7 @@ index 3890426..9319395 100644
  }
  
  - (instancetype)initWithFrame:(CGRect)frame
-@@ -516,7 +556,34 @@ - (void)didMoveToWindow
+@@ -516,7 +560,34 @@ RCTAutoInsetsProtocol>
  {
    if (self.window != nil && _webView == nil) {
      WKWebViewConfiguration *wkWebViewConfig = [self setUpWkWebViewConfig];
@@ -1254,7 +1455,7 @@ index 3890426..9319395 100644
      [self setBackgroundColor: _savedBackgroundColor];
  #if !TARGET_OS_OSX
      // Apply once at creation time. The prop is documented as non-reactive —
-@@ -564,7 +631,7 @@ - (void)didMoveToWindow
+@@ -564,7 +635,7 @@ RCTAutoInsetsProtocol>
      [_webView addObserver:self forKeyPath:@"estimatedProgress" options:NSKeyValueObservingOptionOld | NSKeyValueObservingOptionNew context:nil];
      _webView.allowsBackForwardNavigationGestures = _allowsBackForwardNavigationGestures;
  
@@ -1263,7 +1464,7 @@ index 3890426..9319395 100644
  
  #if !TARGET_OS_OSX
      if ([_webView.scrollView respondsToSelector:@selector(setContentInsetAdjustmentBehavior:)]) {
-@@ -586,6 +653,7 @@ - (void)didMoveToWindow
+@@ -586,6 +657,7 @@ RCTAutoInsetsProtocol>
  #endif
  
      [self addSubview:_webView];
@@ -1271,7 +1472,7 @@ index 3890426..9319395 100644
      [self setHideKeyboardAccessoryView: _savedHideKeyboardAccessoryView];
      [self setKeyboardDisplayRequiresUserAction: _savedKeyboardDisplayRequiresUserAction];
      [self visitSource];
-@@ -628,6 +696,11 @@ - (void)removeFromSuperview
+@@ -628,6 +700,11 @@ RCTAutoInsetsProtocol>
  #endif
  {
    if (_webView) {
@@ -1283,7 +1484,7 @@ index 3890426..9319395 100644
      [_webView.configuration.userContentController removeScriptMessageHandlerForName:HistoryShimName];
      [_webView.configuration.userContentController removeScriptMessageHandlerForName:MessageHandlerName];
      [_webView removeObserver:self forKeyPath:@"estimatedProgress"];
-@@ -979,6 +1052,32 @@ -(void)setKeyboardDisplayRequiresUserAction:(BOOL)keyboardDisplayRequiresUserAct
+@@ -979,6 +1056,32 @@ RCTAutoInsetsProtocol>
    method_setImplementation(method, override);
  }
  
@@ -1316,7 +1517,7 @@ index 3890426..9319395 100644
  -(void)setHideKeyboardAccessoryView:(BOOL)hideKeyboardAccessoryView
  {
    _hideKeyboardAccessoryView = hideKeyboardAccessoryView;
-@@ -1045,7 +1144,18 @@ - (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView
+@@ -1045,7 +1148,18 @@ RCTAutoInsetsProtocol>
  - (void)setUserAgent:(NSString*)userAgent
  {
    _userAgent = userAgent;
@@ -1336,29 +1537,29 @@ index 3890426..9319395 100644
  }
  
  - (void)setScrollEnabled:(BOOL)scrollEnabled
-@@ -1216,6 +1326,10 @@ - (void)                    webView:(WKWebView *)webView
+@@ -1216,6 +1330,10 @@ RCTAutoInsetsProtocol>
  - (void)webView:(WKWebView *)webView runJavaScriptAlertPanelWithMessage:(NSString *)message initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(void))completionHandler
  {
  #if !TARGET_OS_OSX
-+  if (webView.isLoading) {
++  if (webView.isLoading || xamanDialogsRefused) {
 +    completionHandler();
 +    return;
 +  }
    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"" message:message preferredStyle:UIAlertControllerStyleAlert];
    [alert addAction:[UIAlertAction actionWithTitle:@"Ok" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
      completionHandler();
-@@ -1235,6 +1349,10 @@ - (void)webView:(WKWebView *)webView runJavaScriptAlertPanelWithMessage:(NSStrin
+@@ -1235,6 +1353,10 @@ RCTAutoInsetsProtocol>
   */
  - (void)webView:(WKWebView *)webView runJavaScriptConfirmPanelWithMessage:(NSString *)message initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(BOOL))completionHandler{
  #if !TARGET_OS_OSX
-+  if (webView.isLoading) {
++  if (webView.isLoading || xamanDialogsRefused) {
 +    completionHandler(NO);
 +    return;
 +  }
    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"" message:message preferredStyle:UIAlertControllerStyleAlert];
    [alert addAction:[UIAlertAction actionWithTitle:@"Ok" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
      completionHandler(YES);
-@@ -1259,44 +1377,17 @@ - (void)webView:(WKWebView *)webView runJavaScriptConfirmPanelWithMessage:(NSStr
+@@ -1259,44 +1381,17 @@ RCTAutoInsetsProtocol>
   * prompt
   */
  - (void)webView:(WKWebView *)webView runJavaScriptTextInputPanelWithPrompt:(NSString *)prompt defaultText:(NSString *)defaultText initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(NSString *))completionHandler{
@@ -1413,7 +1614,7 @@ index 3890426..9319395 100644
  }
  
  #if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 150000 /* iOS 15 */
-@@ -1308,6 +1399,13 @@ - (void)                         webView:(WKWebView *)webView
+@@ -1308,6 +1403,18 @@ RCTAutoInsetsProtocol>
                          initiatedByFrame:(WKFrameInfo *)frame
                                      type:(WKMediaCaptureType)type
                           decisionHandler:(void (^)(WKPermissionDecision decision))decisionHandler {
@@ -1424,10 +1625,26 @@ index 3890426..9319395 100644
 +    decisionHandler(WKPermissionDecisionDeny);
 +    return;
 +  }
++  // xaman-locked: no camera for a page and no question while the app is locked
++  if (xamanDialogsRefused) {
++    decisionHandler(WKPermissionDecisionDeny);
++    return;
++  }
    if (_mediaCapturePermissionGrantType == RNCWebViewPermissionGrantType_GrantIfSameHost_ElsePrompt || _mediaCapturePermissionGrantType == RNCWebViewPermissionGrantType_GrantIfSameHost_ElseDeny) {
      if ([origin.host isEqualToString:webView.URL.host]) {
        decisionHandler(WKPermissionDecisionGrant);
-@@ -1875,6 +1973,18 @@ - (void)resetupScripts:(WKWebViewConfiguration *)wkWebViewConfig {
+@@ -1325,6 +1432,10 @@ RCTAutoInsetsProtocol>
+ }
+ #endif
+ 
+++ (void)xamanRefuseDialogs:(BOOL)refuse {
++  xamanDialogsRefused = refuse;
++}
++
+ #if !TARGET_OS_OSX
+ /**
+  * topViewController
+@@ -1875,6 +1986,18 @@ didFinishNavigation:(WKNavigation *)navigation
    ];
    WKUserScript *userScript = [[WKUserScript alloc] initWithSource:html5HistoryAPIShimSource injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES];
    [wkWebViewConfig.userContentController addUserScript:userScript];

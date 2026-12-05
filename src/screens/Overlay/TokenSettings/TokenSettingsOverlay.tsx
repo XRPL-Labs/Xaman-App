@@ -138,7 +138,7 @@ class TokenSettingsOverlay extends Component<Props, State> {
                     useNativeDriver: true,
                 }),
             ]).start(async () => {
-                await Navigator.dismissOverlay();
+                await Navigator.dismissOverlay(AppScreens.Overlay.TokenSettings);
                 return resolve();
             });
         });

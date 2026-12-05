@@ -135,7 +135,7 @@ class SwitchNetworkOverlay extends Component<Props, State> {
         const { onClose } = this.props;
 
         // dismiss overlay
-        Navigator.dismissOverlay();
+        Navigator.dismissOverlay(AppScreens.Overlay.SwitchNetwork);
 
         // callback
         if (typeof onClose === 'function') {

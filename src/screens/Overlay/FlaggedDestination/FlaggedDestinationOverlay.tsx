@@ -199,7 +199,7 @@ class FlaggedDestinationOverlay extends Component<Props, State> {
                 useNativeDriver: false,
             }),
         ]).start(() => {
-            Navigator.dismissOverlay();
+            Navigator.dismissOverlay(AppScreens.Overlay.FlaggedDestination);
 
             if (typeof callback === 'function') {
                 callback();

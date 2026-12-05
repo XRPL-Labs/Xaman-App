@@ -474,6 +474,11 @@ class NavigationService extends EventEmitter {
         return last(this.overlays);
     };
 
+    /** This overlay is on the screen (the newest one, or under another overlay). */
+    hasOverlay = (overlay: string): boolean => {
+        return this.overlays.includes(overlay as AppScreenKeys) || this.getCurrentOverlay() === overlay;
+    };
+
     /** The newest overlay that is not the lock overlay (the lock overlay can come after another overlay). */
     getCurrentOverlayUnderLock = (): string | undefined => {
         return last(this.overlays.filter((overlay) => overlay !== AppScreens.Overlay.Lock));

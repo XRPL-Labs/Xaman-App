@@ -691,30 +691,43 @@ Then('I launch the app with url {string}', async (url) => {
     await settleAfterLaunch();
 });
 
+// Android: the link as a VIEW intent for the app itself.
+// Detox VIEW is activity-anonymous. After ToS loads xaman.app, Chrome can take the intent.
+const androidViewIntent = (url) => {
+    execFileSync(
+        'adb',
+        [
+            '-s',
+            androidSerial(),
+            'shell',
+            'am',
+            'start',
+            '-W',
+            '-a',
+            'android.intent.action.VIEW',
+            '-d',
+            url,
+            'com.xrpllabs.xumm',
+        ],
+        { timeout: 10000 },
+    );
+};
+
 Then('I open the url {string}', async (url) => {
     if (device.getPlatform() === 'android') {
-        // Detox VIEW is activity-anonymous. After ToS loads xaman.app, Chrome can take the intent.
-        const serial = androidSerial();
-        execFileSync(
-            'adb',
-            [
-                '-s',
-                serial,
-                'shell',
-                'am',
-                'start',
-                '-W',
-                '-a',
-                'android.intent.action.VIEW',
-                '-d',
-                url,
-                'com.xrpllabs.xumm',
-            ],
-            { timeout: 10000 },
-        );
+        androidViewIntent(url);
         // The intent brings the app to the front again. More than the auto lock time after the last
         // unlock, that locks the app a moment later: what the link opened is then behind the lock screen.
         await unlockAndroidPasscodeWhenItShows();
+        return;
+    }
+    await device.openURL({ url });
+});
+
+// The link comes while the app is locked, and the test does not unlock: the lock screen stays.
+Then('I open the url {string} with the app locked', async (url) => {
+    if (device.getPlatform() === 'android') {
+        androidViewIntent(url);
         return;
     }
     await device.openURL({ url });

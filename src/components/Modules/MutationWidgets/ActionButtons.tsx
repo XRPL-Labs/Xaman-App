@@ -4,9 +4,9 @@ import { OptionsModalPresentationStyle, OptionsModalTransitionStyle } from 'reac
 
 import { AppScreens } from '@common/constants';
 
-import { Navigator } from '@common/helpers/navigator';
+import { AppScreenKeys, Navigator } from '@common/helpers/navigator';
 
-import { ComponentTypes } from '@services/NavigationService';
+import NavigationService, { ComponentTypes } from '@services/NavigationService';
 import NetworkService from '@services/NetworkService';
 
 import { Payload, XAppOrigin } from '@common/libs/payload';
@@ -350,12 +350,14 @@ class ActionButtons extends PureComponent<Props, State> {
     onOpenXAppPress = () => {
         const { item } = this.props;
         const { xAppIdentifier } = this.state;
-        
+        // the overlay that is open at this press (by its id: an overlay that comes later stays)
+        const overlay = NavigationService.getCurrentOverlay() as AppScreenKeys | undefined;
+
         requestAnimationFrame(() => {
             // dismiss the modal
             Navigator.dismissModal();
             requestAnimationFrame(() => {
-                Navigator.dismissOverlay();
+                if (overlay) Navigator.dismissOverlay(overlay);
                 requestAnimationFrame(() => {
                     Navigator.showModal<XAppBrowserModalProps>(
                         AppScreens.Modal.XAppBrowser,

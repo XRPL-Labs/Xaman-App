@@ -72,6 +72,134 @@ Feature: Lock
         Given I should have 'home-tab-view'
         Given the main screen is content for assistive technology again
 
+    # A dialog of the system is a window over every screen of the app, also over the lock screen.
+    Scenario: A dialog of the system that is open goes when the lock comes
+        Then I tap 'tab-Settings'
+        Given I should have 'settings-tab-screen'
+        Then I tap 'advanced-button'
+        Given I should have 'advanced-settings-screen'
+        Then I tap 'session-log-button'
+        Given I should have 'session-log-view'
+        Then I note the screen before the lock
+        Then I tap 'session-log-menu-button'
+        Given a system dialog of the app is on the screen
+        Then I send the app to the background
+        Then I wait 8 sec and then bring the app to foreground
+        Given I should have 'lock-overlay'
+        Given no system dialog of the app is on the screen
+        Given the lock screen is the only content for assistive technology
+        Then I enter my passcode
+        Given I should have 'session-log-view'
+        Given no system dialog of the app is on the screen
+        Given the screen is as it was before the lock
+        Then I tap 'back-button'
+        Given I should have 'advanced-settings-screen'
+        Then I tap 'back-button'
+        Given I should have 'settings-tab-screen'
+        Then I tap 'tab-Home'
+        Given I should have 'home-tab-view'
+
+    # A link that comes while the app is locked does nothing then. It is handled after the unlock, one time.
+    Scenario: A link that is opened while the app is locked waits for the unlock
+        Then I send the app to the background
+        Then I wait 8 sec and then bring the app to foreground
+        Given I should have 'lock-overlay'
+        Then I open the url 'https://xumm.app/sign/2d87bba7-12f8-4b69-a9ac-8bccfbd3d04b' with the app locked
+        Given I should have 'lock-overlay'
+        Given no system dialog of the app comes in 6 sec
+        Given the lock screen is the only content for assistive technology
+        Then I enter my passcode
+        Given I should see alert with content 'Payload handled by another client'
+        Then I tap alert button with label 'OK'
+        Given no system dialog of the app comes in 4 sec
+        Given I should have 'home-tab-view'
+
+    # A dialog of a page in a web view (alert()) is a window of the system too.
+    Scenario: A dialog of a page that is open when the lock comes
+        Then I open the url 'https://xumm.app/detect/xapp:xumm.support'
+        Given I should have 'xapp-browser-modal'
+        Given I should wait 60 sec to see 'xapp-webview'
+        Then the page of the xApp asks alert in 1 sec, with the name 'open at the lock'
+        Given a system dialog of the app is on the screen
+        Then I send the app to the background
+        Then I wait 8 sec and then bring the app to foreground
+        Given I should have 'lock-overlay'
+        Then I enter my passcode
+        Given I should have 'xapp-webview'
+        Then I answer the alert of the page if it is on the screen
+        Given no system dialog of the app is on the screen
+        Given the page of the xApp has the answer for its alert 'open at the lock'
+
+    Scenario: A page that asks for a dialog while the app is locked gets no dialog
+        Then the page of the xApp asks alert in 14 sec, with the name 'asked while locked'
+        Then I send the app to the background
+        Then I wait 8 sec and then bring the app to foreground
+        Given I should have 'lock-overlay'
+        Given no system dialog of the app comes in 10 sec
+        Given the lock screen is the only content for assistive technology
+        Then I enter my passcode
+        Given I should have 'xapp-webview'
+        Given no system dialog of the app is on the screen
+        Given the page of the xApp has the answer for its alert 'asked while locked'
+        Then the page of the xApp asks alert in 1 sec, with the name 'in the unlocked app'
+        Given a system dialog of the app is on the screen
+        Then I tap alert button with label 'Ok'
+        Given the page of the xApp has the answer for its alert 'in the unlocked app'
+        Then I tap 'close-button'
+        Given I should have 'home-tab-view'
+
+    # An alert and a prompt of the app that are open when the lock comes: they go, with the answer "no".
+    Scenario: An alert of the app that is open when the lock comes
+        Then I open the url 'https://xumm.app/tx/1200032280000000240000003241833237B8665D2F4E00135E8DE646589F68400000000000000C732103709723A5967EAAED571B71DB511D87FA44CC7CDDF827A37F457A25E14D862BCD74473045022100C6A6999BD33153C6A236D78438D1BFEEEC810CFE05D0E41339B577560C9143CA022074F07881F559F56593FF680049C12FC3BCBB0B73CE02338651522891D95886F981146078086881F39B191D63B528D914FEA7F8CA2293F9EA7C06636C69656E747D15426974686F6D7020746F6F6C20762E20302E302E337E0A706C61696E2F74657874E1F1'
+        Given I should see alert with content 'Signed transaction detected, submit to the ledger?'
+        Given a system dialog of the app is on the screen
+        Then I send the app to the background
+        Then I wait 8 sec and then bring the app to foreground
+        Given I should have 'lock-overlay'
+        Given no system dialog of the app is on the screen
+        Given the lock screen is the only content for assistive technology
+        Then I enter my passcode
+        Given no system dialog of the app comes in 4 sec
+        Given I should have 'home-tab-view'
+
+    # Information with one way out (one button) has no "no": it comes again after the unlock.
+    Scenario: An alert with one button that is open when the lock comes, comes again after the unlock
+        Then I open the url 'https://xumm.app/sign/2d87bba7-12f8-4b69-a9ac-8bccfbd3d04b'
+        Given I should see alert with content 'Payload handled by another client'
+        Then I send the app to the background
+        Then I wait 8 sec and then bring the app to foreground
+        Given I should have 'lock-overlay'
+        Given no system dialog of the app is on the screen
+        Then I enter my passcode
+        Given I should see alert with content 'Payload handled by another client'
+        Then I tap alert button with label 'OK'
+        Given no system dialog of the app comes in 4 sec
+        Given I should have 'home-tab-view'
+
+    Scenario: A prompt of the app that is open when the lock comes
+        Then I tap 'tab-Settings'
+        Given I should have 'settings-tab-screen'
+        Then I tap 'accounts-button'
+        Given I should have 'accounts-list-screen'
+        Then I tap my account in the list
+        Given I should have 'account-settings-screen'
+        Then I tap 'account-label-button'
+        Given a system dialog of the app is on the screen
+        Then I send the app to the background
+        Then I wait 8 sec and then bring the app to foreground
+        Given I should have 'lock-overlay'
+        Given no system dialog of the app is on the screen
+        Given the lock screen is the only content for assistive technology
+        Then I enter my passcode
+        Given I should have 'account-settings-screen'
+        Given no system dialog of the app comes in 4 sec
+        Then I tap 'back-button'
+        Given I should have 'accounts-list-screen'
+        Then I tap 'back-button'
+        Given I should have 'settings-tab-screen'
+        Then I tap 'tab-Home'
+        Given I should have 'home-tab-view'
+
     Scenario: Unlock the app after coming from background
         Then I send the app to the background
         Then I wait 20 sec and then bring the app to foreground

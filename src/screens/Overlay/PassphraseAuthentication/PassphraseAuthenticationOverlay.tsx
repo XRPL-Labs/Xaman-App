@@ -240,7 +240,7 @@ class PassphraseAuthenticationOverlay extends Component<Props, State> {
     close = () => {
         this.adaptiveKeyboard.cancel();
         Keyboard.dismiss();
-        Navigator.dismissOverlay();
+        Navigator.dismissOverlay(AppScreens.Overlay.PassphraseAuthentication);
     };
 
     dismiss = () => {

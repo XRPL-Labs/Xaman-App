@@ -5,7 +5,8 @@
  * Never pass a secret: on Android every accessibility service receives announcements.
  */
 import { useEffect } from 'react';
-import { AccessibilityInfo } from 'react-native';
+
+import { Announce } from '@common/helpers/accessibility';
 
 interface Props {
     message: string;
@@ -15,8 +16,14 @@ interface Props {
 
 const ScreenReaderAnnouncement = ({ message, delay = 500 }: Props) => {
     useEffect(() => {
-        const timeout = setTimeout(() => AccessibilityInfo.announceForAccessibility(message), delay);
-        return () => clearTimeout(timeout);
+        // Not while the screen is under the lock screen: the message is said when the user is in the
+        // unlocked app again, if this element is still there.
+        let wanted = true;
+        const timeout = setTimeout(() => Announce(message, { stillWanted: () => wanted }), delay);
+        return () => {
+            wanted = false;
+            clearTimeout(timeout);
+        };
     }, [message, delay]);
 
     return null;

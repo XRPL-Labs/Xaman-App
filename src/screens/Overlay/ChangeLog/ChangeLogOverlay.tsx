@@ -65,7 +65,7 @@ class ChangeLogOverlay extends Component<Props, State> {
     }
 
     dismiss = () => {
-        Navigator.dismissOverlay();
+        Navigator.dismissOverlay(AppScreens.Overlay.ChangeLog);
     };
 
     getHeaders = () => {

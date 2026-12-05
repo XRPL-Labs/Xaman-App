@@ -87,6 +87,7 @@ import styles from './styles';
 import { IEvent, Props, State, XAppEvents, XAppMethods, XAppSpecialPermissions } from './types';
 import { resolveXAppColorScheme } from './colorScheme';
 import { PageWatch } from './pageWatch';
+import { WaitingCommands } from './waitingCommands';
 import { KycBrowser, KYC_BROWSER_STATUS, KYC_NOT_OPENED_STATUS } from './kycBrowser';
 
 /* Component ==================================================================== */
@@ -94,6 +95,12 @@ class XAppBrowserModal extends Component<Props, State> {
     static screenName = AppScreens.Modal.XAppBrowser;
 
     private backHandler?: NativeEventSubscription;
+    private mounted = false;
+    // the commands of the page that wait for the user in the unlocked app
+    private waitingCommands = new WaitingCommands<XAppMethods, any>({
+        run: (command, data) => this.handleCommand(command, data),
+        isAlive: () => this.mounted,
+    });
     private appearanceListener?: NativeEventSubscription;
     private softLoadingTimeout?: ReturnType<typeof setTimeout>;
     private readonly webView: React.RefObject<WebViewHandle>;
@@ -164,6 +171,8 @@ class XAppBrowserModal extends Component<Props, State> {
     }
 
     componentDidMount() {
+        this.mounted = true;
+
         // disable android back button on xApp browser
         this.backHandler = BackHandler.addEventListener('hardwareBackPress', () => true);
 
@@ -181,6 +190,8 @@ class XAppBrowserModal extends Component<Props, State> {
     }
 
     componentWillUnmount() {
+        this.mounted = false;
+
         // clear listeners
         if (this.backHandler) {
             this.backHandler.remove();
@@ -616,6 +627,10 @@ class XAppBrowserModal extends Component<Props, State> {
     };
 
     handleCommand = (command: XAppMethods, parsedData: any) => {
+        // A command of the page shows nothing and changes nothing while the app is locked or away: it
+        // waits for the user in the unlocked app (see WaitingCommands).
+        if (this.waitingCommands.hold(command, parsedData)) return;
+
         const { app, isAppReady, coreSettings } = this.state;
 
         // no xapp is initiated ?
@@ -761,6 +776,9 @@ class XAppBrowserModal extends Component<Props, State> {
     };
 
     launchApp = async (xAppNavigateData?: any) => {
+        // a new start of the page: what the page from before asked for does not count any more
+        this.waitingCommands.pageStarted();
+
         const { origin, originData, params } = this.props;
         const { app, appVersionCode, account, network, coreSettings, isLaunchingApp } = this.state;
 

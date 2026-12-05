@@ -594,6 +594,7 @@ class AdvancedSettingsView extends Component<Props, State> {
                             />
                         </SettingsRow>
                         <SettingsRow
+                            testID="session-log-button"
                             label={Localize.t('settings.sessionLog')}
                             onPress={this.showSessionLogs}
                         />

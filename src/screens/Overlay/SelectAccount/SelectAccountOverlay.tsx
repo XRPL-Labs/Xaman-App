@@ -105,7 +105,7 @@ class SelectAccountOverlay extends Component<Props, State> {
             onClose();
         }
 
-        Navigator.dismissOverlay();
+        Navigator.dismissOverlay(AppScreens.Overlay.SelectAccount);
     };
 
     onCancelPress = () => {
