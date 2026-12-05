@@ -119,6 +119,10 @@ stubs = {
     }''',
     'libs/utils/BootIdentity.java': '''package libs.utils;
       public final class BootIdentity { public static String read(android.content.Context c){return "android-boot-1";} }''',
+    'libs/utils/FrontWatch.java': '''package libs.utils;
+      public final class FrontWatch { public static void start(Object context){} }''',
+    'libs/utils/FrontRecord.java': '''package libs.utils;
+      public final class FrontRecord { public static long[] read(){return new long[]{0,-1,-1};} public static long asleep(long a,long b){return 0;} }''',
     'android/content/Context.java': '''package android.content;
       import android.content.pm.PackageManager; import android.content.res.Resources;
       import android.hardware.SensorManager; import android.hardware.display.DisplayManager;

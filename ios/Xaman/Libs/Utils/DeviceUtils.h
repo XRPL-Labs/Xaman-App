@@ -32,4 +32,23 @@
 // app and a slash, and have 31 characters at most. nil when a step fails; nothing is left open.
 + (nullable NSString *)runMarkerNamed:(NSString *)name;
 
+// The leaves of the front that the native side saw, for this process: "leaves" (how many),
+// "lastLeaveAt" (elapsedRealtimeSeconds of the last one; -1: none yet), "now"
+// (elapsedRealtimeSeconds at the call; -1: no value), "asleep" (asleepMilliseconds at the call) and
+// "lastLeaveAsleep" (asleepMilliseconds at the last leave; -1: none yet). The moment of a leave is the
+// moment at which the notification is handled: when the device goes to sleep before that, it is the
+// moment of the wake, and the time asleep shows it. The count moves with the same notification that
+// makes React Native's AppState "background" (the app entered the background); "inactive" does not
+// count. JS learns of a leave from an event, and an event waits while the JavaScript thread is busy:
+// with this record JS can tell "the app stayed in front" from "the app was away". The values are static:
+// a new bridge reads the values that are there; a new process starts at zero.
++ (NSDictionary<NSString *, NSNumber *> *)frontRecord;
+// What the notification does (also for a test): one more leave, at this moment.
++ (void)noteTheAppLeftTheFront;
+// The time the device was asleep since its start, in ms: the continuous clock goes on while the
+// device sleeps, the uptime clock does not.
++ (int64_t)asleepMilliseconds;
+// (for a test) the same from two clock values in ns
++ (int64_t)asleepMillisecondsWithContinuous:(uint64_t)continuous uptime:(uint64_t)uptime;
+
 @end

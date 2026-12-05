@@ -7,7 +7,7 @@ import { AppState, AppStateStatus as RawAppState, NativeEventEmitter, NativeModu
 import { AppScreens } from '@common/constants';
 
 import { Navigator } from '@common/helpers/navigator';
-import { GetBootId, GetElapsedRealtime } from '@common/helpers/device';
+import { GetBootId, GetElapsedRealtime, GetFrontRecord, HasFrontRecord } from '@common/helpers/device';
 import { CloseOpenDialogs, ExitApp, RefuseWebDialogs } from '@common/helpers/app';
 import { closeDialogsAtLock } from '@common/helpers/alertGate';
 import { dropWaitingShows, setUserInApp } from '@common/helpers/lockGate';
@@ -53,15 +53,28 @@ const HEARTBEAT_LATE_SECONDS = 4;
 // next start in a new process then asks for the passcode). Fixed texts: no identity, no time, no
 // stored value.
 const NO_RUN_IDENTITY_AT_UNLOCK = 'the device gave no identity of its run: the unlock is stored without one';
-const NO_RUN_IDENTITY_AT_CHECK = 'the device gave no identity of its run: the wall clock is the witness';
+const NO_RUN_IDENTITY_AT_CHECK = 'the device gave no identity of its run at the check of a stored unlock';
 const UNLOCK_WITNESS_NOT_STORED = 'the witness of the unlock could not be stored';
+const STORED_UNLOCK_NO_ANSWER = 'the check of the stored unlock got no answer in time';
+// The longest wait for the native side in the two steps around the witness of an unlock (ms): the
+// store of it before the app unlocks, and the read of it at a start. A call that never answers
+// must not keep the user out, and must not keep the lock check open.
+const NATIVE_ANSWER_LIMIT_MS = 2500;
+// The native side handles a leave late when the device goes to sleep first. Its record counts only
+// when the device was not asleep in between: the time asleep may differ by this much (ms; the two
+// clocks behind it are read one after the other).
+const ASLEEP_TOLERANCE_MS = 1000;
+// JavaScript did not run for some time while the app stayed in front (the text, then whole seconds)
+const PAUSE_IN_FRONT = 'JavaScript did not run while the app was in front, seconds:';
 
 interface Leave {
     // elapsed real time at the leave, seconds; NaN = the clock gave no answer, which locks
     at: Promise<number>;
     // the wall clock at the leave, ms: the second witness
-    wall: number;
+    wall: number | Promise<number>;
 }
+
+type FrontRecord = Awaited<ReturnType<typeof GetFrontRecord>>;
 
 /* Types  ==================================================================== */
 export enum LockStatus {
@@ -121,6 +134,17 @@ class AuthenticationService extends EventEmitter {
     private lastSeenInFrontAt?: number;
     // goes up at each leave and each return: an answer of the clock from before does not count
     private frontPeriod = 0;
+    // The native count of leaves (GetFrontRecord) at the last return to the front, or at the start
+    // in front; undefined = not known. A higher count later = the app left the front since then.
+    private leavesSeen?: number;
+    // the time the device was asleep so far (ms), read with `leavesSeen`; undefined = not known
+    private asleepSeen?: number;
+    // A heartbeat that came late asks the native side what happened (one question at a time). Until
+    // the answer is there this is its own witness of the time away: the last heartbeat before it.
+    private lateHeartbeatWitness?: Leave;
+    // counts the heartbeats; the one that was judged as late (it is judged one time)
+    private heartbeatCount = 0;
+    private heartbeatJudged = 0;
     private heartbeat?: ReturnType<typeof setInterval>;
 
     constructor() {
@@ -267,6 +291,7 @@ class AuthenticationService extends EventEmitter {
     private startHeartbeat = () => {
         this.lastSeenInFront = Date.now();
         this.readSeenInFront();
+        this.readLeavesSeen();
         if (this.heartbeat) return;
         this.heartbeat = setInterval(this.onHeartbeat, HEARTBEAT_MS);
         // (jest: a timer that runs for ever must not keep the test process alive)
@@ -297,17 +322,106 @@ class AuthenticationService extends EventEmitter {
         }
     };
 
+    /**
+     * Keep the native count of leaves of this moment in front (a return, or the start in front).
+     */
+    private readLeavesSeen = () => {
+        const period = this.frontPeriod;
+        this.leavesSeen = undefined;
+        this.asleepSeen = undefined;
+        GetFrontRecord().then((record) => {
+            if (period !== this.frontPeriod || !this.rawActive) return;
+            this.leavesSeen = record?.leaves;
+            this.asleepSeen = record?.asleep;
+        });
+    };
+
+    /**
+     * The device was not asleep between the last return to the front and `asleep` (a value of the
+     * native record). When it was, or when that is not known, the native side can have handled a
+     * leave late, and its record does not count.
+     */
+    private notAsleepSince = (seenAsleep?: number, asleep?: number): boolean =>
+        seenAsleep !== undefined && asleep !== undefined && Math.abs(asleep - seenAsleep) <= ASLEEP_TOLERANCE_MS;
+
+    /**
+     * The one leave since `seen`, as the native side saw it: its elapsed real time, the wall clock
+     * of that moment, and whether it is more than a second ago (the handler that asks runs late).
+     * undefined when the native side can not say, more than one leave (or none) lies in between,
+     * or the device was asleep before the native side handled the leave: then the caller's own
+     * witness counts, which is never the later one.
+     */
+    private nativeLeave = (
+        record: FrontRecord,
+        seen?: number,
+        seenAsleep?: number,
+    ): { at: number; wall: number; late: boolean } | undefined => {
+        if (!record || seen === undefined || record.leaves !== seen + 1) return undefined;
+        if (record.lastLeaveAt < 0 || record.now < record.lastLeaveAt) return undefined;
+        // the device slept before the native side handled this leave: its moment is the wake
+        if (!this.notAsleepSince(seenAsleep, record.lastLeaveAsleep)) return undefined;
+        const ago = record.now - record.lastLeaveAt;
+        return { at: record.lastLeaveAt, wall: Date.now() - ago * 1000, late: ago > 1 };
+    };
+
+    /**
+     * A heartbeat came late and no leave is on record: JavaScript did not run for some time. The
+     * native side says which of the two it was. The app did not leave the front and the device was
+     * not asleep: nothing was away (a busy JavaScript thread is not time away). The app did leave
+     * the front and no event came, the device was asleep, or the native side can not say: that
+     * time is checked as time away.
+     */
+    private lateHeartbeat = (leave: Leave, seconds: number, heartbeat: number) => {
+        if (!this.present || this.leave || !this.listening || this.lateHeartbeatWitness) return;
+        // both clocks can find the same heartbeat late
+        if (this.heartbeatJudged === heartbeat) return;
+        this.heartbeatJudged = heartbeat;
+        if (!HasFrontRecord()) {
+            // native code with no such record: the time counts as time away, as before
+            this.awayWithNoEvent(leave);
+            return;
+        }
+        const period = this.frontPeriod;
+        const seen = this.leavesSeen;
+        const seenAsleep = this.asleepSeen;
+        this.lateHeartbeatWitness = leave;
+        GetFrontRecord().then((record) => {
+            this.lateHeartbeatWitness = undefined;
+            // a leave or a return was handled in between: it has its own check
+            if (period !== this.frontPeriod || !this.rawActive) return;
+            // The count did not move and the device was not asleep: the app stayed in front. (A
+            // device that slept can have a leave that the native side did not handle yet.)
+            const stayed = !!record && seen !== undefined && record.leaves === seen;
+            if (stayed && this.notAsleepSince(seenAsleep, record?.asleep)) {
+                this.logger.warn(`${PAUSE_IN_FRONT} ${Math.max(0, Math.round(seconds))}`);
+                return;
+            }
+            const native = this.nativeLeave(record, seen, seenAsleep);
+            if (record) {
+                this.leavesSeen = record.leaves;
+                this.asleepSeen = record.asleep;
+            }
+            this.awayWithNoEvent(native ? { at: Promise.resolve(native.at), wall: native.wall } : leave);
+        });
+    };
+
     onHeartbeat = () => {
         if (!this.rawActive) return;
         const now = Date.now();
         const before = this.lastSeenInFront;
         const beforeAt = this.lastSeenInFrontAt;
         this.lastSeenInFront = now;
+        this.heartbeatCount += 1;
+        const heartbeat = this.heartbeatCount;
         // by the elapsed real time: a wall clock that was set back does not hide the gap
         this.readSeenInFront().then((seen) => {
             if (!seen || seen.previous === undefined) return;
             if (seen.realTime - seen.previous > HEARTBEAT_LATE_SECONDS) {
-                this.awayWithNoEvent({ at: Promise.resolve(seen.previous), wall: before || now });
+                this.lateHeartbeat(
+                    { at: Promise.resolve(seen.previous), wall: before || now },
+                    seen.realTime - seen.previous,
+                    heartbeat,
+                );
             }
         });
         // by the wall clock: it has the parts of a second
@@ -315,20 +429,24 @@ class AuthenticationService extends EventEmitter {
         // A wall clock that went back since the last heartbeat says nothing about the time in
         // between: any doubt is a leave from the last heartbeat, measured by the elapsed real time.
         const awaySeconds = Math.max(0, (now - before) / 1000);
-        this.awayWithNoEvent({
-            at:
-                beforeAt !== undefined
-                    ? Promise.resolve(beforeAt)
-                    : GetElapsedRealtime()
-                          .then((realTime) => realTime - awaySeconds)
-                          .catch(() => NaN),
-            wall: Math.min(before, now),
-        });
+        this.lateHeartbeat(
+            {
+                at:
+                    beforeAt !== undefined
+                        ? Promise.resolve(beforeAt)
+                        : GetElapsedRealtime()
+                              .then((realTime) => realTime - awaySeconds)
+                              .catch(() => NaN),
+                wall: Math.min(before, now),
+            },
+            awaySeconds,
+            heartbeat,
+        );
     };
 
     /**
-     * JavaScript did not run for some time while the app counted as in front, and no leave was
-     * seen: that time is checked as time away.
+     * The app was away and JavaScript got no event of it (see lateHeartbeat): that time is checked
+     * as time away.
      */
     private awayWithNoEvent = (leave: Leave) => {
         if (!this.present || this.leave || !this.listening) return;
@@ -357,29 +475,47 @@ class AuthenticationService extends EventEmitter {
         if (state === 'background') {
             const wasInFront = this.rawActive;
             const seenAt = this.lastSeenInFrontAt;
+            const seenLeaves = this.leavesSeen;
+            const seenAsleep = this.asleepSeen;
             this.rawActive = false;
             this.frontPeriod += 1;
             this.lastSeenInFrontAt = undefined;
+            this.leavesSeen = undefined;
+            this.asleepSeen = undefined;
             this.stopHeartbeat();
             // A leave starts only from "in front since a check that passed". A leave that is still
             // open stays: the return in between was not seen, or its check did not pass.
             if (wasInFront && this.present && !this.leave) {
                 const now = Date.now();
-                // the handler runs late: the last heartbeat is the moment the app was still in front
-                const late = this.lastSeenInFront > 0 && now - this.lastSeenInFront > HEARTBEAT_LATE_MS;
+                const lastSeen = this.lastSeenInFront;
+                // the handler runs late (JavaScript was busy, or the process was suspended)
+                const late = lastSeen > 0 && now - lastSeen > HEARTBEAT_LATE_MS;
+                // a late heartbeat that still waits for its answer: its witness is the earlier one
+                const pending = this.lateHeartbeatWitness;
+                // The moment of this leave as the native side saw it. Without it (no such native
+                // call, or more leaves than this one since the last return) the last heartbeat is
+                // the moment the app was still in front.
+                const native = GetFrontRecord().then((record) => this.nativeLeave(record, seenLeaves, seenAsleep));
                 this.leave = {
                     // Read at once (not after an await): a resume a moment later waits for this
                     // answer. When the answer is far after the last heartbeat, the handler runs
-                    // late: the heartbeat is the moment the app was still in front.
-                    at: GetElapsedRealtime()
-                        .then((realTime) =>
-                            seenAt !== undefined && realTime - seenAt > HEARTBEAT_LATE_SECONDS ? seenAt : realTime,
-                        )
+                    // late.
+                    at: Promise.all([GetElapsedRealtime(), native, pending?.at])
+                        .then(([realTime, seenByNative, pendingAt]) => {
+                            if (seenByNative) return seenByNative.late ? Math.min(realTime, seenByNative.at) : realTime;
+                            if (pendingAt !== undefined) return pendingAt;
+                            if (seenAt === undefined || realTime - seenAt <= HEARTBEAT_LATE_SECONDS) return realTime;
+                            return seenAt;
+                        })
                         .catch((error) => {
                             this.logger.error('no time for the leave', error);
                             return NaN;
                         }),
-                    wall: late ? this.lastSeenInFront : now,
+                    wall: Promise.all([native, pending?.wall]).then(([seenByNative, pendingWall]) => {
+                        if (seenByNative) return seenByNative.late ? Math.min(now, seenByNative.wall) : now;
+                        if (pendingWall !== undefined) return pendingWall;
+                        return late ? lastSeen : now;
+                    }),
                 };
             }
             this.present = false;
@@ -561,7 +697,11 @@ class AuthenticationService extends EventEmitter {
      * and tied to it (`at`): a witness that could not be stored is one of another unlock, and the
      * next check without a leave on record locks.
      */
-    private storeUnlockWitness = async (ts: number): Promise<void> => {
+    private storeUnlockWitness = (ts: number): Promise<void> =>
+        // no answer in time: the same result as a write that failed
+        this.withinTheLimit(this.writeUnlockWitness(ts), () => this.logger.warn(UNLOCK_WITNESS_NOT_STORED));
+
+    private writeUnlockWitness = async (ts: number): Promise<void> => {
         try {
             const boot = await GetBootId();
             // the native call is there and gave nothing: this line is the only trace of it
@@ -577,9 +717,35 @@ class AuthenticationService extends EventEmitter {
     };
 
     /**
+     * The answer of `work`, or the one of `atTheLimit` when `work` has none after
+     * NATIVE_ANSWER_LIMIT_MS.
+     */
+    private withinTheLimit = <T>(work: Promise<T>, atTheLimit: () => T): Promise<T> =>
+        new Promise<T>((resolve, reject) => {
+            const timer = setTimeout(() => resolve(atTheLimit()), NATIVE_ANSWER_LIMIT_MS);
+            work.then(
+                (value) => {
+                    clearTimeout(timer);
+                    resolve(value);
+                },
+                (error) => {
+                    clearTimeout(timer);
+                    reject(error);
+                },
+            );
+        });
+
+    /**
      * Can the stored time of the last unlock be compared with the time now?
      */
-    private readUnlockRun = async (
+    private readUnlockRun = (lastUnlocked?: number): Promise<{ unlockRun: UnlockRun; wallSinceUnlock?: number }> =>
+        // no answer in time: the stored unlock can not be compared
+        this.withinTheLimit(this.compareUnlockRun(lastUnlocked), () => {
+            this.logger.warn(STORED_UNLOCK_NO_ANSWER);
+            return { unlockRun: 'not-same-run' };
+        });
+
+    private compareUnlockRun = async (
         lastUnlocked?: number,
     ): Promise<{ unlockRun: UnlockRun; wallSinceUnlock?: number }> => {
         try {
@@ -591,9 +757,11 @@ class AuthenticationService extends EventEmitter {
             }
             const boot = await GetBootId();
             if (typeof boot !== 'string') {
-                // No identity from the native side (native code from before the call, or a device
-                // that gives none): the wall clock of the unlock is the witness.
                 if (boot === null) this.logger.warn(NO_RUN_IDENTITY_AT_CHECK);
+                // the unlock was stored with an identity and there is none now: not the same run
+                if (typeof witness.boot === 'string') return { unlockRun: 'not-same-run' };
+                // No identity from the native side at the unlock either (native code from before
+                // the call, or a device that gives none): the wall clock of the unlock is the witness.
                 const wall = typeof witness.wall === 'number' ? (Date.now() - witness.wall) / 1000 : NaN;
                 return { unlockRun: 'no-identity', wallSinceUnlock: wall };
             }
@@ -772,6 +940,7 @@ class AuthenticationService extends EventEmitter {
             const coreSettings = CoreRepository.getSettings();
             // first the time of the leave, then the time now: the time away is never negative
             const leftAt = leave ? await leave.at : undefined;
+            const leftWall = leave ? await leave.wall : undefined;
             // only the case with no leave on record compares with the stored unlock time
             const stored =
                 leave || nothingWasAway ? undefined : await this.readUnlockRun(coreSettings.lastUnlockedTimestamp);
@@ -781,7 +950,7 @@ class AuthenticationService extends EventEmitter {
                 now: realTime,
                 left: !!leave,
                 leftAt,
-                awayByWallClock: leave ? (Date.now() - leave.wall) / 1000 : undefined,
+                awayByWallClock: leftWall !== undefined ? (Date.now() - leftWall) / 1000 : undefined,
                 lastUnlocked: coreSettings.lastUnlockedTimestamp,
                 minutesAutoLock: coreSettings.minutesAutoLock,
                 nothingWasAway,

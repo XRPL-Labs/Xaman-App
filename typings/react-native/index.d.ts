@@ -271,6 +271,13 @@ export interface DeviceUtilsModuleInterface extends NativeModule {
     getElapsedRealtime: () => Promise<string>;
     // not in a native build from before issue 660 (the JavaScript can be newer than the native code)
     getBootId?: () => Promise<string | null>;
+    getFrontRecord?: () => Promise<{
+        leaves: number;
+        lastLeaveAt: number;
+        now: number;
+        asleep?: number;
+        lastLeaveAsleep?: number;
+    }>;
 
     /**
      * Checks if the device is jailBroken.

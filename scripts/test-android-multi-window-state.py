@@ -105,7 +105,7 @@ stubs.update({
       public java.util.Locale get(int i){return java.util.Locale.ENGLISH;}
     }''',
     'android/os/Bundle.java': 'package android.os; public class Bundle {}',
-    'android/os/SystemClock.java': 'package android.os; public class SystemClock {public static long elapsedRealtime(){return 1;}}',
+    'android/os/SystemClock.java': 'package android.os; public class SystemClock {public static long elapsedRealtime(){return 1;} public static long uptimeMillis(){return 1;}}',
     'androidx/annotation/Nullable.java': 'package androidx.annotation; public @interface Nullable {}',
     'androidx/annotation/NonNull.java': 'package androidx.annotation; public @interface NonNull {}',
     'com/facebook/react/module/annotations/ReactModule.java': 'package com.facebook.react.module.annotations; public @interface ReactModule {String name();}',
@@ -116,6 +116,7 @@ stubs.update({
     'com/facebook/react/bridge/WritableMap.java': '''package com.facebook.react.bridge;
       public class WritableMap extends java.util.HashMap<String,Object> {
         public void putString(String k,String v){put(k,v);}
+        public void putDouble(String k,double v){put(k,v);}
       }''',
     'com/facebook/react/bridge/Arguments.java': '''package com.facebook.react.bridge; public class Arguments {
       public static WritableMap createMap(){return new WritableMap();}

@@ -55,6 +55,9 @@ ReactNative.NativeModules.DeviceUtilsModule = {
     osVersion: '15,5',
     getElapsedRealtime: jest.fn(() => Promise.resolve(0)),
     getBootId: jest.fn(() => Promise.resolve('boot-of-the-tests')),
+    getFrontRecord: jest.fn(() =>
+        Promise.resolve({ leaves: 0, lastLeaveAt: -1, now: 1000, asleep: 0, lastLeaveAsleep: -1 }),
+    ),
     isJailBroken: jest.fn(() => Promise.resolve(false)),
     isRooted: jest.fn(() => Promise.resolve(false)),
     getTimeZone: jest.fn(() => Promise.resolve('Europe/Amsterdam')),

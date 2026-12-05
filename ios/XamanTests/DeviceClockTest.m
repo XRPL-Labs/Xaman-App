@@ -22,6 +22,7 @@
 @interface DeviceUtilsModule (Test)
 - (void)getElapsedRealtime:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
 - (void)getBootId:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
+- (void)getFrontRecord:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
 @end
 
 @interface DeviceClockTest : XCTestCase
@@ -209,6 +210,88 @@
   __block id answer = nil;
   [module getBootId:^(id result) { answer = result; } rejecter:^(NSString *c, NSString *m, NSError *e) {}];
   XCTAssertEqualObjects(answer, [DeviceUtilsModule bootSessionId]);
+}
+
+// The record of the leaves of the front. The values are static for the process: each test reads the
+// values that are there first.
+- (void)testALeaveMovesTheCountByOneAndKeepsItsTime {
+  NSDictionary<NSString *, NSNumber *> *before = [DeviceUtilsModule frontRecord];
+  uint64_t clock = [DeviceUtilsModule elapsedRealtimeSeconds].unsignedLongLongValue;
+  [DeviceUtilsModule noteTheAppLeftTheFront];
+  NSDictionary<NSString *, NSNumber *> *after = [DeviceUtilsModule frontRecord];
+  XCTAssertEqual(after[@"leaves"].unsignedLongLongValue, before[@"leaves"].unsignedLongLongValue + 1);
+  XCTAssertGreaterThanOrEqual(after[@"lastLeaveAt"].longLongValue, (long long)clock);
+  XCTAssertLessThanOrEqual(after[@"lastLeaveAt"].longLongValue, after[@"now"].longLongValue);
+  // the time asleep at the leave is kept with it, and the device did not sleep since
+  XCTAssertGreaterThanOrEqual(after[@"lastLeaveAsleep"].longLongValue, 0LL);
+  XCTAssertLessThanOrEqual(llabs(after[@"asleep"].longLongValue - after[@"lastLeaveAsleep"].longLongValue), 1000LL);
+}
+
+// The time asleep: the continuous clock minus the uptime clock.
+- (void)testTheTimeAsleepIsTheDifferenceOfTheTwoClocks {
+  XCTAssertEqual([DeviceUtilsModule asleepMillisecondsWithContinuous:5 * NSEC_PER_SEC uptime:5 * NSEC_PER_SEC], 0LL);
+  XCTAssertEqual([DeviceUtilsModule asleepMillisecondsWithContinuous:3605 * NSEC_PER_SEC uptime:5 * NSEC_PER_SEC],
+                 3600000LL);
+  XCTAssertEqual([DeviceUtilsModule asleepMillisecondsWithContinuous:5 * NSEC_PER_SEC uptime:5 * NSEC_PER_SEC + 3], 0LL);
+}
+
+- (void)testTheTimeAsleepNowIsNotNegativeAndDoesNotMoveWhileAwake {
+  int64_t first = [DeviceUtilsModule asleepMilliseconds];
+  XCTAssertGreaterThanOrEqual(first, 0LL);
+  for (int i = 0; i < 200; i++) {
+    XCTAssertLessThanOrEqual(llabs([DeviceUtilsModule asleepMilliseconds] - first), 1000LL);
+  }
+  XCTAssertLessThanOrEqual(llabs([DeviceUtilsModule frontRecord][@"asleep"].longLongValue - first), 1000LL);
+}
+
+- (void)testAReadDoesNotChangeTheRecord {
+  [DeviceUtilsModule noteTheAppLeftTheFront];
+  NSDictionary<NSString *, NSNumber *> *first = [DeviceUtilsModule frontRecord];
+  NSDictionary<NSString *, NSNumber *> *second = [DeviceUtilsModule frontRecord];
+  XCTAssertEqualObjects(second[@"leaves"], first[@"leaves"]);
+  XCTAssertEqualObjects(second[@"lastLeaveAt"], first[@"lastLeaveAt"]);
+}
+
+// The notification that makes React Native's AppState "background" moves the count; the ones for
+// "inactive" and for a return do not.
+- (void)testOnlyTheBackgroundNotificationMovesTheCount {
+  NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+  uint64_t before = [DeviceUtilsModule frontRecord][@"leaves"].unsignedLongLongValue;
+  [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+  [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+  [center postNotificationName:UIApplicationWillEnterForegroundNotification object:nil];
+  XCTAssertEqual([DeviceUtilsModule frontRecord][@"leaves"].unsignedLongLongValue, before);
+  [center postNotificationName:UIApplicationDidEnterBackgroundNotification object:nil];
+  XCTAssertEqual([DeviceUtilsModule frontRecord][@"leaves"].unsignedLongLongValue, before + 1);
+  [center postNotificationName:UIApplicationDidEnterBackgroundNotification object:nil];
+  XCTAssertEqual([DeviceUtilsModule frontRecord][@"leaves"].unsignedLongLongValue, before + 2);
+}
+
+// A new module (a new bridge) reads the values that are there: it does not start at zero.
+- (void)testANewModuleGivesJsTheValuesThatAreThere {
+  [DeviceUtilsModule noteTheAppLeftTheFront];
+  NSDictionary<NSString *, NSNumber *> *direct = [DeviceUtilsModule frontRecord];
+  __block NSDictionary *answer = nil;
+  [[DeviceUtilsModule new] getFrontRecord:^(id result) { answer = result; } rejecter:^(NSString *c, NSString *m, NSError *e) {}];
+  XCTAssertEqualObjects(answer[@"leaves"], direct[@"leaves"]);
+  XCTAssertEqualObjects(answer[@"lastLeaveAt"], direct[@"lastLeaveAt"]);
+  XCTAssertGreaterThanOrEqual([answer[@"now"] longLongValue], [direct[@"lastLeaveAt"] longLongValue]);
+  XCTAssertGreaterThan([answer[@"leaves"] unsignedLongLongValue], 0ULL);
+}
+
+- (void)testLeavesFromManyThreadsAreAllCounted {
+  uint64_t before = [DeviceUtilsModule frontRecord][@"leaves"].unsignedLongLongValue;
+  dispatch_group_t group = dispatch_group_create();
+  dispatch_queue_t queue = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
+  for (int i = 0; i < 8; i++) {
+    dispatch_group_async(group, queue, ^{
+      for (int n = 0; n < 500; n++) {
+        [DeviceUtilsModule noteTheAppLeftTheFront];
+      }
+    });
+  }
+  dispatch_group_wait(group, DISPATCH_TIME_FOREVER);
+  XCTAssertEqual([DeviceUtilsModule frontRecord][@"leaves"].unsignedLongLongValue, before + 8 * 500);
 }
 
 @end
