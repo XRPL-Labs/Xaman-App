@@ -193,8 +193,8 @@ const openScanner = async () => {
     // The existing tab listener debounces all bottom-tab presses for 300ms.
     // Let the preceding Home selection settle before the real center press.
     await sleep(450);
-    const selected = await androidDumpIncludes('content-desc="selected, , tab, 3 out of 5"');
-    await clickByTestId(selected ? 'selected, , tab, 3 out of 5' : ', tab, 3 out of 5');
+    const selected = await androidDumpIncludes('content-desc="selected, Xaman, tab, 3 out of 5"');
+    await clickByTestId(selected ? 'selected, Xaman, tab, 3 out of 5' : 'Xaman, tab, 3 out of 5');
     await waitUntilAndroidTestId('scan-qr-button', 10000);
     await clickByTestId('scan-qr-button');
     await waitUntil(async () => {

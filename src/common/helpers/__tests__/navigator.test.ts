@@ -84,4 +84,69 @@ describe('Navigator helper', () => {
             },
         });
     });
+
+    // The helper for the other overlays never closes the lock overlay. A call with no id is for the
+    // caller's own overlay; the lock overlay can come after it.
+    describe('dismissOverlay and the lock overlay', () => {
+        let dismiss: jest.SpyInstance;
+        const overlays = (list: string[]) => {
+            // @ts-ignore
+            navigationService.overlays = [...list];
+        };
+        beforeEach(() => {
+            dismiss = jest.spyOn(Navigation, 'dismissOverlay').mockResolvedValue('' as any);
+            dismiss.mockClear();
+        });
+        afterEach(() => {
+            overlays([]);
+            dismiss.mockRestore();
+        });
+
+        it('no id, no lock overlay: the newest overlay goes, as before', async () => {
+            overlays([AppScreens.Overlay.SwitchAccount, AppScreens.Overlay.Alert]);
+            await Navigator.dismissOverlay();
+            expect(dismiss).toHaveBeenCalledTimes(1);
+            expect(dismiss).toHaveBeenCalledWith(AppScreens.Overlay.Alert);
+        });
+
+        it('no id, the lock overlay came after the overlay of the caller: that one goes, the lock stays', async () => {
+            overlays([AppScreens.Overlay.CriticalProcessing, AppScreens.Overlay.Lock]);
+            await Navigator.dismissOverlay();
+            expect(dismiss).toHaveBeenCalledTimes(1);
+            expect(dismiss).toHaveBeenCalledWith(AppScreens.Overlay.CriticalProcessing);
+        });
+
+        it('no id, an overlay came after the lock overlay: that overlay goes, the lock stays', async () => {
+            overlays([AppScreens.Overlay.Lock, AppScreens.Overlay.Alert]);
+            await Navigator.dismissOverlay();
+            expect(dismiss).toHaveBeenCalledTimes(1);
+            expect(dismiss).toHaveBeenCalledWith(AppScreens.Overlay.Alert);
+        });
+
+        it('no id, only the lock overlay is there: nothing goes', async () => {
+            overlays([AppScreens.Overlay.Lock]);
+            await expect(Navigator.dismissOverlay()).resolves.toBe(false);
+            expect(dismiss).not.toHaveBeenCalled();
+        });
+
+        it('the id of the lock overlay: refused', async () => {
+            overlays([AppScreens.Overlay.Lock]);
+            await expect(Navigator.dismissOverlay(AppScreens.Overlay.Lock)).resolves.toBe(false);
+            expect(dismiss).not.toHaveBeenCalled();
+        });
+
+        it('an own id under the lock overlay: that overlay goes', async () => {
+            overlays([AppScreens.Overlay.TokenSettings, AppScreens.Overlay.Lock]);
+            await Navigator.dismissOverlay(AppScreens.Overlay.TokenSettings);
+            expect(dismiss).toHaveBeenCalledTimes(1);
+            expect(dismiss).toHaveBeenCalledWith(AppScreens.Overlay.TokenSettings);
+        });
+
+        it('the lock code closes the lock overlay', async () => {
+            overlays([AppScreens.Overlay.CriticalProcessing, AppScreens.Overlay.Lock, AppScreens.Overlay.Alert]);
+            await Navigator.dismissLockOverlay();
+            expect(dismiss).toHaveBeenCalledTimes(1);
+            expect(dismiss).toHaveBeenCalledWith(AppScreens.Overlay.Lock);
+        });
+    });
 });

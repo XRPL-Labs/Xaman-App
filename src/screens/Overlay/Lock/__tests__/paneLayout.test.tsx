@@ -1,6 +1,6 @@
 import React from 'react';
 import renderer from 'react-test-renderer';
-import { Image, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { BackHandler, Image, InteractionManager, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { AndroidWindowSurroundContext } from '@common/helpers/androidWindowContext';
 import LockOverlay from '../LockOverlay';
@@ -11,9 +11,16 @@ jest.mock('@common/helpers/androidMultiWindow', () => ({ supportsAndroidMultiWin
 jest.mock('@store/repositories', () => ({ CoreRepository: { getSettings: () => ({ hapticFeedback: false }) } }));
 jest.mock('@services', () => ({
     AppService: {}, AuthenticationService: {},
-    StyleService: { getImage: () => 1, isDarkMode: () => false },
+    StyleService: { getImage: () => 1, isDarkMode: () => false, value: (name: string) => `colour of ${name}` },
 }));
-jest.mock('@common/helpers/navigator', () => ({ Navigator: {} }));
+const mockDismissOverlay = jest.fn();
+const mockDismissAny = jest.fn();
+jest.mock('@common/helpers/navigator', () => ({
+    Navigator: {
+        dismissLockOverlay: (...args: any[]) => mockDismissOverlay(...args),
+        dismissOverlay: (...args: any[]) => mockDismissAny(...args),
+    },
+}));
 jest.mock('@common/helpers/interface', () => ({ Prompt: jest.fn(), VibrateHapticFeedback: jest.fn() }));
 jest.mock('@common/libs/biometric', () => ({ BiometricErrors: {} }));
 jest.mock('@components/General', () => ({ BlurView: 'BlurView', SecurePinInput: 'SecurePinInput' }));
@@ -75,4 +82,48 @@ it.each(['android', 'ios'])('preserves the original ordinary %s root style and o
     expect(tree.root.findByType(Image).props.style).toBe(styles.logo);
     expect(tree.root.findAllByType(ScrollView)).toHaveLength(0);
     tree.unmount();
+});
+
+it('closes the lock overlay by its own id at the unlock', () => {
+    const onUnlock = jest.fn();
+    const overlay: any = new LockOverlay({ onUnlock });
+    overlay.onUnlock();
+    expect(mockDismissOverlay).toHaveBeenCalledTimes(1);
+    expect(mockDismissOverlay).toHaveBeenCalledWith();
+    // not with the helper for the other overlays: that one never closes the lock overlay
+    expect(mockDismissAny).not.toHaveBeenCalled();
+    expect(onUnlock).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+    [true, 'colour of $background'],
+    [false, undefined],
+    [undefined, undefined],
+])('plainBackdrop %s: the lock screen backdrop is the theme background only when asked', (plain, colour) => {
+    Platform.OS = 'android';
+    mockCapable = false;
+    const overlay: any = new LockOverlay({ plainBackdrop: plain });
+    const tree = renderer.create(overlay.render());
+    expect(tree.root.findByType('BlurView' as any).props.plainColor).toBe(colour);
+    tree.unmount();
+});
+
+it('takes Back while it is shown and does nothing with it', () => {
+    const remove = jest.fn();
+    const add = jest.spyOn(BackHandler, 'addEventListener').mockReturnValue({ remove } as any);
+    const appService: any = jest.requireMock('@services').AppService;
+    appService.addListener = jest.fn();
+    appService.removeListener = jest.fn();
+    const interactions = jest.spyOn(InteractionManager, 'runAfterInteractions').mockImplementation((() => {}) as any);
+    try {
+        const overlay: any = new LockOverlay({});
+        overlay.componentDidMount();
+        expect(add).toHaveBeenCalledWith('hardwareBackPress', overlay.onBackPress);
+        expect(overlay.onBackPress()).toBe(true);
+        overlay.componentWillUnmount();
+        expect(remove).toHaveBeenCalledTimes(1);
+    } finally {
+        add.mockRestore();
+        interactions.mockRestore();
+    }
 });

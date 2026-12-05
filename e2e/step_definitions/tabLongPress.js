@@ -68,13 +68,13 @@ const waitUntilGone = async (testIds, timeoutMs, what) => {
 };
 
 // Android: a tab is in the hierarchy with its description ("Home, tab, 1 out of 5"), not with its test ID. The
-// centre tab has no text, so its description starts with the comma.
+// centre tab has no text: its description starts with its name for screen readers.
 const androidTab = async (tabId) => {
     if (tabId !== 'tab-Actions') {
         return tabId;
     }
-    const selected = await androidDumpIncludes('content-desc="selected, , tab, 3 out of 5"');
-    return selected ? 'selected, , tab, 3 out of 5' : ', tab, 3 out of 5';
+    const selected = await androidDumpIncludes('content-desc="selected, Xaman, tab, 3 out of 5"');
+    return selected ? 'selected, Xaman, tab, 3 out of 5' : 'Xaman, tab, 3 out of 5';
 };
 
 const pressAndroidBack = () => {
@@ -146,6 +146,20 @@ Given('the scanner is open, not the actions sheet', async () => {
         throw new Error('the actions sheet is open together with the scanner');
     }
     await takeNamedScreenshot('tab-long-press-centre-scanner');
+});
+
+// The scanner is not paused: the paused view (the scanner is not on the screen, or the app is locked) is not
+// there, and a camera part is: the preview, or the "no camera" view with its retry button. So this step
+// proves that the scanner is in use again. It does not prove a live picture: on a machine with no camera
+// the "no camera" view passes, and a camera that fails passes. A live picture is checked by hand on a phone.
+Given('the scanner is not paused', async () => {
+    const parts = ['scan-camera-preview', 'scan-camera-retry-button', 'scan-camera-unavailable-view'];
+    const on = await firstOf(parts, 15000);
+    if (!on) {
+        throw new Error('the scanner shows no camera part');
+    }
+    // the paused view goes a moment after an unlock
+    await waitUntilGone(['scan-camera-paused-view'], 10000, 'the paused view of the scanner');
 });
 
 Then('I close the scanner', async () => {

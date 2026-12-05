@@ -2,7 +2,7 @@
  * Authentication Service
  */
 import EventEmitter from 'events';
-import { AppState, AppStateStatus as RawAppState, NativeEventEmitter, NativeModules } from 'react-native';
+import { AppState, AppStateStatus as RawAppState, NativeEventEmitter, NativeModules, Platform } from 'react-native';
 
 import { AppScreens } from '@common/constants';
 
@@ -574,9 +574,12 @@ class AuthenticationService extends EventEmitter {
             .then(() =>
                 Navigator.showOverlay<LockOverlayProps>(
                     AppScreens.Overlay.Lock,
-                    {},
+                    // Android, read at the moment the lock comes: no main screen is on the screen yet
+                    // (the start of the app), so nothing of the app is behind the lock screen
+                    { plainBackdrop: Platform.OS === 'android' && !NavigationService.hasMainScreens() },
                     {
-                        overlay: { handleKeyboardEvents: false },
+                        // the lock screen is the only content for assistive technology while the app is locked
+                        overlay: { handleKeyboardEvents: false, accessibilityModal: true },
                         // Navigator.showOverlay asks for light status bar icons for every overlay
                         // (they have a dark backdrop). The lock overlay is light in the light
                         // theme: light icons can not be read there (issue 660).

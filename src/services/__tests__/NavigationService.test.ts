@@ -427,6 +427,40 @@ describe('NavigationService', () => {
         expect(navigationService.getCurrentScreen()).toBe(AppScreens.TabBar.Home);
     });
 
+    it('has main screens only when the main root is asked for AND one of its screens is on the screen', () => {
+        navigationService.onRootChange(RootType.OnboardingRoot);
+        expect(navigationService.hasMainScreens()).toBe(false);
+
+        // the main root is asked for: its screens are not there yet
+        navigationService.onRootChange(RootType.DefaultRoot);
+        expect(navigationService.hasMainScreens()).toBe(false);
+
+        // an overlay that appears (the lock screen) is not a screen of the root
+        navigationService.componentDidAppear({
+            componentId: AppScreens.Overlay.Lock,
+            componentName: AppScreens.Overlay.Lock,
+            componentType: 'Component',
+            passProps: {},
+        });
+        expect(navigationService.hasMainScreens()).toBe(false);
+
+        navigationService.componentDidAppear({
+            componentId: AppScreens.TabBar.Home,
+            componentName: AppScreens.TabBar.Home,
+            componentType: 'Component',
+            passProps: {},
+        });
+        expect(navigationService.hasMainScreens()).toBe(true);
+
+        // a new root: again not shown until one of its screens appears
+        navigationService.onRootChange(RootType.OnboardingRoot);
+        expect(navigationService.hasMainScreens()).toBe(false);
+        navigationService.onRootChange(RootType.DefaultRoot);
+        expect(navigationService.hasMainScreens()).toBe(false);
+        // @ts-ignore
+        navigationService.overlays = [];
+    });
+
     it('should handle hardware back press on android', () => {
         navigationService.setCurrentOverlay(AppScreens.Overlay.Lock);
 
@@ -434,6 +468,20 @@ describe('NavigationService', () => {
         const dismissOverlaySpy = jest.spyOn(Navigation, 'dismissOverlay');
         expect(navigationService.handleAndroidBackButton()).toBe(true);
         expect(dismissOverlaySpy).toBeCalledTimes(0);
+
+        // also not when another overlay came over the lock screen: it stays, the lock screen stays
+        navigationService.setCurrentOverlay(AppScreens.Overlay.Alert);
+        expect(navigationService.handleAndroidBackButton()).toBe(true);
+        expect(dismissOverlaySpy).toBeCalledTimes(0);
+
+        // and not while the app is locked and the lock overlay is still on its way
+        // @ts-ignore
+        navigationService.overlays = [];
+        navigationService.setCurrentOverlay(AppScreens.Overlay.SwitchAccount);
+        navigationService.setAppLocked(true);
+        expect(navigationService.handleAndroidBackButton()).toBe(true);
+        expect(dismissOverlaySpy).toBeCalledTimes(0);
+        navigationService.setAppLocked(false);
 
         // should close the overlay
         // @ts-ignore

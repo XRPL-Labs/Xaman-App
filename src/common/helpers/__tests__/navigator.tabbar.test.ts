@@ -141,6 +141,8 @@ const expectTab = (runtime: Runtime, options: any, tab: string, glass: boolean, 
     // Only Home (account switcher) and the centre tab (scanner) have a long press.
     const longPress: Record<string, string> = { Home: 'account.switchAccount', Actions: 'global.scanAQRCode' };
     expect(options.longPressHint).toBe(longPress[tab]);
+    // The centre button has no text: its name for screen readers is the name of the app.
+    expect(options.accessibilityLabel).toBe(center ? 'Xaman' : undefined);
     if (glass && !center) {
         expect(options.iconColor).toBe(muted);
         expect(options.selectedIconColor).toBe(runtime.StyleService.value('$textPrimary'));

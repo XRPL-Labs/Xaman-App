@@ -298,6 +298,14 @@ const getBottomTabLongPressHint = (tab: string): string | undefined => {
     }
 };
 
+/**
+ * The name of a tab for screen readers, for a tab that has no text of its own: the centre button is
+ * the logo of the app. The name of the app is not translated.
+ */
+const getBottomTabAccessibilityLabel = (tab: string): string | undefined => {
+    return tab === 'Actions' ? 'Xaman' : undefined;
+};
+
 const bottomTabsChildren: LayoutTabsChildren[] = [];
 
 /* Lib ==================================================================== */
@@ -354,6 +362,7 @@ const Navigator = {
                             ...getBottomTabIconOptions(TabBarIcons, get(AppScreens.TabBar, tab)),
                             testID: `tab-${tab}`,
                             longPressHint: getBottomTabLongPressHint(tab),
+                            accessibilityLabel: getBottomTabAccessibilityLabel(tab),
                             ...bottomTabStyles,
                             ...androidIconSize(TabBarIcons, get(AppScreens.TabBar, tab)),
                         },
@@ -585,19 +594,31 @@ const Navigator = {
     },
 
     /**
-     * Dismisses the specified overlay or current overlay.
+     * Dismisses the specified overlay or the current overlay, never the lock overlay.
      *
      * @param {AppScreenKeys} [overlay] - The overlay to dismiss. If not provided, the current overlay will be used.
      * @return {Promise<string | boolean>} - A promise that resolves to a string or boolean value.
      */
     dismissOverlay(overlay?: AppScreenKeys): Promise<string | boolean> {
-        const overlayToDismiss = overlay ?? NavigationService.getCurrentOverlay();
+        // This helper never closes the lock overlay: only the lock code does (dismissLockOverlay). A
+        // call with no id is for the caller's own overlay, and the lock overlay can come after it: the
+        // newest overlay that is not the lock overlay goes, or nothing.
+        const current = NavigationService.getCurrentOverlay();
+        const overlayToDismiss = overlay ??
+            (current === AppScreens.Overlay.Lock ? NavigationService.getCurrentOverlayUnderLock() : current);
 
-        if (overlayToDismiss) {
+        if (overlayToDismiss && overlayToDismiss !== AppScreens.Overlay.Lock) {
             return Navigation.dismissOverlay(overlayToDismiss);
         }
 
         return Promise.resolve(false);
+    },
+
+    /**
+     * Closes the lock overlay. For the lock code only, at the unlock.
+     */
+    dismissLockOverlay(): Promise<string | boolean> {
+        return Navigation.dismissOverlay(AppScreens.Overlay.Lock);
     },
 
     pendingOverlayShows(): Promise<unknown>[] {
@@ -857,6 +878,7 @@ const Navigator = {
                         ...currentBottomTab,
                         text: tab !== 'Actions' ? Localize.t(`global.${tab.toLowerCase()}`) : '',
                         longPressHint: getBottomTabLongPressHint(tab),
+                        accessibilityLabel: getBottomTabAccessibilityLabel(tab),
                         ...getBottomTabIconOptions(TabBarIcons, getTab),
                         ...bottomTabStyles,
                         ...androidIconSize(TabBarIcons, getTab),

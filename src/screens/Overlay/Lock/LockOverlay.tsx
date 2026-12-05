@@ -5,9 +5,11 @@
 import React, { Component } from 'react';
 import {
     AccessibilityInfo,
+    BackHandler,
     Image,
     InteractionManager,
     Keyboard,
+    NativeEventSubscription,
     Platform,
     SafeAreaView,
     Text,
@@ -51,6 +53,7 @@ class LockOverlay extends Component<Props, State> {
     declare context: React.ContextType<typeof AndroidWindowSurroundContext>;
 
     private pendingBiometricAuthentication?: boolean;
+    private backHandler?: NativeEventSubscription;
     private securePinInputRef: React.RefObject<SecurePinInput>;
 
     static options() {
@@ -80,6 +83,10 @@ class LockOverlay extends Component<Props, State> {
         // add app state change listener
         AppService.addListener('appStateChange', this.onAppStateChange);
 
+        // Back does nothing while the app is locked. This listener is the newest one, so it is the
+        // first that gets Back: the screens under the lock screen do not get it.
+        this.backHandler = BackHandler.addEventListener('hardwareBackPress', this.onBackPress);
+
         // check for biometric authentication
         InteractionManager.runAfterInteractions(() => {
             // dismiss any keyboard when it's locked
@@ -91,7 +98,13 @@ class LockOverlay extends Component<Props, State> {
 
     componentWillUnmount() {
         AppService.removeListener('appStateChange', this.onAppStateChange);
+        this.backHandler?.remove();
+        this.backHandler = undefined;
     }
+
+    onBackPress = () => {
+        return true;
+    };
 
     onAppStateChange = (nextState: AppStateStatus) => {
         // resume the biometric authentication
@@ -132,8 +145,9 @@ class LockOverlay extends Component<Props, State> {
     onUnlock = () => {
         const { onUnlock } = this.props;
 
-        // close lock overlay
-        Navigator.dismissOverlay();
+        // Close the lock overlay, by its own id: an overlay that came after it (it is over the lock
+        // screen) must not go in its place.
+        Navigator.dismissLockOverlay();
 
         // run any callback
         if (typeof onUnlock === 'function') {
@@ -193,6 +207,7 @@ class LockOverlay extends Component<Props, State> {
 
     render() {
         const { error, coreSettings, isBiometricAvailable } = this.state;
+        const { plainBackdrop } = this.props;
         const { context } = this;
         const fullPane = Platform.OS === 'android' && context?.fullPane === true;
         const topInset = context?.topInset ?? 0;
@@ -202,6 +217,8 @@ class LockOverlay extends Component<Props, State> {
                 contentStyle={styles.blurView}
                 blurAmount={Platform.OS === 'ios' ? 15 : 20}
                 blurType={StyleService.isDarkMode() ? 'dark' : 'light'}
+                // nothing of the app is behind the lock screen: the background of the theme, not a blur
+                plainColor={plainBackdrop ? StyleService.value('$background') : undefined}
             >
                 <SafeAreaView
                     testID="lock-overlay"

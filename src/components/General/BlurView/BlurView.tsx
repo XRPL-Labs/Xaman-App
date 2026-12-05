@@ -16,6 +16,11 @@ interface Props {
     style?: StyleProp<ViewStyle>;
     /** Content style before backdrop bleed; used only in adaptive Android windows. */
     contentStyle?: StyleProp<ViewStyle>;
+    /**
+     * Android: nothing of the app is behind this view yet (the start of the app). The backdrop is
+     * this plain colour, not a blur of the launch background.
+     */
+    plainColor?: string;
 }
 
 /* Component ==================================================================== */
@@ -25,7 +30,8 @@ class BlurView extends Component<Props> {
     declare context: React.ContextType<typeof AndroidWindowSurroundContext>;
 
     render() {
-        const { blurType, blurAmount, style, contentStyle, children } = this.props;
+        const { blurType, blurAmount, style, contentStyle, plainColor, children } = this.props;
+        const plain = plainColor ? { backgroundColor: plainColor } : undefined;
         const surround = this.context;
         if (!surround && supportsAndroidMultiWindowLayout()) {
             const normal = StyleSheet.flatten(style) ?? {};
@@ -41,7 +47,7 @@ class BlurView extends Component<Props> {
             return (
                 <View style={[style, fallback]}>
                     <NativeBlurView blurType={blurType} blurAmount={blurAmount}
-                        preserveReactChildLayout={false} style={FILL}>
+                        preserveReactChildLayout={false} style={plain ? [FILL, plain] : FILL}>
                         <View style={FILL}>{children}</View>
                     </NativeBlurView>
                 </View>
@@ -74,14 +80,14 @@ class BlurView extends Component<Props> {
             return (
                 <View style={[contentStyle, frame]}>
                     <NativeBlurView blurType={blurType} blurAmount={blurAmount}
-                        preserveReactChildLayout style={backdrop}>
+                        preserveReactChildLayout style={plain ? [backdrop, plain] : backdrop}>
                         <View style={content}>{children}</View>
                     </NativeBlurView>
                 </View>
             );
         }
         return (
-            <NativeBlurView blurType={blurType} blurAmount={blurAmount} style={style}>
+            <NativeBlurView blurType={blurType} blurAmount={blurAmount} style={plain ? [style, plain] : style}>
                 {children}
             </NativeBlurView>
         );

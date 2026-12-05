@@ -58,6 +58,8 @@ declare interface NavigationService {
 /* Service  ==================================================================== */
 class NavigationService extends EventEmitter {
     private currentRoot?: RootType;
+    // a screen of the root of now is on the screen (not only: the root was asked for)
+    private rootShown = false;
     private currentScreen?: AppScreenKeys;
     private modals: Array<AppScreenKeys>;
     private overlays: Array<AppScreenKeys>;
@@ -284,10 +286,12 @@ class NavigationService extends EventEmitter {
                 } else {
                     // Also set beforehand by componentWillAppear
                     this.setCurrentScreen(componentName as AppScreenKeys);
+                    this.rootShown = true;
                 }
                 break;
             case ComponentTypes.TabBar:
                 this.setCurrentScreen(componentName as AppScreenKeys);
+                this.rootShown = true;
                 break;
             default:
                 break;
@@ -377,9 +381,9 @@ class NavigationService extends EventEmitter {
         const currentModal = this.getCurrentModal();
         const currentScreen = this.getCurrentScreen();
 
-        // ignore any back button if in the lock screen
-
-        if (currentOverlay === AppScreens.Overlay.Lock) {
+        // Ignore any back button while the app is locked, also when another overlay is over the lock
+        // screen: Back must not close it or act on what is under the lock screen.
+        if (this.isLockScreenUp()) {
             return true;
         }
 
@@ -470,6 +474,11 @@ class NavigationService extends EventEmitter {
         return last(this.overlays);
     };
 
+    /** The newest overlay that is not the lock overlay (the lock overlay can come after another overlay). */
+    getCurrentOverlayUnderLock = (): string | undefined => {
+        return last(this.overlays.filter((overlay) => overlay !== AppScreens.Overlay.Lock));
+    };
+
     pullCurrentOverlay = (): string | undefined => {
         const lastOverlay = last(this.overlays);
         this.overlays = take(this.overlays, this.overlays.length - 1);
@@ -481,8 +490,18 @@ class NavigationService extends EventEmitter {
             this.currentRoot = root;
             CrashReporter.breadcrumb(`nav root ${root}`);
         }
+        // the screens of this root come later (componentDidAppear)
+        this.rootShown = false;
 
         this.emit('setRoot', root);
+    };
+
+    /**
+     * The main screens (the tabs) are the root and one of them is on the screen. At the start of the
+     * app they are not there yet, also for some time after the root was asked for.
+     */
+    hasMainScreens = (): boolean => {
+        return this.currentRoot === RootType.DefaultRoot && this.rootShown;
     };
 
     getCurrentRoot = (): RootType | undefined => {
