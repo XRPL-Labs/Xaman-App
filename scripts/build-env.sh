@@ -103,3 +103,8 @@ if [ ! -f $GOOGLESERVICE_JSON_PATH ]; then
   echo "Note: No google-services.json file in android app directory,  creating placeholder..."
   echo $GOOGLESERVICE_JSON_CONTENT > $GOOGLESERVICE_JSON_PATH
 fi
+
+# Read-only host/toolchain summary for local-vs-CI environment parity.
+if [ -f "${CURRENT_DIR}/scripts/ci-environment-report.js" ]; then
+  node "${CURRENT_DIR}/scripts/ci-environment-report.js"
+fi
