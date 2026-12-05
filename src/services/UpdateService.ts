@@ -84,6 +84,12 @@ export enum RequiredUpdateResult {
 export interface RequiredUpdateContext {
     fileSchemaVersion?: number;
     codeSchemaVersion?: number;
+    /**
+     * false: download the update and make no restart; it runs when the app is closed and opened again.
+     * For the plain alert that stands in for the update-needed screen: a restart does not take a system
+     * alert off the screen on Android, so the alert would stay over the app that works again.
+     */
+    restart?: boolean;
 }
 
 /** What the automatic check downloaded ('rollback' = the signed directive to go back to the store version) */
@@ -287,6 +293,8 @@ class UpdateService {
      *   again) and at every normal start of the app (onAppStarted).
      * - A rollback directive is taken as always (it applies on the next start), but the store version is
      *   never a reason to restart.
+     * - With restart: false the update is downloaded and nothing more: no restart and no note of one (the
+     *   answer is OnDevice). The update runs from the next start.
      * - An automated test run never downloads a published update (as in onAppStarted).
      * Never throws.
      */
@@ -316,6 +324,11 @@ class UpdateService {
 
         if (fetched.kind !== 'update') {
             return RequiredUpdateResult.NotAvailable;
+        }
+
+        if (context.restart === false) {
+            this.logger.debug('OTA updates: the needed update is on the device; it runs from the next start');
+            return RequiredUpdateResult.OnDevice;
         }
 
         // one restart per update

@@ -180,8 +180,9 @@ takes that update again on this device. Launches of the bundle of the store buil
   app has registered a screen, so the name of the update-needed screen is registered (empty) at the first moment of
   every start (`Application.run`).
 - When the screen can not be shown at all, a plain alert stands in for it: it takes the launch image of Android
-  away, marks the launch as healthy, asks for the update once (with the two schema parameters; a new update
-  restarts the app), and its one button ends the app. No wipe there either.
+  away, marks the launch as healthy, asks for the update once (with the two schema parameters), and its one
+  button ends the app. A new update is downloaded and runs from the next start; the alert makes no restart
+  (on Android a restart leaves the alert on the screen, over the app that works again). No wipe there either.
 - The watchdog can cause the state: an update that raised the schema version and then did not get healthy is
   reverted on that device, and the device then needs another update (the reverted one is refused there). This is
   the reason for rule 2.

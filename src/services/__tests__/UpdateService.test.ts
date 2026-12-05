@@ -639,6 +639,30 @@ describe('the datastore is of a newer version of the app: the update-needed scre
             expect(mockUpdates.reloadAsync).not.toHaveBeenCalled();
         });
 
+        it('restart: false (the stand-in alert): the update is downloaded, no restart, no note', async () => {
+            running();
+            const { service } = load();
+            await expect(
+                service.fetchRequiredUpdate({ fileSchemaVersion: 24, codeSchemaVersion: 23, restart: false }),
+            ).resolves.toBe('onDevice');
+            expect(mockUpdates.fetchUpdateAsync).toHaveBeenCalledTimes(1);
+            expect(mockUpdates.reloadAsync).not.toHaveBeenCalled();
+            expect(kept).toEqual({});
+            // the server still learns of the state
+            const params = paramsOf(mockUpdates.setExtraParamAsync.mock.calls);
+            expect(params['ota-schema-file']).toBe('24');
+            expect(params['ota-schema-code']).toBe('23');
+            expect(logged(service)).toMatch('it runs from the next start');
+        });
+
+        it('restart: false leaves no note behind: a later look of the screen restarts the app, once', async () => {
+            running();
+            await expect(load().service.fetchRequiredUpdate({ restart: false })).resolves.toBe('onDevice');
+            await expect(load().service.fetchRequiredUpdate()).resolves.toBe('restarting');
+            expect(mockUpdates.reloadAsync).toHaveBeenCalledTimes(1);
+            expect(kept).toEqual({ OTA_REQUIRED_RESTART_ID: 'ga-14' });
+        });
+
         it('no restart for an update without an id', async () => {
             running();
             mockUpdates.fetchUpdateAsync.mockResolvedValue({ isNew: true, manifest: { extra: offered.extra } });

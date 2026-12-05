@@ -242,13 +242,15 @@ describe('App start, datastore of a newer version of the app', () => {
         expect(ExitApp).toHaveBeenCalledTimes(1);
 
         // what the screen does for itself: the launch image of Android goes, the launch is healthy, and the
-        // update is asked for (with the state for the server)
+        // update is asked for (with the state for the server). No restart from under the alert: on Android
+        // the alert would stay on the screen over the restarted app (issue 637, seen on a phone).
         expect(HideLaunchSplash).toHaveBeenCalledTimes(1);
         expect(mockedServices.UpdateService.onUpdateRequired).toHaveBeenCalledTimes(1);
         expect(mockedServices.UpdateService.fetchRequiredUpdate).toHaveBeenCalledTimes(1);
         expect(mockedServices.UpdateService.fetchRequiredUpdate).toHaveBeenCalledWith({
             fileSchemaVersion: 24,
             codeSchemaVersion: 23,
+            restart: false,
         });
         expect(mockWipe).not.toHaveBeenCalled();
     });

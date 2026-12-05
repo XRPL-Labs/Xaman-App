@@ -206,12 +206,15 @@ class Application {
             HideLaunchSplash();
             services.UpdateService.onUpdateRequired();
             // The screen asks for the update, with the state for the server. A bundle whose screen fails at
-            // every start would never get the update that repairs it: ask from here too. It answers on its
-            // own (a new update restarts the app) and nothing of it may reach the alert.
+            // every start would never get the update that repairs it: ask from here too. Nothing of the
+            // answer may reach the alert. A new update is downloaded and runs from the next start, which the
+            // button of the alert gives. No restart from here: on Android a restart leaves this alert on the
+            // screen, over the app that works again, with a button that does nothing any more.
             try {
                 services.UpdateService.fetchRequiredUpdate({
                     fileSchemaVersion: exception.fileSchemaVersion,
                     codeSchemaVersion: exception.codeSchemaVersion,
+                    restart: false,
                 }).catch(() => undefined);
             } catch {
                 // the alert comes in any case
