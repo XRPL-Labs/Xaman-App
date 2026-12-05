@@ -171,6 +171,21 @@ Feature: Generate Account
         Given I should have 'home-tab-view'
         Given the AccountDelete sign request is declined, not signed
 
+    # Issue 709. A real sign request of the Xaman API (skipped without the key file, see
+    # e2e/helpers/signRequests.js). Nothing is signed: the steps close the review and decline the request.
+    # The "Security sensitive" warning is for a request that changes who controls the account. A Payment
+    # does not get it, also when the platform marks the request as one that needs more care.
+    Scenario: A Payment sign request shows no "Security sensitive" warning
+        Given sign requests can be created through the Xaman API
+        Then I create a sign request for a Payment that is not sent to the ledger
+        Then I open the sign request for the warning check
+        Given I should have 'review-transaction-modal'
+        Then I scroll the review to the slide button
+        Given the review should not show the "Security sensitive" warning
+        Then I close the review of the warning check and decline the sign request
+        Given I should have 'home-tab-view'
+        Given the sign request of the warning check is declined, not signed
+
     # Issue 672. The two long presses on the tab bar. Nothing is signed or sent.
     Scenario: A long press on the Home tab opens the account switcher
         Given I should have 'home-tab-view'
