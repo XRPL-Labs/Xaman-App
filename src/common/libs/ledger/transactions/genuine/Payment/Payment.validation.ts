@@ -4,6 +4,7 @@ import LedgerService from '@services/LedgerService';
 import { ErrorMessages } from '@common/constants';
 import { AmountType } from '@common/libs/ledger/parser/types';
 import { NormalizeAmount, NormalizeCurrencyCode } from '@common/utils/monetary';
+import { isFrozenForPayment } from '@common/utils/trustLineSide';
 
 import Localize from '@locale';
 
@@ -124,8 +125,8 @@ const PaymentValidation: ValidationType<Payment> = (tx: Payment): Promise<void> 
                         return;
                     }
 
-                    // check if asset is frozen by issuer
-                    if (sourceLine.freeze_peer) {
+                    // check if asset is frozen by issuer (a payment to the issuer itself is still possible)
+                    if (isFrozenForPayment(sourceLine, IOUAmount.issuer, tx.Destination)) {
                         reject(
                             new Error(
                                 Localize.t('send.trustLineIsFrozenByIssuer', {

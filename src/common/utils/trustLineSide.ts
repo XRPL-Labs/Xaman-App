@@ -15,6 +15,8 @@
  * So from the issuing side there is no warning and no Fix.
  */
 
+import { TransactionTypes } from '@common/libs/ledger/types/enums';
+
 /* Types ==================================================================== */
 export type TrustLineSideInput = {
     /** the balance as the account sees it: below zero when the account owes */
@@ -79,5 +81,101 @@ const trustLineWarning = (line: TrustLineSideInput): TrustLineWarning | undefine
     return undefined;
 };
 
+/**
+ * Can the account NOT spend the balance of this line in a payment to `destination`, because the issuer froze
+ * the line? A holder of a frozen line can still pay the issuer itself; the ledger refuses each other payment
+ * out of the line (tecPATH_DRY, and the fee is gone).
+ *
+ * @param line        the line as the account sees it
+ * @param issuer      the other account of the line: the issuer of what the account holds
+ * @param destination the account that the payment goes to
+ */
+const isFrozenForPayment = (line: { freeze_peer?: boolean }, issuer?: string, destination?: string): boolean => {
+    if (!line.freeze_peer) {
+        return false;
+    }
+    return !issuer || destination !== issuer;
+};
+
+/**
+ * "Remove" puts the own side of a line back in the default state, with one TrustSet (limit 0). Is it right to
+ * offer it for this line, as the ledger has it now?
+ *  - Only without a balance (as before: below 0.0001 for a holder, where the rest goes back to the issuer
+ *    first). A balance below zero is what the account issued on the line: not an amount that can go back.
+ *  - Never on a line that the account itself froze, on whatever side of the line it is: the default state
+ *    has no freeze, so Remove would lift a freeze that the account set on purpose (and the other account
+ *    could then make a new line that is not frozen). The account lifts its freeze first, with a TrustSet of
+ *    its own; after that Remove is there again.
+ */
+const canRemoveTrustLine = (line: TrustLineSideInput & { freeze?: boolean }): boolean => {
+    const balance = Number(line.balance ?? 0);
+
+    if (!(balance >= 0 && balance < 0.0001)) {
+        return false;
+    }
+
+    if (line.freeze) {
+        return false;
+    }
+
+    return true;
+};
+
+/* Flags of TrustSet */
+const tfSetNoRipple = 0x00020000;
+const tfClearNoRipple = 0x00040000;
+const tfClearFreeze = 0x00200000;
+
+/**
+ * The flags of the TrustSet of "Remove" (limit 0).
+ *  - No Ripple as the default of the account: with DefaultRipple the default is "rippling on" (clear the
+ *    flag), without it the default is No Ripple (set the flag).
+ *  - tfClearFreeze only from the holding side (as before; `canRemoveTrustLine` says there is no own freeze,
+ *    so it changes nothing). From the issuing side the flag is never sent.
+ */
+const trustLineRemoveFlags = (options: { defaultRipple: boolean; issuingSide: boolean }): number => {
+    // eslint-disable-next-line no-bitwise
+    return (options.defaultRipple ? tfClearNoRipple : tfSetNoRipple) | (options.issuingSide ? 0 : tfClearFreeze);
+};
+
+/**
+ * The TrustSet of "Remove": limit 0 for the other account of the line, with `trustLineRemoveFlags`.
+ *
+ * `line` is the line as the ledger has it now. The answer "may Remove do this?" and the side for the flags
+ * come from that one line: undefined when Remove is not right for it (`canRemoveTrustLine`).
+ */
+const trustLineRemoveTransaction = (options: {
+    account: string;
+    currency: string;
+    peer: string;
+    defaultRipple: boolean;
+    line: TrustLineSideInput & { freeze?: boolean };
+}) => {
+    if (!canRemoveTrustLine(options.line)) {
+        return undefined;
+    }
+
+    return {
+        TransactionType: TransactionTypes.TrustSet as const,
+        Account: options.account,
+        LimitAmount: {
+            currency: options.currency,
+            issuer: options.peer,
+            value: 0,
+        },
+        Flags: trustLineRemoveFlags({
+            defaultRipple: options.defaultRipple,
+            issuingSide: trustLineSide(options.line) === 'issuer',
+        }),
+    };
+};
+
 /* Export ==================================================================== */
-export { trustLineSide, trustLineWarning };
+export {
+    trustLineSide,
+    trustLineWarning,
+    isFrozenForPayment,
+    canRemoveTrustLine,
+    trustLineRemoveFlags,
+    trustLineRemoveTransaction,
+};

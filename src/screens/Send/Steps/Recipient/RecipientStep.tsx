@@ -1357,6 +1357,7 @@ class RecipientStep extends Component<Props, State> {
                     </View>
                     <View style={AppStyles.flex2}>
                         <Button
+                            testID="next-button"
                             isLoading={isLoading}
                             textStyle={AppStyles.strong}
                             isDisabled={!destination}

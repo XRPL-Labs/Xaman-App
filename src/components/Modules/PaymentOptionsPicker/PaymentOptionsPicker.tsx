@@ -8,6 +8,7 @@ import NetworkService from '@services//NetworkService';
 import { Button, InfoMessage } from '@components/General';
 import { PaymentOptionItem } from '@components/Modules/PaymentOptionsPicker/PaymentOptionItem';
 import { AmountParser } from '@common/libs/ledger/parser/common';
+import { isFrozenForPayment } from '@common/utils/trustLineSide';
 
 import { PathFindPathOption } from '@common/libs/ledger/types/methods';
 
@@ -149,7 +150,7 @@ class PaymentOptionsPicker extends Component<Props, State> {
     };
 
     fetchLocalOption = (): Promise<PathFindPathOption | undefined> => {
-        const { source, amount } = this.props;
+        const { source, amount, destination } = this.props;
 
         // eslint-disable-next-line no-async-promise-executor
         return new Promise(async (resolve) => {
@@ -174,10 +175,10 @@ class PaymentOptionsPicker extends Component<Props, State> {
                             currency: amount.currency,
                         });
 
-                        // can pay the amount
+                        // can pay the amount (from a line that the issuer froze: only to the issuer itself)
                         if (
                             sourceLine &&
-                            !sourceLine.freeze_peer &&
+                            !isFrozenForPayment(sourceLine, amount.issuer, destination) &&
                             Number(sourceLine.balance) >= Number(amount.value)
                         ) {
                             // get issuer transfer rate

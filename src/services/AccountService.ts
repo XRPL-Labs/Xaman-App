@@ -334,6 +334,7 @@ class AccountService extends EventEmitter {
                     authorized: line.authorized ?? false,
                     peer_authorized: line.peer_authorized ?? false,
                     freeze: line.freeze ?? false,
+                    freeze_peer: line.freeze_peer ?? false,
                     obligation: line.obligation ?? false,
                 };
             }),

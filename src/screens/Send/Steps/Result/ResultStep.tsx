@@ -183,6 +183,7 @@ class ResultStep extends Component<Props, State> {
 
                 <Footer>
                     <Button
+                        testID="close-button"
                         onPress={this.onClosePress}
                         style={{ backgroundColor: AppColors.green }}
                         label={Localize.t('global.close')}
@@ -267,6 +268,7 @@ class ResultStep extends Component<Props, State> {
 
                 <Footer>
                     <Button
+                        testID="close-button"
                         onPress={this.onClosePress}
                         style={{ backgroundColor: AppColors.red }}
                         label={Localize.t('global.close')}
@@ -304,6 +306,7 @@ class ResultStep extends Component<Props, State> {
 
                 <Footer>
                     <Button
+                        testID="close-button"
                         onPress={this.onClosePress}
                         style={{ backgroundColor: AppColors.orange }}
                         label={Localize.t('global.close')}
@@ -341,6 +344,7 @@ class ResultStep extends Component<Props, State> {
 
                 <Footer>
                     <Button
+                        testID="close-button"
                         onPress={this.onClosePress}
                         style={{ backgroundColor: AppColors.blue }}
                         label={Localize.t('global.close')}

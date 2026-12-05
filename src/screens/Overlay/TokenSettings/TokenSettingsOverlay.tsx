@@ -20,6 +20,7 @@ import { MutationsMixinType, SignMixinType } from '@common/libs/ledger/mixin/typ
 // import DropShadow from 'react-native-drop-shadow';
 
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
+import { canRemoveTrustLine, trustLineRemoveTransaction } from '@common/utils/trustLineSide';
 
 import { Prompt, Toast } from '@common/helpers/interface';
 import { Navigator } from '@common/helpers/navigator';
@@ -80,6 +81,7 @@ class TokenSettingsOverlay extends Component<Props, State> {
             isLoading: false,
             isReviewScreenVisible: false,
             latestLineBalance: 0,
+            latestLine: undefined,
             canRemove: false,
             issuerTransferFee: undefined,
         };
@@ -218,9 +220,11 @@ class TokenSettingsOverlay extends Component<Props, State> {
                             this.setState(
                                 {
                                     latestLineBalance: balance.toNumber(),
-                                    // a balance below zero is what the account issued on this line, not
-                                    // an amount that can go back to an issuer
-                                    canRemove: balance.isLessThan(0.0001) && !balance.isLessThan(0),
+                                    // the line as the ledger has it now: Remove builds its TrustSet from it
+                                    latestLine: line,
+                                    // not with a balance (a balance below zero is what the account issued
+                                    // on this line), and not on a line that the account itself froze
+                                    canRemove: canRemoveTrustLine(line),
                                 },
                                 resolve,
                             );
@@ -355,7 +359,7 @@ class TokenSettingsOverlay extends Component<Props, State> {
 
     removeTrustLine = async () => {
         const { token, account } = this.props;
-        const { latestLineBalance } = this.state;
+        const { latestLineBalance, latestLine } = this.state;
 
         try {
             // there is dust balance in the account
@@ -428,15 +432,23 @@ class TokenSettingsOverlay extends Component<Props, State> {
                 isRemoving: true,
             });
 
-            let transactionFlags = 2097152; // tfClearFreeze
+            // Limit 0 and No Ripple as the default of the account, from the line as the ledger has it now.
+            // Nothing for a line that the account itself froze: Remove does not lift a freeze.
+            const removeTransaction =
+                !token?.isMPToken() && latestLine
+                    ? trustLineRemoveTransaction({
+                        account: account.address,
+                        currency: token.currency.currencyCode,
+                        peer: token.currency.issuer,
+                        defaultRipple: !!account.flags?.defaultRipple,
+                        line: latestLine,
+                    })
+                    : undefined;
 
-            // If the (own) account DOES HAVE the defaultRipple flag,
-            //  CLEAR the noRipple flag on the Trust Line, so set: tfClearNoRipple
-            if (account.flags?.defaultRipple) {
-                transactionFlags |= 262144;
-            } else {
-                // If the (own) account DOES NOT HAVE the defaultRipple flag SET the tfSetNoRipple flag
-                transactionFlags |= 131072; // tfClearNoRipple
+            if (!token?.isMPToken() && !removeTransaction) {
+                this.setState({ isRemoving: false });
+                Alert.alert(Localize.t('global.error'), Localize.t('asset.failedRemove'));
+                return;
             }
 
             const trustSet = token?.isMPToken()
@@ -446,16 +458,7 @@ class TokenSettingsOverlay extends Component<Props, State> {
                     Flags: 1,
                     MPTokenIssuanceID: token.currency.currencyCode,
                 })
-                : new TrustSet({
-                    TransactionType: TransactionTypes.TrustSet,
-                    Account: account.address,
-                    LimitAmount: {
-                        currency: token.currency.currencyCode,
-                        issuer: token.currency.issuer,
-                        value: 0,
-                    },
-                    Flags: transactionFlags,
-                });
+                : new TrustSet(removeTransaction!);
 
             const payload = Payload.build(trustSet.JsonForSigning);
 
@@ -1022,6 +1025,7 @@ class TokenSettingsOverlay extends Component<Props, State> {
                                                 styles.embeddedSendButtonContainer,
                                             ]}>
                                                 <RaisedButton
+                                                    testID="token-settings-send-button"
                                                     // small
                                                     containerStyle={[
                                                         styles.sendButton,

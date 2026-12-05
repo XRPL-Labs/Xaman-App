@@ -418,6 +418,9 @@ class SendView extends Component<Props, State> {
             isLoading: true,
         });
 
+        // the timer that says "the validation gives no answer": stopped at each end of this function
+        let validationTimeout: ReturnType<typeof setTimeout> | undefined;
+
         try {
             const txType = (
                 altTxTypeTo && altTxTypeTo !== '' ? altTxTypeTo.split(':')[0] : 'payment'
@@ -525,10 +528,11 @@ class SendView extends Component<Props, State> {
 
             this.logger.debug('Pre validation');
             let didTimeout = false;
-            const validationTimeout = setTimeout(() => {
+            validationTimeout = setTimeout(() => {
                 this.logger.error(`Timeout: (${txType.toUpperCase()}) validation @ SendView`);
                 didTimeout = true;
                 Navigator.showAlertModal({
+                    testID: 'send-validation-timeout-alert',
                     type: 'error',
                     text: Localize.t('global.txvalidationerr'),
                     buttons: [
@@ -568,10 +572,12 @@ class SendView extends Component<Props, State> {
 
             if (error) {
                 Navigator.showAlertModal({
+                    testID: 'send-error-alert',
                     type: 'error',
                     text: error.message,
                     buttons: [
                         {
+                            testID: 'send-error-ok-button',
                             text: Localize.t('global.ok'),
                             onPress: () => {},
                             light: false,
@@ -581,6 +587,12 @@ class SendView extends Component<Props, State> {
             }
             return;
         } finally {
+            // Also when the validation refused the payment: without this the timer of the validation went on
+            // and showed its "timeout" alert 15 seconds after the alert with the real reason, on whatever
+            // screen the user was by then.
+            if (validationTimeout) {
+                clearTimeout(validationTimeout);
+            }
             this.setState({
                 isLoading: false,
             });
@@ -701,6 +713,7 @@ class SendView extends Component<Props, State> {
         return (
             <Header
                 leftComponent={{
+                    testID: 'send-header-back-button',
                     icon: 'IconChevronLeft',
                     onPress: this.onHeaderBackPress,
                 }}

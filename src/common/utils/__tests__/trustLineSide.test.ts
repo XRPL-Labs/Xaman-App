@@ -14,11 +14,24 @@
  *   ISS2   issuer without DefaultRipple (YYY): ISS and HOLD hold it
  *   HOLD and H2 also trust each other for MUT and MUU: HOLD owes 50 MUT, H2 owes 70 MUU
  *   ISS3   issuer that set DefaultRipple after its first line (LAT, holder HL): the "late" snapshots
+ *
+ * The later snapshots (issue 718):
+ *   "auth-*"        IA = issuer with RequireAuth, HA = holder of AUT with quality values on its side; IA gave
+ *                   the authorisation (in both snapshots; the second has a balance)
+ *   "freeze-cases"  ISS froze FRZ of H2 (on XRPL Testnet a deep freeze too) and FZ0 of H5 (zero balance);
+ *                   HOLD holds FRZ and is not frozen. `payments`: payments of FRZ in this state, by script.
  */
 
 import { RippleStateToTrustLine } from '@common/libs/ledger/parser/entry';
 
-import { trustLineSide, trustLineWarning } from '../trustLineSide';
+import {
+    trustLineSide,
+    trustLineWarning,
+    isFrozenForPayment,
+    canRemoveTrustLine,
+    trustLineRemoveFlags,
+    trustLineRemoveTransaction,
+} from '../trustLineSide';
 
 import cases from './fixtures/trustLineCases.json';
 
@@ -82,6 +95,13 @@ describe('RippleStateToTrustLine: the line as the account sees it', () => {
         // rippled leaves a flag out when it is false
         expect(!!parsed.no_ripple).toBe(!!ledger.no_ripple);
         expect(!!parsed.no_ripple_peer).toBe(!!ledger.no_ripple_peer);
+        // the settings of each side (issue 718)
+        expect(parsed.freeze).toBe(!!ledger.freeze);
+        expect(parsed.freeze_peer).toBe(!!ledger.freeze_peer);
+        expect(parsed.authorized).toBe(!!ledger.authorized);
+        expect(parsed.peer_authorized).toBe(!!ledger.peer_authorized);
+        expect(parsed.quality_in).toBe(ledger.quality_in);
+        expect(parsed.quality_out).toBe(ledger.quality_out);
     });
 
     it('gives a balance below zero to the issuing side, as the high account and as the low account', () => {
@@ -350,5 +370,253 @@ describe('trustLineSide / trustLineWarning: values', () => {
         expect(trustLineWarning({ balance: '1', limit: '0', no_ripple: false })).toBe('rippling');
         expect(trustLineWarning({ balance: '1', limit: '0', no_ripple: true })).toBe('limit');
         expect(trustLineWarning({ balance: '1', limit: '10', no_ripple: true })).toBeUndefined();
+    });
+});
+
+describe('freeze, authorisation and quality of each side (issue 718)', () => {
+    const allLines = everyLine;
+
+    it('has frozen lines from both sides, as low and as high account, on both networks', () => {
+        const frozen = allLines.filter(({ line }) => (line.ledgerLine as any).freeze);
+        const frozenByPeer = allLines.filter(({ line }) => (line.ledgerLine as any).freeze_peer);
+
+        expect(frozen.length).toBeGreaterThanOrEqual(6);
+        expect(frozenByPeer.length).toBeGreaterThanOrEqual(6);
+        expect(new Set(frozen.map(({ account }) => account.network))).toEqual(new Set(['xahau', 'xrpl']));
+        // the issuer is the low account of its line to H2 and the high account of its line to H5
+        const toHigh = lineOf('xahau', 'freeze-cases', 'ISS', 'FRZ', 'H2');
+        const toLow = lineOf('xahau', 'freeze-cases', 'ISS', 'FZ0', 'H5');
+        expect(toHigh.line.state.LowLimit.issuer).toBe(toHigh.account.address);
+        expect(toLow.line.state.HighLimit.issuer).toBe(toLow.account.address);
+        expect(toHigh.parsed).toMatchObject({ freeze: true, freeze_peer: false });
+        expect(toLow.parsed).toMatchObject({ freeze: true, freeze_peer: false });
+        expect(lineOf('xahau', 'freeze-cases', 'H2', 'FRZ', 'ISS').parsed).toMatchObject({
+            freeze: false,
+            freeze_peer: true,
+        });
+        expect(lineOf('xahau', 'freeze-cases', 'H5', 'FZ0', 'ISS').parsed).toMatchObject({
+            freeze: false,
+            freeze_peer: true,
+        });
+    });
+
+    it('gives no freeze to a line that is not frozen: every other holder line', () => {
+        const notFrozen = allLines.filter(
+            ({ line }) => !(line.ledgerLine as any).freeze && !(line.ledgerLine as any).freeze_peer,
+        );
+        expect(notFrozen.length).toBeGreaterThan(130);
+        notFrozen.forEach(({ parsed }) => {
+            expect(parsed.freeze).toBe(false);
+            expect(parsed.freeze_peer).toBe(false);
+        });
+        // the second holder of the frozen token is not frozen
+        expect(lineOf('xahau', 'freeze-cases', 'HOLD', 'FRZ', 'ISS').parsed.freeze_peer).toBe(false);
+    });
+
+    it('gives the authorisation to the side that gave it', () => {
+        // a line of an issuer without RequireAuth: no authorisation on either side
+        expect(lineOf('xahau', 'before', 'ISS', 'ABC', 'HOLD').parsed).toMatchObject({
+            authorized: false,
+            peer_authorized: false,
+        });
+        expect(lineOf('xahau', 'before', 'HOLD', 'ABC', 'ISS').parsed).toMatchObject({
+            authorized: false,
+            peer_authorized: false,
+        });
+        expect(lineOf('xahau', 'auth-2-authorized', 'IA', 'AUT', 'HA').parsed).toMatchObject({
+            authorized: true,
+            peer_authorized: false,
+        });
+        expect(lineOf('xahau', 'auth-2-authorized', 'HA', 'AUT', 'IA').parsed).toMatchObject({
+            authorized: false,
+            peer_authorized: true,
+        });
+    });
+
+    it('gives the quality values to the side that set them', () => {
+        expect(lineOf('xahau', 'auth-2-authorized', 'HA', 'AUT', 'IA').parsed).toMatchObject({
+            quality_in: 990000000,
+            quality_out: 980000000,
+        });
+        expect(lineOf('xahau', 'auth-2-authorized', 'IA', 'AUT', 'HA').parsed).toMatchObject({
+            quality_in: 0,
+            quality_out: 0,
+        });
+    });
+});
+
+describe('a payment out of a frozen line (issue 718)', () => {
+    const addressOf = (network: string, label: string) => view(network, 'freeze-cases', label).address;
+
+    it('has the results of the ledger for both networks', () => {
+        expect(cases.payments.length).toBeGreaterThanOrEqual(6);
+        expect(cases.payments.filter((p) => p.result === 'tecPATH_DRY').length).toBeGreaterThanOrEqual(2);
+        expect(cases.payments.filter((p) => p.result === 'tesSUCCESS').length).toBeGreaterThanOrEqual(3);
+    });
+
+    it.each(cases.payments)('$network: $from pays $currency to $to: $result', (payment) => {
+        const { parsed } = lineOf(payment.network, 'freeze-cases', payment.from, payment.currency, payment.issuer);
+        const refused = isFrozenForPayment(
+            parsed,
+            addressOf(payment.network, payment.issuer),
+            addressOf(payment.network, payment.to),
+        );
+
+        if (refused) {
+            // the app refuses: the ledger refuses this payment too (and takes the fee)
+            expect(payment.result).toBe('tecPATH_DRY');
+        } else if (parsed.freeze_peer) {
+            // the line of the sender is frozen and the app lets it go: it goes to the issuer, the ledger takes it
+            expect(payment.to).toBe(payment.issuer);
+            expect(payment.result).toBe('tesSUCCESS');
+        } else if (payment.result !== 'tesSUCCESS') {
+            // The line of the sender is not frozen and the ledger still refuses: the line of the DESTINATION
+            // has a deep freeze (XRPL Testnet). This check does not look at the destination.
+            expect(payment.network).toBe('xrpl');
+            const destination = lineOf(payment.network, 'freeze-cases', payment.to, payment.currency, payment.issuer);
+            expect((destination.line.ledgerLine as any).deep_freeze_peer).toBe(true);
+        }
+    });
+
+    it('refuses for the frozen holder and no one else', () => {
+        const issuer = addressOf('xahau', 'ISS');
+        const other = addressOf('xahau', 'HOLD');
+        const frozen = lineOf('xahau', 'freeze-cases', 'H2', 'FRZ', 'ISS').parsed;
+        const notFrozen = lineOf('xahau', 'freeze-cases', 'HOLD', 'FRZ', 'ISS').parsed;
+
+        expect(isFrozenForPayment(frozen, issuer, other)).toBe(true);
+        expect(isFrozenForPayment(frozen, issuer, issuer)).toBe(false);
+        expect(isFrozenForPayment(notFrozen, issuer, addressOf('xahau', 'H2'))).toBe(false);
+        // a line that the account itself froze (the issuer side) is not "frozen by the issuer"
+        const ownFreeze = lineOf('xahau', 'freeze-cases', 'ISS', 'FRZ', 'H2').parsed;
+        expect(isFrozenForPayment(ownFreeze, other, other)).toBe(false);
+        // no line with a freeze by the other side but the two frozen ones
+        everyLine
+            .filter(({ parsed }) => parsed.freeze_peer)
+            .forEach(({ line }) => expect(['FRZ', 'FZ0']).toContain(line.currency));
+    });
+});
+
+describe('"Remove" (issue 718)', () => {
+    const tfSetNoRipple = 131072;
+    const tfClearNoRipple = 262144;
+    const tfClearFreeze = 2097152;
+
+    const removeOf = (line: any, defaultRipple: boolean) =>
+        trustLineRemoveTransaction({ account: 'rAccount', currency: 'ABC', peer: 'rOther', defaultRipple, line });
+
+    it('is offered for a holder as before: only without a balance (below 0.0001)', () => {
+        expect(canRemoveTrustLine({ balance: '0', limit: '100', limit_peer: '0' })).toBe(true);
+        expect(canRemoveTrustLine({ balance: '0.00009', limit: '100', limit_peer: '0' })).toBe(true);
+        expect(canRemoveTrustLine({ balance: '0.0001', limit: '100', limit_peer: '0' })).toBe(false);
+        expect(canRemoveTrustLine({ balance: '25', limit: '0', limit_peer: '0' })).toBe(false);
+        // a holder line that the ISSUER froze: as before
+        expect(canRemoveTrustLine(lineOf('xahau', 'freeze-cases', 'H5', 'FZ0', 'ISS').parsed)).toBe(true);
+        expect(canRemoveTrustLine(lineOf('xahau', 'freeze-cases', 'H2', 'FRZ', 'ISS').parsed)).toBe(false);
+        expect(canRemoveTrustLine(lineOf('xahau', 'before', 'HOLD', 'ZER', 'ISS').parsed)).toBe(true);
+    });
+
+    it('is not offered with a balance below zero', () => {
+        expect(canRemoveTrustLine(lineOf('xahau', 'before', 'ISS', 'ABC', 'HOLD').parsed)).toBe(false);
+        expect(canRemoveTrustLine({ balance: '-0.00001', limit: '0', limit_peer: '10' })).toBe(false);
+    });
+
+    describe('a line that the account itself froze: never, on whatever side', () => {
+        it('the issuing side, zero balance, the holder has a limit', () => {
+            const frozen = lineOf('xahau', 'freeze-cases', 'ISS', 'FZ0', 'H5').parsed;
+            expect(frozen).toMatchObject({ balance: '0', limit: '0', limit_peer: '100', freeze: true });
+            expect(trustLineSide(frozen)).toBe('issuer');
+            expect(canRemoveTrustLine(frozen)).toBe(false);
+            expect(removeOf(frozen, true)).toBeUndefined();
+            // the same line without the freeze, and a zero balance line of the issuer that is not frozen
+            expect(canRemoveTrustLine({ ...frozen, freeze: false })).toBe(true);
+            expect(canRemoveTrustLine(lineOf('xahau', 'before', 'ISS', 'ABC', 'H3').parsed)).toBe(true);
+        });
+
+        it('the holder took its limit away: the line reads as a line of a holder, and stays frozen', () => {
+            // the ledger: the issuer froze the line, then the holder set its limit to 0. The freeze keeps the line.
+            const frozen = lineOf('xahau', 'freeze-holder-limit-0', 'ISS', 'FZ0', 'H5').parsed;
+            expect(frozen).toMatchObject({ balance: '0', limit: '0', limit_peer: '0', freeze: true });
+            // not the issuing side by the side rule ...
+            expect(trustLineSide(frozen)).toBe('holder');
+            // ... and still no Remove, and no TrustSet: it would lift the freeze and delete the line
+            expect(canRemoveTrustLine(frozen)).toBe(false);
+            expect(removeOf(frozen, true)).toBeUndefined();
+            expect(removeOf(frozen, false)).toBeUndefined();
+        });
+
+        it('two accounts with a limit for each other, zero balance, own freeze', () => {
+            const mutual = { balance: '0', limit: '500', limit_peer: '300', no_ripple: true, freeze: true };
+            expect(trustLineSide(mutual)).toBe('holder');
+            expect(canRemoveTrustLine(mutual)).toBe(false);
+            expect(removeOf(mutual, false)).toBeUndefined();
+            expect(canRemoveTrustLine({ ...mutual, freeze: false })).toBe(true);
+        });
+
+        it('a clear holder line (own limit, zero or dust balance) with an own freeze', () => {
+            const holder = { balance: '0', limit: '100', limit_peer: '0', no_ripple: true, freeze: true };
+            expect(trustLineSide(holder)).toBe('holder');
+            expect(canRemoveTrustLine(holder)).toBe(false);
+            expect(removeOf(holder, false)).toBeUndefined();
+            expect(canRemoveTrustLine({ ...holder, balance: '0.00005' })).toBe(false);
+        });
+
+        it('no line of the fixture with an own freeze gets a Remove', () => {
+            const ownFreeze = everyLine.filter(({ parsed }) => parsed.freeze);
+            expect(ownFreeze.length).toBeGreaterThanOrEqual(7);
+            ownFreeze.forEach(({ parsed }) => {
+                expect(canRemoveTrustLine(parsed)).toBe(false);
+                expect(removeOf(parsed, true)).toBeUndefined();
+            });
+        });
+    });
+
+    it('builds for a holder the same TrustSet as before: with tfClearFreeze', () => {
+        expect(trustLineRemoveFlags({ defaultRipple: false, issuingSide: false })).toBe(tfSetNoRipple + tfClearFreeze);
+        expect(trustLineRemoveFlags({ defaultRipple: true, issuingSide: false })).toBe(tfClearNoRipple + tfClearFreeze);
+        const holder = lineOf('xahau', 'before', 'HOLD', 'ZER', 'ISS').parsed;
+        expect(
+            trustLineRemoveTransaction({
+                account: 'rHolder',
+                currency: 'ZER',
+                peer: 'rIssuer',
+                defaultRipple: false,
+                line: holder,
+            }),
+        ).toEqual({
+            TransactionType: 'TrustSet',
+            Account: 'rHolder',
+            LimitAmount: { currency: 'ZER', issuer: 'rIssuer', value: 0 },
+            Flags: 2228224,
+        });
+        // a holder line that the issuer froze (not the account): the same TrustSet as before
+        expect(removeOf(lineOf('xahau', 'freeze-cases', 'H5', 'FZ0', 'ISS').parsed, false)!.Flags).toBe(2228224);
+    });
+
+    it('builds from the issuing side a TrustSet without tfClearFreeze', () => {
+        const issuing = lineOf('xahau', 'before', 'ISS', 'ABC', 'H3').parsed;
+        expect(trustLineSide(issuing)).toBe('issuer');
+        const transaction = trustLineRemoveTransaction({
+            account: 'rIssuer',
+            currency: 'ABC',
+            peer: 'rHolder',
+            defaultRipple: true,
+            line: issuing,
+        });
+
+        expect(transaction).toEqual({
+            TransactionType: 'TrustSet',
+            Account: 'rIssuer',
+            LimitAmount: { currency: 'ABC', issuer: 'rHolder', value: 0 },
+            Flags: tfClearNoRipple,
+        });
+        // eslint-disable-next-line no-bitwise
+        expect(transaction!.Flags & tfClearFreeze).toBe(0);
+        expect(trustLineRemoveFlags({ defaultRipple: false, issuingSide: true })).toBe(tfSetNoRipple);
+    });
+
+    it('builds nothing for a line with a balance: the gate and the TrustSet read the same line', () => {
+        expect(removeOf(lineOf('xahau', 'before', 'HOLD', 'ABC', 'ISS').parsed, false)).toBeUndefined();
+        expect(removeOf(lineOf('xahau', 'before', 'ISS', 'ABC', 'HOLD').parsed, true)).toBeUndefined();
     });
 });

@@ -595,6 +595,7 @@ class SummaryStep extends Component<Props, State> {
 
                         {canSendFee && (
                             <SwipeButton
+                                testID="submit-button"
                                 color={this.getSwipeButtonColor()}
                                 label={Localize.t('global.slideToSend')}
                                 accessibilityLabel={Localize.t('global.send')}

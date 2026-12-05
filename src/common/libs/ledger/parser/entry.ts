@@ -48,6 +48,20 @@ const RippleStateToTrustLine = (ledgerEntry: RippleState, account: string): Acco
 
     const lock_count = ledgerEntry.LockCount;
 
+    // The settings of each side are flags of the entry, one for the low and one for the high account:
+    // "this account froze the line" / "the other account froze it", and the same for the authorisation of a
+    // line (an issuer with RequireAuth). The quality values are fields of the side that set them.
+    const flags = LedgerEntryFlags[LedgerEntryTypes.RippleState]!;
+    const has = (flag: number): boolean => (ledgerEntry.Flags & flag) === flag;
+    const [freeze, freeze_peer] = isHigh
+        ? [has(flags.lsfHighFreeze), has(flags.lsfLowFreeze)]
+        : [has(flags.lsfLowFreeze), has(flags.lsfHighFreeze)];
+    const [authorized, peer_authorized] = isHigh
+        ? [has(flags.lsfHighAuth), has(flags.lsfLowAuth)]
+        : [has(flags.lsfLowAuth), has(flags.lsfHighAuth)];
+    const quality_in = (isHigh ? ledgerEntry.HighQualityIn : ledgerEntry.LowQualityIn) ?? 0;
+    const quality_out = (isHigh ? ledgerEntry.HighQualityOut : ledgerEntry.LowQualityOut) ?? 0;
+
     return {
         account: counterparty.issuer,
         balance,
@@ -58,9 +72,12 @@ const RippleStateToTrustLine = (ledgerEntry: RippleState, account: string): Acco
         limit_peer: counterparty.value,
         no_ripple,
         no_ripple_peer,
-        quality_in: 0,
-        quality_out: 0,
+        quality_in,
+        quality_out,
+        authorized,
+        peer_authorized,
+        freeze,
+        freeze_peer,
     };
 };
-
 export { RippleStateToTrustLine };

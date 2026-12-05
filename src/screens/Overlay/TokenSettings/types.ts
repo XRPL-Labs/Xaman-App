@@ -1,3 +1,4 @@
+import { AccountLinesTrustline } from '@common/libs/ledger/types/methods';
 import { AccountModel, TrustLineModel } from '@store/models';
 
 export interface Props {
@@ -12,6 +13,8 @@ export interface State {
     isReviewScreenVisible: boolean;
     hasXAppIdentifier: boolean;
     latestLineBalance: number;
+    /** the line as the ledger had it at the last look (not for an MPT) */
+    latestLine?: AccountLinesTrustline;
     canRemove: boolean;
     issuerTransferFee?: number;
 }
