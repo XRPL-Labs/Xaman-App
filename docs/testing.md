@@ -166,6 +166,15 @@ The flow: onboarding, the passcode screens (with the pin pad), the terms, the ho
 settings. The clock of the status bar is fixed, so two runs of the same build give the same pictures. Run it on a
 machine that does nothing else: a busy machine makes the tap tool time out. `compare-screens-diff.py` needs Pillow.
 
+**More than one WebDriverAgent on a machine.** `compare-screens.py` and `ipad-walk.py` start a WebDriverAgent for
+their simulator on the port `$E2E_WDA_PORT` (default 8100). A WebDriverAgent that is started without a port and
+finds 8100 taken listens on the next free port and says nothing; a script that then asks on 8100 gets the answer
+of the other agent, and its taps go to the simulator of that agent. So the scripts stop at their start (before
+the simulator is erased) when something answers on the port already, they start the agent with that port, they
+stop when the process of the agent has ended, and they take the agent for ready only when its own log tells
+that port (`scripts/e2e/wda_simulator.py`; its tests: `python3 scripts/e2e/__tests__/wda_simulator_test.py`).
+Give each run on one machine its own port: `E2E_WDA_PORT=8131 scripts/e2e/compare-screens.py …`.
+
 Result for the iPhone Duo change (pull request 549, with pull request 551): 9 screens on each of the two simulators,
 0 differing pixels against the 5.4.0 build.
 Result for the iPad change (issue 553): the same, 0 differing pixels against the 5.4.0 build.

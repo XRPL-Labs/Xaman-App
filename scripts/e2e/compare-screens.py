@@ -6,11 +6,17 @@
 #   scripts/e2e/compare-screens.py <simulator name> <label> <path to a Release-iphonesimulator Xaman.app>
 #
 # THE SIMULATOR IS ERASED: give it a simulator made for this (xcrun simctl create cmp-se "iPhone SE (3rd generation)").
+# The WebDriverAgent of this run listens on $E2E_WDA_PORT (default 8100). When another WebDriverAgent runs on the
+# machine (a walk on another simulator, a run of someone else), give this run a free port: the script stops at
+# its start when something answers on its port already (wda_simulator.py has the reason).
 # Needs WebDriverAgent built for the simulator in $E2E_WDA_DIR (default $E2E_WORK/wda, as scripts/e2e/run-throwaway.sh
 # uses it), with derived data in "dd-sim":
 #   xcodebuild build-for-testing -project package/WebDriverAgent.xcodeproj -scheme WebDriverAgentRunner \\
 #     -destination "generic/platform=iOS Simulator" -derivedDataPath dd-sim CODE_SIGNING_ALLOWED=NO
 import json, os, subprocess, sys, time, urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import wda_simulator  # noqa: E402
 
 SIM, LABEL, APP = sys.argv[1], sys.argv[2], sys.argv[3]
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -18,8 +24,11 @@ WORK = os.environ.get("E2E_WORK", os.path.expanduser("~/Code/e2e-runs"))
 WDA_DIR = os.environ.get("E2E_WDA_DIR", os.path.join(WORK, "wda"))
 OUT = os.path.join(os.environ.get("E2E_COMPARE_DIR", os.path.join(WORK, "screen-compare")), SIM, LABEL)
 os.makedirs(OUT, exist_ok=True)
-WDA = "http://localhost:8100"
+PORT = wda_simulator.port()
+WDA = wda_simulator.url(PORT)
 BUNDLE = "com.xrpllabs.xumm"
+# before the simulator is erased: the port of this run must be free
+wda_simulator.stop_if_port_taken(PORT)
 
 def sh(*args, check=True):
     return subprocess.run(args, capture_output=True, text=True, check=check).stdout.strip()
@@ -53,17 +62,12 @@ sh("xcrun", "simctl", "install", U, APP)
 # machine can have its own WebDriverAgent (a walk or a run of someone else), and that one must go on.
 subprocess.run(f"pkill -f 'xcodebuild test-without-building -project package/WebDriverAgent.*id={U}' ; true", shell=True)
 time.sleep(2)
-log = open(os.path.join(OUT, "wda.log"), "w")
-wda = subprocess.Popen(["xcodebuild", "test-without-building", "-project", "package/WebDriverAgent.xcodeproj", "-scheme", "WebDriverAgentRunner", "-destination", f"id={U}", "-derivedDataPath", "dd-sim"],
-                       cwd=WDA_DIR, stdout=log, stderr=log)
-for _ in range(60):
-    try:
-        if call("GET", "/status", timeout=3).get("ready"): break
-    except Exception:
-        pass
-    time.sleep(3)
-else:
-    raise SystemExit("WebDriverAgent did not start")
+open(os.path.join(OUT, "wda.log"), "w").close()
+wda = wda_simulator.Agent(WDA_DIR, U, PORT, os.path.join(OUT, "wda.log")).start()
+state = wda.wait(180)
+if state != "ready":
+    wda.stop()
+    raise SystemExit("WebDriverAgent did not start" + (": its process has ended, see wda.log" if state == "ended" else ""))
 
 sid = None
 def session():
@@ -171,5 +175,5 @@ tap("advanced-button"); wait("advanced-settings-screen"); shot("settings-advance
 sh("xcrun", "simctl", "terminate", U, BUNDLE, check=False); time.sleep(1)
 session()
 if wait("virtual-keyboard", 30): shot("lock", 3)
-wda.terminate()
+wda.stop()
 print(f"{LABEL} done", flush=True)

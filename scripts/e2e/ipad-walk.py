@@ -16,8 +16,13 @@
 # Everything goes through WebDriverAgent (touches of the system; the resize handle of the window is an element of
 # the system), so it works with a Release build. WebDriverAgent as for compare-screens.py: built for the simulator in
 # $E2E_WDA_DIR (default $E2E_WORK/wda), derived data in "dd-sim".
+# Its port is $E2E_WDA_PORT (default 8100): give the walk a free port when another WebDriverAgent runs on the
+# machine; the walk stops at its start when something answers on its port already.
 # Pictures: $E2E_COMPARE_DIR/ipad-walk/<simulator>/<label>/ (default $E2E_WORK/screen-compare/...).
 import json, os, subprocess, sys, time, urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import wda_simulator  # noqa: E402
 
 SIM, LABEL, APP = sys.argv[1], sys.argv[2], sys.argv[3]
 UPDATE = sys.argv[4] if len(sys.argv) > 4 else None
@@ -26,8 +31,10 @@ WORK = os.environ.get("E2E_WORK", os.path.expanduser("~/Code/e2e-runs"))
 WDA_DIR = os.environ.get("E2E_WDA_DIR", os.path.join(WORK, "wda"))
 OUT = os.path.join(os.environ.get("E2E_COMPARE_DIR", os.path.join(WORK, "screen-compare")), "ipad-walk", SIM, LABEL)
 os.makedirs(OUT, exist_ok=True)
-PORT = os.environ.get("E2E_WDA_PORT", "8100")
-WDA = "http://localhost:" + PORT
+PORT = wda_simulator.port()
+WDA = wda_simulator.url(PORT)
+# before the simulator is erased: the port of this run must be free (wda_simulator.py has the reason)
+wda_simulator.stop_if_port_taken(PORT)
 BUNDLE = "com.xrpllabs.xumm"
 
 def sh(*a, check=True): return subprocess.run(a, capture_output=True, text=True, check=check).stdout.strip()
@@ -54,23 +61,13 @@ sh("xcrun", "simctl", "bootstatus", U, "-b")
 time.sleep(60)  # a simulator that was erased is busy for a while after its first start: an install can fail
 
 # WebDriverAgent for this simulator (its install can fail on a simulator that is still busy: three tries)
-log = open(os.path.join(OUT, "wda.log"), "w")
-def start_wda():
-    return subprocess.Popen(["xcodebuild", "test-without-building", "-project", "package/WebDriverAgent.xcodeproj", "-scheme", "WebDriverAgentRunner",
-                             "-destination", f"id={U}", "-derivedDataPath", "dd-sim", f"USE_PORT={PORT}"],
-                            cwd=WDA_DIR, stdout=log, stderr=log, env={**os.environ, "USE_PORT": PORT})
-def wda_ready():
-    try: return json.loads(urllib.request.urlopen(WDA + "/status", timeout=3).read().decode())["value"].get("ready")
-    except Exception: return False
+open(os.path.join(OUT, "wda.log"), "w").close()
 wda = None
 for _ in range(3):
-    wda = start_wda()
-    for _ in range(60):
-        if wda_ready() or wda.poll() is not None: break
-        time.sleep(3)
-    if wda_ready(): break
-    wda.terminate(); time.sleep(5)
-else: raise SystemExit("WebDriverAgent did not start")
+    wda = wda_simulator.Agent(WDA_DIR, U, PORT, os.path.join(OUT, "wda.log")).start()
+    if wda.wait(180) == "ready": break
+    wda.stop(); time.sleep(5)
+else: raise SystemExit("WebDriverAgent did not start, see wda.log")
 req = urllib.request.Request(WDA + "/session", data=json.dumps({"capabilities": {"alwaysMatch": {"shouldWaitForQuiescence": False}}}).encode(), method="POST", headers={"Content-Type": "application/json"})
 with urllib.request.urlopen(req, timeout=120) as r: sid = json.loads(r.read().decode())["sessionId"]
 S = "/session/" + sid
@@ -216,5 +213,5 @@ if UPDATE:
         resize(W - 20, H - 30); shot("24-after-update-home-large-window")
     step("update", update)
 print("done:", OUT, flush=True)
-wda.terminate()
+wda.stop()
 sh("xcrun", "simctl", "shutdown", U, check=False)
