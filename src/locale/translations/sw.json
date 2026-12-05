@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Sehemu za ziada",
     "extraFieldsWarning": "Xaman haiwezi kufasiri sehemu hizi kikamilifu. Tia sahihi tu ukizielewa na ulitarajia ombi hili. Simama mtu akikuahidi zawadi au manufaa.",
+    "fieldNotCoveredBySignature": "Sahihi yako haijumuishi sehemu ya %{field}. Mhusika mwingine anaweza kuongeza au kubadilisha sehemu hii baada ya wewe kutia sahihi.",
+    "nodeDetailsWarning": "Nodi hii inatoa maelezo ya mtandao tofauti na yale ambayo Xaman inayajua kwa: %{names}. Muamala uliotiwa sahihi unaweza kutofautiana na unachokiona hapa. Tia sahihi tu ikiwa unajua kwa nini.",
+    "nodeDetailsConfirm": "Una uhakika unataka kuutia sahihi?",
     "remitPaysReserves": "Tahadhari: %{amount} %{asset} za ziada zitatumwa kugharamia akiba kwa mpokeaji:",
     "remitPaysReservesUpTo": "Tahadhari: hadi %{amount} %{asset} za ziada zitatumwa kugharamia akiba kwa mpokeaji:",
     "remitPaysActivation": "Kuwezesha akaunti",

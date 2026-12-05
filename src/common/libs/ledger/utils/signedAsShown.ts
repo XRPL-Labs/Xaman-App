@@ -3,7 +3,7 @@ import { binary, libraries, nativeAsset, XrplDefinitions } from 'xrpl-accountlib
 
 import Localize from '@locale';
 
-import { builtInDefinitions } from './checkDefinitions';
+import { builtInDefinitions, NAME_FORM } from './checkDefinitions';
 
 /*
  * The transaction that is shown is the transaction that is signed (issue 627).
@@ -11,8 +11,13 @@ import { builtInDefinitions } from './checkDefinitions';
  * The codec makes the bytes from the JSON with the definitions of the network. A name that those definitions
  * do not have as a field of the bytes is left out by the codec without an error. So before a signature: the
  * JSON is made into bytes, the bytes are read back with the same definitions, and the result must be what
- * the review shows: the same names at every depth, with the same values, and each of them in the bytes that
- * are signed. If not, the app does not sign.
+ * the review shows: the same names at every depth, with the same values. If not, the app does not sign.
+ *
+ * The bytes that are signed are the bytes of the transaction without the fields that the definitions give as
+ * "not a signing field" at the top of the transaction (inside an object every field is in the signed bytes).
+ * Such a field is a signature of another party. A field of that kind that only the network knows (a new
+ * amendment) does not stop the signing: the review shows it with a warning that the signature does not
+ * cover it. A field that the app knows as a part of the signed bytes must be in them.
  *
  * What is refused is what the review shows: a name of the request that the transaction class has, a name that
  * the definitions have, and inside an object or a list every name of a field that the app knows. A name
@@ -205,6 +210,96 @@ export function signingKind(json: Record<string, any> | undefined): 'claim' | 't
 }
 
 /**
+ * The names that a JSON uses, at every depth, for which the node gives other details than the built-in table
+ * of the network: a transaction type (also of an inner transaction, and as a permission value), a field
+ * name, a field whose type name has another code. The list of those names is made by the app when it
+ * prepares the definitions (`changedKnownNames`), and is kept with them.
+ * @returns the names (a transaction type by its name, a field by its name); empty for definitions without
+ * such a list
+ */
+export function namesWithOtherDetails(json: Record<string, any>, definitions?: XrplDefinitions): string[] {
+    const list = (definitions as any)?.rawDefinitions?.__xamanChangedNames;
+    const strings = (value: unknown): string[] =>
+        (Array.isArray(value) ? value.filter((item) => typeof item === 'string') : []);
+    const [types, transactionTypes, fields] =
+        [strings(list?.types), strings(list?.transactionTypes), strings(list?.fields)];
+    // the transaction type codes that the node names in another way, with the built-in name
+    const codes: Record<string, string> = Object.fromEntries(
+        Object.entries(isObject(list?.codes) ? list.codes : {}).filter(([, name]) => typeof name === 'string'),
+    ) as Record<string, string>;
+    if (!definitions || (!types.length && !transactionTypes.length && !fields.length && !Object.keys(codes).length)) {
+        return [];
+    }
+    const found = new Set<string>();
+    const visit = (value: unknown) => {
+        if (Array.isArray(value)) value.forEach(visit);
+        if (!isObject(value)) return;
+        for (const [name, item] of Object.entries(value)) {
+            if (item !== undefined) {
+                if (fields.includes(name)) found.add(name);
+                const type = fieldOf(definitions, name)?.type?.name;
+                if (type && types.includes(type)) found.add(name);
+                if ((name === 'TransactionType' || name === 'PermissionValue') && typeof item === 'string' &&
+                    transactionTypes.includes(item)) {
+                    found.add(item);
+                }
+                // a permission for a transaction type as a number: the code of that type + 1
+                if (name === 'PermissionValue' && typeof item === 'number' && own(codes, String(item - 1))) {
+                    found.add(codes[String(item - 1)]);
+                }
+                visit(item);
+            }
+        }
+    };
+    visit(json);
+    return [...found];
+}
+
+let builtInNames: Set<string> | undefined;
+// a name of a built-in table: a field, a type, a transaction type
+const isBuiltInName = (name: string) => {
+    if (!builtInNames) {
+        const tables = [builtInDefinitions('xrpl'), builtInDefinitions('xahau')];
+        builtInNames = new Set(tables.flatMap((table) => [
+            ...table.FIELDS.map(([field]) => String(field)), ...Object.keys(table.TRANSACTION_TYPES),
+            ...Object.keys(table.TYPES),
+        ]));
+    }
+    return builtInNames.has(name);
+};
+
+/**
+ * A name of a request or of a node, for a text that the user reads: only a name in the form of a name
+ * (letters, digits, underscore, not long). Other text is not shown.
+ */
+export const nameForText = (name: unknown): string =>
+    (typeof name === 'string' && NAME_FORM.test(name) ? name : Localize.t('global.unknown'));
+
+/**
+ * The text of the warning for those names: the names only, the names of the built-in table first, and a
+ * short list of them.
+ */
+export const otherNodeDetailsText = (names: string[]) => {
+    const order = [...names.filter(isBuiltInName), ...names.filter((name) => !isBuiltInName(name))];
+    return Localize.t('payload.nodeDetailsWarning', { names: shortList([...new Set(order.map(nameForText))]) });
+};
+
+/**
+ * The fields at the top of a JSON that are in the bytes of the transaction and not in the bytes that are
+ * signed, and that are not signature fields that the app knows: fields of that kind that only the network
+ * knows. (A field that the app knows as a part of the signed bytes is not one of these: see the compare.)
+ */
+export function fieldsOutsideSignedBytes(json: Record<string, any>, given?: XrplDefinitions): string[] {
+    bundled = given ? bundled : bundled ?? new XrplDefinitions(binary.DEFAULT_DEFINITIONS);
+    const definitions = given ?? bundled!;
+    return Object.keys(json ?? {}).filter((name) => {
+        const field = fieldOf(definitions, name);
+        return json[name] !== undefined && field?.isSerialized === true && !field.isSigningField &&
+            !isNotSigned(name) && !isBuiltInBytesField(name) && !SIGNING_LIBRARY_NAMES.includes(name);
+    });
+}
+
+/**
  * Compare what the review shows with the bytes that the codec makes.
  * @param shown the JSON for signing, with all that the request has inside its objects and lists: each name
  * at its top is a name that the review shows
@@ -213,12 +308,13 @@ export function signingKind(json: Record<string, any> | undefined): 'claim' | 't
  * leave names that the definitions do not have out of the objects and lists of the JSON for signing)
  * @returns `notAsShown`: the names (with their place) that the review shows and that the signed bytes would
  * not carry as they are shown; `notKnown`: the names inside objects that no table knows (they are not in the
- * bytes and not in the review)
+ * bytes and not in the review); `notCovered`: the names at the top that are in the bytes of the transaction
+ * as shown, and not in the bytes that are signed (a field of that kind that only the network knows)
  * @throws when the codec can not make the bytes
  */
 export function compareWithBytes(
     shown: Record<string, any>, given?: XrplDefinitions, forBytes: Record<string, any> = shown,
-): { notAsShown: string[]; notKnown: string[] } {
+): { notAsShown: string[]; notKnown: string[]; notCovered: string[] } {
     // without definitions of a network the codec uses its own table
     bundled = given ? bundled : bundled ?? new XrplDefinitions(binary.DEFAULT_DEFINITIONS);
     const definitions = given ?? bundled!;
@@ -234,6 +330,8 @@ export function compareWithBytes(
     }
     const differences: string[] = [];
     const notKnown: string[] = [];
+    // compared as every field, and shown with a warning
+    const notCovered = fieldsOutsideSignedBytes(shown, definitions);
     // a code that is given as a number: the codec gives its name back. The same value when the name gives
     // the bytes of that number.
     const sameCode = (name: string, value: unknown, bytes: unknown) => {
@@ -265,6 +363,11 @@ export function compareWithBytes(
     ) => {
         // a tag that an X-address brings into the bytes
         const tags = new Map<string, number>();
+        // At the top of the transaction: a field that is in its bytes and not in the bytes that are signed,
+        // and that is not one of the signature fields that the app knows. (Inside an object every field is in
+        // the signed bytes.)
+        const outside = (name: string, field: NonNullable<ReturnType<typeof fieldOf>>) =>
+            !prefix && !notSigning && !field.isSigningField && !isNotSigned(name);
         for (const [name, value] of Object.entries(json)) {
             const path = `${prefix}${name}`;
             const field = fieldOf(definitions, name);
@@ -274,8 +377,8 @@ export function compareWithBytes(
                 differences.push(path);
             } else if (field?.isSerialized !== true) {
                 lost(name, path, !!prefix);
-            } else if (!notSigning && !field.isSigningField && !isNotSigned(name)) {
-                // in the bytes of the transaction, and not in the bytes that are signed
+            } else if (outside(name, field) && isBuiltInBytesField(name)) {
+                // a field that the app knows as a part of the signed bytes, and that would not be in them
                 differences.push(path);
             } else if (!bytes || !own(bytes, name)) {
                 differences.push(path);
@@ -324,7 +427,7 @@ export function compareWithBytes(
     };
 
     compare(shown, signed, '', false);
-    return { notAsShown: [...new Set(differences)], notKnown: [...new Set(notKnown)] };
+    return { notAsShown: [...new Set(differences)], notKnown: [...new Set(notKnown)], notCovered };
 }
 
 /**
@@ -352,13 +455,16 @@ export function notEncodable(json: Record<string, any>, given?: XrplDefinitions)
 }
 
 /**
+ * For a JSON that no review shows field by field (the service fee, the transaction of a back-up): a field
+ * outside the signed bytes is refused there too.
  * @returns the names (with their place) that the bytes would not carry as they are shown; empty when the
  * bytes say what the JSON says. In the mode 'refuse' also the names that no table knows.
  * @throws when the codec can not make the bytes
  */
 export function notSignedAsShown(json: Record<string, any>, definitions?: XrplDefinitions): string[] {
-    const { notAsShown, notKnown } = compareWithBytes(json, definitions);
-    return UnknownRequestNames.mode === 'refuse' ? [...notAsShown, ...notKnown] : notAsShown;
+    const { notAsShown, notKnown, notCovered } = compareWithBytes(json, definitions);
+    const names = [...notAsShown, ...notCovered];
+    return UnknownRequestNames.mode === 'refuse' ? [...names, ...notKnown] : names;
 }
 
 /** The text of the refusal: the names only, and a short list of them */

@@ -500,9 +500,13 @@ class NetworkService extends EventEmitter {
             }
             if (mismatches.length && DefinitionsCheck.mode === 'enforce') {
                 definitions = createNetworkDefinitions(builtIn, nativeAsset);
-            } else if (!mismatches.length) {
+            } else {
+                // also for definitions that do not agree: the flag names of the table, and the list of the
+                // known names with other details (for the warning of a request that uses one)
                 definitions = this.withFlagNames(definitions, family, nativeAsset);
             }
+        } else if (!family) {
+            this.withoutChangedNames(definitions);
         }
         const raw = definitions.rawDefinitions;
         const snapshot = { source, nativeAsset, definitions, version: raw.__xamanDefinitionVersion,
@@ -513,6 +517,12 @@ class NetworkService extends EventEmitter {
 
     // Definitions that agree with the built-in table, with the flag names of that table (a name that the
     // node leaves out is still read by the review). The same object when nothing is added.
+    // A network without a built-in table has no list of names with other details: nothing in the definitions
+    // of its node can make one.
+    private withoutChangedNames = (definitions: NetworkDefinitions) => {
+        delete (definitions.rawDefinitions as Record<string, unknown>).__xamanChangedNames;
+    };
+
     private withFlagNames = (definitions: NetworkDefinitions, family: 'xrpl' | 'xahau', nativeAsset?: string) => {
         const named = withBuiltInFlagNames(definitions.rawDefinitions, family);
         return JSON.stringify(named) === JSON.stringify(definitions.rawDefinitions)
@@ -978,9 +988,11 @@ class NetworkService extends EventEmitter {
                                 this.logger.warn('Flag names of the network for bits with a built-in name',
                                     new DefinitionsMismatchError(second));
                             }
-                            definitions = this.withFlagNames(definitions, family, network.nativeAsset?.asset);
                         }
+                        // the flag names of the table, and the list of the known names with other details
+                        definitions = this.withFlagNames(definitions, family, network.nativeAsset?.asset);
                     } else {
+                        this.withoutChangedNames(definitions);
                         // A network without a built-in table (a custom network, a network of a new amendment):
                         // its definitions are used as before. Only a log line when they agree with no table.
                         const differences = differencesWithNearestTable(definitions.rawDefinitions);

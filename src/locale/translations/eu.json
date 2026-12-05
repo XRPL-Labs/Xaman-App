@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Eremu gehigarriak",
     "extraFieldsWarning": "Xamanek ezin ditu eremu hauek guztiz deskodetu. Sinatu soilik ulertzen badituzu eta eskaera hau espero bazenuen. Gelditu norbaitek sariak edo onurak agintzen badizkizu.",
+    "fieldNotCoveredBySignature": "Zure sinadurak ez du %{field} eremua estaltzen. Beste alderdi batek eremu hau gehitu edo alda dezake zuk sinatu ondoren.",
+    "nodeDetailsWarning": "Nodo honek Xamanek ezagutzen dituenez bestelako sare-xehetasunak ematen ditu honentzat: %{names}. Sinatutako transakzioa hemen ikusten duzunaren desberdina izan daiteke. Sinatu bakarrik zergatik den badakizu.",
+    "nodeDetailsConfirm": "Ziur zaude sinatu nahi duzula?",
     "remitPaysReserves": "Kontuz: %{amount} %{asset} gehiago bidaliko dira helmugako erreserbak estaltzeko:",
     "remitPaysReservesUpTo": "Kontuz: gehienez %{amount} %{asset} gehiago bidaliko dira helmugako erreserbak estaltzeko:",
     "remitPaysActivation": "Kontuaren aktibazioa",

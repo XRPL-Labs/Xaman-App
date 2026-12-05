@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "További mezők",
     "extraFieldsWarning": "A Xaman nem tudja teljesen dekódolni ezeket a mezőket. Csak akkor írj alá, ha érted őket és számítottál erre a kérésre. Állj meg, ha valaki jutalmat vagy előnyt ígér.",
+    "fieldNotCoveredBySignature": "Az aláírásod nem fedi le a(z) %{field} mezőt. Egy másik fél hozzáadhatja vagy megváltoztathatja ezt a mezőt, miután aláírtad.",
+    "nodeDetailsWarning": "Ez a csomópont más hálózati adatokat ad, mint amit a Xaman ismer, ezekhez: %{names}. Az aláírt tranzakció eltérhet attól, amit itt látsz. Csak akkor írd alá, ha tudod, miért.",
+    "nodeDetailsConfirm": "Biztosan alá szeretnéd írni?",
     "remitPaysReserves": "Figyelem: további %{amount} %{asset} kerül elküldésre a címzettnél szükséges tartalékok fedezésére:",
     "remitPaysReservesUpTo": "Figyelem: legfeljebb további %{amount} %{asset} kerül elküldésre a címzettnél szükséges tartalékok fedezésére:",
     "remitPaysActivation": "Számlaaktiválás",

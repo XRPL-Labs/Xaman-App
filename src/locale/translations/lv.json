@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Papildu lauki",
     "extraFieldsWarning": "Xaman nevar pilnībā atkodēt šos laukus. Parakstiet tikai tad, ja tos saprotat un gaidījāt šo pieprasījumu. Apstājieties, ja kāds sola atlīdzību vai labumus.",
+    "fieldNotCoveredBySignature": "Jūsu paraksts neaptver lauku %{field}. Cita puse var pievienot vai mainīt šo lauku pēc tam, kad esat parakstījis.",
+    "nodeDetailsWarning": "Šis mezgls sniedz citus tīkla datus, nekā zina Xaman, par: %{names}. Parakstītais darījums var atšķirties no tā, ko redzat šeit. Parakstiet tikai tad, ja zināt, kāpēc.",
+    "nodeDetailsConfirm": "Vai tiešām vēlaties to parakstīt?",
     "remitPaysReserves": "Uzmanību: papildus tiks nosūtīti %{amount} %{asset}, lai segtu rezerves saņēmēja pusē:",
     "remitPaysReservesUpTo": "Uzmanību: papildus tiks nosūtīti līdz %{amount} %{asset}, lai segtu rezerves saņēmēja pusē:",
     "remitPaysActivation": "Konta aktivizēšana",

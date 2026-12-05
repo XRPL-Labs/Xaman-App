@@ -92,6 +92,8 @@ const getServiceFeeTx = async (
 
         // also this transaction is signed as it is made here
         assertSignedAsShown(feeTrx, definitions);
+        // the user confirmed the names of this payment for which the node gives other details, when there are such
+        transaction.assertOtherNodeDetailsConfirmed(feeTrx);
 
         if (!signerInstance && method === AuthMethods.TANGEM) {
             return {

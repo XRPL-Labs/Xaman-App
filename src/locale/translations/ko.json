@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "추가 필드",
     "extraFieldsWarning": "Xaman은 이 추가 필드를 완전히 해석할 수 없습니다. 내용을 이해하고 예상한 요청인 경우에만 서명하세요. 누군가 보상이나 혜택을 약속한다면 중단하세요.",
+    "fieldNotCoveredBySignature": "귀하의 서명은 %{field} 필드를 포함하지 않습니다. 서명한 후에 다른 당사자가 이 필드를 추가하거나 변경할 수 있습니다.",
+    "nodeDetailsWarning": "이 노드는 다음 항목에 대해 Xaman이 알고 있는 것과 다른 네트워크 정보를 제공합니다: %{names}. 서명된 트랜잭션은 여기에 표시된 내용과 다를 수 있습니다. 이유를 아는 경우에만 서명하세요.",
+    "nodeDetailsConfirm": "정말 서명하시겠습니까?",
     "remitPaysReserves": "주의: 수신처의 리저브를 충당하기 위해 %{amount} %{asset}이(가) 추가로 전송됩니다:",
     "remitPaysReservesUpTo": "주의: 수신처의 리저브를 충당하기 위해 최대 %{amount} %{asset}이(가) 추가로 전송됩니다:",
     "remitPaysActivation": "계정 활성화",

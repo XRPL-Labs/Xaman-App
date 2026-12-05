@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "追加フィールド",
     "extraFieldsWarning": "Xaman はこれらの追加フィールドを完全には解読できません。内容を理解し、予期したリクエストである場合のみ署名してください。報酬や利益を約束された場合は中止してください。",
+    "fieldNotCoveredBySignature": "あなたの署名はフィールド %{field} を対象としていません。署名後に、別の当事者がこのフィールドを追加または変更できます。",
+    "nodeDetailsWarning": "このノードは、次の項目について Xaman が知っているものとは異なるネットワーク情報を返しています: %{names}。署名されるトランザクションは、ここに表示されている内容と異なる可能性があります。理由が分かっている場合にのみ署名してください。",
+    "nodeDetailsConfirm": "本当に署名しますか？",
     "remitPaysReserves": "注意：送金先のリザーブをまかなうため、追加で %{amount} %{asset} が送られます：",
     "remitPaysReservesUpTo": "注意：送金先のリザーブをまかなうため、追加で最大 %{amount} %{asset} が送られます：",
     "remitPaysActivation": "アカウント有効化",

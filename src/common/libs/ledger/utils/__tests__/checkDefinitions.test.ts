@@ -7,7 +7,7 @@ import FlagParser, { flagLabel } from '@common/libs/ledger/parser/common/flag';
 import { TransactionTypes } from '@common/libs/ledger/types/enums';
 
 import {
-    builtInDefinitions, compareDefinitions, DefinitionFamily, definitionFamily, DefinitionsCheck,
+    builtInDefinitions, changedKnownNames, compareDefinitions, DefinitionFamily, definitionFamily, DefinitionsCheck,
     DefinitionsMismatchError, differencesWithNearestTable, flagNamesWithKnownValue, NEW_NOT_SIGNED_FIELDS,
     NAME_FORM, NOT_COMPARED_FIELDS, RENAMED, withBuiltInFlagNames,
 } from '../checkDefinitions';
@@ -55,18 +55,18 @@ const REAL: [string, any, string, number, DefinitionFamily, string][] = [
     ['Xahau Mainnet', xahauMainnet, 'XAHAU', 21337, 'xahau', 'XAH'],
     ['Xahau Testnet', xahauTestnet, 'XAHAUTESTNET', 21338, 'xahau', 'XAH'],
 ];
-// what a real network has differently from the codec table of its family: nothing else
+// What a real network has differently from the built-in table of its family: nothing else. (XRP Ledger: the
+// table of the codec package. Xahau: the table of the app, which is the table of the network.)
 const REAL_DIFFERENCES: Record<DefinitionFamily, string[]> = {
     xrpl: ['FIELDS.Generic', 'FIELDS.ImmutableFlags'],
-    xahau: [
-        'FIELDS.LedgerEntry', 'FIELDS.Metadata', 'FIELDS.Transaction', 'FIELDS.Validation',
-        'FIELDS.hash', 'FIELDS.index',
-        'TRANSACTION_TYPES.EnableAmendment', 'TRANSACTION_TYPES.SetFee',
-        'TYPES.Hash192', 'TYPES.Hash384', 'TYPES.Hash512',
-    ],
+    xahau: [],
 };
 
-afterEach(() => { DefinitionsCheck.mode = 'enforce'; });
+afterEach(() => { DefinitionsCheck.mode = 'warn'; });
+
+it('the default: definitions that fail the check are used, with a log line, and a request that uses a changed name gets a warning (the mode "warn")', () => {
+    expect(DefinitionsCheck.mode).toBe('warn');
+});
 
 describe('node definitions against the built-in table', () => {
     describe('real networks', () => {
@@ -81,10 +81,10 @@ describe('node definitions against the built-in table', () => {
             expect(differencesWithNearestTable(held(reply, asset))).toEqual([]);
         });
 
-        it.each(REAL)('%s: the names in the lists are the only differences with the codec table', (
+        it.each(REAL)('%s: the names in the lists are the only differences with the table of its family', (
             _name, reply, _key, _networkId, family, asset,
         ) => {
-            // Compared with the codec table as it is, no name left out and no rename taken. If this fails, a
+            // Compared with the table as it is, no name left out and no rename taken. If this fails, a
             // real network has a new difference: find out why before that network gets nodes that the app
             // refuses.
             expect(names(held(reply, asset), family, true).sort()).toEqual(REAL_DIFFERENCES[family]);
@@ -175,8 +175,24 @@ describe('node definitions against the built-in table', () => {
             expect(definitionFamily(undefined)).toBeUndefined();
         });
 
-        it('has the table of the codec package, with the names that are not compared in their real form', () => {
-            const tables = { xrpl: packageXrpl, xahau: packageXahau } as const;
+        it('the Xahau table of the app is the table of Xahau Mainnet and of Xahau Testnet, and newer than the one of the codec', () => {
+            const builtIn = builtInDefinitions('xahau') as Record<string, any>;
+            const kept = ['TYPES', 'LEDGER_ENTRY_TYPES', 'FIELDS', 'TRANSACTION_RESULTS', 'TRANSACTION_TYPES',
+                'TRANSACTION_FLAGS', 'TRANSACTION_FLAGS_INDICES', 'native_currency_code'];
+            for (const reply of [xahauMainnet, xahauTestnet]) {
+                const real = normalizeDefinitions(reply, 'XAH') as Record<string, any>;
+                for (const key of kept) expect([key, builtIn[key]]).toEqual([key, real[key]]);
+            }
+            expect(builtIn.hash).toBe(xahauMainnet.result.hash);
+            // the codec package has an older Xahau table
+            const codec = Object.keys(packageXahau.TRANSACTION_TYPES);
+            expect([codec.length, Object.keys(builtIn.TRANSACTION_TYPES).length]).toEqual([49, 77]);
+            expect(builtIn.TRANSACTION_TYPES).toMatchObject({ Remit: 95, AMMCreate: 35, Cron: 92 });
+            expect(packageXahau.FIELDS.length).toBeLessThan(builtIn.FIELDS.length);
+        });
+
+        it('has the table of the codec package (XRP Ledger) and the table of the network (Xahau), one entry per name', () => {
+            const tables = { xrpl: packageXrpl, xahau: xahauMainnet.result } as const;
             for (const family of ['xrpl', 'xahau'] as const) {
                 const builtIn = builtInDefinitions(family);
                 expect(builtIn.TRANSACTION_TYPES).toEqual(tables[family].TRANSACTION_TYPES);
@@ -402,12 +418,11 @@ describe('node definitions against the built-in table', () => {
     });
 
     describe('a name that is not compared has one of its known forms', () => {
-        it('the form of the real networks, or the form of the codec table where it takes no place of a field', () => {
-            expect(NOT_COMPARED_FIELDS.xahau.hash).toEqual([fieldOf(xahau(), 'hash')]);
+        it('the form of the real networks', () => {
             expect(NOT_COMPARED_FIELDS.xrpl.Generic[0]).toEqual(fieldOf(xrpl(), 'Generic'));
-            const older = xahau();
-            Object.assign(fieldOf(older, 'Transaction'), { nth: 1 });
-            expect(names(older, 'xahau')).toEqual([]);
+            // Xahau: no such name, the table of the app has the forms of the network
+            expect(NOT_COMPARED_FIELDS.xahau).toEqual({});
+            expect(fieldOf(builtInDefinitions('xahau'), 'hash')).toEqual(fieldOf(xahau(), 'hash'));
         });
 
         it.each([
@@ -758,8 +773,9 @@ describe('node definitions against the built-in table', () => {
 
         it('a type name that the codec has keeps the code of the codec, also when the table of the family does not list it', () => {
             const codec = builtInDefinitions('xrpl').TYPES;
-            const missing = ['Issue', 'Currency', 'XChainBridge', 'Number'];
-            for (const name of missing) {
+            const missing = Object.keys(codec).filter((name) => !(name in builtInDefinitions('xahau').TYPES));
+            expect(missing.sort()).toEqual(['Int32', 'Int64']);
+            for (const name of ['Int32', 'Int64']) {
                 expect(builtInDefinitions('xahau').TYPES[name]).toBeUndefined();
                 const data = xahau();
                 data.TYPES[name] = 77;
@@ -789,6 +805,120 @@ describe('node definitions against the built-in table', () => {
             const definitions = createNetworkDefinitions(good);
             const json = { TransactionType: 'Payment', Account: 'rPEPPER7kfTD9w2To4CQk6UCfuHM9c6GDY', Destination: 'rXUMMaPpZqPutoRszR29jtC8amWq3APkx', Amount: '1', Flags: 0 };
             expect(binary.decode(binary.encode(json, definitions), definitions)).toEqual(json);
+        });
+    });
+
+    describe('the known names for which a node gives other details', () => {
+        const none = { types: [], transactionTypes: [], fields: [], codes: {} };
+
+        it('no real network of today has one: not the 8 nodes, not the older answers, not the built-in tables', () => {
+            for (const [, reply, , , family, asset] of REAL) {
+                expect(changedKnownNames(held(reply, asset), family)).toEqual(none);
+                expect((withBuiltInFlagNames(held(reply, asset), family) as any).__xamanChangedNames).toEqual(none);
+            }
+            expect(changedKnownNames(held(liveXrpl), 'xrpl')).toEqual(none);
+            expect(changedKnownNames(held(liveXahau), 'xahau')).toEqual(none);
+            expect(changedKnownNames(builtInDefinitions('xrpl'), 'xrpl')).toEqual(none);
+            expect(changedKnownNames(builtInDefinitions('xahau'), 'xahau')).toEqual(none);
+        });
+
+        it.each([['XRPL', xrpl, 'xrpl'], ['Xahau', xahau, 'xahau']] as const)(
+            'each kind: a transaction type, a type name, a field (%s)', (_name, real, family) => {
+                const types = real();
+                [types.TRANSACTION_TYPES.Payment, types.TRANSACTION_TYPES.TrustSet] =
+                    [types.TRANSACTION_TYPES.TrustSet, types.TRANSACTION_TYPES.Payment];
+                const { Payment, TrustSet } = real().TRANSACTION_TYPES;
+                expect(changedKnownNames(types, family)).toEqual({
+                    ...none, transactionTypes: ['Payment', 'TrustSet'],
+                    // the codes that the node names in another way, with the built-in name of each
+                    codes: { [Payment]: 'Payment', [TrustSet]: 'TrustSet' },
+                });
+                const kind = real();
+                kind.TYPES.UInt8 = 77;
+                expect(changedKnownNames(kind, family)).toEqual({ ...none, types: ['UInt8'] });
+                for (const change of [{ nth: 250 }, { type: 'Blob' }, { isSigningField: false }, { isSerialized: false }, { isVLEncoded: true }]) {
+                    const field = real();
+                    Object.assign(fieldOf(field, 'DestinationTag'), change);
+                    expect([change, changedKnownNames(field, family)]).toEqual([change, { ...none, fields: ['DestinationTag'] }]);
+                }
+                // a second entry of a known name with another form
+                const twice = real();
+                twice.FIELDS.push(['Destination', { ...fieldOf(twice, 'Destination'), nth: 250 }] as any);
+                expect(changedKnownNames(twice, family).fields).toEqual(['Destination']);
+            },
+        );
+
+        it('a name that only the node knows, with a code and a place of its own, is never one', () => {
+            const data = xrpl();
+            Object.assign(data.TRANSACTION_TYPES, { FutureTransaction: 4094 });
+            data.TYPES.FutureType = 99;
+            data.FIELDS.push(newField('FutureField', 'UInt32', 250), newField('FutureValue', 'FutureType', 1),
+                newField('FutureMark', 'UInt32', 260, false));
+            expect(compareDefinitions(data, 'xrpl')).toEqual([]);
+            expect(changedKnownNames(data, 'xrpl')).toEqual(none);
+            // a known name that the node does not have
+            const less = xrpl();
+            delete less.TRANSACTION_TYPES.AMMCreate;
+            less.FIELDS = less.FIELDS.filter(([name]) => name !== 'DestinationTag');
+            expect(changedKnownNames(less, 'xrpl')).toEqual(none);
+        });
+
+        it.each([['XRPL', xrpl, 'xrpl'], ['Xahau', xahau, 'xahau']] as const)(
+            'a name that the table does not know with a code or a place of the table is one: in the bytes it is the built-in name (%s)',
+            (_name, real, family) => {
+                // a transaction type name with the code of a known type, also when the node does not have that type
+                for (const without of [false, true]) {
+                    const data = real();
+                    data.TRANSACTION_TYPES.FutureGift = data.TRANSACTION_TYPES.OfferCancel;
+                    if (without) delete data.TRANSACTION_TYPES.OfferCancel;
+                    const list = changedKnownNames(data, family);
+                    expect([without, list.transactionTypes]).toEqual([without, ['FutureGift']]);
+                    expect(list.codes).toEqual({ [real().TRANSACTION_TYPES.OfferCancel]: 'OfferCancel' });
+                }
+                // the code that the bytes keep: 16 bits
+                const high = real();
+                high.TRANSACTION_TYPES.FutureGift = 65536 + high.TRANSACTION_TYPES.OfferCancel;
+                expect(changedKnownNames(high, family).transactionTypes).toEqual(['FutureGift']);
+                // a field name in the place of a known field: before it, after it, and without it
+                for (const form of ['before', 'after', 'without']) {
+                    const data = real();
+                    const note = ['Note', { ...fieldOf(data, 'OfferSequence') }] as any;
+                    if (form === 'before') data.FIELDS.unshift(note); else data.FIELDS.push(note);
+                    if (form === 'without') data.FIELDS = data.FIELDS.filter(([name]) => name !== 'OfferSequence');
+                    expect([form, changedKnownNames(data, family)]).toEqual([form, { ...none, fields: ['Note'] }]);
+                }
+                // not a name outside the bytes
+                const quiet = real();
+                quiet.FIELDS.push(['Note', { ...fieldOf(quiet, 'OfferSequence'), isSerialized: false }] as any);
+                expect(changedKnownNames(quiet, family)).toEqual(none);
+                // a type name with the code of a known type
+                const kind = real();
+                kind.TYPES.FutureType = kind.TYPES.AccountID;
+                expect(changedKnownNames(kind, family)).toEqual({ ...none, types: ['FutureType'] });
+            },
+        );
+
+        it('the names that are not compared and the renamed names of the real networks are not such names', () => {
+            // the real XRP Ledger: `Generic` in its real form, `ImmutableFlags` in the place of `MutableFlags`
+            expect(fieldOf(xrpl(), 'ImmutableFlags')).toBeDefined();
+            expect(changedKnownNames(xrpl(), 'xrpl')).toEqual(none);
+            // a name that is not compared, in a form that is not one of its known forms, is
+            const data = xrpl();
+            Object.assign(fieldOf(data, 'Generic'), { type: 'AccountID', nth: 3 });
+            expect(changedKnownNames(data, 'xrpl').fields).toEqual(['Generic']);
+        });
+
+        it('the list is made each time the definitions are prepared, never taken from what was given', () => {
+            const data = xrpl() as Record<string, any>;
+            data.__xamanChangedNames = { types: ['Amount'], transactionTypes: ['Payment'], fields: ['Destination'] };
+            expect((withBuiltInFlagNames(data as any, 'xrpl') as any).__xamanChangedNames).toEqual(none);
+            data.TRANSACTION_TYPES.Payment = 4000;
+            delete data.__xamanChangedNames;
+            const prepared = withBuiltInFlagNames(data as any, 'xrpl') as any;
+            expect(prepared.__xamanChangedNames).toEqual({ ...none, transactionTypes: ['Payment'] });
+            // usable as definitions, and the same after a second pass
+            expect(createNetworkDefinitions(prepared).rawDefinitions.__xamanChangedNames).toEqual(prepared.__xamanChangedNames);
+            expect(withBuiltInFlagNames(prepared, 'xrpl')).toEqual(prepared);
         });
     });
 

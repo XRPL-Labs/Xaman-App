@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "额外字段",
     "extraFieldsWarning": "Xaman 无法完整解码这些额外字段。仅在您理解这些字段并预期收到此请求时签名。若有人向您承诺奖励或利益，请停止操作。",
+    "fieldNotCoveredBySignature": "您的签名不涵盖字段 %{field}。在您签名之后，其他方可以添加或更改此字段。",
+    "nodeDetailsWarning": "此节点针对以下项目提供的网络信息与 Xaman 所知的不同：%{names}。签署的交易可能与您在此看到的不同。只有在您知道原因时才签署。",
+    "nodeDetailsConfirm": "您确定要签署吗？",
     "remitPaysReserves": "注意：将额外发送 %{amount} %{asset} 以支付目标方的储备：",
     "remitPaysReservesUpTo": "注意：将额外发送最多 %{amount} %{asset} 以支付目标方的储备：",
     "remitPaysActivation": "账户激活",

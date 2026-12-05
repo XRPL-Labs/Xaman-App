@@ -8,6 +8,7 @@ import { Navigator } from '@common/helpers/navigator';
 import { AppScreens } from '@common/constants';
 
 import Localize from '@locale';
+import { otherNodeDetailsText } from '@common/libs/ledger/utils/signedAsShown';
 
 import { SignedObjectType, SubmitResultType, VerifyResultType } from '@common/libs/ledger/types';
 import { InstanceTypes, TransactionTypes } from '@common/libs/ledger/types/enums';
@@ -303,6 +304,44 @@ export function SignMixin<TBase extends Constructor>(Base: TBase) {
                     }
 
                     this.assertSigningFields(false, multiSign);
+
+                    // The node gives other details than the app has for a name that this request uses: the
+                    // user confirms that, or nothing is signed. One place for every way to sign.
+                    const otherDetails = this.namesWithOtherNodeDetails();
+                    if (otherDetails.length) {
+                        const confirmed = await new Promise<boolean>((answer) => {
+                            // An alert that does not come (another one is open, or it fails) is not a yes.
+                            Promise.resolve().then(() => Navigator.showAlertModal({
+                                testID: 'node-details-confirm',
+                                type: 'warning',
+                                title: Localize.t('global.alertDanger'),
+                                text: `${otherNodeDetailsText(otherDetails)}\n\n${Localize.t('payload.nodeDetailsConfirm')}`,
+                                buttons: [
+                                    {
+                                        testID: 'node-details-confirm-continue-button',
+                                        text: Localize.t('global.continue'),
+                                        onPress: () => answer(true),
+                                        light: true,
+                                    },
+                                    {
+                                        testID: 'node-details-confirm-cancel-button',
+                                        text: Localize.t('global.cancel'),
+                                        type: 'dismiss',
+                                        light: false,
+                                    },
+                                ],
+                                // closed without the continue button: not confirmed
+                                onDismissed: () => { Promise.resolve().then(() => answer(false)); },
+                            })).then((shown) => { if (shown === false) answer(false); }, () => answer(false));
+                        });
+                        if (!confirmed) {
+                            // as when the user closes the signing step
+                            reject();
+                            return;
+                        }
+                        // what the user confirmed is the list that the question showed
+                        this.confirmOtherNodeDetails(otherDetails);
+                    }
 
                     // if transaction aborted then don't continue
                     if (this.isAborted) {

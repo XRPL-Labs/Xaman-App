@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Trường bổ sung",
     "extraFieldsWarning": "Xaman không thể giải mã đầy đủ các trường này. Chỉ ký nếu bạn hiểu chúng và đã dự kiến yêu cầu này. Dừng lại nếu ai đó hứa hẹn phần thưởng hoặc lợi ích.",
+    "fieldNotCoveredBySignature": "Chữ ký của bạn không bao gồm trường %{field}. Một bên khác có thể thêm hoặc thay đổi trường này sau khi bạn ký.",
+    "nodeDetailsWarning": "Nút này cung cấp thông tin mạng khác với những gì Xaman biết cho: %{names}. Giao dịch đã ký có thể khác với những gì bạn thấy ở đây. Chỉ ký nếu bạn biết lý do.",
+    "nodeDetailsConfirm": "Bạn có chắc chắn muốn ký không?",
     "remitPaysReserves": "Lưu ý: %{amount} %{asset} sẽ được gửi thêm để trang trải các khoản dự trữ tại đích đến:",
     "remitPaysReservesUpTo": "Lưu ý: tối đa %{amount} %{asset} sẽ được gửi thêm để trang trải các khoản dự trữ tại đích đến:",
     "remitPaysActivation": "Kích hoạt tài khoản",

@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Campos adicionales",
     "extraFieldsWarning": "Xaman no puede decodificar por completo estos campos. Firma solo si los entiendes y esperabas esta solicitud. Detente si alguien te promete recompensas o beneficios.",
+    "fieldNotCoveredBySignature": "Tu firma no cubre el campo %{field}. Otra parte puede añadir o cambiar este campo después de que firmes.",
+    "nodeDetailsWarning": "Este nodo da detalles de red distintos de los que Xaman conoce para: %{names}. La transacción firmada puede ser distinta de lo que ves aquí. Firma solo si sabes por qué.",
+    "nodeDetailsConfirm": "¿Seguro que quieres firmarla?",
     "remitPaysReserves": "Precaución: se enviarán %{amount} %{asset} adicionales para cubrir las reservas en el destino:",
     "remitPaysReservesUpTo": "Precaución: se enviarán hasta %{amount} %{asset} adicionales para cubrir las reservas en el destino:",
     "remitPaysActivation": "Activación de cuenta",

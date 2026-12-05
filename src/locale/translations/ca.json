@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Camps addicionals",
     "extraFieldsWarning": "Xaman no pot descodificar del tot aquests camps. Signa només si els entens i esperaves aquesta sol·licitud. Atura't si algú et promet recompenses o beneficis.",
+    "fieldNotCoveredBySignature": "La teva signatura no cobreix el camp %{field}. Una altra part pot afegir o canviar aquest camp després que signis.",
+    "nodeDetailsWarning": "Aquest node dona uns detalls de xarxa diferents dels que Xaman coneix per a: %{names}. La transacció signada pot ser diferent del que veus aquí. Signa només si saps per què.",
+    "nodeDetailsConfirm": "Segur que vols signar-la?",
     "remitPaysReserves": "Atenció: s'enviaran %{amount} %{asset} addicionals per cobrir les reserves a la destinació:",
     "remitPaysReservesUpTo": "Atenció: s'enviaran fins a %{amount} %{asset} addicionals per cobrir les reserves a la destinació:",
     "remitPaysActivation": "Activació del compte",

@@ -21,9 +21,25 @@ import {
     unsupportedDefinitionFields,
 } from '@common/libs/ledger/utils/definitionFields';
 import {
-    compareWithBytes, isBuiltInBytesField, notEncodable, notSignedAsShownText, shortList, SIGNATURE_NAMES,
-    signingKind, UnknownRequestNames,
+    compareWithBytes, fieldsOutsideSignedBytes, isBuiltInBytesField, namesWithOtherDetails, notEncodable,
+    notSignedAsShownText, otherNodeDetailsText, shortList, SIGNATURE_NAMES, signingKind, UnknownRequestNames,
 } from '@common/libs/ledger/utils/signedAsShown';
+import { DefinitionsCheck } from '@common/libs/ledger/utils/checkDefinitions';
+
+// The names that are signed with a request and that the request itself does not have to have. The warning
+// for names with other details of the node is for these names too, so that what the user confirms is all
+// that can be signed.
+// The fields that the app and the signing library add before the signature:
+const ADDED_BEFORE_SIGNATURE = {
+    Account: '', Fee: '', Sequence: 0, LastLedgerSequence: 0, NetworkID: 0, SigningPubKey: '', TxnSignature: '',
+    Signers: [{ Signer: { Account: '', SigningPubKey: '', TxnSignature: '' } }],
+    BatchSigners: [{ BatchSigner: { Account: '', SigningPubKey: '', TxnSignature: '' } }],
+};
+// The payment of the service fee, which is signed with a transaction that has one:
+const SERVICE_FEE_PAYMENT = {
+    ...ADDED_BEFORE_SIGNATURE, TransactionType: 'Payment', Destination: '', Amount: '', InvoiceID: '',
+    Memos: [{ Memo: { MemoData: '' } }],
+};
 
 export abstract class BaseTransaction {
     InstanceType!: InstanceTypes;
@@ -35,6 +51,9 @@ export abstract class BaseTransaction {
     private signingDefinitions?: XrplDefinitions;
     private signingNetworkId?: number;
     private signingNetworkKey?: string;
+    private signedWithin?: BaseTransaction;
+    // the names with other details of the node that the user confirmed for this transaction
+    private confirmedNodeDetails: string[] = [];
 
     get SigningDefinitions(): XrplDefinitions {
         if (!this.signingDefinitions) {
@@ -52,6 +71,8 @@ export abstract class BaseTransaction {
     }
 
     inheritSigningContext(transaction: BaseTransaction): void {
+        // a part of that transaction (an inner transaction of a Batch): signed with it
+        this.signedWithin = transaction;
         this.signingDefinitions = transaction.SigningDefinitions;
         this.signingNetworkId = transaction.signingNetworkId;
         this.signingNetworkKey = transaction.signingNetworkKey;
@@ -116,11 +137,13 @@ export abstract class BaseTransaction {
     /**
      * What the review shows against the bytes that would be signed (issue 627).
      * @returns `notAsShown`: names that the review shows and the signed bytes would not carry as shown;
-     * `notKnown`: names of the request that no table knows and that the review does not show
+     * `notKnown`: names of the request that no table knows and that the review does not show;
+     * `notCovered`: fields that only the network knows, that are in the transaction as shown and not in the
+     * bytes that are signed: the review shows each of them with a warning
      * @param multiSign the signature is the signature of one of several signers
      * @throws when the codec can not make the bytes
      */
-    signingDifferences(multiSign = false): { notAsShown: string[]; notKnown: string[] } {
+    signingDifferences(multiSign = false): { notAsShown: string[]; notKnown: string[]; notCovered: string[] } {
         const json = this.JsonForSigning as Record<string, any>;
         const result = compareWithBytes(this.JsonAsShown, this.SigningDefinitions, json);
         // The signing library signs a claim of a payment channel for some JSON forms. Only the review of such
@@ -141,10 +164,64 @@ export abstract class BaseTransaction {
         // has in the bytes is a field that the app knows, so its loss is refused; a name that no table knows is
         // left out as before.
         const left = this.NamesNotKnown;
+        // A field outside the signed bytes: the review has its warning in the list of extra fields. A field
+        // that is not in that list could not have the warning, so it is refused. An inner transaction of a
+        // Batch is in the signed bytes of the Batch with all its fields.
+        const listed = this.ExtraFields.map((field) => field.name);
+        const notCovered = this.signedWithin ? [] : result.notCovered.filter((name) => listed.includes(name));
+        const notShown = this.signedWithin ? [] : result.notCovered.filter((name) => !listed.includes(name));
         return {
-            notAsShown: [...new Set([...result.notAsShown, ...left.filter(isBuiltInBytesField)])],
+            notAsShown: [...new Set([...result.notAsShown, ...notShown, ...left.filter(isBuiltInBytesField)])],
             notKnown: [...new Set([...left.filter((name) => !isBuiltInBytesField(name)), ...result.notKnown])],
+            notCovered,
         };
+    }
+
+    /**
+     * The names that this request uses, and the names that are signed with it (the fields that are added
+     * before the signature, the payment of a service fee), for which the node gives other details than the
+     * built-in table of the network. The review shows them in a warning, and the user confirms them before
+     * the signature. Empty in the modes without that warning.
+     * @param withServiceFee the request has a service fee (the review knows it before the transaction does)
+     */
+    namesWithOtherNodeDetails(withServiceFee = Number((this as any).ServiceFee || 0) > 0): string[] {
+        if (DefinitionsCheck.mode !== 'warn') return [];
+        const definitions = this.SigningDefinitions;
+        return [...new Set([
+            ...namesWithOtherDetails(this.JsonAsShown, definitions),
+            ...namesWithOtherDetails(withServiceFee ? SERVICE_FEE_PAYMENT : ADDED_BEFORE_SIGNATURE, definitions),
+        ])];
+    }
+
+    /**
+     * The user confirmed the warning.
+     * @param names the list that the question showed (not a list that is made again after the answer)
+     */
+    confirmOtherNodeDetails(names: string[]): void {
+        this.confirmedNodeDetails = [...names];
+    }
+
+    /**
+     * Before a signature: each name with other details of the node, of this request or of a JSON that is
+     * signed with it, is a name that the user confirmed. If not, nothing is signed.
+     * @param json a JSON that is signed with this transaction (the payment of the service fee)
+     */
+    assertOtherNodeDetailsConfirmed(json?: Record<string, any>): void {
+        if (DefinitionsCheck.mode !== 'warn') return;
+        const names = json ? namesWithOtherDetails(json, this.SigningDefinitions) : this.namesWithOtherNodeDetails();
+        const open = names.filter((name) => !this.confirmedNodeDetails.includes(name));
+        if (open.length) throw new Error(otherNodeDetailsText(open));
+    }
+
+    /**
+     * For the review: the fields of the request that are in the transaction and that the signature does not
+     * cover (a signature of another party, of a kind that only the network knows).
+     */
+    fieldsNotCoveredBySignature(): string[] {
+        if (this.signedWithin) return [];
+        const listed = this.ExtraFields.map((field) => field.name);
+        return fieldsOutsideSignedBytes(this.JsonForSigning, this.SigningDefinitions)
+            .filter((name) => listed.includes(name));
     }
 
     /**

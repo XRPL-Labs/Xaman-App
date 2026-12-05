@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Mga dagdag na field",
     "extraFieldsWarning": "Hindi lubusang ma-decode ng Xaman ang mga field na ito. Pumirma lang kung nauunawaan mo ang mga ito at inaasahan ang kahilingang ito. Huminto kung may nangakong gantimpala o benepisyo.",
+    "fieldNotCoveredBySignature": "Hindi sakop ng iyong lagda ang field na %{field}. Maaaring idagdag o baguhin ng ibang partido ang field na ito pagkatapos mong lumagda.",
+    "nodeDetailsWarning": "Ang node na ito ay nagbibigay ng ibang detalye ng network kaysa sa alam ng Xaman para sa: %{names}. Maaaring iba ang napirmahang transaksyon sa nakikita mo rito. Pumirma lamang kung alam mo kung bakit.",
+    "nodeDetailsConfirm": "Sigurado ka bang gusto mo itong pirmahan?",
     "remitPaysReserves": "Babala: %{amount} %{asset} na dagdag ang ipapadala para sa mga reserba sa destinasyon:",
     "remitPaysReservesUpTo": "Babala: hanggang %{amount} %{asset} na dagdag ang ipapadala para sa mga reserba sa destinasyon:",
     "remitPaysActivation": "Pag-activate ng account",

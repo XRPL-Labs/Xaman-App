@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Ekstra felt",
     "extraFieldsWarning": "Xaman kan ikke dekode disse feltene fullt ut. Signer bare hvis du forstår dem og forventet denne forespørselen. Stopp hvis noen lover deg belønninger eller fordeler.",
+    "fieldNotCoveredBySignature": "Signaturen din dekker ikke feltet %{field}. En annen part kan legge til eller endre dette feltet etter at du har signert.",
+    "nodeDetailsWarning": "Denne noden gir andre nettverksdetaljer enn Xaman kjenner for: %{names}. Den signerte transaksjonen kan avvike fra det du ser her. Signer bare hvis du vet hvorfor.",
+    "nodeDetailsConfirm": "Er du sikker på at du vil signere den?",
     "remitPaysReserves": "Advarsel: %{amount} %{asset} ekstra sendes for å dekke reservene hos mottakeren:",
     "remitPaysReservesUpTo": "Advarsel: opptil %{amount} %{asset} ekstra sendes for å dekke reservene hos mottakeren:",
     "remitPaysActivation": "Kontoaktivering",

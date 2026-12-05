@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "額外欄位",
     "extraFieldsWarning": "Xaman 無法完整解碼這些額外欄位。僅在您理解這些欄位並預期收到此請求時簽署。若有人向您承諾獎勵或利益，請停止操作。",
+    "fieldNotCoveredBySignature": "您的簽名不涵蓋欄位 %{field}。在您簽名之後，其他方可以新增或變更此欄位。",
+    "nodeDetailsWarning": "此節點針對以下項目提供的網路資訊與 Xaman 所知的不同：%{names}。簽署的交易可能與您在此看到的不同。只有在您知道原因時才簽署。",
+    "nodeDetailsConfirm": "您確定要簽署嗎？",
     "remitPaysReserves": "注意：將額外發送 %{amount} %{asset} 以支付目的地的儲備：",
     "remitPaysReservesUpTo": "注意：將額外發送最多 %{amount} %{asset} 以支付目的地的儲備：",
     "remitPaysActivation": "帳戶啟用",

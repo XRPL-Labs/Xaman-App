@@ -29,6 +29,7 @@ class AlertOverlay extends Component<Props, State> {
     private animateScale: Animated.Value;
     private animatedColor: Animated.Value;
     private animatedOpacity: Animated.Value;
+    private dismissed = false;
 
     static options() {
         return {
@@ -75,6 +76,9 @@ class AlertOverlay extends Component<Props, State> {
 
     dismiss = (callback?: () => void) => {
         const { onDismissed } = this.props;
+        // one time: a second tap while the alert goes away must not close what comes after it
+        if (this.dismissed) return;
+        this.dismissed = true;
 
         Animated.parallel([
             Animated.timing(this.animatedOpacity, {

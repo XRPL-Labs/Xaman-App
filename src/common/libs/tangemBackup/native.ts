@@ -19,7 +19,8 @@ import {
 import { waitForTangemIdentifyCleanup } from '@common/utils/tangemIdentifyNavigation';
 import { Navigator } from '@common/helpers/navigator';
 import { NormalizeFeeDataSet, PrepareTxForHookFee } from '@common/utils/fee';
-import { assertSignedAsShown } from '@common/libs/ledger/utils/signedAsShown';
+import { assertSignedAsShown, namesWithOtherDetails } from '@common/libs/ledger/utils/signedAsShown';
+import { DefinitionsCheck } from '@common/libs/ledger/utils/checkDefinitions';
 import {
     backupCardSerial,
     savedBackupCard,
@@ -38,6 +39,12 @@ export const backupNetwork = (): BackupNetwork => {
         networkId: network.networkId,
         definitionsHash: JSON.stringify(NetworkService.getRawNetworkDefinitions()),
     };
+};
+
+// every name of the transaction of this flow (the change of the regular key), and of its signature
+const KEY_CHANGE = {
+    TransactionType: 'SetRegularKey', Account: '', RegularKey: '', Fee: '', Sequence: 0, LastLedgerSequence: 0,
+    NetworkID: 0, SigningPubKey: '', TxnSignature: '',
 };
 
 /** Uses the normal codec and native signing primitives, with the original card as the only signer. */
@@ -69,11 +76,18 @@ export const nativeBackupDependencies = (source: AccountModel, valid: () => bool
     const check = () => {
         if (!current()) throw new TangemBackupError('contextChanged');
     };
+    // This flow has no review of the transaction where a warning can stand: a transaction that uses a name
+    // for which the node gives other details than the app has is not signed here.
+    const otherDetails = (json: Record<string, any>) =>
+        DefinitionsCheck.mode !== 'log' && namesWithOtherDetails(json, definitions).length > 0;
     return {
         network: backupNetwork,
         valid: current,
-        // no back-up on a node whose definitions do not agree with the built-in table: no signature there
-        blocked: () => (NetworkService.hasRejectedDefinitions?.() ? 'nodeDefinitions' : undefined),
+        // No back-up on a node whose definitions do not agree with the built-in table, or that gives other
+        // details for a name of the transaction of this flow: nothing is signed there, so the flow stops
+        // before it asks for a card.
+        blocked: () => (NetworkService.hasRejectedDefinitions?.() || otherDetails(KEY_CHANGE)
+            ? 'nodeDefinitions' : undefined),
         accounts: () => Array.from(AccountRepository.getAccounts()),
         root: async (address) => {
             check();
@@ -214,6 +228,7 @@ export const nativeBackupDependencies = (source: AccountModel, valid: () => bool
             const publicKey = GetWalletDerivedPublicKey(original);
             if (utils.deriveAddress(publicKey) !== source.address) throw new TangemBackupError('cardChanged');
             assertSignedAsShown(transaction, definitions);
+            if (otherDetails(transaction)) throw new TangemBackupError('nodeDefinitions');
             const prepared = rawSigning.prepare(transaction, publicKey, false, definitions);
             const result = await TangemCard.sign({
                 ...GetSignOptions(original, prepared.hashToSign),

@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Zusätzliche Felder",
     "extraFieldsWarning": "Xaman kann diese Felder nicht vollständig dekodieren. Signiere nur, wenn du sie verstehst und diese Anfrage erwartet hast. Stopp, wenn dir jemand Belohnungen oder Vorteile verspricht.",
+    "fieldNotCoveredBySignature": "Deine Signatur deckt das Feld %{field} nicht ab. Eine andere Partei kann dieses Feld hinzufügen oder ändern, nachdem du signiert hast.",
+    "nodeDetailsWarning": "Dieser Node liefert andere Netzwerkdetails, als Xaman kennt, für: %{names}. Die signierte Transaktion kann von dem abweichen, was du hier siehst. Signiere nur, wenn du weißt, warum.",
+    "nodeDetailsConfirm": "Möchtest du sie wirklich signieren?",
     "remitPaysReserves": "Achtung: %{amount} %{asset} werden zusätzlich gesendet, um die Reserven beim Empfänger zu decken:",
     "remitPaysReservesUpTo": "Achtung: bis zu %{amount} %{asset} werden zusätzlich gesendet, um die Reserven beim Empfänger zu decken:",
     "remitPaysActivation": "Kontoaktivierung",

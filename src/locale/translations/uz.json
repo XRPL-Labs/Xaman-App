@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Qo‘shimcha maydonlar",
     "extraFieldsWarning": "Xaman bu maydonlarni to‘liq dekodlay olmaydi. Faqat ularni tushunsangiz va bu so‘rovni kutgan bo‘lsangiz imzolang. Kimdir mukofot yoki foyda va’da qilsa, to‘xtang.",
+    "fieldNotCoveredBySignature": "Imzoingiz %{field} maydonini qamrab olmaydi. Siz imzolaganingizdan keyin boshqa tomon bu maydonni qo'shishi yoki o'zgartirishi mumkin.",
+    "nodeDetailsWarning": "Bu tugun quyidagilar uchun Xaman biladiganidan boshqa tarmoq ma'lumotlarini bermoqda: %{names}. Imzolangan tranzaksiya bu yerda ko'rganingizdan farq qilishi mumkin. Faqat sababini bilsangiz imzolang.",
+    "nodeDetailsConfirm": "Uni imzolashni xohlayotganingizga ishonchingiz komilmi?",
     "remitPaysReserves": "Diqqat: qabul qiluvchidagi zaxiralarni qoplash uchun qo‘shimcha %{amount} %{asset} yuboriladi:",
     "remitPaysReservesUpTo": "Diqqat: qabul qiluvchidagi zaxiralarni qoplash uchun qo‘shimcha ko‘pi bilan %{amount} %{asset} yuboriladi:",
     "remitPaysActivation": "Hisobni faollashtirish",

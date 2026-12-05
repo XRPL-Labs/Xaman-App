@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Ek alanlar",
     "extraFieldsWarning": "Xaman bu alanları tam olarak çözümleyemez. Yalnızca bunları anlıyor ve bu isteği bekliyorsanız imzalayın. Birisi ödül veya kazanç vaat ediyorsa durun.",
+    "fieldNotCoveredBySignature": "İmzanız %{field} alanını kapsamıyor. Siz imzaladıktan sonra başka bir taraf bu alanı ekleyebilir veya değiştirebilir.",
+    "nodeDetailsWarning": "Bu düğüm şunlar için Xaman'ın bildiğinden farklı ağ ayrıntıları veriyor: %{names}. İmzalanan işlem burada gördüğünüzden farklı olabilir. Yalnızca nedenini biliyorsanız imzalayın.",
+    "nodeDetailsConfirm": "İmzalamak istediğinizden emin misiniz?",
     "remitPaysReserves": "Dikkat: hedefteki rezervleri karşılamak için fazladan %{amount} %{asset} gönderilecek:",
     "remitPaysReservesUpTo": "Dikkat: hedefteki rezervleri karşılamak için fazladan en çok %{amount} %{asset} gönderilecek:",
     "remitPaysActivation": "Hesap aktivasyonu",

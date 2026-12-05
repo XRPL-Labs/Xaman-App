@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Ekstra velde",
     "extraFieldsWarning": "Xaman kan hierdie ekstra velde nie volledig dekodeer nie. Teken net as jy dit verstaan en hierdie versoek verwag het. Stop as iemand jou belonings of voordele belowe.",
+    "fieldNotCoveredBySignature": "Jou handtekening dek nie die veld %{field} nie. 'n Ander party kan hierdie veld byvoeg of verander nadat jy geteken het.",
+    "nodeDetailsWarning": "Hierdie node gee ander netwerkbesonderhede as wat Xaman ken vir: %{names}. Die getekende transaksie kan verskil van wat jy hier sien. Teken net as jy weet hoekom.",
+    "nodeDetailsConfirm": "Is jy seker jy wil dit teken?",
     "remitPaysReserves": "Waarskuwing: %{amount} %{asset} ekstra sal gestuur word om die reserwes by die bestemming te dek:",
     "remitPaysReservesUpTo": "Waarskuwing: tot %{amount} %{asset} ekstra sal gestuur word om die reserwes by die bestemming te dek:",
     "remitPaysActivation": "Rekeningaktivering",

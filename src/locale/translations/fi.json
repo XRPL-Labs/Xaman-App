@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Lisäkentät",
     "extraFieldsWarning": "Xaman ei pysty purkamaan näitä lisäkenttiä täysin. Allekirjoita vain, jos ymmärrät ne ja odotit tätä pyyntöä. Lopeta, jos joku lupaa palkintoja tai etuja.",
+    "fieldNotCoveredBySignature": "Allekirjoituksesi ei kata kenttää %{field}. Toinen osapuoli voi lisätä tämän kentän tai muuttaa sitä allekirjoituksesi jälkeen.",
+    "nodeDetailsWarning": "Tämä solmu antaa eri verkkotiedot kuin Xaman tuntee kohteille: %{names}. Allekirjoitettu tapahtuma voi poiketa siitä, mitä näet tässä. Allekirjoita vain, jos tiedät miksi.",
+    "nodeDetailsConfirm": "Haluatko varmasti allekirjoittaa sen?",
     "remitPaysReserves": "Varoitus: %{amount} %{asset} lähetetään lisäksi vastaanottajan reservien kattamiseksi:",
     "remitPaysReservesUpTo": "Varoitus: enintään %{amount} %{asset} lähetetään lisäksi vastaanottajan reservien kattamiseksi:",
     "remitPaysActivation": "Tilin aktivointi",

@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Lisaväljad",
     "extraFieldsWarning": "Xaman ei saa neid lisavälju täielikult dekodeerida. Allkirjasta vaid siis, kui mõistad neid ja ootasid seda päringut. Peatu, kui keegi lubab sulle tasu või hüvesid.",
+    "fieldNotCoveredBySignature": "Sinu allkiri ei kata välja %{field}. Teine osapool saab selle välja lisada või seda muuta pärast sinu allkirjastamist.",
+    "nodeDetailsWarning": "See sõlm annab teistsuguseid võrguandmeid, kui Xaman teab, järgmiste kohta: %{names}. Allkirjastatud tehing võib erineda sellest, mida siin näed. Allkirjasta ainult siis, kui tead, miks.",
+    "nodeDetailsConfirm": "Kas oled kindel, et soovid selle allkirjastada?",
     "remitPaysReserves": "Hoiatus: sihtkoha reservide katmiseks saadetakse lisaks %{amount} %{asset}:",
     "remitPaysReservesUpTo": "Hoiatus: sihtkoha reservide katmiseks saadetakse lisaks kuni %{amount} %{asset}:",
     "remitPaysActivation": "Konto aktiveerimine",

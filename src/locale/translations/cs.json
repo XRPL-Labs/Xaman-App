@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Další pole",
     "extraFieldsWarning": "Xaman tato pole neumí plně dekódovat. Podepište jen tehdy, pokud jim rozumíte a tento požadavek očekáváte. Pokud vám někdo slibuje odměny či výhody, nepokračujte.",
+    "fieldNotCoveredBySignature": "Váš podpis nepokrývá pole %{field}. Jiná strana může toto pole přidat nebo změnit poté, co podepíšete.",
+    "nodeDetailsWarning": "Tento uzel udává jiné údaje o síti, než jaké zná Xaman, pro: %{names}. Podepsaná transakce se může lišit od toho, co zde vidíte. Podepište jen tehdy, pokud víte proč.",
+    "nodeDetailsConfirm": "Opravdu ji chcete podepsat?",
     "remitPaysReserves": "Upozornění: navíc bude odesláno %{amount} %{asset} na pokrytí rezerv u příjemce:",
     "remitPaysReservesUpTo": "Upozornění: navíc bude odesláno až %{amount} %{asset} na pokrytí rezerv u příjemce:",
     "remitPaysActivation": "Aktivace účtu",

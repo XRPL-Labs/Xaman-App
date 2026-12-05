@@ -1,7 +1,7 @@
 {
 "marks": {
   "js.config": "81c82cf5c8445e46",
-  "js.imports": "600012be5f33d15b",
+  "js.imports": "b54eb47ce1819ce8",
   "js.packages": "9f8aa604e0014857",
   "js.patches": "008cfa7c8a1c4386",
   "js.scope": "0c827af83450e3b9",
@@ -292,7 +292,6 @@
   "uuid",
   "xrpl-accountlib",
   "xrpl-accountlib/dist/utils",
-  "xrpl-binary-codec-prerelease/dist/enums/definitions-xahau.json",
   "xrpl-client",
   "xrpl-orderbook-reader",
   "xrpl-secret-numbers",

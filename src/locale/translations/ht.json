@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Chan siplemantè",
     "extraFieldsWarning": "Xaman pa ka dekode chan sa yo nèt. Siyen sèlman si ou konprann yo epi ou t ap atann demann sa a. Sispann si yon moun pwomèt ou rekonpans oswa avantaj.",
+    "fieldNotCoveredBySignature": "Siyati ou a pa kouvri chan %{field}. Yon lòt pati ka ajoute oswa chanje chan sa a apre ou fin siyen.",
+    "nodeDetailsWarning": "Ne sa a bay lòt detay rezo pase sa Xaman konnen pou: %{names}. Tranzaksyon ki siyen an ka diferan de sa ou wè la a. Siyen sèlman si ou konnen poukisa.",
+    "nodeDetailsConfirm": "Èske ou sèten ou vle siyen li?",
     "remitPaysReserves": "Atansyon: %{amount} %{asset} anplis ap voye pou kouvri rezèv yo nan destinasyon an:",
     "remitPaysReservesUpTo": "Atansyon: jiska %{amount} %{asset} anplis ap voye pou kouvri rezèv yo nan destinasyon an:",
     "remitPaysActivation": "Aktivasyon kont",

@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Dodatna polja",
     "extraFieldsWarning": "Xaman ne može potpuno dekodirati ova polja. Potpišite samo ako ih razumijete i očekivali ste ovaj zahtjev. Stanite ako vam netko obećava nagrade ili pogodnosti.",
+    "fieldNotCoveredBySignature": "Vaš potpis ne pokriva polje %{field}. Druga strana može dodati ili promijeniti ovo polje nakon što potpišete.",
+    "nodeDetailsWarning": "Ovaj čvor daje drugačije mrežne podatke od onih koje Xaman poznaje za: %{names}. Potpisana transakcija može se razlikovati od onoga što ovdje vidite. Potpišite samo ako znate zašto.",
+    "nodeDetailsConfirm": "Jeste li sigurni da je želite potpisati?",
     "remitPaysReserves": "Oprez: dodatnih %{amount} %{asset} bit će poslano za pokrivanje rezervi na odredištu:",
     "remitPaysReservesUpTo": "Oprez: do %{amount} %{asset} dodatno bit će poslano za pokrivanje rezervi na odredištu:",
     "remitPaysActivation": "Aktivacija računa",

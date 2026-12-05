@@ -411,6 +411,8 @@ class VaultOverlay extends Component<Props, State> {
             );
 
             transaction.assertSigningFields(false, multiSign);
+            // and the user confirmed the names for which the node gives other details, when there are such
+            transaction.assertOtherNodeDetailsConfirmed();
             let signedObject = AccountLib.sign(
                 txJson,
                 signerInstance,
@@ -536,6 +538,8 @@ class VaultOverlay extends Component<Props, State> {
 
             // prepare the transaction for signing
             transaction.assertSigningFields(false, multiSign);
+            // and the user confirmed the names for which the node gives other details, when there are such
+            transaction.assertOtherNodeDetailsConfirmed();
             const preparedTx = AccountLib.rawSigning.prepare(
                 txJson,
                 publicKey,

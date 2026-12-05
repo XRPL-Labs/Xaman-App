@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Papildomi laukai",
     "extraFieldsWarning": "Xaman negali visiškai iškoduoti šių laukų. Pasirašykite tik jei juos suprantate ir tikėjotės šios užklausos. Sustokite, jei kas nors žada atlygį ar naudą.",
+    "fieldNotCoveredBySignature": "Jūsų parašas neapima lauko %{field}. Kita šalis gali pridėti arba pakeisti šį lauką po to, kai pasirašysite.",
+    "nodeDetailsWarning": "Šis mazgas pateikia kitokius tinklo duomenis, nei žino Xaman, šiems elementams: %{names}. Pasirašyta operacija gali skirtis nuo to, ką matote čia. Pasirašykite tik tada, jei žinote kodėl.",
+    "nodeDetailsConfirm": "Ar tikrai norite ją pasirašyti?",
     "remitPaysReserves": "Dėmesio: papildomai bus išsiųsta %{amount} %{asset} gavėjo rezervams padengti:",
     "remitPaysReservesUpTo": "Dėmesio: papildomai bus išsiųsta iki %{amount} %{asset} gavėjo rezervams padengti:",
     "remitPaysActivation": "Paskyros aktyvavimas",

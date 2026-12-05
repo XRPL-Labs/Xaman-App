@@ -46,6 +46,7 @@ import * as GenuineTransactionTemplates from './Templates/genuine';
 import * as PseudoTransactionTemplates from './Templates/pseudo';
 import { FallbackTemplate } from './Templates/fallback';
 import ExtraFields from './ExtraFields';
+import NodeDetailsWarning from './NodeDetailsWarning';
 import RemitCostsCaution from './RemitCostsCaution';
 import { Remit } from '@common/libs/ledger/transactions';
 import { AmountInputEditingContext } from '@components/General/AmountInput/EditingContext';
@@ -394,6 +395,7 @@ class ReviewStep extends Component<Props, State> {
             onAccept,
             onClose,
             coreSettings,
+            serviceFee,
         } = this.context;
 
         const {
@@ -429,6 +431,8 @@ class ReviewStep extends Component<Props, State> {
                     style={AppStyles.flex1}
                     scrollEnabled={canScroll}
                 >
+                    {/* the node gives other details for a name of this request: a warning at the top */}
+                    <NodeDetailsWarning transaction={transaction} serviceFee={Number(serviceFee || 0) > 0} />
                     {mustStillWarn && (
                         <View style={[
                             AppStyles.paddingHorizontalSml,

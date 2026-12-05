@@ -1,8 +1,9 @@
 import { binary, XrplDefinitions } from 'xrpl-accountlib';
-// The Xahau table of the codec package. The package itself does not load it, the check does.
-import xahauBuiltIn from 'xrpl-binary-codec-prerelease/dist/enums/definitions-xahau.json';
-
 import { NetworkDefinitionsData, normalizeDefinitions } from './normalizeDefinitions';
+// The Xahau table of the app: the definitions of Xahau Mainnet (read on 4 December 2026; Xahau Testnet gave
+// the same table). The codec package has an older Xahau table (49 transaction types, the network has 77) and
+// no newer version, so the app has its own. A test holds this file against the answer of the network.
+import xahauBuiltIn from './definitions/xahau.json';
 
 /*
  * The definitions of a node are held against the table that is built into the app (issue 627).
@@ -22,7 +23,8 @@ import { NetworkDefinitionsData, normalizeDefinitions } from './normalizeDefinit
  * name is checked for that request, before its signature (`signedAsShown.ts`).
  *
  * There are two built-in tables, one per network family: the same name can have another code on Xahau than
- * on the XRP Ledger (on the real networks: 23 transaction types and 11 fields).
+ * on the XRP Ledger (on the real networks: 23 transaction types and 11 fields). The XRP Ledger table is the
+ * table of the codec package; the Xahau table is a file of the app (`definitions/xahau.json`).
  *
  * The family of a network comes from what the app knows about that network (its own network record), never
  * from the answer of a node: a node can not select the table that it is held against. Only the networks of
@@ -58,11 +60,30 @@ type Reference = {
 
 /**
  * What the app does with definitions that fail the check, on a network with a family:
+ *   - 'log': they are used as the node gives them, with a log line
+ *   - 'warn': as 'log', and the review of a request that uses a name for which the node gives other details
+ *     than the built-in table says so, and asks the user to confirm before the signature
  *   - 'enforce': they are not used, and the app does not sign on that node
- *   - 'log': they are used as before, with a log line
- * One place, so that a release can go out with the check in 'log' mode.
+ * The default is 'warn': a network that gives another code for a name that the app knows must stay usable
+ * before the app has a new table, and the user must know. What a request does with the definitions of the
+ * node is checked for each request, before its signature (`signedAsShown.ts`), in every mode.
  */
-export const DefinitionsCheck: { mode: 'enforce' | 'log' } = { mode: 'enforce' };
+export const DefinitionsCheck: { mode: 'log' | 'warn' | 'enforce' } = { mode: 'warn' };
+
+/**
+ * The names for which a node gives other details than the built-in table:
+ *   - a name of the built-in table: a type name or a transaction type name with another code, a field with
+ *     another type, nth or serialisation flag;
+ *   - a name that the table does not know and that has a code of the table (a type name, a transaction type
+ *     name) or the place of a field of the table: in the bytes it is the built-in name.
+ * A name that the built-in table does not know, with a code or a place of its own (a new name of the
+ * network), is never one of these.
+ * `codes`: the transaction type codes for which the node has another name than the built-in table, with
+ * the built-in name (a permission value can be given as a number: the code + 1).
+ */
+export type ChangedNames = {
+    types: string[]; transactionTypes: string[]; fields: string[]; codes: Record<string, string>;
+};
 
 // The networks of the app configuration (`NetworkConfig.networks`), by the key and the network id of the
 // network record of the app. The real definitions of each of these were held against the table of its
@@ -85,7 +106,7 @@ const form = (type: string, nth: number, flags: string): FieldInfo => ({
 // The real networks give another form for them than the codec table of the family, so a plain compare would
 // refuse every real node:
 //   - XRP Ledger: `Generic` (type Unknown, nth 0) is "serialised" on the nodes and not in the table.
-//   - Xahau: the table has an old form of these six names (nth 1 and 2, where the nodes have 257 and 258).
+//   - Xahau: none. The Xahau table is the table of the network itself.
 // The first form of each name is the form of the real networks, and the app uses that form in its own
 // built-in table. A node must give one of the listed forms, and nothing else. A test holds the real
 // definitions against the codec tables without this list: these names are the only differences. A new
@@ -94,14 +115,7 @@ export const NOT_COMPARED_FIELDS: Record<DefinitionFamily, Record<string, FieldI
     xrpl: {
         Generic: [form('Unknown', 0, '110'), form('Unknown', 0, '010'), form('Unknown', 0, '000')],
     },
-    xahau: {
-        hash: [form('Hash256', 257, '000')],
-        index: [form('Hash256', 258, '000')],
-        Transaction: [form('Transaction', 257, '000'), form('Transaction', 1, '000')],
-        LedgerEntry: [form('LedgerEntry', 257, '000'), form('LedgerEntry', 1, '000')],
-        Validation: [form('Validation', 257, '000'), form('Validation', 1, '000')],
-        Metadata: [form('Metadata', 257, '000'), form('Metadata', 1, '000')],
-    },
+    xahau: {},
 };
 
 // Names of the real networks that have the code of a built-in name: the network gave that code another name
@@ -115,11 +129,7 @@ export const RENAMED: Record<DefinitionFamily, Record<CodeTable | 'FIELDS', Reco
         TRANSACTION_TYPES: {},
         FIELDS: { ImmutableFlags: 'MutableFlags' },
     },
-    xahau: {
-        TYPES: { Hash192: 'UInt192', Hash384: 'UInt384', Hash512: 'UInt512' },
-        TRANSACTION_TYPES: { EnableAmendment: 'Amendment', SetFee: 'Fee' },
-        FIELDS: {},
-    },
+    xahau: { TYPES: {}, TRANSACTION_TYPES: {}, FIELDS: {} },
 };
 const NOT_RENAMED = { TYPES: {}, TRANSACTION_TYPES: {}, FIELDS: {} };
 
@@ -364,6 +374,57 @@ export function compareDefinitions(
 }
 
 /**
+ * The names that the built-in table of the family knows and that the node gives with other details.
+ * The names that are not compared (in one of their known forms) and the renamed names of the real networks
+ * are not in it: for the real networks of today the result is empty.
+ */
+export function changedKnownNames(node: NetworkDefinitionsData, family: DefinitionFamily): ChangedNames {
+    const builtIn = reference(family);
+    const notCompared = NOT_COMPARED_FIELDS[family];
+    const renamed = RENAMED[family];
+    const isRenamed = (table: CodeTable | 'FIELDS', name: string, owner: string) =>
+        own(renamed[table], name) && (renamed[table] as Record<string, string>)[name] === owner;
+    // the bytes hold 16 bits of a transaction type code
+    const kept = (table: CodeTable, code: number) =>
+        (table === 'TRANSACTION_TYPES' && Number.isInteger(code) ? code & CODE_MAX : code);
+    const owners = (table: CodeTable) =>
+        new Map([...builtIn.codes[table]].map(([name, code]) => [kept(table, code), name] as [number, string]));
+    const names = (table: CodeTable) => {
+        const ownerOf = owners(table);
+        return Object.entries(node[table] ?? {}).filter(([name, code]) => {
+            const expected = builtIn.codes[table].get(name);
+            // a name of the table with another code
+            if (expected !== undefined) return expected !== code;
+            // a name that the table does not know, with a code of the table
+            const owner = ownerOf.get(kept(table, code));
+            return owner !== undefined && !isRenamed(table, name, owner);
+        }).map(([name]) => name);
+    };
+    const fields = (node.FIELDS ?? []).filter(([fieldName, info]) => {
+        const name = String(fieldName);
+        const given = info as FieldInfo;
+        if (own(notCompared, name)) return !notCompared[name].some((known) => sameField(known, given));
+        const expected = builtIn.fields.get(name);
+        // a field of the table in another form
+        if (expected) return !sameField(expected, given);
+        // a name that the table does not know, in the place of a field of the table
+        const owner = given.isSerialized ? builtIn.fieldNames.get(place(node.TYPES, given)) : undefined;
+        return owner !== undefined && !isRenamed('FIELDS', name, owner);
+    }).map(([name]) => String(name));
+    // the transaction type codes that the node names in another way than the table
+    const codes: Record<string, string> = {};
+    const nodeNames = new Map(Object.entries(node.TRANSACTION_TYPES ?? {})
+        .map(([name, code]) => [kept('TRANSACTION_TYPES', code), name] as [number, string]));
+    for (const [code, name] of owners('TRANSACTION_TYPES')) {
+        const given = nodeNames.get(code);
+        if (given !== undefined && given !== name && !isRenamed('TRANSACTION_TYPES', given, name)) {
+            codes[String(code)] = name;
+        }
+    }
+    return { types: names('TYPES'), transactionTypes: names('TRANSACTION_TYPES'), fields: [...new Set(fields)], codes };
+}
+
+/**
  * For information (a log line, no refusal): the flag names of a node that give a second name to a bit that
  * the built-in table names, in a group that the table knows.
  */
@@ -389,6 +450,8 @@ export function flagNamesWithKnownValue(node: NetworkDefinitionsData, family: De
  * the built-in table knows, every built-in name is there with its built-in value, also when the node does
  * not give it. The names of the node for other bits stay. So the review reads a bit that the app knows by
  * the name that the app knows.
+ * Also made here, each time the definitions are prepared (never taken from what was stored or from the node):
+ * the list of the known names for which the node gives other details (`changedKnownNames`).
  */
 export function withBuiltInFlagNames(node: NetworkDefinitionsData, family: DefinitionFamily): NetworkDefinitionsData {
     const builtIn = reference(family).data as Record<string, any>;
@@ -410,6 +473,7 @@ export function withBuiltInFlagNames(node: NetworkDefinitionsData, family: Defin
         if (builtIn[table] || data[table]) data[table] = merged;
     }
     data.__xamanFlagNamesOfNetwork = ofNetwork;
+    data.__xamanChangedNames = changedKnownNames(node, family);
     const accountSet = data.TRANSACTION_FLAGS_INDICES?.AccountSet;
     if (accountSet) data.ACCOUNT_SET_FLAGS = { ...accountSet };
     return data as NetworkDefinitionsData;

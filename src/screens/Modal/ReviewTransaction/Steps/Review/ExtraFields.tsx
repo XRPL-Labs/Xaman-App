@@ -6,6 +6,7 @@ import { Amount, Issue } from '@common/libs/ledger/parser/fields';
 import { InfoMessage } from '@components/General/InfoMessage';
 import Localize from '@locale';
 import { AppStyles } from '@theme';
+import { nameForText } from '@common/libs/ledger/utils/signedAsShown';
 import { readableHexText } from './extraFieldText';
 import AmountIssuer, { anyIssuerOfPayment, IssuedAmount, SameCodeWarning } from './Templates/genuine/AmountIssuer';
 import styles from './Templates/styles';
@@ -116,6 +117,17 @@ const ExtraFields = ({ transaction, omitIntro = false }: { transaction: BaseTran
     const rows = fields.flatMap(({ name, value }) => fieldRows(name, value, name !== 'Paths'));
     const ofScreen = amountsOfScreen(transaction);
     const ofFields = rows.filter((row) => row.counts).map((row) => row.token);
+    // A field that is in the transaction and that the signature does not cover (a signature of another party,
+    // of a kind that only the network knows): a warning in the list, before the first row of that field.
+    const notCovered = transaction.fieldsNotCoveredBySignature?.() ?? [];
+    const fieldOfRow = (row: string) =>
+        notCovered.find((name) => row === name || row.startsWith(`${name}.`) || row.startsWith(`${name}[`));
+    const firstRows = new Map<string, string>();
+    rows.forEach((row) => {
+        const field = fieldOfRow(row.name);
+        if (field && !firstRows.has(field)) firstRows.set(field, row.name);
+    });
+    const warningOf = (row: string) => [...firstRows].find(([, first]) => first === row)?.[0];
 
     return (
         <View testID="payload-extra-fields">
@@ -132,11 +144,23 @@ const ExtraFields = ({ transaction, omitIntro = false }: { transaction: BaseTran
                 of its own for its own amounts; when both see the same code, both say it. */}
             <SameCodeWarning amounts={[...ofScreen, ...ofFields]} onlyCodesOf={ofFields} />
             {rows.map((field) => (
-                <View key={field.name} style={styles.contentBox}>
-                    <Text selectable style={[styles.value, AppStyles.bold]}>{field.name}</Text>
-                    {displayValue(field.value)}
-                    {field.token && <AmountIssuer row={`field-${field.name}`} amount={field.token} mptIdShown />}
-                </View>
+                <React.Fragment key={field.name}>
+                    {warningOf(field.name) && (
+                        <View testID={`extra-field-not-covered-${warningOf(field.name)}`} style={styles.extraFieldsWarning}>
+                            <InfoMessage
+                                type="warning"
+                                label={Localize.t('payload.fieldNotCoveredBySignature', {
+                                    field: nameForText(warningOf(field.name)),
+                                })}
+                            />
+                        </View>
+                    )}
+                    <View style={styles.contentBox}>
+                        <Text selectable style={[styles.value, AppStyles.bold]}>{field.name}</Text>
+                        {displayValue(field.value)}
+                        {field.token && <AmountIssuer row={`field-${field.name}`} amount={field.token} mptIdShown />}
+                    </View>
+                </React.Fragment>
             ))}
         </View>
     );

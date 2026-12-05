@@ -12,6 +12,7 @@ describe('service fee signing', () => {
     const batch = {
         ServiceFee: 8,
         NetworkID: 0,
+        assertOtherNodeDetailsConfirmed: jest.fn(),
         JsonForSigning: {
             TransactionType: 'Batch',
             Account: account,
@@ -80,5 +81,24 @@ describe('service fee signing', () => {
             .rejects.toThrow(': InvoiceID');
         await expect(getServiceFeeTx(transaction as any, signedMain, undefined, lossy, AuthMethods.TANGEM))
             .rejects.toThrow(': InvoiceID');
+    });
+
+    it('asks the transaction whether the user confirmed the names of the fee payment', async () => {
+        const signer = derive.passphrase('masterpassphrase');
+        const confirmed = jest.fn();
+        const transaction = { ...batch, assertOtherNodeDetailsConfirmed: confirmed,
+            JsonForSigning: { ...batch.JsonForSigning, Account: signer.address } };
+        const definitions = createNetworkDefinitions(realXrpl);
+        const signedMain = { id: 'AB'.repeat(32) } as any;
+        await getServiceFeeTx(transaction as any, signedMain, signer, definitions, AuthMethods.PASSCODE);
+        // with the payment itself
+        expect(confirmed).toHaveBeenCalledTimes(1);
+        expect(confirmed.mock.calls[0][0])
+            .toMatchObject({ TransactionType: 'Payment', Amount: '8', InvoiceID: 'AB'.repeat(32) });
+        confirmed.mockImplementation(() => { throw new Error('not confirmed'); });
+        await expect(getServiceFeeTx(transaction as any, signedMain, signer, definitions, AuthMethods.PASSCODE))
+            .rejects.toThrow('not confirmed');
+        await expect(getServiceFeeTx(transaction as any, signedMain, undefined, definitions, AuthMethods.TANGEM))
+            .rejects.toThrow('not confirmed');
     });
 });

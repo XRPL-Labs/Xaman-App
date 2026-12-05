@@ -1402,6 +1402,9 @@
   "payload": {
     "extraFields": "Dodatkowe pola",
     "extraFieldsWarning": "Xaman nie może w pełni odkodować tych pól. Podpisz tylko, jeśli je rozumiesz i oczekujesz tego żądania. Przerwij, jeśli ktoś obiecuje nagrody lub korzyści.",
+    "fieldNotCoveredBySignature": "Twój podpis nie obejmuje pola %{field}. Inna strona może dodać lub zmienić to pole po tym, jak podpiszesz.",
+    "nodeDetailsWarning": "Ten węzeł podaje inne szczegóły sieci niż te, które zna Xaman, dla: %{names}. Podpisana transakcja może różnić się od tego, co tu widzisz. Podpisz tylko wtedy, gdy wiesz dlaczego.",
+    "nodeDetailsConfirm": "Czy na pewno chcesz ją podpisać?",
     "remitPaysReserves": "Uwaga: dodatkowo zostanie wysłane %{amount} %{asset} na pokrycie rezerw u odbiorcy:",
     "remitPaysReservesUpTo": "Uwaga: dodatkowo zostanie wysłane do %{amount} %{asset} na pokrycie rezerw u odbiorcy:",
     "remitPaysActivation": "Aktywacja konta",
