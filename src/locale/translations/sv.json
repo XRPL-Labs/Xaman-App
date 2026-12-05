@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Ett oväntat fel uppstod vid kontroll av din köphistorik.\n\nFörsök igen senare eller kontakta vårt supportteam om problemet kvarstår.",
     "couldNotFetchProductDetails": "Fel vid hämtning av produktdetaljer. Försök igen senare eller kontakta support om problemet kvarstår.",
     "purchaseFailed": "Köp misslyckades!",
+    "purchaseNotAvailableNoPlayServices": "Köp i appen är inte tillgängliga på den här enheten, eftersom den saknar Google Play-tjänster.",
     "termsAndConditions": "Villkor",
     "privacyPolicy": "Integritetspolicy",
     "benefitsTextOne": "Signera payloads",

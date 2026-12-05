@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "An unexpected error occurred while checking your purchase history.\n\nPlease try again later or contact our support team if the issue persists.",
     "couldNotFetchProductDetails": "Error fetching product details. Please try again later or contact support if the issue persists.",
     "purchaseFailed": "Purchase failed!",
+    "purchaseNotAvailableNoPlayServices": "Куповине у апликацији нису доступне на овом уређају, јер нема Google Play услуге.",
     "termsAndConditions": "Terms and conditions",
     "privacyPolicy": "Politika privatnosti",
     "benefitsTextOne": "Sign payloads",

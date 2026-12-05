@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Yon erè inatandi rive pandan nou t ap tcheke istorik acha ou.\n\nTanpri eseye ankò pita oswa kontakte sipò si pwoblèm nan kontinye.",
     "couldNotFetchProductDetails": "Erè pou chache detay pwodwi. Tanpri eseye ankò pita oswa kontakte sipò si pwoblèm nan kontinye.",
     "purchaseFailed": "Acha echwe",
+    "purchaseNotAvailableNoPlayServices": "Acha nan aplikasyon an pa disponib sou aparèy sa a, paske li pa gen sèvis Google Play.",
     "termsAndConditions": "Tèm ak kondisyon",
     "privacyPolicy": "Politik sou vi prive",
     "benefitsTextOne": "Siyen payload",

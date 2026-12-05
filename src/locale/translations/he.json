@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "אירעה שגיאה בלתי צפויה בעת בדיקת היסטוריית הרכישות שלך.\n\nאנא נסה שוב מאוחר יותר או צור קשר עם התמיכה אם הבעיה נמשכת.",
     "couldNotFetchProductDetails": "שגיאה באחזור פרטי מוצר. אנא נסה שוב מאוחר יותר או צור קשר עם התמיכה אם הבעיה נמשכת.",
     "purchaseFailed": "הרכישה נכשלה!",
+    "purchaseNotAvailableNoPlayServices": "רכישות בתוך האפליקציה אינן זמינות במכשיר זה, מכיוון שאין בו שירותי Google Play.",
     "termsAndConditions": "תנאים והגבלות",
     "privacyPolicy": "מדיניות פרטיות",
     "benefitsTextOne": "חתום על מטענים",

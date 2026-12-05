@@ -10,6 +10,7 @@ import LoggerService from '@services/LoggerService';
 import StyleService from '@services/StyleService';
 
 import { Navigator } from '@common/helpers/navigator';
+import { GooglePlayServicesMissing } from '@common/helpers/playServices';
 
 import { InAppPurchase, InAppPurchaseReceipt } from '@common/libs/iap';
 
@@ -106,7 +107,20 @@ class PurchaseProductModal extends Component<Props, State> {
         });
     };
 
+    /**
+     * A phone with no Google Play services has no in-app purchase. Say that in plain words, in place
+     * of an error text that asks the user to try again or to contact support.
+     * @returns true when the alert was shown (the caller stops)
+     */
+    purchaseNotOnThisDevice = (): boolean => {
+        if (!GooglePlayServicesMissing()) return false;
+        Alert.alert(Localize.t('global.unavailable'), Localize.t('monetization.purchaseNotAvailableNoPlayServices'));
+        return true;
+    };
+
     restorePurchase = () => {
+        if (this.purchaseNotOnThisDevice()) return;
+
         this.setState({
             isRestoring: true,
         });
@@ -170,6 +184,8 @@ class PurchaseProductModal extends Component<Props, State> {
 
     lunchPurchaseFlow = async () => {
         const { productId } = this.props;
+
+        if (this.purchaseNotOnThisDevice()) return;
 
         try {
             this.setState({

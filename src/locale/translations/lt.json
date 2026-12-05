@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Įvyko netikėta klaida tikrinant jūsų pirkimų istoriją.\n\nBandykite vėliau arba susisiekite su mūsų palaikymo komanda, jei problema išlieka.",
     "couldNotFetchProductDetails": "Klaida gaunant produkto detales. Bandykite vėliau arba susisiekite su palaikymu, jei problema išlieka.",
     "purchaseFailed": "Pirkimas nepavyko!",
+    "purchaseNotAvailableNoPlayServices": "Šiame įrenginyje pirkimai programėlėje negalimi, nes jame nėra „Google Play“ paslaugų.",
     "termsAndConditions": "Taisyklės ir sąlygos",
     "privacyPolicy": "Privatumo politika",
     "benefitsTextOne": "Pasirašyti naudingąsias apkrovas",

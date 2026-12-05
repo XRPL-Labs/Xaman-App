@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Si è verificato un errore imprevisto durante il controllo della cronologia degli acquisti.\n\nRiprova più tardi o contatta il nostro team di supporto se il problema persiste.",
     "couldNotFetchProductDetails": "Errore nel recupero dei dettagli del prodotto. Riprova più tardi o contatta il supporto se il problema persiste.",
     "purchaseFailed": "Acquisto fallito!",
+    "purchaseNotAvailableNoPlayServices": "Gli acquisti in-app non sono disponibili su questo dispositivo, perché non ha Google Play Services.",
     "termsAndConditions": "Termini e condizioni",
     "privacyPolicy": "Informativa sulla privacy",
     "benefitsTextOne": "Firma payload",

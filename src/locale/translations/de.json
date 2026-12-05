@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Ein unerwarteter Fehler ist beim Prüfen Ihrer Kaufhistorie aufgetreten.\n\nBitte versuchen Sie es später erneut oder kontaktieren Sie unser Support-Team, falls das Problem weiterhin besteht.",
     "couldNotFetchProductDetails": "Fehler beim Abrufen der Produktdetails. Bitte versuchen Sie es später erneut oder kontaktieren Sie den Support, falls das Problem weiterhin besteht.",
     "purchaseFailed": "Kauf fehlgeschlagen!",
+    "purchaseNotAvailableNoPlayServices": "In-App-Käufe sind auf diesem Gerät nicht verfügbar, weil es keine Google Play-Dienste hat.",
     "termsAndConditions": "Geschäftsbedingungen",
     "privacyPolicy": "Datenschutzerklärung",
     "benefitsTextOne": "Payloads signieren",

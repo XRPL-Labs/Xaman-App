@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "購入履歴の確認中に予期しないエラーが発生しました。\n\n後でもう一度お試しいただくか、問題が解決しない場合はサポートチームにお問い合わせください。",
     "couldNotFetchProductDetails": "製品詳細の取得エラー。後でもう一度お試しいただくか、問題が解決しない場合はサポートにお問い合わせください。",
     "purchaseFailed": "購入に失敗しました！",
+    "purchaseNotAvailableNoPlayServices": "このデバイスには Google Play 開発者サービスがないため、アプリ内購入は利用できません。",
     "termsAndConditions": "利用規約",
     "privacyPolicy": "プライバシーポリシー",
     "benefitsTextOne": "ペイロードに署名",

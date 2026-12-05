@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Pri kontrole histórie nákupov sa vyskytla neočakávaná chyba.\n\nProsím skúste znova alebo kontaktujte podporu, ak problém pretrváva.",
     "couldNotFetchProductDetails": "Chyba pri načítaní detailov produktu. Prosím skúste znova neskôr alebo kontaktujte podporu, ak problém pretrváva.",
     "purchaseFailed": "Nákup zlyhal!",
+    "purchaseNotAvailableNoPlayServices": "Nákupy v aplikácii nie sú na tomto zariadení dostupné, pretože nemá služby Google Play.",
     "termsAndConditions": "Podmienky používania",
     "privacyPolicy": "Zásady ochrany súkromia",
     "benefitsTextOne": "Podpisovanie payloadov",

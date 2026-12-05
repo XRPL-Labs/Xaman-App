@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "An unexpected error occurred while checking your purchase history.\n\nPlease try again later or contact our support team if the issue persists.",
     "couldNotFetchProductDetails": "Error fetching product details. Please try again later or contact support if the issue persists.",
     "purchaseFailed": "Η αγορά απέτυχε",
+    "purchaseNotAvailableNoPlayServices": "Οι αγορές εντός εφαρμογής δεν είναι διαθέσιμες σε αυτήν τη συσκευή, επειδή δεν διαθέτει υπηρεσίες Google Play.",
     "termsAndConditions": "Terms and conditions",
     "privacyPolicy": "Privacy policy",
     "benefitsTextOne": "Sign payloads",

@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "'n Onverwagte fout het voorgekom terwyl jou aankoop geskiedenis nagegaan word.\n\nProbeer asseblief later weer of kontak ons ondersteunings span as die probleem voortduur.",
     "couldNotFetchProductDetails": "Fout met haal van produk besonderhede. Probeer asseblief later weer of kontak ondersteuning as die probleem voortduur.",
     "purchaseFailed": "Aankoop het misluk!",
+    "purchaseNotAvailableNoPlayServices": "In-app aankope is nie op hierdie toestel beskikbaar nie, omdat dit geen Google Play-dienste het nie.",
     "termsAndConditions": "Terme en voorwaardes",
     "privacyPolicy": "Privaatheidsbeleid",
     "benefitsTextOne": "Teken payloads",

@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "S'ha produït un error inesperat mentre es comprovava l'historial de compres.\n\nSi us plau, torna-ho a intentar més tard o contacta amb el nostre equip de suport si el problema persisteix.",
     "couldNotFetchProductDetails": "Error en obtenir els detalls del producte. Si us plau, torna-ho a intentar més tard o contacta amb el suport si el problema persisteix.",
     "purchaseFailed": "La compra ha fallat!",
+    "purchaseNotAvailableNoPlayServices": "Les compres dins de l'aplicació no estan disponibles en aquest dispositiu, perquè no té els serveis de Google Play.",
     "termsAndConditions": "Termes i condicions",
     "privacyPolicy": "Política de privadesa",
     "benefitsTextOne": "Signar càrregues útils",

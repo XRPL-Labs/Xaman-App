@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Sinu ostuajaloo kontrollimisel tekkis ootamatu viga.\n\nPalun proovi hiljem uuesti või võta meie tugimeeskonnaga ühendust, kui probleem püsib.",
     "couldNotFetchProductDetails": "Viga toote üksikasjade hankimisel. Palun proovi hiljem uuesti või võta ühendust toega, kui probleem püsib.",
     "purchaseFailed": "Ost ebaõnnestus!",
+    "purchaseNotAvailableNoPlayServices": "Rakendusesisesed ostud ei ole selles seadmes saadaval, sest sellel puuduvad Google Play teenused.",
     "termsAndConditions": "Tingimused",
     "privacyPolicy": "Privaatsuspoliitika",
     "benefitsTextOne": "Allkirjasta koormusi",

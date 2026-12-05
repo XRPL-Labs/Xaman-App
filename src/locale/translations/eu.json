@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Ustekabeko errore bat gertatu da zure erosketa historia egiaztatzen.\n\nMesedez saiatu berriro geroago edo jarri gure laguntza taldearekin harremanetan arazoa jarraitzen badu.",
     "couldNotFetchProductDetails": "Errorea produktuaren xehetasunak eskuratzean. Mesedez saiatu berriro geroago edo jarri laguntzarekin harremanetan arazoa jarraitzen badu.",
     "purchaseFailed": "Erosketa huts egin du!",
+    "purchaseNotAvailableNoPlayServices": "Aplikazio barruko erosketak ez daude erabilgarri gailu honetan, ez baitu Google Play zerbitzurik.",
     "termsAndConditions": "Termino eta baldintzak",
     "privacyPolicy": "Pribatutasun politika",
     "benefitsTextOne": "Sinatu payloadak",

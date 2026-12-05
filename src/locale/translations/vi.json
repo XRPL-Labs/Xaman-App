@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Đã xảy ra lỗi không mong muốn khi kiểm tra lịch sử mua hàng của bạn.\n\nVui lòng thử lại sau hoặc liên hệ với nhóm hỗ trợ của chúng tôi nếu sự cố vẫn tiếp diễn.",
     "couldNotFetchProductDetails": "Lỗi khi tải chi tiết sản phẩm. Vui lòng thử lại sau hoặc liên hệ hỗ trợ nếu sự cố vẫn tiếp diễn.",
     "purchaseFailed": "Mua hàng thất bại!",
+    "purchaseNotAvailableNoPlayServices": "Mua hàng trong ứng dụng không khả dụng trên thiết bị này, vì thiết bị không có Dịch vụ Google Play.",
     "termsAndConditions": "Điều khoản và điều kiện",
     "privacyPolicy": "Chính sách bảo mật",
     "benefitsTextOne": "Ký payload",

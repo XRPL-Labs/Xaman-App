@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "خريداري بحال ڪرڻ ۾ غلطي",
     "couldNotFetchProductDetails": "پراڊڪٽ تفصيل حاصل نه ٿي سگھيا",
     "purchaseFailed": "خريداري ناڪام",
+    "purchaseNotAvailableNoPlayServices": "هن ڊوائيس تي ايپ اندر خريداريون دستياب ناهن، ڇاڪاڻ ته ان ۾ Google Play سروسز ناهن.",
     "termsAndConditions": "شرطون ۽ ضابطا",
     "privacyPolicy": "رازداري جي پاليسي",
     "benefitsTextOne": "فائدو ھڪ",

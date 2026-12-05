@@ -2,6 +2,7 @@ import React, { PureComponent } from 'react';
 import { View, Text, Animated, InteractionManager } from 'react-native';
 
 import { InAppPurchase, ProductDetails } from '@common/libs/iap';
+import { GooglePlayServicesMissing } from '@common/helpers/playServices';
 
 import { Button, Icon } from '@components/General';
 
@@ -163,6 +164,18 @@ class ProductDetailsElement extends PureComponent<Props, State> {
     };
 
     renderError = () => {
+        // A phone with no Google Play services has no in-app purchase: say that, and do not ask the
+        // user to try again or to contact support.
+        if (GooglePlayServicesMissing()) {
+            return (
+                <View style={styles.container}>
+                    <Text testID="purchase-not-available-text" style={styles.errorText}>
+                        {Localize.t('monetization.purchaseNotAvailableNoPlayServices')}
+                    </Text>
+                </View>
+            );
+        }
+
         return (
             <View style={styles.container}>
                 <Text style={styles.errorText}>{Localize.t('monetization.couldNotFetchProductDetails')}</Text>

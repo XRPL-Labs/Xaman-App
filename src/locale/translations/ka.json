@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "An unexpected error occurred while checking your purchase history.\n\nPlease try again later or contact our support team if the issue persists.",
     "couldNotFetchProductDetails": "შეცდომა პროდუქტის დეტალების მიღებისას. გთხოვთ სცადოთ მოგვიანებით ან დაუკავშირდით მხარდაჭერას თუ პრობლემა გრძელდება",
     "purchaseFailed": "შესყიდვა წარუმატებელი იყო!",
+    "purchaseNotAvailableNoPlayServices": "აპს შიდა შესყიდვები ამ მოწყობილობაზე მიუწვდომელია, რადგან მას არ აქვს Google Play სერვისები.",
     "termsAndConditions": "წესები და პირობები",
     "privacyPolicy": "კონფიდენციალურობის პოლიტიკა",
     "benefitsTextOne": "Payload-ების ხელმოწერა",

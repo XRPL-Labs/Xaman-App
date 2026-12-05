@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "En uventet feil oppstod mens vi sjekket kjøpshistorikken din.\n\nVennligst prøv igjen senere eller kontakt vårt supportteam hvis problemet vedvarer.",
     "couldNotFetchProductDetails": "Feil ved henting av produktdetaljer. Vennligst prøv igjen senere eller kontakt support hvis problemet vedvarer.",
     "purchaseFailed": "Kjøp mislyktes!",
+    "purchaseNotAvailableNoPlayServices": "Kjøp i appen er ikke tilgjengelige på denne enheten, fordi den ikke har Google Play-tjenester.",
     "termsAndConditions": "Vilkår og betingelser",
     "privacyPolicy": "Personvernregler",
     "benefitsTextOne": "Signer nyttelaster",

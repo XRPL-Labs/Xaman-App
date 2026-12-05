@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "An unexpected error occurred while checking your purchase history.\n\nPlease try again later or contact our support team if the issue persists.",
     "couldNotFetchProductDetails": "پروڈکٹ کی تفصیلات حاصل کرنے میں خرابی۔ براہ کرم بعد میں دوبارہ کوشش کریں یا اگر مسئلہ جاری رہتا ہے تو سپورٹ سے رابطہ کریں۔",
     "purchaseFailed": "خریداری ناکام!",
+    "purchaseNotAvailableNoPlayServices": "اس ڈیوائس پر ایپ کے اندر خریداریاں دستیاب نہیں ہیں، کیونکہ اس میں Google Play سروسز نہیں ہیں۔",
     "termsAndConditions": "شرائط و ضوابط",
     "privacyPolicy": "رازداری کی پالیسی",
     "benefitsTextOne": "پے لوڈز پر دستخط کریں",

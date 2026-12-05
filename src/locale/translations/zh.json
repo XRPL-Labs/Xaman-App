@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "检查您的购买历史记录时发生意外错误。\n\n请稍后重试，如果问题仍然存在，请联系我们的支持团队。",
     "couldNotFetchProductDetails": "获取产品详情时出错。请稍后重试，如果问题仍然存在，请联系支持团队。",
     "purchaseFailed": "购买失败！",
+    "purchaseNotAvailableNoPlayServices": "此设备没有 Google Play 服务，因此无法使用应用内购买。",
     "termsAndConditions": "条款和条件",
     "privacyPolicy": "隐私政策",
     "benefitsTextOne": "签名有效负载",

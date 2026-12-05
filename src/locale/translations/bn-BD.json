@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "ক্রয় পুনরুদ্ধার ত্রুটি",
     "couldNotFetchProductDetails": "পণ্য বিবরণ আনতে পারেনি",
     "purchaseFailed": "ক্রয় ব্যর্থ",
+    "purchaseNotAvailableNoPlayServices": "এই ডিভাইসে ইন-অ্যাপ ক্রয় উপলব্ধ নয়, কারণ এতে Google Play পরিষেবা নেই।",
     "termsAndConditions": "শর্তাবলী",
     "privacyPolicy": "গোপনীয়তা নীতি",
     "benefitsTextOne": "সুবিধা টেক্সট এক",

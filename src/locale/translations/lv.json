@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Notikusi negaidīta kļūda, pārbaudot jūsu pirkumu vēsturi.\n\nLūdzu mēģiniet vēlreiz vēlāk vai sazinieties ar mūsu atbalsta komandu, ja problēma turpinās.",
     "couldNotFetchProductDetails": "Kļūda, ielādējot produkta detaļas. Lūdzu mēģiniet vēlreiz vēlāk vai sazinieties ar atbalstu, ja problēma turpinās.",
     "purchaseFailed": "Pirkums neizdevās!",
+    "purchaseNotAvailableNoPlayServices": "Pirkumi lietotnē šajā ierīcē nav pieejami, jo tajā nav Google Play pakalpojumu.",
     "termsAndConditions": "Noteikumi un nosacījumi",
     "privacyPolicy": "Privātuma politika",
     "benefitsTextOne": "Parakstīt slodzes",

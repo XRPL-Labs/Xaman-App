@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "An unexpected error occurred while checking your purchase history.\n\nPlease try again later or contact our support team if the issue persists.",
     "couldNotFetchProductDetails": "Error fetching product details. Please try again later or contact support if the issue persists.",
     "purchaseFailed": "Purchase imeshindwa",
+    "purchaseNotAvailableNoPlayServices": "Ununuzi wa ndani ya programu haupatikani kwenye kifaa hiki, kwa sababu hakina huduma za Google Play.",
     "termsAndConditions": "Terms na conditions",
     "privacyPolicy": "Privacy policy",
     "benefitsTextOne": "Saini payloads",

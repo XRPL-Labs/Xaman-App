@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Xaridlar tarixingizni tekshirishda kutilmagan xato yuz berdi.\n\nIltimos, keyinroq qayta urinib ko'ring yoki qo'llab-quvvatlash bilan bog'laning.",
     "couldNotFetchProductDetails": "Mahsulot tafsilotlarini olishda xato. Iltimos, keyinroq qayta urinib ko'ring yoki qo'llab-quvvatlash bilan bog'laning.",
     "purchaseFailed": "Xarid amalga oshmadi!",
+    "purchaseNotAvailableNoPlayServices": "Ilova ichidagi xaridlar ushbu qurilmada mavjud emas, chunki unda Google Play xizmatlari yo'q.",
     "termsAndConditions": "Shartlar va qoidalar",
     "privacyPolicy": "Maxfiylik siyosati",
     "benefitsTextOne": "Ma'lumotlarni imzolash",

@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "An unexpected error occurred while checking your purchase history.\n\nPlease try again later or contact our support team if the issue persists.",
     "couldNotFetchProductDetails": "Error fetching product details. Please try again later or contact support if the issue persists.",
     "purchaseFailed": "വാങ്ങൽ പരാജയപ്പെട്ടു!",
+    "purchaseNotAvailableNoPlayServices": "ഈ ഉപകരണത്തിൽ ഇൻ-ആപ്പ് വാങ്ങലുകൾ ലഭ്യമല്ല, കാരണം ഇതിൽ Google Play സേവനങ്ങൾ ഇല്ല.",
     "termsAndConditions": "നിബന്ധനകളും വ്യവസ്ഥകളും",
     "privacyPolicy": "സ്വകാര്യതാ നയം",
     "benefitsTextOne": "പേലോഡുകൾ ഒപ്പിടുക",

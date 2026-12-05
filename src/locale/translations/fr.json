@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Une erreur inattendue s'est produite lors de la vérification de votre historique d'achats.\n\nVeuillez réessayer plus tard ou contacter notre équipe de support si le problème persiste.",
     "couldNotFetchProductDetails": "Erreur lors de la récupération des détails du produit. Veuillez réessayer plus tard ou contacter le support si le problème persiste.",
     "purchaseFailed": "Échec de l'achat !",
+    "purchaseNotAvailableNoPlayServices": "Les achats intégrés ne sont pas disponibles sur cet appareil, car il ne dispose pas des services Google Play.",
     "termsAndConditions": "Conditions générales",
     "privacyPolicy": "Politique de confidentialité",
     "benefitsTextOne": "Signer des charges utiles",

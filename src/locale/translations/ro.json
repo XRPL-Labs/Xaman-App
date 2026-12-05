@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "An unexpected error occurred while checking your purchase history.\n\nPlease try again later or contact our support team if the issue persists.",
     "couldNotFetchProductDetails": "Eroare la preluarea detaliilor produsului. Vă rugăm să încercați din nou mai târziu sau să contactați suportul",
     "purchaseFailed": "Achiziția a eșuat!",
+    "purchaseNotAvailableNoPlayServices": "Achizițiile din aplicație nu sunt disponibile pe acest dispozitiv, deoarece nu are serviciile Google Play.",
     "termsAndConditions": "Termeni și condiții",
     "privacyPolicy": "Politică de confidențialitate",
     "benefitsTextOne": "Semnează payload-uri",

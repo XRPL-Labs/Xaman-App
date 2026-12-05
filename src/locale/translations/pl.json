@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Wystąpił nieoczekiwany błąd podczas sprawdzania historii zakupów.\n\nSpróbuj ponownie później lub skontaktuj się z naszym zespołem wsparcia, jeśli problem się utrzymuje.",
     "couldNotFetchProductDetails": "Błąd podczas pobierania szczegółów produktu. Spróbuj ponownie później lub skontaktuj się z pomocą techniczną, jeśli problem się utrzymuje.",
     "purchaseFailed": "Zakup nie powiódł się!",
+    "purchaseNotAvailableNoPlayServices": "Zakupy w aplikacji nie są dostępne na tym urządzeniu, ponieważ nie ma na nim Usług Google Play.",
     "termsAndConditions": "Regulamin",
     "privacyPolicy": "Polityka prywatności",
     "benefitsTextOne": "Podpisywanie żądań",

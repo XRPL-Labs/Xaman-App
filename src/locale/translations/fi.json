@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Odottamaton virhe tapahtui tarkistaessa ostohistoriaasi.\n\nYritä myöhemmin uudelleen tai ota yhteyttä tukitiimiimme, jos ongelma jatkuu.",
     "couldNotFetchProductDetails": "Virhe tuotetietojen haussa. Yritä myöhemmin uudelleen tai ota yhteyttä tukeen, jos ongelma jatkuu.",
     "purchaseFailed": "Osto epäonnistui",
+    "purchaseNotAvailableNoPlayServices": "Sovelluksen sisäiset ostot eivät ole käytettävissä tällä laitteella, koska siinä ei ole Google Play Palveluita.",
     "termsAndConditions": "Käyttöehdot",
     "privacyPolicy": "Tietosuojakäytäntö",
     "benefitsTextOne": "Allekirjoita payloadit",

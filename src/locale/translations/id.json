@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Terjadi kesalahan tak terduga saat memeriksa riwayat pembelian Anda.\n\nSilakan coba lagi nanti atau hubungi tim dukungan kami jika masalah berlanjut.",
     "couldNotFetchProductDetails": "Kesalahan mengambil detail produk. Silakan coba lagi nanti atau hubungi dukungan jika masalah berlanjut.",
     "purchaseFailed": "Pembelian gagal!",
+    "purchaseNotAvailableNoPlayServices": "Pembelian dalam aplikasi tidak tersedia di perangkat ini, karena perangkat ini tidak memiliki layanan Google Play.",
     "termsAndConditions": "Syarat dan ketentuan",
     "privacyPolicy": "Kebijakan privasi",
     "benefitsTextOne": "Menandatangani payload",

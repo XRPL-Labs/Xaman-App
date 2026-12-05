@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "An unexpected error occurred while checking your purchase history.\n\nPlease try again later or contact our support team if the issue persists.",
     "couldNotFetchProductDetails": "Error fetching product details. Please try again later or contact support if the issue persists.",
     "purchaseFailed": "ખરીદી નિષ્ફળ",
+    "purchaseNotAvailableNoPlayServices": "આ ઉપકરણ પર ઇન-એપ ખરીદીઓ ઉપલબ્ધ નથી, કારણ કે તેમાં Google Play સેવાઓ નથી.",
     "termsAndConditions": "Terms and conditions",
     "privacyPolicy": "Privacy policy",
     "benefitsTextOne": "Sign payloads",

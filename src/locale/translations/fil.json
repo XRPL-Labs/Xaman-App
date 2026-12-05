@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "May nangyaring hindi inaasahang error habang sinusuri ang iyong kasaysayan ng pagbili.\n\nMangyaring subukang muli mamaya o makipag-ugnayan sa aming koponan ng suporta kung magpatuloy ang problema.",
     "couldNotFetchProductDetails": "Error fetching product details. Please try again later or contact support if the issue persists.",
     "purchaseFailed": "Purchase failed!",
+    "purchaseNotAvailableNoPlayServices": "Hindi available ang mga in-app na pagbili sa device na ito, dahil wala itong Google Play services.",
     "termsAndConditions": "Terms and conditions",
     "privacyPolicy": "Patakaran sa privacy",
     "benefitsTextOne": "Sign payloads",

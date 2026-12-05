@@ -1498,6 +1498,7 @@
     "errorRestorePurchase": "Došlo je do neočekivane greške prilikom provjere vaše povijesti kupnji.\n\nMolimo pokušajte ponovno kasnije ili kontaktirajte naš tim za podršku ako problem i dalje postoji.",
     "couldNotFetchProductDetails": "Greška prilikom dohvaćanja detalja proizvoda. Molimo pokušajte ponovno kasnije ili kontaktirajte podršku ako problem i dalje postoji.",
     "purchaseFailed": "Kupnja nije uspjela!",
+    "purchaseNotAvailableNoPlayServices": "Kupnje unutar aplikacije nisu dostupne na ovom uređaju jer nema Google Play usluge.",
     "termsAndConditions": "Uvjeti korištenja",
     "privacyPolicy": "Politika privatnosti",
     "benefitsTextOne": "Potpisivanje payloads",
