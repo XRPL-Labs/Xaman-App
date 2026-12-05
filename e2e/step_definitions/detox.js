@@ -52,6 +52,9 @@ let androidAlertPending = false;
 // Only for the tab that is selected: the lens is over that tab, a tap on it for another tab is the wrong tab.
 // (device.tap by screen position also works, but it starts a separate XCUITest runner for every tap: about
 // 100 seconds, and it failed once.)
+// the titles of the tabs (the suite runs in English)
+const IOS_TAB_TITLES = { 'tab-Home': 'Home', 'tab-Events': 'Events', 'tab-XApps': 'xApps', 'tab-Settings': 'Settings' };
+
 const tapSelectedTab = async (buttonId, refusal) => {
     try {
         await waitFor(element(by.id(buttonId).and(by.traits(['selected']))))
@@ -169,7 +172,22 @@ Then('I tap {string}', async (buttonId) => {
     // toExist: Next can be fully covered by the iOS keyboard and fail toBeVisible.
     // 10s: picker-modal items (e.g. 10080-item) mount a beat after the modal
     // container appears on a loaded emulator (observed >5s in full-suite runs).
-    await waitFor(btn).toExist().withTimeout(10000);
+    try {
+        await waitFor(btn).toExist().withTimeout(10000);
+    } catch (missing) {
+        // iOS: the button of a tab can be without the test ID of its tab item (seen for the Events tab
+        // on iOS 27, with the tab bar on the screen). The tab is then found by its title in the tab bar.
+        const title = IOS_TAB_TITLES[buttonId];
+        if (!title) {
+            throw missing;
+        }
+        // eslint-disable-next-line no-console
+        console.error(`[e2e] ${buttonId} is not found by its test ID: using the tab with the title "${title}"`);
+        const byTitle = element(by.label(title).and(by.type('_UITabButton'))).atIndex(0);
+        await waitFor(byTitle).toExist().withTimeout(5000);
+        await byTitle.tap();
+        return;
+    }
     try {
         await btn.tap();
     } catch (e) {
