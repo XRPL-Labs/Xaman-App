@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs/Xaman не подржава било који токен или токен издавач. Требало би да наставите само ако верујете у токен издаваоца.\nУ случају питања или проблема у вези са токеном (Поверење поверења), потребно је да контактирате издавач токена.\n\nНаставите са својим ризиком.",
     "trustLineIsAlreadyExist": "Овај токен већ постоји. Не можете додати исти токен поново.",
     "issuerAddressCopiedToClipboard": "Issuer address copied to the clipboard",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Unable to load the list of tokens!",
     "selectCurrency": "Please select a token first",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nYou are about to copy the Issuer Address. Please note that sending assets to the issuer address will PERMANENTLY BURN THE TOKENS. The Issuer Address for an asset should only be used to verify the legitimacy of the asset. "

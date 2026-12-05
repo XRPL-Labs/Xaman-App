@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman står ikke bag nogen token- eller tokenudsteder. Du bør kun fortsætte, hvis du har tillid til tokenudstederen.\r\nI tilfælde af spørgsmål eller problemer vedrørende den pågældende token (Trust Line) skal du kontakte tokenudstederen.\r\n\r\nFortsæt på egen risiko.",
     "trustLineIsAlreadyExist": "Denne token findes allerede. Du kan ikke tilføje den samme token igen.",
     "issuerAddressCopiedToClipboard": "Udstederadresse kopieret til udklipsholder",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Kan ikke indlæse listen over tokens!",
     "selectCurrency": "Vælg venligst et token først",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nDu er ved at kopiere udstederens adresse. Hvis du sender tokens til deres udsteders adresse, BRÆNDES DE PERMANENT. Brug kun udstederadressen til at kontrollere, om tokenet er ægte."

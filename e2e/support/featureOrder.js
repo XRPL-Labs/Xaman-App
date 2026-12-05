@@ -7,7 +7,7 @@
 // This is the one place for these rules. Only what is known for sure is here:
 // - 01 makes the wallet (passcode, set-up): every feature needs it;
 // - 02 makes the first account, puts the app on Xahau Testnet and leaves a Home screen with an account:
-//   features 03 to 19 start from there;
+//   features 03 to 19 and 21 start from there;
 // - 04 ends with an account that has no token: feature 05 adds one.
 // - 07 signs its template with the passcode: after 01 and 02 alone the account of the app has a password,
 //   the vault shows "Enter password" and the step "I type my passcode" waits for keys that do not come.
@@ -33,6 +33,7 @@ const NEEDS = {
     '18': ['01', '02'],
     '19': ['01', '02'],
     '20': ['01'],
+    '21': ['01', '02'],
 };
 
 const featureNumber = (file) => {

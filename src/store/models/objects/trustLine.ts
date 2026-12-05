@@ -9,6 +9,7 @@ import Realm from 'realm';
 import { EXTERNAL_ASSET_LIMIT } from '@common/helpers/externalAssets';
 
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
+import { trustLineSide, trustLineWarning, TrustLineWarning } from '@common/utils/trustLineSide';
 
 import CurrencyModel from '@store/models/objects/currency';
 
@@ -73,6 +74,33 @@ class TrustLine extends Realm.Object<TrustLine> {
     isExternalAsset(): boolean {
         // TODO: improve this check for Extenral Asset as set in
         return this.limit === EXTERNAL_ASSET_LIMIT;
+    }
+
+    /**
+     * True when this row is one trust line and the account is on its ISSUING side: the other account of the
+     * line (`currency.issuer` of this row) is a holder of what the account issues, not the issuer.
+     * (A row with `obligation` is the total of what the account issued; it has its own handling.)
+     *
+     * @returns {boolean}
+     */
+    isIssuerSide(): boolean {
+        if (this.obligation || this.isMPToken() || this.isLiquidityPoolToken() || this.isExternalAsset()) {
+            return false;
+        }
+        return trustLineSide(this) === 'issuer';
+    }
+
+    /**
+     * The configuration warning for this row, with a "Fix" that the ledger can take. None for a row that is
+     * not a trust line of a holder.
+     *
+     * @returns {TrustLineWarning | undefined}
+     */
+    getConfigurationWarning(): TrustLineWarning | undefined {
+        if (this.obligation || this.isMPToken() || this.isLiquidityPoolToken()) {
+            return undefined;
+        }
+        return trustLineWarning(this);
     }
 
     getLpAssetPair(): string[] {
@@ -140,6 +168,15 @@ class TrustLine extends Realm.Object<TrustLine> {
         // self issued
         if (owner && this.currency.issuer === owner) {
             return Localize.t('home.selfIssued');
+        }
+
+        // the account is the issuer on this line: the other account is a holder
+        if (this.isIssuerSide()) {
+            return Localize.t('asset.holderLabel', {
+                holder: this.currency.issuerName
+                    ? Truncate(this.currency.issuerName, maxLength)
+                    : Truncate(this.currency.issuer, maxLength),
+            });
         }
 
         // issuer name + currency code

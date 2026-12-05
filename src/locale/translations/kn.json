@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman does not endorse any token or token issuer. You should only proceed if you trust the token issuer.\r\nIn case of questions or problems regarding the token (TrustLine) you will need to contact the token issuer.\r\n\r\nContinue at your own risk.",
     "trustLineIsAlreadyExist": "This token already exists. You cannot add the same token again.",
     "issuerAddressCopiedToClipboard": "Issuer address copied to the clipboard",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Unable to load the list of tokens!",
     "selectCurrency": "Please select a token first",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nYou are about to copy the Issuer Address. Please note that sending assets to the issuer address will PERMANENTLY BURN THE TOKENS. The Issuer Address for an asset should only be used to verify the legitimacy of the asset. "

@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman does not endorse any token or token issuer. You should only proceed if you trust the token issuer.\r\nIn case of questions or problems regarding the token (TrustLine) you will need to contact the token issuer.\r\n\r\nContinue at your own risk.",
     "trustLineIsAlreadyExist": "טוקן זה כבר קיים. אתה לא יכול להוסיף את אותו טוקן שוב.",
     "issuerAddressCopiedToClipboard": "כתובת מנפיק הועתקה ללוח",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "לא ניתן לטעון את רשימת הטוקנים!",
     "selectCurrency": "אנא בחר טוקן תחילה",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nאתה עומד להעתיק את כתובת המנפיק. שים לב ששליחת נכסים לכתובת המנפיק תגרום לכספים שלך להיות נעלמים לצמיתות."

@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman எந்த டோக்கனையும் அல்லது டோக்கன் வழங்குபவரையும் ஆதரிக்கவில்லை. டோக்கன் வழங்குபவரை நீங்கள் நம்பினால் மட்டுமே தொடர வேண்டும்.\r\nகேள்விகள் அல்லது சிக்கல்கள் ஏற்பட்டால்...",
     "trustLineIsAlreadyExist": "இந்த டோக்கன் ஏற்கனவே உள்ளது. நீங்கள் அதே டோக்கனை மீண்டும் சேர்க்க முடியாது.",
     "issuerAddressCopiedToClipboard": "வழங்குபவர் முகவரி கிளிப்போர்டுக்கு நகலெடுக்கப்பட்டது",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "டோக்கன்களின் பட்டியலை ஏற்ற முடியவில்லை!",
     "selectCurrency": "முதலில் ஒரு டோக்கனைத் தேர்ந்தெடுக்கவும்",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nநீங்கள் வழங்குபவர் முகவரியை நகலெடுக்க உள்ளீர்கள். வழங்குபவர் முகவரிக்கு சொத்துக்களை அனுப்புவது டோக்கன்களை நிரந்தரமாக பர்ன் செய்யும் என்பதை நினைவில் கொள்ளவும்..."

@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman hech qanday token yoki token emitentini tasdiqlamaydi. Siz token emitentiga ishonganingizda davom etishingiz kerak.\r\nAgar token (TrustLine) bilan bog'liq savollar yoki muammolar yuzaga kelsa, siz token emitentiga murojaat qilishingiz kerak bo'ladi.",
     "trustLineIsAlreadyExist": "Bu token allaqachon mavjud. Siz bir xil tokenni qayta qo'sha olmaysiz",
     "issuerAddressCopiedToClipboard": "Emitent manzili buferga ko'chirildi",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Tokenlar ro'yxatini yuklab bo'lmadi!",
     "selectCurrency": "Iltimos, avval tokenni tanlang",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nSiz Emitent Manzilini nusxalashga tayyorsiz. Iltimos, shuni unutmangki, tokenlarni qabul qilish uchun sizga Emitent Manzili kerak emas.\n\nUni nusxalashda davom etmoqchimisiz?"

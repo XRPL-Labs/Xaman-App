@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman không xác nhận bất kỳ token hoặc nhà phát hành token nào. Bạn chỉ nên tiếp tục nếu bạn tin tưởng nhà phát hành token.\r\nTrong trường hợp có câu hỏi hoặc vấn đề liên quan đến token (TrustLine), bạn sẽ cần liên hệ với nhà phát hành token.\r\n\r\nTiếp tục với rủi ro của riêng bạn.",
     "trustLineIsAlreadyExist": "Token này đã tồn tại. Bạn không thể thêm cùng một token lần nữa.",
     "issuerAddressCopiedToClipboard": "Đã sao chép địa chỉ nhà phát hành vào bộ nhớ tạm",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Không thể tải danh sách token!",
     "selectCurrency": "Vui lòng chọn token trước",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nBạn sắp sao chép Địa chỉ Nhà phát hành. Xin lưu ý rằng việc gửi tài sản đến địa chỉ nhà phát hành sẽ ĐỐT CHÁY CÁC TOKEN VĨNh VIỄN. Địa chỉ Nhà phát hành của tài sản chỉ nên được sử dụng để xác minh tính hợp pháp của tài sản. "

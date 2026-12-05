@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "لا تؤيد XRPL Labs / Xaman أي رمز أو مُصدر رمز. يجب عليك المتابعة فقط إذا كنت تثق في مُصدر الرمز.\r\nفي حالة الأسئلة أو المشاكل المتعلقة بالرمز (TrustLine) ستحتاج إلى الاتصال بمُصدر الرمز.\r\n\r\nتابع على مسؤوليتك الخاصة.",
     "trustLineIsAlreadyExist": "هذا الرمز موجود بالفعل. لا يمكنك إضافة نفس الرمز مرة أخرى.",
     "issuerAddressCopiedToClipboard": "تم نسخ عنوان المُصدر إلى الحافظة",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "تعذر تحميل قائمة الرموز!",
     "selectCurrency": "يرجى تحديد رمز أولاً",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nأنت على وشك نسخ عنوان المُصدر. يرجى ملاحظة أن إرسال الأصول إلى عنوان المُصدر سيحرق الرموز نهائياً. يجب استخدام عنوان المُصدر للأصل فقط للتحقق من شرعية الأصل. "

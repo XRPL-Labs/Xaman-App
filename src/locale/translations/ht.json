@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman pa apwouve okenn jeton oswa emetè jeton. Ou dwe sèlman kontinye si ou fè konfyans nan emetè a epi ka devlopè kont yo.",
     "trustLineIsAlreadyExist": "Jeton sa a deja egziste. Ou pa ka ajoute menm jeton an ankò.",
     "issuerAddressCopiedToClipboard": "Adrès emetè kopye nan pòt-papye",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Kapab chaje lis jeton yo!",
     "selectCurrency": "Tanpri chwazi yon jeton anvan",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nOu ap kopye Adrès Emetè a. Tanpri sonje ke voye jeton nan adrès emetè a pa rekòmande. Jeton yo dwe voye bay lòt itilizatè, pa emetè a."

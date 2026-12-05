@@ -18,6 +18,8 @@ import styles from './styles';
 /* Types ==================================================================== */
 
 interface Props {
+    testID?: string;
+    actionButtonTestID?: string;
     children?: React.ReactNode;
     containerStyle?: ViewStyle | ViewStyle[];
     labelStyle?: TextStyle | TextStyle[];
@@ -157,12 +159,19 @@ class InfoMessage extends PureComponent<Props> {
     };
 
     renderFooter = () => {
-        const { hideActionButton, actionButtonLabel, actionButtonIcon, actionButtonIconSize, isActionButtonLoading } =
-            this.props;
+        const {
+            hideActionButton,
+            actionButtonLabel,
+            actionButtonIcon,
+            actionButtonIconSize,
+            actionButtonTestID,
+            isActionButtonLoading,
+        } = this.props;
 
         if (typeof actionButtonLabel === 'string' && !hideActionButton) {
             return (
                 <Button
+                    testID={actionButtonTestID}
                     onPress={this.onActionButtonPress}
                     style={styles.moreInfoButton}
                     icon={actionButtonIcon}
@@ -179,10 +188,10 @@ class InfoMessage extends PureComponent<Props> {
     };
 
     render() {
-        const { flat } = this.props;
+        const { flat, testID } = this.props;
 
         return (
-            <View style={[styles.container, flat && styles.containerFlat, this.getContainerStyle()]}>
+            <View testID={testID} style={[styles.container, flat && styles.containerFlat, this.getContainerStyle()]}>
                 <View style={styles.contentContainer}>
                     {this.renderIcon()}
                     {this.renderContent()}

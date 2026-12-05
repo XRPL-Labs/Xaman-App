@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman does not endorse any token or token issuer. You should only proceed if you trust the token issuer.\r\nIn case of questions or problems regarding the token (TrustLine) you will need to contact the token issuer.\r\n\r\nContinue at your own risk.",
     "trustLineIsAlreadyExist": "Token hau dagoeneko existitzen da. Ezin duzu token bera berriro gehitu.",
     "issuerAddressCopiedToClipboard": "Igorlearen helbidea arbelera kopiatu da",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Ezin izan da tokenen zerrenda kargatu!",
     "selectCurrency": "Mesedez hautatu lehenengo token bat",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nIgorlearen helbidea kopiatu behar duzu. Mesedez kontuan izan igorlearen helbidean aktiboak bidaltzeak TOKENAK BETIKO ERREKO DITUELA. Aktibo baterako igorlearen helbidea aktiboaren legitimotasuna egiaztatzeko soilik erabili behar da. "

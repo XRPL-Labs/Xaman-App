@@ -6,6 +6,7 @@ import { View, Text, InteractionManager } from 'react-native';
 import { LedgerService } from '@services';
 
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
+import { trustLineWarning } from '@common/utils/trustLineSide';
 import { AndroidWindowSurroundContext } from '@common/helpers/androidWindowContext';
 
 import { Button, AmountText, Icon, Badge, BadgeType } from '@components/General';
@@ -130,14 +131,15 @@ class TokenItem extends PureComponent<Props, State> {
 
     getTokenAvatarBadge = () => {
         const { token } = this.props;
-        const { favorite, no_ripple, limit } = this.state;
+        const { balance, favorite, no_ripple, limit } = this.state;
 
-        // show alert on top of avatar if rippling set
+        // show alert on top of avatar if rippling set, or the limit is zero: only on the holding side of a
+        // line (the state values are the ones the row was drawn with)
         if (
-            (!no_ripple || Number(limit) === 0) &&
             !token.obligation &&
             !token.isLiquidityPoolToken() &&
-            !token?.isMPToken()
+            !token?.isMPToken() &&
+            trustLineWarning({ balance, limit, limit_peer: token.limit_peer, no_ripple })
         ) {
             return <Icon name="ImageTriangle" size={15} />;
         }
@@ -302,7 +304,8 @@ class TokenItem extends PureComponent<Props, State> {
                             }
                         </Text>
                         <Text numberOfLines={1} style={styles.issuerLabel}>
-                            {token.getFormattedIssuer(undefined, 20)}
+                            {/* "Holder: " takes 8 of the 20 characters that an issuer address gets here */}
+                            {token.getFormattedIssuer(undefined, token.isIssuerSide() ? 12 : 20)}
                         </Text>
                     </View>
                 </View>

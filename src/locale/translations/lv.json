@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman neapstiprina nevienu tokenu vai tokenu izdevēju. Jums vajadzētu turpināt tikai tad, ja uzticaties tokena izdevējam.\r\nJautājumu vai problēmu gadījumā attiecībā uz tokenu (TrustLine) jums būs jāsazinās ar tokena izdevēju.\r\n\r\nTurpiniet uz savu risku.",
     "trustLineIsAlreadyExist": "Šis tokens jau eksistē. Jūs nevarat pievienot to pašu tokenu vēlreiz.",
     "issuerAddressCopiedToClipboard": "Izdevēja adrese nokopēta starpliktuvē",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Neizdevās ielādēt tokenu sarakstu!",
     "selectCurrency": "Lūdzu vispirms atlasiet tokenu",
     "copyIssuerAddressWarning": " %{issuerAddress} \n\nJūs gatavojaties kopēt izdevēja adresi. Lūdzu ņemiet vērā, ka aktīvu sūtīšana uz izdevēja adresi PASTĀVĪGI SADEDZINĀS TOKENUS. Izdevēja adrese aktīvam jāizmanto tikai, lai verificētu aktīva likumību."

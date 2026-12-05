@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman onderschrijft geen enkel token of token uitgever. U moet alleen doorgaan als u de token uitgever vertrouwt.\r\nBij vragen of problemen met betrekking tot het token (TrustLine) moet u contact opnemen met de token uitgever.\r\n\r\nDoorgaan op eigen risico.",
     "trustLineIsAlreadyExist": "Dit token bestaat al. U kunt hetzelfde token niet opnieuw toevoegen.",
     "issuerAddressCopiedToClipboard": "Uitgever adres gekopieerd naar het klembord",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Kan de lijst met tokens niet laden!",
     "selectCurrency": "Selecteer eerst een token",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nU staat op het punt om het Uitgever Adres te kopiëren. Let op dat het versturen van tokens naar het uitgever adres de TOKENS PERMANENT ZAL VERBRANDEN. Het Uitgever Adres voor een token moet alleen worden gebruikt om de legitimiteit van het token te verifiëren."

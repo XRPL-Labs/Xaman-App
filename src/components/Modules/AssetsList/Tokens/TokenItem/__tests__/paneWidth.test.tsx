@@ -16,7 +16,7 @@ it.each([false, true])('fills the pane, retaining row height and action identity
     jest.spyOn(InteractionManager, 'runAfterInteractions').mockReturnValue({ cancel: jest.fn() } as any);
     const token = {
         currency: { id: 'public-token' }, balance: '12', isMPToken: () => false,
-        isLiquidityPoolToken: () => false, isExternalAsset: () => false,
+        isLiquidityPoolToken: () => false, isExternalAsset: () => false, isIssuerSide: () => false,
         getFormattedCurrency: () => 'USD', getFormattedIssuer: () => 'Public issuer',
     } as any;
     const onMoveTopPress = jest.fn();

@@ -283,6 +283,11 @@ class RequestView extends Component<Props, State> {
                     if (line.isExternalAsset()) {
                         return false;
                     }
+                    // a line where the account is the issuer: the other account is a holder, there is no
+                    // token of that account to ask for (what the account issues is in its obligation rows)
+                    if (line.isIssuerSide()) {
+                        return false;
+                    }
                     if (Number(line.balance) >= 0 || line.obligation === true) {
                         return true;
                     }

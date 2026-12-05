@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman no avala cap token ni cap emissor de tokens. Continua només en el cas que l'emissor del token sigui de la teva confiança.\r\nEn cas de dubtes o problemes amb relació al token (Línia de confiança) hauràs de contactar amb l'emissor del token.\r\nSi continues ho fas al teu propi risc.\r\n",
     "trustLineIsAlreadyExist": "Aquest token ja existeix. No pots tornar a afegir el mateix token un altre cop.",
     "issuerAddressCopiedToClipboard": "Adreça de l'emissor copiada al porta-retalls",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "No es pot carregar la llista de tokens!",
     "selectCurrency": "Si us plau, selecciona un token primer",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nEstàs a punt de copiar l'adreça de l'emissor. Si us plau tingues en compte que enviar actius a l'adreça de l'emissor CREMARÀ PERMANENTMENT ELS TOKENS. L'adreça de l'emissor per a un actiu només s'hauria d'utilitzar per verificar la legitimitat de l'actiu. "

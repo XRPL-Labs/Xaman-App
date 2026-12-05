@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman কোনো টোকেন বা টোকেন ইস্যুকারীকে সমর্থন করে না। আপনার শুধুমাত্র এগিয়ে যাওয়া উচিত যদি আপনি ইস্যুকারীকে বিশ্বাস করেন।",
     "trustLineIsAlreadyExist": "এই টোকেন ইতিমধ্যে বিদ্যমান। আপনি একই টোকেন আবার যোগ করতে পারবেন না।",
     "issuerAddressCopiedToClipboard": "ইস্যুকারী ঠিকানা ক্লিপবোর্ডে কপি করা হয়েছে",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "টোকেনের তালিকা লোড করতে অক্ষম!",
     "selectCurrency": "অনুগ্রহ করে প্রথমে একটি টোকেন নির্বাচন করুন",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nআপনি ইস্যুকারী ঠিকানা কপি করতে যাচ্ছেন। দয়া করে লক্ষ্য করুন যে ইস্যুকারী ঠিকানায় সম্পদ পাঠানো একটি স্থায়ী ক্ষতি হতে পারে।"

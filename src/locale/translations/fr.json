@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman n'endosse aucun émetteur de jeton ou de jeton. Vous ne devez procéder que si vous faites confiance à l'émetteur du jeton.\nEn cas de questions ou de problèmes concernant le jeton (Ligne de confiance), vous devez contacter l'émetteur du jeton.\n\nContinuez à vos propres risques.",
     "trustLineIsAlreadyExist": "Ce jeton existe déjà. Vous ne pouvez pas ajouter le même jeton.",
     "issuerAddressCopiedToClipboard": "Adresse de l'émetteur copiée dans le presse-papiers",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Impossible de charger la liste des tokens !",
     "selectCurrency": "Veuillez d'abord sélectionner un token",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nVous êtes sur le point de copier l'adresse de l'émetteur. Veuillez noter que l'envoi d'actifs à l'adresse de l'émetteur DÉTRUIRA DÉFINITIVEMENT LES TOKENS. L'adresse de l'émetteur d'un actif ne doit être utilisée que pour vérifier la légitimité de l'actif. "

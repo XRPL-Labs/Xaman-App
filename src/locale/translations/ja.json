@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xamanは、いかなるトークンやトークン発行者も推奨していません。トークン発行者を信頼する場合にのみ手続きを行ってください。\r\nトークン（TrustLine）に関する質問や問題が発生した場合には、トークン発行者に連絡する必要があります。\r\n\r\nご自身のリスクでお進みください。",
     "trustLineIsAlreadyExist": "このトークンはすでに存在しています。同じトークンを追加することはできません。",
     "issuerAddressCopiedToClipboard": "発行者アドレスをクリップボードへコピーしました",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "トークンのリストを取得できません!",
     "selectCurrency": "最初にトークンを選択してください",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\n発行者アドレスをコピーしようとしています。発行者アドレスに資産を送信すると、トークンは永久にバーンされることに注意してください。資産の発行者アドレスは、資産の正当性を確認するためにのみ使用する必要があります。"

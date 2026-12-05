@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman ei toeta ühtegi tokenit ega tokeni väljaandjat. Peaksid jätkama ainult siis, kui usaldad tokeni väljaandjat.\r\nKüsimuste või probleemide korral tokeni (TrustLine) kohta pead võtma ühendust tokeni väljaandjaga.\r\n\r\nJätka omal vastutusel.",
     "trustLineIsAlreadyExist": "See token on juba olemas. Sa ei saa sama tokenit uuesti lisada.",
     "issuerAddressCopiedToClipboard": "Väljaandja aadress kopeeritud lõikepuhvrisse",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Ei saa laadida tokenite nimekirja!",
     "selectCurrency": "Palun vali esmalt token",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nOled kopeerimas väljaandja aadressi. Pane tähele, et varade saatmine väljaandja aadressile PÕLETAB TOKENID JÄÄDAVALT. Vara väljaandja aadressi tuleks kasutada ainult vara legitiimsuse kontrollimiseks. "

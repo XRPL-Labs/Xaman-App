@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs/Xaman tidak mendukung penerbit token atau token apapun. Anda hanya harus melanjutkan jika Anda percaya pada penerbit token.\r\nDalam hal pertanyaan atau masalah mengenai token (TrustLine) Anda akan perlu menghubungi penerbit token.\r\n\r\nLanjutkan dengan risikonya sendiri.",
     "trustLineIsAlreadyExist": "Token ini sudah ada. Anda tidak dapat menambahkan token yang sama lagi.",
     "issuerAddressCopiedToClipboard": "Alamat penerbit disalin ke clipboard",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Tidak dapat memuat daftar token!",
     "selectCurrency": "Harap pilih token terlebih dahulu",
     "copyIssuerAddressWarning": " %{issuerAddress} \n\nAnda akan menyalin Alamat Penerbit. Harap dicatat bahwa mengirim aset ke alamat penerbit akan MEMBAKAR TOKEN SECARA PERMANEN. Alamat Penerbit untuk aset hanya boleh digunakan untuk memverifikasi legitimasi aset. "

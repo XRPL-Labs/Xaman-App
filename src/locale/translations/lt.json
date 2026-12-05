@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman neremia jokio žetono ar žetono emitento. Turėtumėte tęsti tik jei pasitikite žetono emitrentu.\r\nKlausimų ar problemų atveju dėl žetono (TrustLine) turėsite susisiekti su žetono emitrentu.\r\n\r\nTęskite savo rizika.",
     "trustLineIsAlreadyExist": "Šis žetonas jau egzistuoja. Negalite pridėti to paties žetono dar kartą.",
     "issuerAddressCopiedToClipboard": "Emitento adresas nukopijuotas į iškarpinę",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Nepavyko įkelti žetonų sąrašo!",
     "selectCurrency": "Pirmiausia pasirinkite žetoną",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nKetinate kopijuoti emitento adresą. Atkreipkite dėmesį, kad turto siuntimas į emitento adresą VISAM LAIKUI SUDEGYS ŽETONUS. Emitento adresas turtui turėtų būti naudojamas tik turto teisėtumo patikrinimui."

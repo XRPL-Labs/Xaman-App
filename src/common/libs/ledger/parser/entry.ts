@@ -5,6 +5,19 @@ import { RippleState } from '@common/libs/ledger/types/ledger';
 import { AccountLinesTrustline } from '@common/libs/ledger/types/methods';
 import { LedgerEntryTypes } from '@common/libs/ledger/types/enums';
 
+/* Helpers ==================================================================== */
+const isZero = (value: string): boolean => Number(value) === 0;
+
+const isAboveZero = (value: string): boolean => !value.startsWith('-') && !isZero(value);
+
+// the same amount with the other sign, as text: no arithmetic, so no digit of the ledger value changes
+const negated = (value: string): string => {
+    if (value.startsWith('-')) {
+        return value.slice(1);
+    }
+    return isZero(value) ? value : `-${value}`;
+};
+
 /* Parser ==================================================================== */
 const RippleStateToTrustLine = (ledgerEntry: RippleState, account: string): AccountLinesTrustline => {
     const parties = [ledgerEntry.HighLimit, ledgerEntry.LowLimit];
@@ -20,17 +33,18 @@ const RippleStateToTrustLine = (ledgerEntry: RippleState, account: string): Acco
     const [no_ripple, no_ripple_peer] =
         ledgerEntry.HighLimit.issuer === account ? ripplingFlags : ripplingFlags.reverse();
 
-    const balance =
-        ledgerEntry.HighLimit.issuer === account && ledgerEntry.Balance.value.startsWith('-')
-            ? ledgerEntry.Balance.value.slice(1)
-            : ledgerEntry.Balance.value;
+    // The ledger keeps `Balance` (and `LockedBalance`) as the LOW account sees it: above zero when the low
+    // account holds, below zero when the low account owes. For the high account it is the other way round.
+    // The result is the balance as `account` sees it, like `account_lines` gives it: below zero when
+    // `account` owes (it is on the issuing side of this line).
+    const isHigh = ledgerEntry.HighLimit.issuer === account;
+    const balance = isHigh ? negated(ledgerEntry.Balance.value) : ledgerEntry.Balance.value;
 
-    const locked_balance =
-        ledgerEntry.HighLimit.issuer === account &&
-        ledgerEntry?.LockedBalance &&
-        ledgerEntry.LockedBalance.value.startsWith('-')
-            ? ledgerEntry.LockedBalance.value.slice(1)
-            : ledgerEntry?.LockedBalance?.value;
+    // A locked amount (an escrow, for example) is part of what the holding side holds: `account` has one
+    // only when it is the side that holds.
+    const lockedValue = ledgerEntry?.LockedBalance?.value;
+    const locked = lockedValue !== undefined && isHigh ? negated(lockedValue) : lockedValue;
+    const locked_balance = locked !== undefined && isAboveZero(balance) ? locked : undefined;
 
     const lock_count = ledgerEntry.LockCount;
 

@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman ڪنھن به ٽوڪن يا ان جي جاري ڪندڙ جي توثيق نٿا ڪن. رڳو تڏھن اڳتي وڌو جڏھن جاري ڪندڙ تي ڀروسو ھجي.\nٽوڪن يا TrustLine بابت سوالن يا مسئلن لاءِ جاري ڪندڙ سان رابطو ڪرڻو پوندو.\n\nپنھنجي ذميواري تي اڳتي وڌو.",
     "trustLineIsAlreadyExist": "TrustLine اڳ ۾ موجود آھي",
     "issuerAddressCopiedToClipboard": "جاري ڪندڙ پتو ڪلپ بورڊ ۾ ڪاپي ڪيو ويو",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "ٽوڪن جي لسٽ لوڊ ڪرڻ جي قابل نه",
     "selectCurrency": "ڪرنسي چونڊيو",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nتوھان جاري ڪندڙ جو پتو ڪاپي ڪرڻ وارا آھيو. ٽوڪن ان جي جاري ڪندڙ جي پتي تي موڪلڻ سان اھي ھميشه لاءِ سڙي ويندا. جاري ڪندڙ جو پتو رڳو ٽوڪن جي اصليت جي تصديق لاءِ استعمال ڪريو."

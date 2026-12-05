@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman ei tue mitään tokenia tai tokenin myöntäjää. Sinun tulisi jatkaa vain, jos luotat tokenin myöntäjään.\r\nJos sinulla on kysymyksiä tai ongelmia tokenin (TrustLine) suhteen, sinun on otettava yhteyttä tokenin myöntäjään.\r\n\r\nJatka omalla vastuullasi.",
     "trustLineIsAlreadyExist": "Tämä token on jo olemassa. Et voi lisätä samaa tokenia uudelleen.",
     "issuerAddressCopiedToClipboard": "Myöntäjän osoite kopioitu leikepöydälle",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Tokenien listaa ei voitu ladata!",
     "selectCurrency": "Valitse ensin token",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nOlet aikeissa kopioida myöntäjän osoitteen. Huomioi, että omaisuuserien lähettäminen myöntäjän osoitteeseen POLTTAA TOKENIT PYSYVÄSTI. Omaisuuserän myöntäjän osoitetta tulisi käyttää vain omaisuuserän laillisuuden tarkistamiseen."

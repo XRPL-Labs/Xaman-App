@@ -1357,6 +1357,8 @@
     "addingTrustLineWarning": "XRPL Labs / Xaman neodporúča žiadny token ani emitenta tokenov. Mali by ste pokračovať iba vtedy, ak dôverujete emitentovi tokenu a rozumiete tomu, čo robíte.",
     "trustLineIsAlreadyExist": "Tento token už existuje. Nemôžete pridať rovnaký token znova.",
     "issuerAddressCopiedToClipboard": "Adresa emitenta skopírovaná do schránky",
+    "holderAddressCopiedToClipboard": "Holder address copied to the clipboard",
+    "holderLabel": "Holder: %{holder}",
     "unableToLoadListOfTokens": "Nepodarilo sa načítať zoznam tokenov!",
     "selectCurrency": "Prosím najprv vyberte token",
     "copyIssuerAddressWarning": "%{issuerAddress}\n\nChystáte sa skopírovať adresu emitenta. Upozorňujeme, že odosielanie aktív na túto adresu NEBUDE úspešné. Adresy emitenta slúžia iba na identifikáciu tokenov."
