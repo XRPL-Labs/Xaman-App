@@ -16,6 +16,12 @@ export interface LocalNotificationModuleInterface extends NativeModule {
     setBadge: (badge: number) => Promise<boolean>;
 
     /**
+     * Android only: the JavaScript read what started the app (the opened notification, the link).
+     * Not in a native build from before issue 728, and not on iOS.
+     */
+    startIntentRead?: () => void;
+
+    /**
      * Retrieves the current badge count.
      *
      * @returns A Promise that resolves to the current badge count as a number.

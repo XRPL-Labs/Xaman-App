@@ -30,6 +30,7 @@ ReactNative.NativeModules.LocalNotificationModule = {
     setBadge: jest.fn((badge: number) => Promise.resolve()),
     getBadge: jest.fn(() => Promise.resolve(1)),
     complete: jest.fn((messageId: string, show: boolean) => true),
+    startIntentRead: jest.fn(),
 };
 
 ReactNative.NativeModules.AppUpdateModule = {

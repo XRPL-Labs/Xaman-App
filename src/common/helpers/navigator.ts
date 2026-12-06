@@ -663,6 +663,21 @@ const Navigator = {
         };
     },
 
+    /**
+     * A review of a sign request can be shown now: none is on the screen, none is on its way to the
+     * screen, and no code holds the place for one. The same rule as in showModal, for a caller that
+     * must know it BEFORE it asks the backend for the request (the backend takes that question as
+     * "opened in the app").
+     */
+    canShowReview(): boolean {
+        const modal = AppScreens.Modal.ReviewTransaction;
+        return (
+            NavigationService.getCurrentModal() !== modal &&
+            !modalReservations.has(modal) &&
+            !pendingReviewShows.has(modal)
+        );
+    },
+
     waitForModalReservation(modal: AppScreenKeys): Promise<void> {
         return modalReservations.get(modal)?.released ?? Promise.resolve();
     },

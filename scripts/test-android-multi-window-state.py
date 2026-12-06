@@ -170,6 +170,7 @@ public class LaunchActivity extends android.app.Activity {
   public static double column;public static void setAndroidWindowColumnWidth(double width){column=width;}
   public static void hideLaunchSplashIfPresent(){}
   private void seedInsetsFromResources(){} private void finishOtherXamanTasks(){} private void setSplashLayout(){}
+  private void prepareStartIntent(Bundle state){}
   public void create(){onCreate(null);} public void destroy(){onDestroy();} public void resume(){onResume();}
   METHODS
 }

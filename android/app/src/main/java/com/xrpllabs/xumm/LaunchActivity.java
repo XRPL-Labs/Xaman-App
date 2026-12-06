@@ -4,6 +4,7 @@ import com.reactnativenavigation.NavigationActivity;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.os.Bundle;
@@ -12,10 +13,14 @@ import android.view.View;
 import android.view.ViewParent;
 import android.view.Gravity;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import com.facebook.react.ReactApplication;
+import com.facebook.react.ReactNativeHost;
 import com.reactnativenavigation.react.CommandListenerAdapter;
 import com.reactnativenavigation.views.bottomtabs.BottomTabsContainer;
 
+import libs.notification.NotificationOpen;
 import libs.security.authentication.Biometric.BiometricModule;
 
 import java.util.Locale;
@@ -41,6 +46,7 @@ import java.lang.ref.WeakReference;
 
 public class LaunchActivity extends NavigationActivity {
 
+    private static final String STATE_START_INTENT_READ = "xaman.startIntentRead";
     private static WeakReference<LaunchActivity> currentLaunch;
     private static double desiredWindowColumnWidthDp = Double.NaN;
 
@@ -68,6 +74,8 @@ public class LaunchActivity extends NavigationActivity {
         // before that or some phones keep a 0 top inset for the whole session.
         AndroidWindowLayout.initialize(this);
         seedInsetsFromResources();
+        // before React Native starts: what the JavaScript reads as "the intent that started the app"
+        prepareStartIntent(savedInstanceState);
         super.onCreate(savedInstanceState);
 
         System.setProperty("java.net.preferIPv4Stack", "true");
@@ -111,6 +119,92 @@ public class LaunchActivity extends NavigationActivity {
             currentLaunch.clear();
         }
         super.onDestroy();
+    }
+
+    /**
+     * An intent that comes while React Native has no context yet is not delivered: React Native drops it.
+     * This happens when the system ended the process and kept the task. A tap on a notification (or a link)
+     * then starts the process again, the activity is made again with its OLD intent, and the tap comes as a
+     * new intent directly after onCreate. Keep that intent as the intent of the activity: the start reads
+     * it as the intent that started the app (the opened notification, the link), the same as after a cold
+     * start. With a context, React Native delivers the intent itself and the activity keeps its intent
+     * (issue 728). A plain start (the launcher) carries nothing to open and is not kept.
+     */
+    @Override
+    public void onNewIntent(Intent intent) {
+        if (StartIntent.keepForStart(carriesSomethingToOpen(intent), reactContextUp())) {
+            setIntent(intent);
+        }
+        super.onNewIntent(intent);
+    }
+
+    /**
+     * The id of a notification, or a link: what the JavaScript reads from the intent that started the app
+     * (the rule is StartIntent.carriesSomethingToOpen).
+     */
+    private static boolean carriesSomethingToOpen(@Nullable Intent intent) {
+        if (intent == null) {
+            return false;
+        }
+        try {
+            // the extras first: an intent whose extras can not be read carries nothing for the start
+            Bundle extras = intent.getExtras();
+            Object messageId = extras != null ? extras.get(NotificationOpen.KEY_MESSAGE_ID) : null;
+            Object messageIdOld = extras != null ? extras.get(NotificationOpen.KEY_MESSAGE_ID_OLD) : null;
+            return StartIntent.carriesSomethingToOpen(
+                    intent.getAction(), intent.getData() != null, messageId, messageIdOld);
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_START_INTENT_READ, StartIntent.wasRead());
+    }
+
+    /**
+     * An activity that the system makes again gets the intent that first started its task. When the JavaScript
+     * read that intent in an earlier process, its notification and link are old (StartIntent.oldOnRestore).
+     */
+    private void prepareStartIntent(@Nullable Bundle savedInstanceState) {
+        boolean startIntentReadBefore =
+                savedInstanceState != null && savedInstanceState.getBoolean(STATE_START_INTENT_READ, false);
+        StartIntent.startOfActivity(startIntentReadBefore);
+        if (StartIntent.oldOnRestore(savedInstanceState != null, startIntentReadBefore)) {
+            forgetStartIntent();
+        }
+    }
+
+    /**
+     * Takes the notification and the link off the intent of this activity (see StartIntent.oldOnRestore). The
+     * rest of the intent stays.
+     */
+    private void forgetStartIntent() {
+        try {
+            Intent intent = getIntent();
+            if (intent == null) {
+                return;
+            }
+            intent.removeExtra(NotificationOpen.KEY_MESSAGE_ID);
+            intent.removeExtra(NotificationOpen.KEY_MESSAGE_ID_OLD);
+            if (intent.getData() != null) {
+                intent.setData(null);
+            }
+        } catch (RuntimeException ignored) {
+            // an intent that can not be read: nothing to forget
+        }
+    }
+
+    private boolean reactContextUp() {
+        try {
+            ReactNativeHost host = ((ReactApplication) getApplication()).getReactNativeHost();
+            return host.hasInstance() && host.getReactInstanceManager().getCurrentReactContext() != null;
+        } catch (RuntimeException ignored) {
+            // not known: the intent goes the way it went before
+            return true;
+        }
     }
 
     @Override
