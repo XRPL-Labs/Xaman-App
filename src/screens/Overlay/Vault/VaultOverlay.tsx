@@ -57,7 +57,9 @@ import { SelectSigner } from './SelectSinger';
 import { AuthMethods, Props, SignOptions, State, Steps } from './types';
 import { computeBinaryTransactionHash } from 'xrpl-accountlib/dist/utils';
 import { batchJsonForSigning } from '@common/libs/ledger/utils/batchSigners';
-import { completeRawMultiSign, prepareRawMultiSign } from '@common/libs/ledger/utils/rawMultiSign';
+import {
+    completeRawMultiSign, prepareRawMultiSign, signMultiWithKey,
+} from '@common/libs/ledger/utils/rawMultiSign';
 import { assertSignedKind, assertSigningBytes, signingKind } from '@common/libs/ledger/utils/signedAsShown';
 
 // the review of a claim of a payment channel: the one thing that the signing library signs as a claim
@@ -413,11 +415,15 @@ class VaultOverlay extends Component<Props, State> {
             transaction.assertSigningFields(false, multiSign);
             // and the user confirmed the names for which the node gives other details, when there are such
             transaction.assertOtherNodeDetailsConfirmed();
-            let signedObject = AccountLib.sign(
-                txJson,
-                signerInstance,
-                definitions,
-            ) as SignedObjectType;
+            // Multi sign: the signers that the request has stay, this signer is put next to them, in the order
+            // of the ledger (issue 704)
+            let signedObject = (multiSign
+                ? signMultiWithKey(txJson as Record<string, any>, signerInstance, definitions)
+                : AccountLib.sign(
+                    txJson,
+                    signerInstance,
+                    definitions,
+                )) as SignedObjectType;
             // what the library signed is the kind of thing that was reviewed, or the signature is not given out
             assertSignedKind(reviewedClaim(transaction), (signedObject as any)?.type);
             // a single signature of a transaction: it is a signature over the bytes of that transaction with

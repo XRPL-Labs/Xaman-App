@@ -3,6 +3,7 @@
 const assert = require('assert');
 const { execFileSync } = require('child_process');
 const { Given, Then } = require('@cucumber/cucumber');
+const AccountLib = require('xrpl-accountlib');
 const { element, by, waitFor, device } = require('detox');
 
 const { androidSerial } = require('../helpers/androidSerial');
@@ -15,6 +16,7 @@ const {
 } = require('../helpers/tapById');
 const {
     FEE,
+    NETWORK_ID,
     apiCredentials,
     createSignRequest,
     readSignedRequest,
@@ -31,6 +33,9 @@ const accountSteps = require('./account');
 
 const isAndroid = () => device.getPlatform() === 'android';
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+// the account id of an address as hex: its order is the order of `Signers` on the ledger
+const idOf = (address) =>
+    Buffer.from(AccountLib.libraries.rippleAddressCodec.decodeAccountID(address)).toString('hex');
 
 const state = {
     accounts: {}, // name -> { seed, address, publicKey }
@@ -183,6 +188,67 @@ Then(
     'I create a multi sign request for account {string} without forced signers',
     { timeout: 60 * 1000 },
     async (name) => createMultiSignRequest(name, undefined),
+);
+
+/* Signers that signed before (issue 704) ==================================================================== */
+// Other names for accounts: the signers of an account in the order that the ledger needs for `Signers` (the
+// number of the account id, low to high). Which account is the lowest differs per run.
+Then('I name the signers {string} in the order of the ledger {string}', async (signers, names) => {
+    const ordered = accountsOf(signers).sort((left, right) => (idOf(left.address) < idOf(right.address) ? -1 : 1));
+    names.split(',').forEach((name, index) => {
+        state.accounts[name.trim()] = ordered[index];
+    });
+});
+
+// A request for one signer that has the signatures of other signers already. Those signatures are made here,
+// with the keys of the run, over the transaction of the request.
+Then(
+    'I create a multi sign request for account {string} with forced signers {string} and the signatures of {string}',
+    { timeout: 60 * 1000 },
+    async (name, signers, others) => {
+        const from = account(name);
+        const transaction = {
+            TransactionType: 'AccountSet',
+            Account: from.address,
+            Sequence: await accountSequence(from.address),
+            Fee: FEE,
+            NetworkID: NETWORK_ID,
+            SigningPubKey: '',
+        };
+        const Signers = accountsOf(others).map(
+            (signer) =>
+                AccountLib.binary.decode(
+                    AccountLib.sign(transaction, AccountLib.derive.familySeed(signer.seed).signAs(signer.address))
+                        .signedTransaction,
+                ).Signers[0],
+        );
+        state.signed = undefined;
+        state.request = {
+            multisign: true,
+            ...(await createSignRequest(
+                { ...transaction, Signers },
+                { multisign: true, submit: false, signers: accountsOf(signers).map((signer) => signer.address) },
+            )),
+        };
+    },
+);
+
+// The same transaction for the next signer: the request has the signatures of the signers before.
+Then(
+    'I create a multi sign request for the signed transaction with forced signers {string}',
+    { timeout: 60 * 1000 },
+    async (signers) => {
+        const { json } = state.signed;
+        assert.ok((json.Signers || []).length > 0, 'the signed transaction has no signature of a signer');
+        state.signed = undefined;
+        state.request = {
+            multisign: true,
+            ...(await createSignRequest(
+                { ...json, SigningPubKey: '' },
+                { multisign: true, submit: false, signers: accountsOf(signers).map((signer) => signer.address) },
+            )),
+        };
+    },
 );
 
 // A normal request: the app sets the Sequence, signs and submits.
@@ -379,6 +445,37 @@ Given(
     },
 );
 
+// The request had the signatures of the signers before: the result has them and the signature of this signer,
+// every account one time, in the order that the ledger needs (the number of the account id), each one valid.
+Given(
+    'the sign request should have the signatures of accounts {string}, the last one of account {string}',
+    { timeout: 90 * 1000 },
+    async (signers, last) => {
+        state.signed = await readSignedRequest(state.request.uuid);
+        const { json } = state.signed;
+        const expected = accountsOf(signers)
+            .map((signer) => signer.address)
+            .sort((left, right) => (idOf(left) < idOf(right) ? -1 : 1));
+
+        assert.equal(json.SigningPubKey, '', 'a multi signed transaction has no SigningPubKey of its own');
+        assert.deepEqual(
+            (json.Signers || []).map(({ Signer }) => nameOf(Signer.Account)),
+            expected.map(nameOf),
+            'the signers: every account one time, in the order of the ledger',
+        );
+        json.Signers.forEach(({ Signer }) => {
+            const data = AccountLib.binary.encodeForMultisigning(json, Signer.Account);
+            assert.equal(
+                AccountLib.utils.verifySignature(data, Signer.TxnSignature, Signer.SigningPubKey),
+                true,
+                `the signature of ${nameOf(Signer.Account)}`,
+            );
+        });
+        // what the app told the backend about the signer
+        assert.equal(state.signed.multisignAccount, account(last).address, 'the signer account the app reported');
+    },
+);
+
 /* Several signers for one transaction ==================================================================== */
 Then('I start collecting signatures', async () => {
     state.kept = [];
@@ -418,6 +515,9 @@ Given('the ledger should accept the signed transaction', { timeout: 3 * 60 * 100
     const { blob, txid } = state.signed;
     if (state.request.multisign) {
         const result = await submitAndWait(blob);
+        // the hash in the run log: the record of what the test network took (or did not take)
+        // eslint-disable-next-line no-console
+        console.error(`[multisign] ledger: ${result.hash} ${result.validated || result.preliminary}`);
         assert.equal(result.validated, 'tesSUCCESS', `the ledger said: ${result.validated || result.preliminary}`);
         return;
     }

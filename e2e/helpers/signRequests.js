@@ -197,6 +197,7 @@ const setUpSignersAndRegularKey = async (account, signers, regularKey, quorum = 
 
 module.exports = {
     FEE,
+    NETWORK_ID,
     apiCredentials,
     createSignRequest,
     readSignedRequest,

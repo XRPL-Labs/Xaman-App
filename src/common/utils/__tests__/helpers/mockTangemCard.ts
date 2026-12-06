@@ -136,7 +136,11 @@ const mockTangemCard = (name: string, options: MockTangemCardOptions = {}) => {
         return { cardId, signatures, totalSignedHashes: card.wallets[0].totalSignedHashes };
     };
 
-    return { name, curve, card, cardId, address, publicKey, cardPublicKey, signedHashes, signCalls, sign };
+    return {
+        name, curve, card, cardId, address, publicKey, cardPublicKey, signedHashes, signCalls, sign,
+        // the same key pair as a key in the app: to hold a result of the card against the result of a key
+        keyAccount: account,
+    };
 };
 
 export type MockTangemCard = ReturnType<typeof mockTangemCard>;
