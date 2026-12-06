@@ -30,6 +30,15 @@ const androidFacts = (exception: string, stage = 'transceive', message = 'native
     message,
 });
 
+// Android: the tag gave less than a status word, and nothing was thrown. `times`: the facts of a native build
+// that has them (elapsedMs, timeoutMs, waitedMs, blocking).
+const emptyAnswer = (responseLength: number, times?: any) => ({
+    platform: 'android',
+    stage: 'transceive',
+    responseLength,
+    ...(times ? { waitedMs: 0, blocking: false, ...times } : {}),
+});
+
 const makeNative = () => {
     let sessionId = 0;
     const native = {
@@ -1063,6 +1072,36 @@ describe('NfcTransport', () => {
                 { platform: 'ios', stage: 'transceive', elapsedMs: 3000, timeoutMs: 3000 },
                 NfcTransportErrors.TIMEOUT,
             ],
+            // Android: an empty answer and no exception (a Samsung with Android 12 at the time limit, issue 616)
+            ['NATIVE_ERROR', emptyAnswer(0, { elapsedMs: 178, timeoutMs: 100 }), NfcTransportErrors.TIMEOUT],
+            ['NATIVE_ERROR', emptyAnswer(0, { elapsedMs: 10075, timeoutMs: 10000 }), NfcTransportErrors.TIMEOUT],
+            [
+                'NATIVE_ERROR',
+                emptyAnswer(0, { elapsedMs: 95, timeoutMs: 100, blocking: true }),
+                NfcTransportErrors.TIMEOUT,
+            ],
+            ['NATIVE_ERROR', emptyAnswer(1, { elapsedMs: 3000, timeoutMs: 3000 }), NfcTransportErrors.TIMEOUT],
+            // inside the limit: a tag that gave less than a status word
+            ['NATIVE_ERROR', emptyAnswer(0, { elapsedMs: 94, timeoutMs: 100 }), NfcTransportErrors.FAILED],
+            ['NATIVE_ERROR', emptyAnswer(0, { elapsedMs: 40, timeoutMs: 10000 }), NfcTransportErrors.FAILED],
+            ['NATIVE_ERROR', emptyAnswer(1, { elapsedMs: 12, timeoutMs: 10000 }), NfcTransportErrors.FAILED],
+            // a native build of before issue 616 gives no times for it: the cause is not known
+            ['NATIVE_ERROR', emptyAnswer(0), NfcTransportErrors.FAILED],
+            ['NATIVE_ERROR', emptyAnswer(1), NfcTransportErrors.FAILED],
+            ['NATIVE_ERROR', emptyAnswer(0, { elapsedMs: 178 }), NfcTransportErrors.FAILED],
+            ['NATIVE_ERROR', emptyAnswer(0, { timeoutMs: 100 }), NfcTransportErrors.FAILED],
+            ['NATIVE_ERROR', emptyAnswer(0, { elapsedMs: '178', timeoutMs: '100' }), NfcTransportErrors.FAILED],
+            // not an exchange, or not an empty answer: the rule is not for them
+            [
+                'NATIVE_ERROR',
+                { ...emptyAnswer(0, { elapsedMs: 9000, timeoutMs: 3000 }), stage: 'ndefRead' },
+                NfcTransportErrors.FAILED,
+            ],
+            [
+                'NATIVE_ERROR',
+                { platform: 'android', stage: 'transceive', responseLength: 2, elapsedMs: 9000, timeoutMs: 3000 },
+                NfcTransportErrors.FAILED,
+            ],
             ['NATIVE_ERROR', undefined, NfcTransportErrors.FAILED],
             [undefined, undefined, NfcTransportErrors.FAILED],
         ])(
@@ -1150,6 +1189,26 @@ describe('NfcTransport', () => {
                 }),
             );
             await expectCode(NfcTransport.transceive('00A40400'), NfcTransportErrors.TIMEOUT);
+            expect(lost).toHaveBeenCalledTimes(2);
+
+            // the same for a phone that gives an empty answer at the time limit, in both forms
+            native.transceive.mockRejectedValue(
+                rejection('NATIVE_ERROR', emptyAnswer(0, { elapsedMs: 178, timeoutMs: 100 })),
+            );
+            await expectCode(NfcTransport.transceive('00A40400'), NfcTransportErrors.TIMEOUT);
+            native.transceiveSync.mockReturnValueOnce({
+                error: {
+                    code: 'NATIVE_ERROR',
+                    userInfo: emptyAnswer(0, { elapsedMs: 176, timeoutMs: 100, blocking: true }),
+                },
+            });
+            let blocking: any;
+            try {
+                NfcTransport.transceiveSync('00A40400');
+            } catch (e) {
+                blocking = e;
+            }
+            expect(blocking.code).toBe(NfcTransportErrors.TIMEOUT);
             expect(lost).toHaveBeenCalledTimes(2);
             off();
         });

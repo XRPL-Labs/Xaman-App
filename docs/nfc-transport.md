@@ -148,12 +148,12 @@ do not interpret them, so that this mapping can change with an OTA update.
 | `TAG_NOT_SUPPORTED` | The tag has no ISO 7816 commands (Android: no ISO-DEP; iOS: FeliCa, ISO 15693, MIFARE Ultralight), or no NDEF. |
 | `TAG_LOST` | The tag left the field or the connection broke. iOS `NFCError` 100, 102, 104. Android `TagLostException`, `IOException` in an exchange, `SecurityException` (tag out of date). |
 | `APDU_TOO_LONG` | Android: the command is longer than `maxTransceiveLength`. iOS `NFCError` 105. |
-| `TIMEOUT` | No tag in time (`waitForTag`); a blocking exchange without answer in `syncTimeoutMs`; Android: an exchange that took as long as its time limit (`elapsedMs` ≥ 95 % of `timeoutMs` in the facts). |
+| `TIMEOUT` | No tag in time (`waitForTag`); a blocking exchange without answer in `syncTimeoutMs`; Android: an exchange that took as long as its time limit (`elapsedMs` ≥ 95 % of `timeoutMs` in the facts), reported by the OS with an exception or with an empty answer (see "After a time-out"). |
 | `USER_CANCELLED`, `SESSION_TIMEOUT`, `SYSTEM_BUSY` | iOS `NFCError` 200, 201, 203. |
 | `SESSION_ENDED` | The session ended (`NFCError` 103, 202; `waitForTag` when the session ends first). |
 | `NDEF_NOT_AVAILABLE` | The session was not started with `ndef: true`, or the tag has no NDEF. |
 | `NDEF_READ_ONLY`, `NDEF_TOO_LARGE` | iOS `NFCError` 400, 402; Android: checked before the write. |
-| `FAILED` | Anything else: see `error.native`. |
+| `FAILED` | Anything else: see `error.native`. Also: a start while the app is not in front (`nativeCode: NO_ACTIVITY`), and an answer of less than a status word inside the time limit (`responseLength` in the facts). |
 
 ### Blocking exchange
 
@@ -175,7 +175,7 @@ The same call with the same input gives the same result on both platforms, with 
 
 | Case | iOS | Android |
 | --- | --- | --- |
-| An exchange without answer in time | `transceive`: Core NFC ends the exchange after about 5 seconds with `NFCError` 102: `TAG_LOST`. `transceiveSync`: `TIMEOUT` after `syncTimeoutMs` | `TIMEOUT` when the exchange took as long as its time limit, else `TAG_LOST` |
+| An exchange without answer in time | `transceive`: Core NFC ends the exchange after about 5 seconds with `NFCError` 102: `TAG_LOST`. `transceiveSync`: `TIMEOUT` after `syncTimeoutMs` | `TIMEOUT` when the exchange took as long as its time limit, else `TAG_LOST`. A Samsung with Android 12 ends such an exchange about 75 ms after the limit, with an empty answer and no exception: `TIMEOUT` too |
 | A MIFARE tag that is not Ultralight and has no ISO 7816 commands | The command is sent; Core NFC gives an error: `FAILED` (see `error.native`) | The tag has no ISO-DEP: `TAG_NOT_SUPPORTED` |
 | `setMessage` | changes the sheet | resolves `false` |
 | `poll: ['iso18092']` | `NOT_SUPPORTED` | polls for FeliCa |
@@ -229,7 +229,7 @@ such call. So the rules are:
   session that is no more. A start switches reader mode off and then on (a card that stayed on the phone is
   found again). A `startSession` whose session was ended before reader mode was on, or while it went on,
   starts nothing and rejects with `NO_SESSION` (no event); a start while the app is not in front rejects
-  with `NO_ACTIVITY`.
+  with the native value `NO_ACTIVITY` (`error.nativeCode`; the stable `error.code` is `FAILED`).
 - No call into the NFC service is made on the UI thread. `close()` of a tag runs on a thread of its own:
   the NFC service can make it wait for an exchange that is going. The native modules thread waits for that
   close for 250 ms at most (in the usual case the tag is closed before reader mode goes off and before
@@ -237,7 +237,8 @@ such call. So the rules are:
 - Only the close is off the native modules thread. The reader mode calls (`enableReaderMode`,
   `disableReaderMode`) are made on it, and they can wait for an exchange too (see the limits below).
 
-Limits, not measured on a phone (the check with numbers is issue 630):
+Limits. Measured on a phone only for short exchanges (140 to 190 ms, see "Check with a real card"); the
+check with a long exchange is issue 630:
 
 - **A reader mode call during an exchange that gets no answer.** In the NFC service of Android (read in the
   source of Android 11 and 13: `setReaderMode` → `applyRouting` → `isTagPresent`) a reader mode call takes
@@ -247,6 +248,9 @@ Limits, not measured on a phone (the check with numbers is issue 630):
   behind it (the UI thread does not). What bounds it is the time limit of the exchange: `timeoutMs`, 10
   seconds by default, 600 seconds at most. For JS that uses this module: keep `timeoutMs` short (the
   default or less), and do not give a long limit to a command that a card can leave without an answer.
+  Measured on a Samsung with Android 12, exchanges of 140 to 190 ms: `endSession()` and
+  `restartPolling()` answered only after the exchange ended (24 to 57 ms after it), at whatever moment
+  they were called; `getStatus()` (3 to 7 ms) and a call to another native module (1 to 9 ms) did not wait.
 - **A close that takes longer than 250 ms** (for the same reason: an exchange is going) is done after
   `endSession()` answered. When the Tangem flow starts directly after that answer, this late close can come
   during the Tangem session; on Android 8 to 12 a close of a tag object of an earlier discovery can reset
@@ -306,6 +310,19 @@ Android:
   answer, can wait until that exchange ends (its `timeoutMs`); a close of the tag that takes longer than
   250 ms is done after `endSession()` answered. See "One NFC session at a time" (limits, not measured on a
   phone) and issue 630. Keep `timeoutMs` short.
+- After a time-out. An exchange that gets no answer in `timeoutMs` ends with `TIMEOUT`; the tag stays
+  connected and the session stays open. What a Samsung with Android 12 did with a limit close to the answer
+  time of a command (limit 122 to 136 ms, answer after about 140 ms; 1440 exchanges): the answer came late
+  (150 to 176 ms) and was given to its own command, and the exchange directly after it got no answer one
+  time (`TIMEOUT`); the exchange after that was good. An answer was never given to another command than its
+  own. For JS that uses this module:
+  - Keep `timeoutMs` well above the answer time of the slowest command (the default is 10 seconds).
+  - After a `TIMEOUT`, call `restartPolling()` and `waitForTag()` before a command that must not fail: the
+    tag is connected again and the next exchange is a normal one.
+  - A command that got a `TIMEOUT` can have run on the card or not: the module cannot know. Do not send a
+    command that changes the card again without a look at the state of the card.
+- NFC that is switched off during a session: the status gives `enabled: false`, the next exchange gives
+  `TAG_LOST`, and there is no `sessionEnded` event; JS ends the session.
 - One connection to a tag at a time: for an NDEF call the module closes the ISO-DEP connection and opens it
   again after the call. A card can lose its selected application by this. The tag stays "available"
   (`tagAvailable: true`), as on iOS.
@@ -452,13 +469,48 @@ the OS reports as gone, and `NFCError` 102 was not `TAG_LOST`.
 application identifiers in `Info.plist`), the normal app: the import of a Tangem card and a transaction
 signed with the Tangem card work as before (checked by the owner).
 
+### Done: Samsung Galaxy M21, Android 12, 2026-12-06
+
+Tracked in issue 616 (the full result with all values is there). A Release build of the release branch
+(commit `6405823f4`; the time limit rows also with the correction of issue 616) with a temporary hook (not in
+the repository) and a Tangem card (firmware 4.52r) that lay under the phone. Only READ and OPEN_SESSION went
+to the card: the hook refused every other command before the module, on the JS wrapper and on the native
+module object. The Tangem scan is the read-only "Identify card" scan of the app.
+
+| Check | Result |
+| --- | --- |
+| `getStatus` | `supported`, `enabled` true; `lifecycle: RESUMED`; Tangem state `none`; 5 ms for one call |
+| NFC switched off | `startSession` gives `NOT_ENABLED` |
+| Session, tag found | `startSession` 20 to 70 ms, `tagFound` 46 to 68 ms later. `type: iso7816`, `techs: IsoDep,NfcA`, `atqa: 0400`, `sak: 32`, `maxTransceiveLength: 65279`, `extendedLengthSupported: true` |
+| READ, no / fast / strong encryption | status word 9000 and the same card data each time; the data is what the Tangem SDK scan of the app gives for the card (card ID, firmware, batch, wallet count, access code state) |
+| A response above 256 bytes | not done: this card answers a READ with 216 bytes |
+| Time of one blocking READ | 50 to 59 ms (not blocking: 55 to 66 ms; OPEN_SESSION 24 to 27 ms fast, 139 to 147 ms strong) |
+| `endSession` | reason `ended`, the event before the answer in 117 of 117 ends; 33 to 97 ms. A new session directly after it found the card that stayed: 10 of 10 |
+| App to the background (Home) during a session | `sessionEnded`, reason `background`, 20 ms after the app state change; a new session starts after the return |
+| `startSession` while the app is not in front | native value `NO_ACTIVITY` (`lifecycle: BEFORE_RESUME`), `code: FAILED` |
+| An exchange over its time limit (limit 100 ms, a command that the card answers after 140 ms) | the OS throws nothing and gives an empty answer about 75 ms after the limit, every time. Before the correction of issue 616: `FAILED`. With it: `TIMEOUT`, facts `elapsedMs: 161`, `timeoutMs: 100`, `responseLength: 0`; the blocking call the same. The tag stays connected, the next READ works |
+| A limit close to the answer time (122 to 136 ms) | the answer comes late and to its own command; the exchange directly after it gets `TIMEOUT` one time. 1440 exchanges: no answer was given to another command. See "After a time-out" |
+| Tangem scan open, then `startSession` here | `OTHER_SESSION_ACTIVE` after 3 ms; the status gave `otherSession: tangem` during the scan and `none` after it |
+| Session of this module with a connected card, then the Tangem scan, no call to this module | `sessionEnded`, reason `otherSession`, 261 ms after the Tangem session started; the Tangem scan found and read the card |
+| The same, and `endSession()` here during the Tangem scan | reason `otherSession`, answer in 5 to 19 ms; the Tangem scan found the card, 4 of 4 |
+| `waitForTag` is waiting when the Tangem scan starts | rejects with `OTHER_SESSION_ACTIVE` |
+| `await endSession()`, then the Tangem scan directly after it | the scan found the card 10 of 10, and 10 of 10 directly after an exchange without answer |
+| `restartPolling()` 20 times | `tagFound` 20 of 20, 36 to 66 ms after the answer of `restartPolling` (53 to 72 ms) |
+| The Tangem scan of the app on this build | 33 of 33 scans found the card |
+| During an exchange of 140 to 190 ms (issue 630, short case) | `getStatus()` 3 to 7 ms; another native module 1 to 9 ms; `endSession()` and `restartPolling()` answer 24 to 57 ms after the exchange ended. Home and the app switcher during exchanges without answer: no "app is not responding", `sessionEnded` with reason `background` after 6 to 47 ms |
+| Sessions started and ended without pause while Home is pressed (10 runs, 184 starts) | the last start was refused with `NO_ACTIVITY` or ended normally; no session stayed open; the Tangem scan found the card after it |
+| A session ends with the card still on the phone | the NFC service finds the card again after 57 ms and keeps a presence check; no activity starts, no pause of the app. After 60 seconds this phone stops its discovery for the tag that stays; a new session still finds the card. `NfcAdapter.ignore` is not needed on this phone |
+
+One fault was found and corrected with this check (issue 616): the failure for an empty answer had no time
+facts, so an exchange over its time limit was `FAILED` and not `TIMEOUT`.
+
 ### Not done
 
-- Android, on a real phone: everything. First: a session ends while the Tangem SDK has the reader (reader
-  mode and the tag stay with the Tangem prompt), and a card that is taken away on Android 13 or later (the
-  tag object throws; the session code has JVM tests for it, the adapter does not). Also: the times of
-  `getStatus()` and `endSession()` during an exchange without an answer, and what the OS does with a card
-  that stays on the phone after the end of a session (the module does not call `NfcAdapter.ignore`).
+- Android: a card that is taken away during an exchange (it needs a hand at the phone; on Android 13 or
+  later the tag object throws: the session code has JVM tests for it, the adapter does not); a card at the
+  edge of the field; a response above 256 bytes; NDEF on a real tag; the times of `endSession()`,
+  `restartPolling()` and Home during an exchange that gets no answer for seconds (issue 630: it needs a card
+  that stays silent); a sound at the end of a session (nobody was at the phone).
 - iOS: the new application identifiers with real cards; a Type A card without a listed application
   (`mifare` path); NDEF write.
 

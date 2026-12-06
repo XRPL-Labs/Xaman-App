@@ -987,8 +987,15 @@ public final class NFCTransportCore {
             }
             byte[] response = link.transceive(apdu);
             if (response == null || response.length < 2) {
+                // Some phones give an empty answer, and no exception, for an exchange that got no answer in
+                // its time limit (seen on a Samsung with Android 12, issue 616). The same time facts as for
+                // an exception, so that JS can tell "no answer in time" from a short answer.
                 return NFCTransportFailure.of(NFCTransportFailure.NATIVE_ERROR, "The tag gave no status word", "transceive")
-                        .with("responseLength", response == null ? 0 : response.length);
+                        .with("responseLength", response == null ? 0 : response.length)
+                        .with("elapsedMs", (int) (host.now() - started))
+                        .with("timeoutMs", budget)
+                        .with("waitedMs", waitedMs)
+                        .with("blocking", blocking);
             }
             return NFCTransportApdu.toHex(response);
         } catch (Throwable e) {

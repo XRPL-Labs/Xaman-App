@@ -274,6 +274,8 @@ public class NFCTransportCoreTest {
         volatile boolean outOfDate = false;
         volatile Exception transceiveThrows;
         volatile byte[] response = new byte[]{(byte) 0x90, 0x00};
+        // the answer comes after this time (a phone that gives an empty answer at the time limit)
+        volatile long answerAfterMs = 0;
         volatile int max = 65279;
         volatile int timeout = -1;
         // an exchange waits for this
@@ -352,6 +354,10 @@ public class NFCTransportCoreTest {
             }
             if (transceiveThrows != null) {
                 throw transceiveThrows;
+            }
+            long pause = answerAfterMs;
+            if (pause > 0) {
+                Thread.sleep(pause);
             }
             return response;
         }
@@ -1427,6 +1433,59 @@ public class NFCTransportCoreTest {
 
         // the tag stays the tag of the session: JS decides what the failure means
         assertEquals(true, status().get("tagConnected"));
+    }
+
+    /**
+     * Issue 616: a Samsung with Android 12 gives an empty answer, and no exception, for an exchange that got no
+     * answer in its time limit. That failure has the same time facts as an exception.
+     */
+    @Test
+    public void anEmptyAnswerTellsTheTimeItTookAndItsLimit() {
+        start(300, 200);
+        FakeLink link = tag();
+        link.answerAfterMs = 320;
+
+        link.response = new byte[0];
+        NFCTransportFailure async = (NFCTransportFailure) core.exchange(SELECT, false);
+        assertEquals("NATIVE_ERROR", async.code);
+        assertNull(async.facts.get("exception"));
+        assertEquals(0, async.facts.get("responseLength"));
+        assertEquals(300, async.facts.get("timeoutMs"));
+        assertEquals(false, async.facts.get("blocking"));
+        assertTrue(async.facts.get("waitedMs") instanceof Integer);
+        int took = (Integer) async.facts.get("elapsedMs");
+        assertTrue("took " + took, took >= 300 && took < 3000);
+
+        // no answer at all (null) and one byte: the same facts
+        link.response = null;
+        NFCTransportFailure none = (NFCTransportFailure) core.exchange(SELECT, false);
+        assertEquals(0, none.facts.get("responseLength"));
+        assertEquals(300, none.facts.get("timeoutMs"));
+        assertTrue(((Integer) none.facts.get("elapsedMs")) >= 300);
+
+        link.answerAfterMs = 0;
+        link.response = new byte[]{0x6A};
+        NFCTransportFailure oneByte = (NFCTransportFailure) core.exchange(SELECT, false);
+        assertEquals(1, oneByte.facts.get("responseLength"));
+        assertEquals(300, oneByte.facts.get("timeoutMs"));
+        // an answer that came at once: far below the limit
+        assertTrue(((Integer) oneByte.facts.get("elapsedMs")) < 150);
+
+        // the blocking call: its own (shorter) limit, less what the wait took
+        link.answerAfterMs = 220;
+        link.response = new byte[0];
+        NFCTransportFailure blocking = (NFCTransportFailure) core.exchange(SELECT, true);
+        assertEquals("NATIVE_ERROR", blocking.code);
+        assertEquals(true, blocking.facts.get("blocking"));
+        int limit = (Integer) blocking.facts.get("timeoutMs");
+        assertTrue("limit " + limit, limit <= 200 && limit > 100);
+        assertTrue(((Integer) blocking.facts.get("elapsedMs")) >= 200);
+
+        // the tag stays the tag of the session, and the next exchange is a normal one
+        assertEquals(true, status().get("tagConnected"));
+        link.answerAfterMs = 0;
+        link.response = new byte[]{(byte) 0x90, 0x00};
+        assertTrue(code(core.exchange(SELECT, false)).startsWith("OK "));
     }
 
     @Test

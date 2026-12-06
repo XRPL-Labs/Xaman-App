@@ -386,6 +386,24 @@ const valueForFacts = (facts: NfcNativeFacts): NfcTransportErrors => {
         return NfcTransportErrors.TIMEOUT;
     }
 
+    // Some Android phones give an empty answer, and no exception, for an exchange that got no answer in its time
+    // limit (a Samsung with Android 12: the empty answer comes about 75 ms after the limit, issue 616). With the
+    // time facts: an answer of less than a status word at the limit is "no answer in time"; well inside the limit
+    // it is a tag that gave a short answer. A native build that gives no times for it keeps FAILED: the cause is
+    // not known there.
+    if (
+        facts.stage === 'transceive' &&
+        facts.exception === undefined &&
+        typeof facts.responseLength === 'number' &&
+        facts.responseLength < 2
+    ) {
+        return typeof facts.elapsedMs === 'number' &&
+            typeof facts.timeoutMs === 'number' &&
+            facts.elapsedMs >= facts.timeoutMs * 0.95
+            ? NfcTransportErrors.TIMEOUT
+            : NfcTransportErrors.FAILED;
+    }
+
     switch (facts.exception) {
         case 'android.nfc.TagLostException':
             return NfcTransportErrors.TAG_LOST;
