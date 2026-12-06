@@ -391,6 +391,10 @@ dependencies {
     implementation 'com.android.billingclient:billing:8.0.0'
     implementation 'com.google.android.gms:play-services-wallet:19.4.0'
     implementation 'com.google.android.play:app-update:2.1.0'
+    // Age range of the user from Google Play (libs/agerange, docs/age-range.md). Java only, no native library,
+    // no permission; the manifest gets one activity that is not exported. The API is in beta and Google switches
+    // old versions off: look at the release notes at each release of the app.
+    implementation 'com.google.android.play:age-signals:0.0.6'
     implementation 'com.google.android.gms:play-services-base:18.4.0'
     implementation 'com.google.android.material:material:1.12.0'
     

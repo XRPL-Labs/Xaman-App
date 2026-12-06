@@ -101,6 +101,9 @@
 		5EC0F5872F10A10000C5E008 /* BluetoothLeCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5872F10A10000C5E004 /* BluetoothLeCodec.swift */; };
 		5EC0F5872F10A10000C5E00C /* BluetoothLeDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5872F10A10000C5E00B /* BluetoothLeDriver.swift */; };
 		5EC0F5872F10A10000C5E00A /* BluetoothLeTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5872F10A10000C5E009 /* BluetoothLeTest.swift */; };
+		5EA9E5902F20A10000A9E005 /* AgeRangeModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EA9E5902F20A10000A9E002 /* AgeRangeModule.m */; };
+		5EA9E5902F20A10000A9E006 /* AgeRange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA9E5902F20A10000A9E003 /* AgeRange.swift */; };
+		5EA9E5902F20A10000A9E008 /* AgeRangeTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA9E5902F20A10000A9E007 /* AgeRangeTest.swift */; };
 		A2SC0E012710000300A75B9A /* SceneDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = A2SC0E012710000200A75B9A /* SceneDelegate.m */; };
 		BDFF48F99E375F02C4E7E26D /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 743A6DDE2E9FC8B600BF711C /* ExpoModulesProvider.swift */; };
 		CE2349EA1CF53D755A66BD4C /* libPods-Xaman-XamanTests.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7AB54F464B5BCA7B88FD9167 /* libPods-Xaman-XamanTests.a */; };
@@ -271,6 +274,10 @@
 		5EC0F5872F10A10000C5E004 /* BluetoothLeCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothLeCodec.swift; sourceTree = "<group>"; };
 		5EC0F5872F10A10000C5E00B /* BluetoothLeDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothLeDriver.swift; sourceTree = "<group>"; };
 		5EC0F5872F10A10000C5E009 /* BluetoothLeTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothLeTest.swift; sourceTree = "<group>"; };
+		5EA9E5902F20A10000A9E001 /* AgeRangeModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AgeRangeModule.h; sourceTree = "<group>"; };
+		5EA9E5902F20A10000A9E002 /* AgeRangeModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AgeRangeModule.m; sourceTree = "<group>"; };
+		5EA9E5902F20A10000A9E003 /* AgeRange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgeRange.swift; sourceTree = "<group>"; };
+		5EA9E5902F20A10000A9E007 /* AgeRangeTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgeRangeTest.swift; sourceTree = "<group>"; };
 		A2OTA0000000000000000007 /* OtaRecovery.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = OtaRecovery.h; path = Xaman/Libs/Common/Ota/OtaRecovery.h; sourceTree = "<group>"; };
 		A2SC0E012710000100A75B9A /* SceneDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SceneDelegate.h; path = Xaman/SceneDelegate.h; sourceTree = "<group>"; };
 		A2SC0E012710000200A75B9A /* SceneDelegate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = SceneDelegate.m; path = Xaman/SceneDelegate.m; sourceTree = "<group>"; };
@@ -312,6 +319,7 @@
 				5E589A110000000000C5E006 /* CryptoPrimitivesTest.swift */,
 				5EC0F5862F10A10000C5E009 /* NFCTransportTest.swift */,
 				5EC0F5872F10A10000C5E009 /* BluetoothLeTest.swift */,
+				5EA9E5902F20A10000A9E007 /* AgeRangeTest.swift */,
 				A2021F6828E591F300506772 /* XamanTests-Bridging-Header.h */,
 				A2021F7428E5C53000506772 /* CipherTest.m */,
 				5EC0F6062F10A10000C5E009 /* ScreenFactsTest.m */,
@@ -694,8 +702,19 @@
 				A2F4F397288168CB00444302 /* Clipboard.m */,
 				5EC0F5862F10A10000C5E005 /* NFCTransport */,
 				5EC0F5872F10A10000C5E005 /* BluetoothLE */,
+				5EA9E5902F20A10000A9E004 /* AgeRange */,
 			);
 			path = Common;
+			sourceTree = "<group>";
+		};
+		5EA9E5902F20A10000A9E004 /* AgeRange */ = {
+			isa = PBXGroup;
+			children = (
+				5EA9E5902F20A10000A9E001 /* AgeRangeModule.h */,
+				5EA9E5902F20A10000A9E002 /* AgeRangeModule.m */,
+				5EA9E5902F20A10000A9E003 /* AgeRange.swift */,
+			);
+			path = AgeRange;
 			sourceTree = "<group>";
 		};
 		5EC0F5872F10A10000C5E005 /* BluetoothLE */ = {
@@ -1234,6 +1253,7 @@
 				5E589A110000000000C5E007 /* CryptoPrimitivesTest.swift in Sources */,
 				5EC0F5862F10A10000C5E00A /* NFCTransportTest.swift in Sources */,
 				5EC0F5872F10A10000C5E00A /* BluetoothLeTest.swift in Sources */,
+				5EA9E5902F20A10000A9E008 /* AgeRangeTest.swift in Sources */,
 				A2021F7728E6DF9700506772 /* VaultMangerTest.m in Sources */,
 				5E588A110000000000C5E007 /* VaultStoreTest.swift in Sources */,
 				5EC0F1E12F00A10000C5E006 /* CaptureShieldViewTest.m in Sources */,
@@ -1295,6 +1315,8 @@
 				5EC0F5872F10A10000C5E007 /* BluetoothLe.swift in Sources */,
 				5EC0F5872F10A10000C5E008 /* BluetoothLeCodec.swift in Sources */,
 				5EC0F5872F10A10000C5E00C /* BluetoothLeDriver.swift in Sources */,
+				5EA9E5902F20A10000A9E005 /* AgeRangeModule.m in Sources */,
+				5EA9E5902F20A10000A9E006 /* AgeRange.swift in Sources */,
 				A2BE295B2C0C977600F66E10 /* InAppPurchase+ProductRequestHandler.m in Sources */,
 				A2AFF13B243E79C30007005E /* QRCode.m in Sources */,
 				A2AFF13F243E79C30007005E /* CIColor+QRCode.m in Sources */,
@@ -1399,6 +1421,8 @@
 					"-ObjC",
 					"-lc++",
 					"$(inherited)",
+					"-weak_framework",
+					DeclaredAgeRange,
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = com.xrpllabs.xumm.XamanTests;
@@ -1485,6 +1509,8 @@
 					"-ObjC",
 					"-lc++",
 					"$(inherited)",
+					"-weak_framework",
+					DeclaredAgeRange,
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = com.xrpllabs.xumm.XamanTests;
@@ -1521,6 +1547,8 @@
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
+					"-weak_framework",
+					DeclaredAgeRange,
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = com.xrpllabs.xumm;
@@ -1553,6 +1581,8 @@
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
+					"-weak_framework",
+					DeclaredAgeRange,
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = com.xrpllabs.xumm;

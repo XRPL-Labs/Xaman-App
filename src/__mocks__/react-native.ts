@@ -81,6 +81,12 @@ ReactNative.NativeModules.PasskeyModule = {
     ),
 };
 
+// age range of the app store (src/common/libs/ageRange.ts): a device without it, until a test says otherwise
+ReactNative.NativeModules.AgeRangeModule = {
+    isAvailable: jest.fn(() => Promise.resolve(false)),
+    requestAgeRange: jest.fn((options: any) => Promise.resolve({ status: 'notAvailable', reason: 'NOT_SUPPORTED' })),
+};
+
 // over-the-air update safety net (XamanOta): nothing blocked or reverted
 ReactNative.NativeModules.OtaRecoveryModule = {
     markHealthy: jest.fn(),

@@ -28,6 +28,7 @@ import expo.modules.updates.IUpdatesController;
 import expo.modules.updates.UpdatesController;
 
 // Local Libs
+import libs.agerange.AgeRangePackage;
 import libs.security.SecurityPackage;
 import libs.notification.LocalNotificationPackage;
 import libs.common.CommonPackage;
@@ -64,6 +65,7 @@ public class ApplicationLoader extends NavigationApplication {
                     List<ReactPackage> packages = new PackageList(this).getPackages();
                     // Local Libs
                     packages.add(new UtilsPackage());
+                    packages.add(new AgeRangePackage());
                     packages.add(new ScreenFactsPackage());
                     packages.add(new UIPackage());
                     packages.add(new LocalNotificationPackage());
