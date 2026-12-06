@@ -565,13 +565,20 @@ Then('I tap alert button with label {string}', async (label) => {
         await tapAndroidAlertButton(label, device.id, (x, y) => ui.click(x, y));
         return;
     }
-    const alertBtn = element(by.label(label).and(by.type('_UIAlertControllerActionView')));
+    let alertBtn = element(by.label(label).and(by.type('_UIAlertControllerActionView')));
     // Passphrase/passcode success is Toast. No native OK to tap.
     if (label === 'OK') {
+        // An alert without buttons of its own has the "Ok" of the app's language, not the "OK" of the system.
+        const plainOk = element(by.label('Ok').and(by.type('_UIAlertControllerActionView')));
         try {
             await waitFor(alertBtn).toExist().withTimeout(2000);
         } catch (e) {
-            return;
+            try {
+                await waitFor(plainOk).toExist().withTimeout(1000);
+            } catch (e2) {
+                return;
+            }
+            alertBtn = plainOk;
         }
     }
     await alertBtn.tap();

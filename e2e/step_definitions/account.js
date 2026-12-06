@@ -904,7 +904,8 @@ Then('I finish importing this family seed unless it is already in Xaman', { time
     }
 
     const address = element(by.id('account-address-text'));
-    const importedOk = element(by.label('OK').and(by.type('_UIAlertControllerActionView')));
+    // (an alert without buttons of its own: the "Ok" of the app's language)
+    const importedOk = element(by.label('Ok').and(by.type('_UIAlertControllerActionView')));
     let imported = false;
     try {
         await waitFor(address).toExist().withTimeout(15000);
@@ -933,7 +934,20 @@ Then('I finish importing this family seed unless it is already in Xaman', { time
     } catch (e) {
         await dismissKeyboard();
     }
-    await element(by.id('next-button')).tap();
+    // The keyboard can still be on its way out (seen on iOS 26.5): a tap on a button that it still covers is
+    // refused by the test tool, not lost, so the tap is tried again.
+    const next = element(by.id('next-button'));
+    for (let attempt = 0; ; attempt += 1) {
+        try {
+            await next.tap();
+            break;
+        } catch (e) {
+            if (attempt >= 5) throw e;
+            await new Promise((resolve) => {
+                setTimeout(resolve, 700);
+            });
+        }
+    }
     await waitFor(element(by.id('account-import-finish-view'))).toExist().withTimeout(20000);
     await element(by.id('finish-button')).tap();
     await waitFor(element(by.id('home-tab-view'))).toExist().withTimeout(30000);
@@ -954,7 +968,8 @@ Then('I should see the already imported secret alert', { timeout: 30 * 1000 }, a
         await waitForAndroidAlertText('already been imported', device.id);
         return;
     }
-    await waitFor(element(by.label('OK').and(by.type('_UIAlertControllerActionView'))))
+    // (an alert without buttons of its own: the "Ok" of the app's language)
+    await waitFor(element(by.label('Ok').and(by.type('_UIAlertControllerActionView'))))
         .toExist()
         .withTimeout(15000);
 });
