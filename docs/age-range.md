@@ -73,7 +73,7 @@ Call it from a screen that is in front. Never rejects: each outcome is a result.
 | `NOT_FROM_STORE` | Android: the app did not come from Google Play |
 | `ACCOUNT` | The account on the device cannot share an age range |
 | `VERIFICATION_REQUIRED` | Android: the law of the region makes a checked age necessary, and the user has not done the check in the Play Store yet |
-| `SERVICE` | The OS or the store said "not available" without a cause. On iOS this is also the answer for an app without the entitlement |
+| `SERVICE` | The OS or the store said "not available" without a cause. On iOS this is also the answer for a build without the entitlement, and on a simulator |
 
 | `code` | Meaning |
 | --- | --- |
@@ -104,6 +104,12 @@ Nothing, until JS calls `requestAgeRange`. Then:
 
 - iOS: a sheet of iOS that names the app and asks to share the age range. A user who set "always share" or
   "never share" sees no sheet. In a region where the law sets it, there is no question.
+- iOS, the first time for an Apple Account: iOS shows its own explanation first ("Age-Appropriate Experiences
+  in Apps", with Continue, Update Birthday and a close button). "Continue" turns Age Range for Apps on for that
+  account, on all its devices. A user who closes the explanation shares nothing: iOS 27.2 then gives the app
+  "not available", so the result is `notAvailable` / `SERVICE` and not `declined`.
+- iOS, while the app is locked: the sheet of iOS is under the lock screen of the app. The user sees it after the
+  unlock, and the request waits until then. Call `requestAgeRange` when the app is unlocked.
 - Android: a sheet of Google Play, only for an account without supervision and with the setting "ask". After
   some refusals Google Play stops the sheet and answers "not shared".
 
@@ -117,11 +123,19 @@ The API needs the entitlement `com.apple.developer.declared-age-range` (Boolean,
 the capability on the App ID, and the provisioning profile must have it. No request form and no approval of
 Apple.
 
-1. developer.apple.com > Account > Certificates, Identifiers & Profiles > Identifiers > the App ID of the app >
+State: the capability is on for the App ID of the app (2026-12-06), and the key is in
+`ios/Xaman/Xaman.entitlements`. A build with automatic signing and `-allowProvisioningUpdates` gets a new
+profile with the key by itself (shown with a development-signed build). A profile that was made before the
+capability does not have the key: a build that cannot make a new profile fails at signing.
+
+For another App ID (another bundle identifier, another team), in this order:
+
+1. developer.apple.com > Account > Certificates, Identifiers & Profiles > Identifiers > the App ID >
    Capabilities > tick **Declared Age Range** > Save.
 2. Make the profiles again (with automatic signing Xcode does this at the next signed build).
-3. Only then: the key in `ios/Xaman/Xaman.entitlements`. **A signed build with the key and without step 1
-   fails at signing.**
+3. Only then build with the key. **A signed build with the key and without step 1 fails at signing.**
+
+The key does no harm on an iOS that does not know it: a build with the key starts on iOS 16.
 
 App Review: Apple's age assurance Q&A says that the App Review process does not change. The capability needs
 no approval.
@@ -146,6 +160,7 @@ Nothing is necessary for the module to work.
 | Android, live | A build with the real package name on a phone with a Google account that is a licence tester of the Play Console account (Play Console > Setup > License testing). Without that a sideloaded build gets `NOT_FROM_STORE` |
 | iOS, without the system | XCTest `AgeRangeTest`: the options, the results, the one request at a time rule, each system value and error |
 | iOS simulator | The request gives `notAvailable` / `SERVICE`, with and without the entitlement: the simulator has no age range to share. It shows that nothing crashes; it cannot show `shared` or `declined` |
+| iOS, real phone, no sandbox account | iPhone with iOS 27.2 and a build with the entitlement: `isAvailable()` true, the request shows the explanation sheet of iOS; close gives `notAvailable` / `SERVICE`. iPhone with iOS 16.7: the app starts, `isAvailable()` false, `notAvailable` / `NOT_SUPPORTED` |
 | iOS, live | A real iPhone with iOS 26.2 or later and a build that has the entitlement. Settings > Developer > Sandbox Apple Account > Manage > Age Assurance, then choose a case. Needs a Sandbox Apple Account (App Store Connect > Users and Access > Sandbox) |
 
 ## Limits
