@@ -299,6 +299,16 @@ Given('the review should not sign as account {string}', { timeout: 60 * 1000 }, 
     );
 });
 
+// The signers that signed already (the `Signers` of the request): the review has a row with the account of
+// each one (issue 733). The rows are near the end of the review.
+Given('the review should show the signers {string}', { timeout: 2 * 60 * 1000 }, async (signers) => {
+    for (const signer of accountsOf(signers)) {
+        const rowId = `recipient-${signer.address}`;
+        assert.equal(await hasId(rowId, 8000), true, `the review has no row for signer ${nameOf(signer.address)}`);
+    }
+    assert.equal(await hasId('recipient-undefined', 500), false, 'the review has a signer row without an account');
+});
+
 // with one account to sign with there is nothing to pick: the account list does not open
 Given('the review should offer no other account', async () => {
     await clickByTestId('account-picker');

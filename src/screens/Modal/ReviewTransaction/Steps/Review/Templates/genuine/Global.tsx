@@ -9,6 +9,7 @@ import {
 } from '@common/libs/ledger/transactions/genuine/EscrowCreate/escrowCreateWarning';
 import { TransactionTypes } from '@common/libs/ledger/types/enums';
 import { AmountParser } from '@common/libs/ledger/parser/common';
+import { accountOfSigner } from '@common/libs/ledger/utils/rawMultiSign';
 import { flagLabel } from '@common/libs/ledger/parser/common/flag';
 
 import NetworkService from '@services/NetworkService';
@@ -174,7 +175,14 @@ class GlobalTemplate extends Component<Props, State> {
     renderSigners = () => {
         const { transaction } = this.props;
 
-        if (isEmpty(transaction.Signers)) {
+        // The signers that signed already (a request for one of several signers can have them): the account
+        // of each one. An entry that names no valid account is not a signer: it has no row, and it is not in
+        // the signed transaction.
+        const accounts = (Array.isArray(transaction.Signers) ? transaction.Signers : [])
+            .map((signer) => accountOfSigner(signer))
+            .filter((account): account is string => account !== undefined);
+
+        if (isEmpty(accounts)) {
             return null;
         }
 
@@ -182,8 +190,9 @@ class GlobalTemplate extends Component<Props, State> {
             <>
                 <Text style={styles.label}>{Localize.t('global.signers')}</Text>
                 <View style={styles.signersContainer}>
-                    {transaction.Signers?.map((signer) => {
-                        return <AccountElement key={`${signer.account}`} address={signer.account} />;
+                    {accounts.map((account, index) => {
+                        // eslint-disable-next-line react/no-array-index-key
+                        return <AccountElement key={`${account}-${index}`} address={account} />;
                     })}
                 </View>
             </>

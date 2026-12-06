@@ -3,7 +3,9 @@ import { verify } from 'ripple-keypairs';
 
 import mockTangemCard from '@common/utils/__tests__/helpers/mockTangemCard';
 
-import { completeRawMultiSign, mergeSigners, prepareRawMultiSign, signMultiWithKey } from '../rawMultiSign';
+import {
+    accountOfSigner, completeRawMultiSign, mergeSigners, prepareRawMultiSign, signMultiWithKey,
+} from '../rawMultiSign';
 
 const A = String(AccountLib.derive.passphrase('xaman-test-raw-multisign-A').address); // transaction Account
 const S = String(AccountLib.derive.passphrase('xaman-test-raw-multisign-S').address); // signer list member
@@ -384,6 +386,15 @@ describe('multi sign: the signers that the request has already', () => {
                 expect(allValid(signed.signedTransaction)).toBe(true);
                 expect(key.signedTransaction).toBe(signed.signedTransaction);
             }
+            // an X-address with a tag is not the address of a signer: left out, for a key and for a card
+            const { classicAddressToXAddress } = AccountLib.libraries.rippleAddressCodec;
+            const other = entryOf(higher[0]);
+            const withTagAccount = classicAddressToXAddress(other.Signer.Account, 7, false);
+            const tagged = { Signer: { ...other.Signer, Account: withTagAccount } };
+            const withTag = withKey(request([good, tagged]), card.keyAccount);
+            expect(accountsOf(withTag.signedTransaction)).toStrictEqual([String(lower[0].address), card.address]);
+            expect((await withCard(request([good, tagged]), card)).signedTransaction).toBe(withTag.signedTransaction);
+
             // a value that is not a list: as no signers
             const prepared = prepareRawMultiSign(tx(), card.cardPublicKey, card.address);
             prepared.transaction.Signers = { Signer: good.Signer };
@@ -391,6 +402,54 @@ describe('multi sign: the signers that the request has already', () => {
             expect(signersOf(signed.signedTransaction)).toHaveLength(1);
             expect(withKey({ ...request(), Signers: { Signer: good.Signer } }, card.keyAccount).signedTransaction)
                 .toBe(signed.signedTransaction);
+        });
+
+        it('an X-address without a tag in an entry is that account: the entry stays (classic address)', async () => {
+            const { classicAddressToXAddress } = AccountLib.libraries.rippleAddressCodec;
+            const below = entryOf(lower[0]);
+            const above = entryOf(higher[0]);
+            const asX = (item: any, test = false) =>
+                ({ Signer: { ...item.Signer, Account: classicAddressToXAddress(item.Signer.Account, false, test) } });
+
+            for (const Signers of [[asX(below), above], [above, asX(below)], [asX(below, true), asX(above)]]) {
+                const key = withKey(request(Signers), card.keyAccount);
+                const signed = await withCard(request(Signers), card);
+
+                // the same result as with the classic addresses: the signatures of the others are not lost
+                expect(key.signedTransaction).toBe(withKey(request([below, above]), card.keyAccount).signedTransaction);
+                expect(signed.signedTransaction).toBe(key.signedTransaction);
+                expect(accountsOf(key.signedTransaction)).toStrictEqual(
+                    [String(lower[0].address), card.address, String(higher[0].address)],
+                );
+                expect(allValid(key.signedTransaction)).toBe(true);
+                expect((key.txJson as any).Signers.map((item: any) => item.Signer.Account)).toStrictEqual(
+                    [String(lower[0].address), card.address, String(higher[0].address)],
+                );
+            }
+            // this signer as an X-address in the request: its entry, so the new signature takes its place
+            const ownAccount = classicAddressToXAddress(card.address, false, false);
+            const own = { Signer: { Account: ownAccount, SigningPubKey: '', TxnSignature: '' } };
+            expect(accountsOf(withKey(request([own, below]), card.keyAccount).signedTransaction)).toStrictEqual(
+                [String(lower[0].address), card.address],
+            );
+        });
+
+        it('only the account, the key and the signature of an entry of the request go into the result', async () => {
+            const below = entryOf(lower[0]);
+            const withMore = { Signer: { ...below.Signer, Memo: 'x', WalletLocator: 'AB'.repeat(32) }, More: 1 };
+            const key = withKey(request([withMore]), card.keyAccount);
+            const signed = await withCard(request([below]), card);
+
+            expect((key.txJson as any).Signers).toStrictEqual(
+                [below, signersOf(key.signedTransaction).map((Signer) => ({ Signer }))[1]],
+            );
+            expect(key.signedTransaction).toBe(withKey(request([below]), card.keyAccount).signedTransaction);
+            const mine = { Signer: { Account: card.address, SigningPubKey: 'AA', TxnSignature: 'BB' } };
+            expect(mergeSigners([withMore], mine)).toStrictEqual([below, mine]);
+            expect(signed.signedTransaction).toBe(key.signedTransaction);
+            // an entry with only an account (a place holder of another signer) stays an entry with only an account
+            expect(mergeSigners([{ Signer: { Account: String(higher[0].address) } }], below))
+                .toStrictEqual([below, { Signer: { Account: String(higher[0].address) } }]);
         });
 
         it('the signers of the request are not a part of what this signer signs', async () => {
@@ -423,24 +482,50 @@ describe('multi sign: the signers that the request has already', () => {
             expect(signersOf(completeRawMultiSign(prepared, signature).signedTransaction)).toHaveLength(2);
         });
 
-        it('a key: what the library signed stays what goes out (the bytes of the library, not its JSON)', () => {
-            const Signers = [entryOf(lower[0])];
+        it('a key: a result that is not the transaction that was given does not come out', () => {
             const real = AccountLib.sign;
-            // a library that gives bytes of another transaction than its JSON says
+            // a library that gives bytes of another transaction than the one it got
+            const changed = (change: Record<string, any>) => jest.spyOn(AccountLib, 'sign').mockImplementation(((
+                ...args: any[]
+            ) => {
+                const result: any = (real as any)(...args);
+                const json: any = AccountLib.binary.decode(result.signedTransaction);
+                return { ...result, signedTransaction: AccountLib.binary.encode({ ...json, ...change }) };
+            }) as any);
+
+            for (const Signers of [undefined, [entryOf(lower[0])], [entryOf(lower[0]), entryOf(higher[0])]]) {
+                for (const change of [{ Sequence: 99 }, { Fee: '201' }, { Account: S }, { Flags: 1 }, { SetFlag: 4 }]) {
+                    const json = request(Signers);
+                    const sign = changed(change);
+                    try {
+                        expect(() => withKey(json, card.keyAccount)).toThrow('is not the transaction that');
+                        expect(sign).toHaveBeenCalledTimes(1);
+                    } finally {
+                        sign.mockRestore();
+                    }
+                }
+                // the same request with the library as it is
+                expect(signersOf(withKey(request(Signers), card.keyAccount).signedTransaction))
+                    .toHaveLength((Signers?.length ?? 0) + 1);
+            }
+            // other signers in the result change nothing of what this signer signed: no refusal for them
+            const extra = entryOf(higher[1]);
             const sign = jest.spyOn(AccountLib, 'sign').mockImplementation(((...args: any[]) => {
                 const result: any = (real as any)(...args);
                 const json: any = AccountLib.binary.decode(result.signedTransaction);
-                return { ...result, signedTransaction: AccountLib.binary.encode({ ...json, Sequence: 99 }) };
+                const blob = AccountLib.binary.encode({ ...json, Signers: [...json.Signers, extra] });
+                return { ...result, signedTransaction: blob };
             }) as any);
-            const key = withKey(request(Signers), card.keyAccount);
-            sign.mockRestore();
-            const json: any = AccountLib.binary.decode(key.signedTransaction);
+            try {
+                expect(() => withKey(request(), card.keyAccount)).not.toThrow();
+            } finally {
+                sign.mockRestore();
+            }
+        });
 
-            // the changed bytes go on, so that the check of the vault (the signature over the bytes) sees them
-            expect(json.Sequence).toBe(99);
-            const own = json.Signers.find((item: any) => item.Signer.Account === card.address).Signer;
-            const data = AccountLib.binary.encodeForMultisigning(json, card.address);
-            expect(verify(data, own.TxnSignature, card.publicKey)).toBe(false);
+        it('a key without an account to sign as: nothing comes out', () => {
+            const plain = AccountLib.derive.privatekey(String(card.keyAccount.keypair.privateKey));
+            expect(() => signMultiWithKey(request(), plain)).toThrow('no account to sign as');
         });
 
         it('a key: something that is not a transaction for one signer comes back as the library gave it', () => {
@@ -500,6 +585,50 @@ describe('multi sign: the signers that the request has already', () => {
             expect(verify(data, Signer.TxnSignature, Signer.SigningPubKey)).toBe(true);
         });
         AccountLib.nativeAsset.set('XRP');
+    });
+
+    // Fixed values: the account id of each address is written here, not computed by the code under test. The
+    // order of the ledger is the order of the number of the account id.
+    it('the order of the ledger for a fixed list of accounts with their account ids', () => {
+        const fixed = [
+            ['277FC06CAE0CD32AA9BA1D4A6312BC7DE1F54029', 'rhbiPFgA14kgchs9rH4LmJk5aA2JyyYJnq'],
+            ['4B0D682A1850E50171D3B44D5A4CB87F219C1B8F', 'rfqqjvsMnR5Wj9hsRzf3HGfSfK5c6EXBYY'],
+            ['68ED007C9359FF1330B0634946800BDBBB6FBA74', 'rwZoU3cf3TzxoWsdWkMTCrKg1FjzPyMQtw'],
+            ['A4C11F9E793D2BD36CF58913EFDA5F6D4B011B01', 'rGp9wvBuStYXMzBnC4Dd7F1RTTrVcta5Fa'],
+            ['BC65EEB1C704AC2237BDA9316755CA18764CA531', 'rJBw9TBC4LzSBiXp1XPJbRm14gsiNAo1qE'],
+            ['C4B3D128B2FE64CC65C7B0AF27BC490180BE52BA', 'rJAhiWHKG6SwRVjD2iygKiGJgvbebvkuY3'],
+        ];
+        // the list is written low to high, and the text of the addresses has another order
+        fixed.forEach(([id], index) => {
+            expect(index === 0 || BigInt(`0x${fixed[index - 1][0]}`) < BigInt(`0x${id}`)).toBe(true);
+        });
+        const addresses = fixed.map(([, address]) => address);
+        expect([...addresses].sort()).not.toStrictEqual(addresses);
+        const entry = (Account: string) => ({ Signer: { Account, SigningPubKey: '', TxnSignature: '' } });
+
+        // every way to take one of them as this signer, with the others in two orders in the request
+        addresses.forEach((own) => {
+            const others = addresses.filter((address) => address !== own);
+            for (const list of [others, [...others].reverse(), [...others].sort()]) {
+                const merged = mergeSigners(list.map(entry), entry(own));
+                expect(merged.map((item) => item.Signer.Account)).toStrictEqual(addresses);
+            }
+        });
+    });
+
+    it('accountOfSigner: a classic address, an X-address without a tag, and nothing else', () => {
+        const { classicAddressToXAddress } = AccountLib.libraries.rippleAddressCodec;
+        expect(accountOfSigner({ Account: S })).toBe(S);
+        expect(accountOfSigner({ Account: classicAddressToXAddress(S, false, false) })).toBe(S);
+        expect(accountOfSigner({ Account: classicAddressToXAddress(S, false, true) })).toBe(S);
+        expect(accountOfSigner({ Account: classicAddressToXAddress(S, 0, false) })).toBeUndefined();
+        expect(accountOfSigner({ Account: classicAddressToXAddress(S, 12, false) })).toBeUndefined();
+        const none = [
+            undefined, null, {}, { Account: '' }, { Account: 'rNotAnAccount' }, { Account: 5 }, { account: S }, 'r',
+        ];
+        for (const value of none) {
+            expect(accountOfSigner(value)).toBeUndefined();
+        }
     });
 
     it('mergeSigners: the order of the account id, one entry for this signer, the others as they are', () => {

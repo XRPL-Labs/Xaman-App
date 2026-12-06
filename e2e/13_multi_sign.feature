@@ -211,6 +211,7 @@ Feature: Multi sign: the accounts the review offers, and what the ledger says ab
         Given I should have 'review-transaction-modal'
         Given the review should sign as account "<signer>"
         Then I scroll the review to the slide button
+        Given the review should show the signers "<others>"
         Given I should see 'accept-button'
         Then I slide right 'accept-button'
         Then I type my passcode
@@ -275,6 +276,7 @@ Feature: Multi sign: the accounts the review offers, and what the ledger says ab
         Given I should have 'review-transaction-modal'
         Given the review should sign as account "T1"
         Then I scroll the review to the slide button
+        Given the review should show the signers "T0,T2"
         Given I should see 'accept-button'
         Then I slide right 'accept-button'
         Then I type my passcode

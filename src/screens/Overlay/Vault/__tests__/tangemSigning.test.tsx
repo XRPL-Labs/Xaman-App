@@ -899,6 +899,60 @@ describe('the checks of the vault before a signature is made (issue 627)', () =>
             expect(await signWithKey(accountSet(String(signer.address), { Signers }), signer)).not.toHaveBeenCalled();
         });
 
+        // issue 733
+        describe('entries of the request in other forms', () => {
+            const { classicAddressToXAddress } = AccountLib.libraries.rippleAddressCodec;
+            const card = mockTangemCard('multi-signers-forms');
+            const lower = others.filter((signer) => byId(String(signer.address), card.address) < 0);
+            const higher = others.filter((signer) => byId(String(signer.address), card.address) > 0);
+            const both = async (Signers: any[]) => {
+                const account = cardAccount(card);
+                jest.mocked(RNTangemSdk.sign).mockReset();
+                const withCard = await signWithCard({
+                    account, accounts: [account], cards: [card], multiSign: true,
+                    transaction: accountSet(OTHER, { SigningPubKey: '', Signers }),
+                });
+                const withKey = await signWithKey(accountSet(OTHER, { SigningPubKey: '', Signers }), card.keyAccount, true);
+                return { withCard, key: withKey.mock.calls[0]?.[0] };
+            };
+
+            it('an X-address without a tag: the entry stays with the classic address, for a card and for a key', async () => {
+                const [below, above] = signersOf(plain, [lower[0], higher[0]]);
+                const asX = { Signer: { ...below.Signer, Account: classicAddressToXAddress(below.Signer.Account, false, false) } };
+                const { withCard, key } = await both([above, asX]);
+
+                expect(withCard.onSign).toHaveBeenCalledTimes(1);
+                expect(withCard.json.Signers.map((item: any) => item.Signer.Account)).toStrictEqual(
+                    [String(lower[0].address), card.address, String(higher[0].address)],
+                );
+                expect(allValid(withCard.json)).toBe(true);
+                expect(key.signedTransaction).toBe(withCard.signed.signedTransaction);
+            });
+
+            it('an entry with an X-address with a tag is left out; the signature of this signer is made', async () => {
+                const [below, above] = signersOf(plain, [lower[0], higher[0]]);
+                const tagged = { Signer: { ...above.Signer, Account: classicAddressToXAddress(above.Signer.Account, 3, false) } };
+                const { withCard, key } = await both([below, tagged]);
+
+                expect(withCard.onSign).toHaveBeenCalledTimes(1);
+                expect(withCard.json.Signers.map((item: any) => item.Signer.Account)).toStrictEqual(
+                    [String(lower[0].address), card.address],
+                );
+                expect(allValid(withCard.json)).toBe(true);
+                expect(key.signedTransaction).toBe(withCard.signed.signedTransaction);
+            });
+
+            it('more names in an entry than the account, the key and the signature: not in the result', async () => {
+                const [below] = signersOf(plain, [lower[0]]);
+                const { withCard, key } = await both([{ Signer: { ...below.Signer, WalletLocator: 'AB'.repeat(32) } }]);
+
+                expect(withCard.onSign).toHaveBeenCalledTimes(1);
+                expect(withCard.json.Signers).toHaveLength(2);
+                expect(withCard.json.Signers).toContainEqual(below);
+                expect(key.signedTransaction).toBe(withCard.signed.signedTransaction);
+            });
+        });
+
         it('a card: a request with signers is still refused when a field would not be signed as shown', async () => {
             const card = mockTangemCard('multi-signers-refused');
             const account = cardAccount(card);
