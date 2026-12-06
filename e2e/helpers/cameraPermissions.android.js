@@ -8,6 +8,7 @@ const { getCurrentTestPasscode } = require('./testCredentials');
 const {
     androidHasTestId,
     androidDumpIncludes,
+    androidDumpXml,
     androidReadTextByTestId,
     androidSwipeTestId,
     clickAndroidLabel,
@@ -106,6 +107,24 @@ const noSystemPrompt = async (duration = 1500) => {
         assert(!(await systemPrompt()), 'Camera permission must not open another system prompt automatically');
         await sleep(300);
     } while (Date.now() < end);
+};
+
+// While the app is locked, the lock screen is the only content for assistive technology and input: the
+// screens under it are not in the UI dump. So no part of the scanner (no test ID "scan-…") may be there,
+// for as long as the lock screen is up.
+const noScannerUnderLock = async (duration = 3000) => {
+    const end = Date.now() + duration;
+    let looks = 0;
+    do {
+        const xml = await androidDumpXml();
+        const locked = xml.includes('resource-id="lock-overlay"');
+        assert(locked, 'The lock screen must stay up during the locked camera check');
+        const parts = Array.from(new Set(xml.match(/resource-id="scan-[^"]*"/g) || []));
+        assert.deepStrictEqual(parts, [], 'No part of the scanner may be in the UI dump while the lock screen is up');
+        looks += 1;
+        await sleep(300);
+    } while (Date.now() < end);
+    return looks;
 };
 
 const snapshot = (caseName, stage, events) => {
@@ -337,9 +356,13 @@ const verifyLockedCamera = async (caseName, events, passcode) => {
             launchArgs: { detoxEnableSynchronization: 0, class: 'com.xrpllabs.xumm.DetoxTest' },
         });
         await waitUntilAndroidTestId('lock-overlay', 15000);
-        await waitUntilAndroidTestId('scan-camera-paused-view', 15000);
+        // The paused view of the scanner is under the lock screen and cannot be read from the UI dump
+        // (see noScannerUnderLock). That the camera is off while locked is a native fact: no camera
+        // operation of the app is running and the camera service has no client of the app.
+        await cameraSession(false);
         assert(cameraPermission().granted, 'Lock must pause the camera without revoking native access');
-        assert(!(await androidHasTestId('scan-camera-preview')), 'Locked scanner must unmount its native camera');
+        events.push({ stage: 'locked-ui-has-no-scanner', looks: await noScannerUnderLock() });
+        // the camera stays off for as long as the app is locked
         await cameraSession(false);
         await noSystemPrompt();
         snapshot(caseName, 'locked-camera-session-off', events);
