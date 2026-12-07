@@ -46,9 +46,9 @@ What runs for every user without a call from JS (iOS only; Android runs nothing)
 
 | When | What runs | With nothing stored |
 | --- | --- | --- |
-| The scene connects, and each time it becomes active (`SceneDelegate`, `keepPadWindowSize:`) | `restoreSceneSizeRestrictions:` (the first call keeps, in memory, the size restrictions that the system gave), then the native rule as before, then `applySceneSizeRestrictions:` (one read of the user defaults) | No value of JS: nothing is set. The native rule is the same code as before |
+| The scene connects, and each time it becomes active (`SceneDelegate`, `keepPadWindowSize:`) | `restoreSceneSizeRestrictions:` (the first call keeps, in memory, the size restrictions that the system gave), then `applySceneSizeRestrictions:` (one read of the user defaults) | The system supplies the window size limits |
 | UIKit asks for the orientations (`AppDelegate`) | `orientationMask` (one read of the user defaults) | 0: the native answer as before |
-| `DeviceUtilsModule.padLayoutSize` (its constants at the start of JS, and the window size request) | `padShortSideMinOr:` and `padLayoutSize:` (one read each) | The native threshold and size as before |
+| `DeviceUtilsModule.padLayoutSize` (its constants at the start of JS) | `padShortSideMinOr:` and `padLayoutSize:` (one read each) | The native threshold and size as before |
 | React Native starts, once per process (`AppDelegate`, before the bridge is made) | `launchIsKnown`: makes the identity of the launch (the update id that expo-updates launched, the build number, `uname`), adds ONE observer for `RCTJavaScriptWillStartLoadingNotification`, reads the user defaults once (a record of another launch is removed). Then `applyToScenes`: one read | No record: nothing is removed. No value of JS: `applyToScenes` calls nothing (no window size request, no "orientations changed") |
 | Each start of the JS side (the first one right after the call above, and each reload): the observer | makes the identity of the launch again and compares it with the one it has | The same launch: nothing more. Another launch (a reload that starts an update): `launchIsKnown` + `applyToScenes` as above |
 
@@ -231,7 +231,7 @@ safe area is a property of a view (`window.safeAreaInsets`).
 | `effectiveGeometry.bounds` | `UIWindowSceneGeometry.coordinateSpace.bounds` | 26 | turn, resize |
 | `effectiveGeometry.isInterfaceOrientationLocked` | `UIWindowSceneGeometry` | 26 | orientation lock of a view controller |
 | `effectiveGeometry.isInteractivelyResizing` | `UIWindowSceneGeometry` | 26 | while the user drags the window edge (iPad) |
-| `sizeRestrictions.minimumSize` / `.maximumSize` | `UISceneSizeRestrictions`. `null` when the system has no resizable scene for the app | 13 | the app sets them (`SceneDelegate.m`, "Layout rules") |
+| `sizeRestrictions.minimumSize` / `.maximumSize` | `UISceneSizeRestrictions`. `null` when the system has no resizable scene for the app | 13 | the system supplies them unless JS overrides them (see "Layout rules") |
 | `windowingBehaviors.closable` / `.miniaturizable` | `UISceneWindowingBehaviors` | 16 | - |
 
 **`screen`**: the screen of the scene (`UIWindowScene.screen`).
@@ -504,9 +504,9 @@ Nothing in the app calls `setLayoutRules`.
 | Rule (iOS) | Native value | Key in `setLayoutRules` | Used |
 | --- | --- | --- | --- |
 | iPad: the short side of the screen from which the app has one layout size of its own (`DeviceUtils.m`) | 600 pt | `padShortSideMin` (0 to 100000) | at the next start of the JS side (it is a constant of `DeviceUtilsModule`) |
-| iPad: that layout size (`DeviceUtils.m`, `padLayoutSize`) | 430 × 932, 390 × 844 or 375 wide, by the height of the screen | `padLayoutSize: { width, height }` (100 to 10000 each) | by JS at the next start of the JS side; the window size request and the orientations follow it at once |
+| iPad: that layout size (`DeviceUtils.m`, `padLayoutSize`) | 430 × 932, 390 × 844 or 375 wide, by the height of the screen | `padLayoutSize: { width, height }` (100 to 10000 each) | by JS at its next start to size the content inside the window |
 | The orientations of the app (`AppDelegate.m`) | portrait; all on an iPad that has a layout size | `orientationMask` (bits of `InterfaceOrientationMask`, always with `portrait`) | at once |
-| The window size request to the system (`SceneDelegate.m`) | the iPad layout size as the maximum, and as the minimum while the window is not smaller | `sceneMinimumSize`, `sceneMaximumSize` (100 to 10000 each side, the minimum not above the maximum) | at once, and each time the scene becomes active |
+| The window size request to the system (`SceneDelegate.m`) | the system’s minimum and maximum window sizes | `sceneMinimumSize`, `sceneMaximumSize` (100 to 10000 each side, the minimum not above the maximum) | at once, and each time the scene becomes active |
 
 **The values belong to the JS bundle that gave them.** They are stored with the identity of the launch that wrote
 them: the id of the update that runs (`embedded` for the bundle of the store build), the build number of the app
@@ -527,17 +527,15 @@ No accepted value can lock or end the app:
   exception for a screen that has no orientation in common with the app, so a mask without portrait (landscape
   only) is not valid and is left out.
 - A `sceneMinimumSize` above `sceneMaximumSize` (in width or in height) is not valid: both are left out.
-- With only one of the two from JS, the other side is the one of the native rule (the native rule runs first, the
-  value of JS then takes the place of its side). When the two sides would cross, the side that JS did not give
-  moves to the value of JS.
+- With only one limit from JS, the other keeps its system value unless the two would cross. In that case the
+  other limit moves just enough to accommodate the override.
 - What is stored is checked again at each read: a value that this build does not take is not used.
 
 Other rules:
 
 - `setLayoutRules(rules)` takes the place of everything that was stored. A value that is not valid is left out, an
-  unknown key too. `setLayoutRules({})` and `resetLayoutRules()` remove everything: the window size request goes
-  back at once to what the native rule gives (on a device without a layout size of its own: to what the system
-  gave), and the system asks the app for its orientations again.
+  unknown key too. `setLayoutRules({})` and `resetLayoutRules()` remove everything: the window size limits return
+  to the values supplied by the system, and the system asks the app for its orientations again.
 - The iPad rules do nothing on an iPhone: an iPhone never has a layout size of its own.
 - The orientations have a second half in JS: the `layout.orientation` option of react-native-navigation
   (`navigator.ts`: all on an iPad with a layout size, portrait on a phone). The interface turns to an orientation

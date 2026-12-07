@@ -77,7 +77,7 @@ Call it from a screen that is in front. Never rejects: each outcome is a result.
 
 | `code` | Meaning |
 | --- | --- |
-| `INVALID_OPTIONS` | The options are not valid. Nothing native was called |
+| `INVALID_OPTIONS` | The JS or native bridge rejected the options before asking the store |
 | `IN_PROGRESS` | A request is open already |
 | `NO_SCREEN` | No screen of the app is in front to show the sheet on |
 | `NETWORK` | No network, or the store did not answer |

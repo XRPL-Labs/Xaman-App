@@ -64,7 +64,7 @@ export enum AgeRangeNotAvailableReasons {
 }
 
 export enum AgeRangeErrors {
-    // the options are not valid; nothing native was called
+    // the JS or native bridge rejected the options before asking the store
     INVALID_OPTIONS = 'INVALID_OPTIONS',
     // a request is open already
     IN_PROGRESS = 'IN_PROGRESS',
