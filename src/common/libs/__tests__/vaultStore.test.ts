@@ -237,6 +237,17 @@ describe('VaultStore', () => {
 
     it('is not imported by the app (the vault store is not in use yet)', () => {
         // Delete this test with the first feature that uses the vault store.
+        // One file may use it: the test page of the developer panel (issue 745). That page works on one test
+        // item of its own with a fixed name; its own test checks that.
+        const testPage = path.join(
+            'screens',
+            'Settings',
+            'Advanced',
+            'DeveloperSettings',
+            'FeatureTests',
+            'VaultStore',
+            'testEntry.ts',
+        );
         const root = path.join(__dirname, '..', '..', '..');
         const users: string[] = [];
         const walk = (directory: string) => {
@@ -253,7 +264,7 @@ describe('VaultStore', () => {
             }
         };
         walk(root);
-        expect(users).toEqual([]);
+        expect(users.filter((user) => user !== testPage)).toEqual([]);
         expect(fs.readFileSync(path.join(root, '..', 'index.js'), 'utf8')).not.toContain('vaultStore');
     });
 });
