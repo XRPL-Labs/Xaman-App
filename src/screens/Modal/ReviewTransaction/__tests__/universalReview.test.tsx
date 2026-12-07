@@ -12,11 +12,14 @@ import NodeDetailsWarning from '../Steps/Review/NodeDetailsWarning';
 import { FallbackTemplate } from '../Steps/Review/Templates/fallback';
 import * as NativeTemplates from '../Steps/Review/Templates/genuine';
 import DetailsView from '@screens/Events/Details/DetailsView';
+import { InfoMessage, ScreenReaderAnnouncement } from '@components/General';
 import TransactionData from '@components/Modules/TransactionData';
 import UniversalTransactionWarning from '@components/Modules/TransactionData/UniversalTransactionWarning';
 
 jest.mock('@services/NetworkService');
-jest.mock('@components/General', () => ({ Header: () => null }));
+jest.mock('@components/General', () => ({
+    Header: () => null, InfoMessage: () => null, ScreenReaderAnnouncement: () => null,
+}));
 jest.mock('@components/Modules', () => ({}));
 jest.mock('@components/Modules/ReviewTransaction', () => ({}));
 jest.mock('@screens/Modal/ReviewTransaction/Shared', () => ({}));
@@ -79,14 +82,25 @@ describe('the warning for names with other details of the node', () => {
             step.state.canSendFee = true;
             step.state.scamCheckPending = false;
             const all = elements(step.render());
+            const box = all.find(el => el.props.testID === 'multi-sign-refusal');
+            const parts: any[] = box ? [].concat(box.props.children).filter(Boolean) : [];
             return {
-                refusal: all.find(el => el.props.testID === 'multi-sign-refusal')?.props.children.props.label,
+                refusal: parts.find((el) => el.type === InfoMessage)?.props.label,
                 disabled: all.find(el => el.props.testID === 'accept-button').props.isDisabled,
+                // what a screen reader gets: the text that is said when the refusal comes on the screen, and
+                // the role and the text of the element
+                announced: parts.find((el) => el.type === ScreenReaderAnnouncement)?.props.message,
+                role: box?.props.accessible && box?.props.accessibilityRole,
+                label: box?.props.accessibilityLabel,
             };
         };
-        expect(review([peer, peer])).toEqual({ refusal: Localize.t('global.duplicateSigner'), disabled: true });
-        expect(review([owner])).toEqual({ refusal: Localize.t('global.signerIsOwner'), disabled: true });
-        expect(review([account.address, account.address])).toEqual({ refusal: undefined, disabled: false });
+        const refused = (text: string) =>
+            ({ refusal: text, disabled: true, announced: text, role: 'alert', label: text });
+        expect(review([peer, peer])).toEqual(refused(Localize.t('global.duplicateSigner')));
+        expect(review([owner])).toEqual(refused(Localize.t('global.signerIsOwner')));
+        expect(review([account.address, account.address])).toEqual({
+            refusal: undefined, disabled: false, announced: undefined, role: undefined, label: undefined,
+        });
     });
 
     it.each([

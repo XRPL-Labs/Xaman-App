@@ -33,6 +33,7 @@ import SignerAccountList from './SignerAccountList';
 import { StepsContext } from '../../Context';
 import { TransactionTypes } from '@common/libs/ledger/types/enums';
 import { Payload } from '@common/libs/payload';
+import { accountOfTransaction } from '@common/libs/ledger/utils/rawMultiSign';
 /* types ==================================================================== */
 enum RequiredActionsType {
     SWITCH_NETWORK = 'SWITCH_NETWORK',
@@ -296,7 +297,11 @@ class PreflightStep extends Component<Props, State> {
                 // That Account can never sign for itself, with its master key or with its regular key: the
                 // ledger refuses it ("Invalid multisigner").
                 const multiSign = payload.isMultiSign();
-                const multiSignAccount = multiSign ? transaction?.Account : undefined;
+                // (An X-address is the same account in another form: the classic address is used, so the
+                // same account gives the same accounts to sign with.)
+                const multiSignAccount = multiSign
+                    ? accountOfTransaction(transaction) ?? transaction?.Account
+                    : undefined;
                 let signerList: string[] | undefined;
 
                 if (multiSignAccount) {

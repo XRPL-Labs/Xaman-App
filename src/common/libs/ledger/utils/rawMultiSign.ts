@@ -48,6 +48,44 @@ const accountOfSigner = (signer: unknown): string | undefined => {
     return classicAccountOf((signer as any)?.Account);
 };
 
+/**
+ * The account of a transaction (`Account` at its top), as a classic address.
+ *
+ * Not the rule of a signer entry: the account of a transaction can be an X-address with a tag (the tag is the
+ * `SourceTag` of the transaction, the account is the same account).
+ *
+ * @returns the classic address, or undefined when the transaction names no valid account
+ */
+const accountOfTransaction = (transaction: unknown): string | undefined => {
+    const account = (transaction as any)?.Account;
+    if (typeof account !== 'string') return undefined;
+    const codec = AccountLib.libraries.rippleAddressCodec;
+    try {
+        if (codec.isValidClassicAddress(account)) return account;
+        if (codec.isValidXAddress(account)) return codec.xAddressToClassicAddress(account).classicAddress;
+    } catch {
+        // not an address
+    }
+    return undefined;
+};
+
+/**
+ * The account that a multi signature is made as, as a classic address. The caller gives it.
+ *
+ * An X-address without a tag is the same account in another form: the result is the result for its classic
+ * address. Each other value (an X-address with a tag: a signer has no tag) is refused.
+ */
+const signAsAccountOf = (signAs: unknown): string => {
+    if (typeof signAs !== 'string' || signAs === '') {
+        throw new Error('Multi sign: no account to sign as');
+    }
+    const account = classicAccountOf(signAs);
+    if (account === undefined) {
+        throw new Error('Multi sign: the account to sign as is not a valid address');
+    }
+    return account;
+};
+
 const MAX_SIGNERS = 32;
 
 const signerErrors = {
@@ -61,7 +99,8 @@ export function signerAccountError(
 ): keyof typeof signerErrors | undefined {
     // The account of the transaction, not a signer entry: a transaction can have a SourceTag of its own, and
     // the rule "an entry with a tag is not a signer" (accountOfSigner) is not for it.
-    const owner = classicAccountOf(transaction?.Account);
+    // The same account in each form of its address (classic, X-address with or without a tag).
+    const owner = accountOfTransaction(transaction);
     // mergeSigners replaces all previous entries for the active account with its new signature.
     const accounts = new Set([signAs]);
     for (const entry of Array.isArray(transaction.Signers) ? transaction.Signers : []) {
@@ -96,12 +135,10 @@ function assertSignerAccounts(transaction: Record<string, any>, signAs: string):
 const prepareRawMultiSign = (
     txJson: Record<string, any>,
     publicKey: string,
-    signAs: string,
+    signAsGiven: string,
     definitions?: AccountLib.XrplDefinitions,
 ): PreparedRawMultiSign => {
-    if (!AccountLib.utils.isValidClassicAddress(signAs)) {
-        throw new Error('Multi sign: the account to sign as is not a valid address');
-    }
+    const signAs = signAsAccountOf(signAsGiven);
 
     assertSignerAccounts(txJson, signAs);
     const signingPubKey = AccountLib.utils.compressPubKey(publicKey);
@@ -168,8 +205,27 @@ const mergeSigners = (requestSigners: unknown, signer: SignerEntry): SignerEntry
         .map(({ entry }) => entry);
 };
 
+type SignerInstance = ReturnType<typeof AccountLib.derive.privatekey>;
+
 /**
- * Multi sign with a key in the app, "as" the account that the signer instance names (`signAs`).
+ * The bytes that one signer of a multi signature signs: the transaction without the signers of the request
+ * (they are no part of it), with the account that the signature is made as at the end.
+ */
+const multiSignMessage = (
+    txJson: Record<string, any>,
+    signAs: string,
+    definitions?: AccountLib.XrplDefinitions,
+): string => {
+    const transaction = { ...txJson };
+    delete transaction.Signers;
+    return AccountLib.utils.encodeTransaction(transaction, signAsAccountOf(signAs), definitions);
+};
+
+/**
+ * Multi sign with a key in the app, "as" the account that the caller gives (`signAs`).
+ *
+ * The account to sign as is an argument, not a value that is read out of the signer instance: the caller
+ * knows for which account the review was, and this function sets it on the instance for the library.
  *
  * The signing library signs the transaction for this signer. It also puts this signer next to the signers
  * of a request, but not always in the order of the ledger, and a second time when the request has an entry
@@ -179,32 +235,46 @@ const mergeSigners = (requestSigners: unknown, signer: SignerEntry): SignerEntry
  * Without signers of others in the request the result of the library is the result.
  *
  * What goes out is the transaction that was given: the bytes for this signer of the result are the bytes
- * for this signer of that transaction (as with a card). If not, nothing comes out.
+ * for this signer of that transaction (as with a card). Those bytes are made before the library gets the
+ * transaction, so a transaction that changes in the call does not come out. If not the same, nothing comes
+ * out.
  *
  * @param txJson the transaction to sign, with the `Signers` of the request when it has them
- * @param signer the signer instance of the key, with "sign as"
+ * @param signer the signer instance of the key
+ * @param signAsGiven the account the signature is made as (Signer.Account)
  * @param definitions network definitions
  */
 const signMultiWithKey = (
     txJson: Record<string, any>,
-    signer: Parameters<typeof AccountLib.sign>[1],
+    signer: SignerInstance,
+    signAsGiven: string,
     definitions?: AccountLib.XrplDefinitions,
 ): SignedObjectType => {
     const { Signers: requestSigners, ...transaction } = txJson;
-    const signAs = (signer as any)?._signAs;
-    if (typeof signAs !== 'string' || signAs === '') {
-        throw new Error('Multi sign: no account to sign as');
-    }
+    const signAs = signAsAccountOf(signAsGiven);
     assertSignerAccounts(txJson, signAs);
-    const signed = AccountLib.sign(transaction, signer, definitions) as SignedObjectType;
+    // The bytes for this signer of the transaction that was given (the transaction of the review), before the
+    // call of the library. Something that has no such bytes (not a transaction): the library refuses it with
+    // its own text, as before, and nothing of it comes out as a transaction.
+    let message: string | undefined;
+    try {
+        message = multiSignMessage(txJson, signAs, definitions);
+    } catch {
+        message = undefined;
+    }
+    const signed = AccountLib.sign(transaction, signer.signAs(signAs), definitions) as SignedObjectType;
     // What the library signed is in its bytes. Not a transaction (the library signed another kind of thing):
     // as it is, the checks of the vault look at it.
     if (signed?.type !== 'SignedTx' || typeof signed.signedTransaction !== 'string') return signed;
-
-    // the bytes for this signer of the transaction that was given (the transaction of the review)
-    const message = AccountLib.utils.encodeTransaction(transaction, signAs, definitions);
+    if (message === undefined) {
+        throw new Error(`Multi sign: the signed transaction is not the transaction that ${signAs} signed`);
+    }
 
     const json = AccountLib.binary.decode(signed.signedTransaction, definitions) as Record<string, any>;
+    // the library made its one entry as the account that the caller gave
+    if (Array.isArray(json.Signers) && json.Signers.length === 1 && json.Signers[0]?.Signer?.Account !== signAs) {
+        throw new Error(`Multi sign: the signature is not made as ${signAs}`);
+    }
     const Signers = Array.isArray(json.Signers) && json.Signers.length === 1
         ? mergeSigners(requestSigners, json.Signers[0]) : undefined;
     const result: SignedObjectType = Signers === undefined || Signers.length === 1
@@ -290,4 +360,6 @@ const completeRawMultiSign = (
     };
 };
 
-export { prepareRawMultiSign, completeRawMultiSign, mergeSigners, signMultiWithKey, accountOfSigner };
+export {
+    prepareRawMultiSign, completeRawMultiSign, mergeSigners, signMultiWithKey, accountOfSigner, accountOfTransaction,
+};

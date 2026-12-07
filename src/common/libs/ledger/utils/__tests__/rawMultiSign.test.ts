@@ -133,7 +133,7 @@ describe('multi sign: the signers that the request has already', () => {
         AccountLib.sign(json, signerOf(key, signAs));
     // a key in the app (VaultOverlay.signWithPrivateKey)
     const withKey = (json: Record<string, any>, key: any, signAs?: string) =>
-        signMultiWithKey(json, signerOf(key, signAs));
+        signMultiWithKey(json, signerOf(key, signAs), signAs ?? String(key.address));
     // a card (VaultOverlay.signWithTangemCard)
     const withCard = async (json: Record<string, any>, card: Card, signAs = card.address) => {
         const prepared = prepareRawMultiSign(json, card.cardPublicKey, signAs);
@@ -533,7 +533,8 @@ describe('multi sign: the signers that the request has already', () => {
 
         it('a key without an account to sign as: nothing comes out', () => {
             const plain = AccountLib.derive.privatekey(String(card.keyAccount.keypair.privateKey));
-            expect(() => signMultiWithKey(request(), plain)).toThrow('no account to sign as');
+            expect(() => signMultiWithKey(request(), plain, '')).toThrow('no account to sign as');
+            expect(() => signMultiWithKey(request(), plain, undefined as any)).toThrow('no account to sign as');
         });
 
         it('a key: something that is not a transaction for one signer comes back as the library gave it', () => {
@@ -567,7 +568,7 @@ describe('multi sign: the signers that the request has already', () => {
         const sign = async (Signers: any[]) => {
             const json = { ...payment, Signers };
             const before = AccountLib.sign(json, signerOf(card.keyAccount), definitions);
-            const key = signMultiWithKey(json, signerOf(card.keyAccount), definitions);
+            const key = signMultiWithKey(json, signerOf(card.keyAccount), card.address, definitions);
             const prepared = prepareRawMultiSign(json, card.cardPublicKey, card.address, definitions);
             const signed = completeRawMultiSign(prepared, await signOnCard(card, prepared.hashToSign), definitions);
             return { before, key, signed };
@@ -657,7 +658,7 @@ describe('multi sign: the signers that the request has already', () => {
             const json = withSigners([...others]);
             const sign = jest.spyOn(AccountLib, 'sign');
             try {
-                expect(() => signMultiWithKey(json, signerOf(card.keyAccount, own))).toThrow(error);
+                expect(() => signMultiWithKey(json, signerOf(card.keyAccount, own), own)).toThrow(error);
                 expect(sign).not.toHaveBeenCalled();
                 expect(() => prepareRawMultiSign(json, card.cardPublicKey, own)).toThrow(error);
             } finally {
@@ -676,7 +677,8 @@ describe('multi sign: the signers that the request has already', () => {
                 expect(signerAccountError(json, own)).toBe('signerIsOwner');
                 const sign = jest.spyOn(AccountLib, 'sign');
                 try {
-                    expect(() => signMultiWithKey(json, signerOf(card.keyAccount, own))).toThrow('transaction account');
+                    expect(() => signMultiWithKey(json, signerOf(card.keyAccount, own), own))
+                        .toThrow('transaction account');
                     expect(sign).not.toHaveBeenCalled();
                     expect(() => prepareRawMultiSign(json, card.cardPublicKey, own)).toThrow('transaction account');
                 } finally {
@@ -693,7 +695,7 @@ describe('multi sign: the signers that the request has already', () => {
             for (const addresses of [others, [...others, S], [...others, S, ownXAddress]]) {
                 const json = withSigners(addresses);
                 expect(() => prepareRawMultiSign(json, card.cardPublicKey, S)).not.toThrow();
-                const signed = signMultiWithKey(json, signerOf(card.keyAccount, S));
+                const signed = signMultiWithKey(json, signerOf(card.keyAccount, S), S);
                 expect(accountsOf(signed.signedTransaction)).toEqual([...others, S].sort(byId));
             }
         });

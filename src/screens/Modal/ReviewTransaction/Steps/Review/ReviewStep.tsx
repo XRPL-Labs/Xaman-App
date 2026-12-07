@@ -683,7 +683,16 @@ class ReviewStep extends Component<Props, State> {
                                         )}
 
                                         {signerError && (
-                                            <View testID="multi-sign-refusal">
+                                            <View
+                                                testID="multi-sign-refusal"
+                                                accessible
+                                                accessibilityRole="alert"
+                                                accessibilityLabel={Localize.t(`global.${signerError}`)}
+                                            >
+                                                {/* screen readers hear at once why this request can not be signed */}
+                                                <ScreenReaderAnnouncement
+                                                    message={Localize.t(`global.${signerError}`)}
+                                                />
                                                 <InfoMessage type="error" label={Localize.t(`global.${signerError}`)} />
                                             </View>
                                         )}

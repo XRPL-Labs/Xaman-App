@@ -58,7 +58,7 @@ import { AuthMethods, Props, SignOptions, State, Steps } from './types';
 import { computeBinaryTransactionHash } from 'xrpl-accountlib/dist/utils';
 import { batchJsonForSigning } from '@common/libs/ledger/utils/batchSigners';
 import {
-    completeRawMultiSign, prepareRawMultiSign, signMultiWithKey,
+    accountOfTransaction, completeRawMultiSign, prepareRawMultiSign, signMultiWithKey,
 } from '@common/libs/ledger/utils/rawMultiSign';
 import { assertSignedKind, assertSigningBytes, signingKind } from '@common/libs/ledger/utils/signedAsShown';
 
@@ -370,7 +370,9 @@ class VaultOverlay extends Component<Props, State> {
                 // Sign as the selected account, also when its regular key (signerDelegate) signs.
                 // Except when the selected account is the transaction Account: it can not multi sign for
                 // itself (the ledger refuses it), so its regular key account then signs as itself.
-                signAs = account.address === transaction.Account ? preferredSigner.address : account.address;
+                // (The same account in each form of its address: an X-address is that account too.)
+                signAs = account.address === accountOfTransaction(transaction)
+                    ? preferredSigner.address : account.address;
                 signerInstance = signerInstance.signAs(signAs);
             }
 
@@ -416,9 +418,9 @@ class VaultOverlay extends Component<Props, State> {
             // and the user confirmed the names for which the node gives other details, when there are such
             transaction.assertOtherNodeDetailsConfirmed();
             // Multi sign: the signers that the request has stay, this signer is put next to them, in the order
-            // of the ledger (issue 704)
+            // of the ledger (issue 704). The account to sign as goes to the function as it was chosen here.
             let signedObject = (multiSign
-                ? signMultiWithKey(txJson as Record<string, any>, signerInstance, definitions)
+                ? signMultiWithKey(txJson as Record<string, any>, signerInstance, String(signAs), definitions)
                 : AccountLib.sign(
                     txJson,
                     signerInstance,
@@ -565,7 +567,7 @@ class VaultOverlay extends Component<Props, State> {
                 ? prepareRawMultiSign(
                     txJson,
                     publicKey,
-                    account.address === transaction.Account
+                    account.address === accountOfTransaction(transaction)
                         ? AccountLib.rawSigning.accountAddress(publicKey)
                         : account.address,
                     definitions,
