@@ -8,6 +8,7 @@
 /* Test ids ==================================================================== */
 export const IDS = {
     note: 'age-range-note',
+    effects: 'age-range-effects',
     platform: 'age-range-platform',
     verdict: 'age-range-availability-verdict',
     moduleBox: 'age-range-module',
@@ -54,8 +55,8 @@ export const TEXTS = {
         'Android: Google Play Age Signals). It stores nothing, sends nothing to a server, and changes no ' +
         'setting and no behaviour of the app. The answer is an age range, never a date of birth, and it ' +
         'goes away when you leave this page.\n\n' +
-        'A request starts only when you tap a request row: one request for each tap. The system can then ' +
-        'show its own sheet. What you choose in that sheet is kept by your store account, not by the app.',
+        'A request starts only after you tap a request row and then "Continue" in the question of the app: ' +
+        'one request for each tap. A request can have effects outside the app. Read them here before you ask:',
 
     sectionPhone: 'This phone',
     platform: 'Platform and OS version',
@@ -80,18 +81,19 @@ export const TEXTS = {
     verdictNotAvailable: 'Not available: the module answered false.',
     verdictNotBoolean: 'The module gave a value that is not true or false: see the raw value.',
 
-    sectionAges: 'Ages in the request (iOS only)',
+    sectionAges: 'Ages in the request',
     agesFooter:
-        'iOS makes its ranges from these ages. Android ignores them: its ranges are 0-12, 13-15, 16-17 and ' +
-        '18+, or those set in the Play Console.',
+        'iOS makes its ranges from these ages. Android checks the ages but does not send them to Google ' +
+        'Play: its ranges are 0-12, 13-15, 16-17 and 18+, or those set in the Play Console. Ages that are ' +
+        'not valid give INVALID_OPTIONS and no request, on iOS and on Android.',
     selected: 'Selected',
 
     sectionRequest: 'Request',
     requestLayer: 'Ask through the JS layer',
     requestNative: 'Ask the native module directly',
     requestFooter:
-        'One tap = one request. The JS layer always answers with a result. The direct call shows what the ' +
-        'native module itself gives: its raw result, or its raw error.',
+        'Each row asks first (Cancel / Continue). One tap = one request. The JS layer always answers with ' +
+        'a result. The direct call shows what the native module itself gives: its raw result, or its raw error.',
     openCount: (count: number) => `Requests without an answer yet: ${count}`,
     clear: 'Clear the answers',
 
@@ -108,6 +110,57 @@ export const TEXTS = {
     notCalled: 'Not called: this build has no AgeRangeModule with this method.',
     // a call that gave the value undefined: the box shows this in place of "No result yet"
     noValue: 'undefined (the call gave no value)',
+};
+
+/* The question before a request ==================================================================== */
+// What a request can show and what stays after it, for the platform in use (docs/age-range.md, "What the
+// stores give" and "What the user sees"). The same text is in the question of each request row and in the
+// note of the page.
+export const QUESTION = {
+    cancel: 'Cancel',
+    continue: 'Continue',
+
+    titleIos: 'Ask iOS for the age range?',
+    titleAndroid: 'Ask Google Play for the age range?',
+
+    ios:
+        'WHAT iOS CAN SHOW\n' +
+        '• The first time for this Apple Account: an explanation of iOS. "Continue" in that explanation ' +
+        'turns "Age Range for Apps" on for the Apple Account, on all its devices.\n' +
+        '• A question to share the age range with this app. For a child, the parent or guardian decides.\n' +
+        '• Nothing, when the account has "always share" or "never share", or when the law of the region ' +
+        'sets the answer.\n\n' +
+        'WHAT STAYS\n' +
+        'The Apple Account keeps the choice and gives it to this app again without a new question. You ' +
+        'change it in the settings of the Apple Account, not in this app.\n\n' +
+        'WHO KEEPS THE ANSWER\n' +
+        'Apple. This app only shows the answer on this page and does not keep it.',
+
+    iosOld:
+        'WHAT iOS CAN SHOW\n' +
+        'Nothing. This iOS version has no age range service (it needs iOS 26.0 or later).\n\n' +
+        'WHAT STAYS\n' +
+        'Nothing. The request only gives the answer "not available".\n\n' +
+        'WHO KEEPS THE ANSWER\n' +
+        'Nobody. This app only shows the answer on this page and does not keep it.',
+
+    android:
+        'WHAT GOOGLE PLAY CAN SHOW\n' +
+        '• A question to share the age range with this app, only for an account without supervision and ' +
+        'with the setting "ask". For a supervised account the parent decides in Family Link.\n' +
+        '• Nothing in all other cases, also when the law of the region sets the answer.\n\n' +
+        'WHAT STAYS\n' +
+        'The Google account keeps the choice and Google Play gives it again without a new question. ' +
+        'After some refusals Google Play stops the question and answers "not shared". You change it in ' +
+        'the settings of the Google account, not in this app.\n\n' +
+        'WHO KEEPS THE ANSWER\n' +
+        'Google. This app only shows the answer on this page and does not keep it.',
+};
+
+/** The title and the text of the question, for the platform in use. */
+export const requestQuestion = (os: string, osMajor: number): { title: string; message: string } => {
+    if (os === 'android') return { title: QUESTION.titleAndroid, message: QUESTION.android };
+    return { title: QUESTION.titleIos, message: osMajor < 26 ? QUESTION.iosOld : QUESTION.ios };
 };
 
 /* Helpers ==================================================================== */

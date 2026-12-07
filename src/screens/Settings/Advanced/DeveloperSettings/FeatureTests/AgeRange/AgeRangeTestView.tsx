@@ -3,19 +3,22 @@
  *
  * A test page for the dormant age range module (docs/age-range.md, `src/common/libs/ageRange.ts`):
  * - the availability of the system age range service on this phone, with the raw values;
- * - one request for each tap on a request row, through the JS layer or directly to the native module;
+ * - one request for each tap on a request row, through the JS layer or directly to the native module, after
+ *   a question of the app that says what the system can show and what stays after it (Cancel / Continue);
  * - the raw result and the raw error of each request, with the platform and the OS version.
  *
  * The page only shows the answer. It stores nothing (the answers are in the state of this screen and go
  * away with it), sends nothing to a server and changes no setting and no behaviour of the app.
  *
  * Rules of the Feature tests folder (README.md): nothing runs at import. The availability check runs
- * when the page opens (no sheet, no question, no network). A request never starts without a tap.
+ * when the page opens (no sheet, no question, no network). A request never starts without a tap on a
+ * request row and "Continue" in the question.
  */
 import React, { Component } from 'react';
 import { NativeModules, Platform, Text } from 'react-native';
 
 import { AppScreens } from '@common/constants';
+import { Prompt } from '@common/helpers/interface';
 import { AGE_RANGE_DEFAULT_GATES, AgeRange, AgeRangeOptions, AgeRangeResult, isAtLeast } from '@common/libs/ageRange';
 
 import { SettingsRow, SettingsSection } from '@screens/Settings/SettingsSection';
@@ -23,7 +26,16 @@ import { SettingsRow, SettingsSection } from '@screens/Settings/SettingsSection'
 import { FeatureTestScreen, ResultBox } from '../components';
 import { FEATURE_TEST_PAGES } from '../pages';
 
-import { ADULT_AGE, AGE_PRESETS, IDS, MAX_ANSWERS, TEXTS, availabilityVerdict } from './texts';
+import {
+    ADULT_AGE,
+    AGE_PRESETS,
+    IDS,
+    MAX_ANSWERS,
+    QUESTION,
+    TEXTS,
+    availabilityVerdict,
+    requestQuestion,
+} from './texts';
 import styles from './styles';
 
 /* constants ==================================================================== */
@@ -84,6 +96,9 @@ const platformText = (): string => {
     }
     return `android API ${Platform.Version}${release}`;
 };
+
+/** The first number of the OS version (iOS), or the API level (Android). */
+const osMajor = (): number => parseInt(String(Platform.Version), 10);
 
 /* Component ==================================================================== */
 class AgeRangeTestView extends Component<Props, State> {
@@ -173,7 +188,7 @@ class AgeRangeTestView extends Component<Props, State> {
                     nativeValue: native.result,
                     nativeFailed,
                     os: Platform.OS,
-                    osMajor: parseInt(String(Platform.Version), 10),
+                    osMajor: osMajor(),
                 }),
                 module: moduleFacts,
                 native,
@@ -186,8 +201,35 @@ class AgeRangeTestView extends Component<Props, State> {
         this.setState({ presetId });
     };
 
-    /** One tap = one call of this function = one request. */
-    startRequest = (route: Route) => {
+    /**
+     * A tap on a request row: the question first. A request can have effects outside the app (the store
+     * account keeps the choice; on iOS the first "Continue" of the system turns a setting of the Apple
+     * Account on), so the user reads what and why before the system flow starts.
+     *
+     * Only "Continue" starts the request. "Cancel", and a dialog that goes because the app locks, start
+     * nothing: no native call. `Prompt` is the dialog helper of the app, so the rules of the lock screen hold.
+     */
+    askBeforeRequest = (route: Route) => {
+        const { title, message } = requestQuestion(Platform.OS, osMajor());
+        Prompt(
+            title,
+            message,
+            [
+                { text: QUESTION.cancel, style: 'cancel' },
+                {
+                    text: QUESTION.continue,
+                    onPress: () => {
+                        // the page is gone: nothing can show the answer, so no request
+                        if (this.mounted) this.startRequest(route);
+                    },
+                },
+            ],
+            { type: 'default' },
+        );
+    };
+
+    /** One "Continue" = one call of this function = one request. */
+    private startRequest = (route: Route) => {
         const { presetId } = this.state;
         const preset = AGE_PRESETS.find((item) => item.id === presetId) ?? AGE_PRESETS[0];
 
@@ -294,6 +336,9 @@ class AgeRangeTestView extends Component<Props, State> {
                 <Text testID={IDS.note} style={styles.note}>
                     {TEXTS.note}
                 </Text>
+                <Text testID={IDS.effects} selectable style={styles.note}>
+                    {requestQuestion(Platform.OS, osMajor()).message}
+                </Text>
 
                 <SettingsSection title={TEXTS.sectionPhone}>
                     <SettingsRow
@@ -347,12 +392,12 @@ class AgeRangeTestView extends Component<Props, State> {
                     <SettingsRow
                         testID={IDS.requestLayerButton}
                         label={TEXTS.requestLayer}
-                        onPress={() => this.startRequest('layer')}
+                        onPress={() => this.askBeforeRequest('layer')}
                     />
                     <SettingsRow
                         testID={IDS.requestNativeButton}
                         label={TEXTS.requestNative}
-                        onPress={() => this.startRequest('native')}
+                        onPress={() => this.askBeforeRequest('native')}
                     />
                     <SettingsRow testID={IDS.clearButton} label={TEXTS.clear} onPress={this.clearAnswers} />
                 </SettingsSection>

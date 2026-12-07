@@ -11,7 +11,7 @@ import fs from 'fs';
 import path from 'path';
 
 import React from 'react';
-import { NativeModules, Platform } from 'react-native';
+import { Alert, NativeModules, Platform } from 'react-native';
 import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
 
 import { AppScreens } from '@common/constants';
@@ -20,12 +20,15 @@ import { AgeRangeErrors, AgeRangeNotAvailableReasons } from '@common/libs/ageRan
 import { formatRaw } from '../../components';
 import { FEATURE_TEST_PAGES } from '../../pages';
 import AgeRangeTestView from '..';
-import { AGE_PRESETS, IDS, MAX_ANSWERS, TEXTS, availabilityVerdict } from '../texts';
+import { AGE_PRESETS, IDS, MAX_ANSWERS, QUESTION, TEXTS, availabilityVerdict, requestQuestion } from '../texts';
 
 jest.mock('@services/StyleService', () => ({
     __esModule: true,
-    default: { create: (styles: any) => styles },
+    default: { create: (styles: any) => styles, isDarkMode: () => false },
 }));
+// the question before a request goes through the real `Prompt` helper to `Alert.alert` of React Native
+jest.mock('@locale', () => ({ __esModule: true, default: { t: (key: string) => key } }));
+jest.mock('@common/helpers/app', () => ({ CloseOpenDialogs: () => Promise.resolve(0) }));
 jest.mock('@theme', () => ({
     AppStyles: new Proxy({}, { get: () => ({}) }),
     AppSizes: { paddingSml: 15, safeAreaBottomInset: 0, screen: { width: 400, height: 800 } },
@@ -63,6 +66,7 @@ describe('the AgeRange test page', () => {
     const platform = { OS: Platform.OS, Version: Platform.Version };
 
     let tree: ReactTestRenderer;
+    let alert: jest.SpyInstance;
 
     const setPlatform = (OS: string, Version: string | number) => {
         Object.defineProperty(Platform, 'OS', { configurable: true, get: () => OS });
@@ -97,6 +101,27 @@ describe('the AgeRange test page', () => {
         await flush();
     };
 
+    type DialogButton = { text: string; style?: string; onPress?: () => void };
+    // the question that the last tap on a request row opened
+    const question = () => {
+        expect(alert).toHaveBeenCalled();
+        const [title, message, buttons, options] = alert.mock.calls[alert.mock.calls.length - 1];
+        return { title, message, buttons: buttons as DialogButton[], options };
+    };
+    const answer = async (buttonText: string) => {
+        const button = question().buttons.find((item) => item.text === buttonText);
+        expect(button).toBeDefined();
+        act(() => button?.onPress?.());
+        await flush();
+    };
+    // a tap on a request row, and "Continue" in its question
+    const request = async (testID: string) => {
+        const before = alert.mock.calls.length;
+        await tap(testID);
+        expect(alert).toHaveBeenCalledTimes(before + 1);
+        await answer(QUESTION.continue);
+    };
+
     beforeEach(() => {
         NativeModules.AgeRangeModule = native;
         jest.clearAllMocks();
@@ -105,6 +130,7 @@ describe('the AgeRange test page', () => {
             .mockReset()
             .mockResolvedValue({ status: 'shared', lowerBound: 18, source: 'self', sourceDetail: 'selfDeclared' });
         setPlatform('ios', '27.2');
+        alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     });
 
     afterEach(() => {
@@ -136,6 +162,12 @@ describe('the AgeRange test page', () => {
             expect(note).toContain('sends nothing to a server');
             expect(note).toContain('changes no setting and no behaviour of the app');
             expect(note).toContain('one request for each tap');
+            expect(note).toContain('"Continue" in the question of the app');
+        });
+
+        it('has the effects of a request in its note: the same text as the question', async () => {
+            await open();
+            expect(text(IDS.effects)).toBe(QUESTION.ios);
         });
 
         it('shows the platform and the OS version', async () => {
@@ -191,6 +223,8 @@ describe('the AgeRange test page', () => {
             await tap(IDS.clearButton);
             expect(native.requestAgeRange).not.toHaveBeenCalled();
             expect(native.isAvailable).toHaveBeenCalledTimes(4);
+            // these rows ask nothing
+            expect(alert).not.toHaveBeenCalled();
         });
 
         it('makes no request with time alone', async () => {
@@ -235,12 +269,12 @@ describe('the AgeRange test page', () => {
             expect(text(`${IDS.layerAvailableBox}-result`)).toBe('false');
 
             // the layer answers without a native module; the direct call is not made
-            await tap(IDS.requestLayerButton);
+            await request(IDS.requestLayerButton);
             expect(JSON.parse(text(`${IDS.requestBox(1)}-result`))).toEqual({
                 status: 'notAvailable',
                 reason: 'NOT_SUPPORTED',
             });
-            await tap(IDS.requestNativeButton);
+            await request(IDS.requestNativeButton);
             expect(text(`${IDS.requestBox(2)}-error`)).toBe(TEXTS.notCalled);
             expect(native.isAvailable).not.toHaveBeenCalled();
             expect(native.requestAgeRange).not.toHaveBeenCalled();
@@ -313,14 +347,118 @@ describe('the AgeRange test page', () => {
         });
     });
 
+    describe('the question before a request', () => {
+        it.each([IDS.requestLayerButton, IDS.requestNativeButton])(
+            'a tap on %s asks first: no native call before "Continue"',
+            async (row) => {
+                await open();
+                native.isAvailable.mockClear();
+                await tap(row);
+
+                expect(alert).toHaveBeenCalledTimes(1);
+                const { title, message, buttons, options } = question();
+                expect(title).toBe(QUESTION.titleIos);
+                expect(message).toBe(QUESTION.ios);
+                expect(buttons.map((button) => button.text)).toEqual([QUESTION.cancel, QUESTION.continue]);
+                expect(buttons[0].style).toBe('cancel');
+                expect(options.type).toBe('default');
+
+                expect(native.requestAgeRange).not.toHaveBeenCalled();
+                expect(native.isAvailable).not.toHaveBeenCalled();
+                expect(nodes(IDS.requestBox(1)).length).toBe(0);
+                expect(text(IDS.openCount)).toBe(TEXTS.openCount(0));
+
+                await answer(QUESTION.continue);
+                expect(native.requestAgeRange).toHaveBeenCalledTimes(1);
+                expect(nodes(IDS.requestBox(1)).length).toBeGreaterThan(0);
+            },
+        );
+
+        it.each([IDS.requestLayerButton, IDS.requestNativeButton])(
+            '"Cancel" after a tap on %s: no request, no native call',
+            async (row) => {
+                await open();
+                native.isAvailable.mockClear();
+                await tap(row);
+                await answer(QUESTION.cancel);
+
+                expect(native.requestAgeRange).not.toHaveBeenCalled();
+                expect(native.isAvailable).not.toHaveBeenCalled();
+                expect(nodes(IDS.requestBox(1)).length).toBe(0);
+                expect(nodes(IDS.noRequestYet).length).toBeGreaterThan(0);
+            },
+        );
+
+        it('a question that goes with no answer (the app locks): only "Continue" has a handler', async () => {
+            await open();
+            await tap(IDS.requestLayerButton);
+            const { buttons, options } = question();
+            expect(
+                buttons.filter((button) => typeof button.onPress === 'function').map((button) => button.text),
+            ).toEqual([QUESTION.continue]);
+            expect(options.onDismiss).toBeUndefined();
+            expect(native.requestAgeRange).not.toHaveBeenCalled();
+        });
+
+        it('"Continue" after the page is gone: no request', async () => {
+            await open();
+            await tap(IDS.requestNativeButton);
+            const { buttons } = question();
+            act(() => tree.unmount());
+            act(() => buttons[1].onPress?.());
+            await flush();
+            expect(native.requestAgeRange).not.toHaveBeenCalled();
+            await open();
+        });
+
+        it('the text of iOS: what it shows, what stays, who keeps the answer', () => {
+            expect(requestQuestion('ios', 26)).toEqual({ title: QUESTION.titleIos, message: QUESTION.ios });
+            expect(QUESTION.ios).toContain('turns "Age Range for Apps" on for the Apple Account, on all its devices');
+            expect(QUESTION.ios).toContain('For a child, the parent or guardian decides');
+            expect(QUESTION.ios).toContain('keeps the choice and gives it to this app again without a new question');
+            expect(QUESTION.ios).toContain('does not keep it');
+        });
+
+        it('the text of an iOS before 26: nothing shows and nothing stays', async () => {
+            setPlatform('ios', '16.7.1');
+            native.isAvailable.mockResolvedValue(false);
+            await open();
+            expect(text(IDS.effects)).toBe(QUESTION.iosOld);
+            await tap(IDS.requestLayerButton);
+            expect(question().title).toBe(QUESTION.titleIos);
+            expect(question().message).toBe(QUESTION.iosOld);
+            expect(QUESTION.iosOld).toContain('has no age range service');
+        });
+
+        it('the text of Android: Google Play, the refusals, Family Link', async () => {
+            setPlatform('android', 30);
+            await open();
+            expect(text(IDS.effects)).toBe(QUESTION.android);
+            await tap(IDS.requestNativeButton);
+            expect(question().title).toBe(QUESTION.titleAndroid);
+            expect(question().message).toBe(QUESTION.android);
+            expect(QUESTION.android).toContain('After some refusals Google Play stops the question');
+            expect(QUESTION.android).toContain('the parent decides in Family Link');
+            expect(QUESTION.android).toContain('gives it again without a new question');
+            expect(QUESTION.android).toContain('does not keep it');
+            expect(native.requestAgeRange).not.toHaveBeenCalled();
+        });
+
+        it('says on the ages rows that Android checks the ages and does not send them', () => {
+            expect(TEXTS.agesFooter).toContain('Android checks the ages but does not send them to Google Play');
+            expect(TEXTS.agesFooter).toContain('give INVALID_OPTIONS and no request');
+            expect(TEXTS.agesFooter).not.toContain('ignores');
+        });
+    });
+
     describe('one request for each tap', () => {
         it('a tap on the layer row makes one request, a second tap one more', async () => {
             await open();
-            await tap(IDS.requestLayerButton);
+            await request(IDS.requestLayerButton);
             expect(native.requestAgeRange).toHaveBeenCalledTimes(1);
             expect(native.requestAgeRange).toHaveBeenLastCalledWith({ ageGates: [18] });
 
-            await tap(IDS.requestLayerButton);
+            await request(IDS.requestLayerButton);
             expect(native.requestAgeRange).toHaveBeenCalledTimes(2);
             expect(nodes(`${IDS.requestBox(1)}-result`).length).toBeGreaterThan(0);
             expect(nodes(`${IDS.requestBox(2)}-result`).length).toBeGreaterThan(0);
@@ -329,7 +467,7 @@ describe('the AgeRange test page', () => {
 
         it('a tap on the native row makes one request, with the argument of the layer', async () => {
             await open();
-            await tap(IDS.requestNativeButton);
+            await request(IDS.requestNativeButton);
             expect(native.requestAgeRange).toHaveBeenCalledTimes(1);
             expect(native.requestAgeRange).toHaveBeenLastCalledWith({ ageGates: [18] });
         });
@@ -342,9 +480,9 @@ describe('the AgeRange test page', () => {
             expect(text(`${IDS.agesRow('13-16-18')}-selected`)).toBe(TEXTS.selected);
             expect(nodes(`${IDS.agesRow('default')}-selected`).length).toBe(0);
 
-            await tap(IDS.requestLayerButton);
+            await request(IDS.requestLayerButton);
             expect(native.requestAgeRange).toHaveBeenLastCalledWith({ ageGates: [13, 16, 18] });
-            await tap(IDS.requestNativeButton);
+            await request(IDS.requestNativeButton);
             expect(native.requestAgeRange).toHaveBeenLastCalledWith({ ageGates: [13, 16, 18] });
             expect(native.requestAgeRange).toHaveBeenCalledTimes(2);
         });
@@ -353,14 +491,14 @@ describe('the AgeRange test page', () => {
             await open();
             await tap(IDS.agesRow('not-valid'));
 
-            await tap(IDS.requestLayerButton);
+            await request(IDS.requestLayerButton);
             expect(native.requestAgeRange).not.toHaveBeenCalled();
             const refused = JSON.parse(text(`${IDS.requestBox(1)}-result`));
             expect(refused.status).toBe('error');
             expect(refused.code).toBe(AgeRangeErrors.INVALID_OPTIONS);
 
             native.requestAgeRange.mockRejectedValue(nativeError('INVALID_OPTIONS', 'ageGates: lowest first'));
-            await tap(IDS.requestNativeButton);
+            await request(IDS.requestNativeButton);
             expect(native.requestAgeRange).toHaveBeenCalledTimes(1);
             expect(native.requestAgeRange).toHaveBeenLastCalledWith({ ageGates: [18, 17] });
             expect(JSON.parse(text(`${IDS.requestBox(2)}-error`))).toEqual({
@@ -381,7 +519,7 @@ describe('the AgeRange test page', () => {
     describe('the raw result of the JS layer', () => {
         const layerResult = async (): Promise<string> => {
             await open();
-            await tap(IDS.requestLayerButton);
+            await request(IDS.requestLayerButton);
             return text(`${IDS.requestBox(1)}-result`);
         };
 
@@ -451,7 +589,7 @@ describe('the AgeRange test page', () => {
             const raw = { status: 'somethingNew', lowerBound: 18, extra: { deep: [1, 2] } };
             native.requestAgeRange.mockResolvedValue(raw);
             await open();
-            await tap(IDS.requestNativeButton);
+            await request(IDS.requestNativeButton);
             expect(text(`${IDS.requestBox(1)}-result`)).toBe(formatRaw(raw));
             expect(nodes(`${IDS.requestBox(1)}-error`).length).toBe(0);
             // the "18 or older" line belongs to the layer
@@ -467,7 +605,7 @@ describe('the AgeRange test page', () => {
                 }),
             );
             await open();
-            await tap(IDS.requestNativeButton);
+            await request(IDS.requestNativeButton);
             const shown = text(`${IDS.requestBox(1)}-error`);
             expect(JSON.parse(shown)).toEqual({
                 name: 'Error',
@@ -485,7 +623,7 @@ describe('the AgeRange test page', () => {
                 throw new TypeError('not a bridge method');
             });
             await open();
-            await tap(IDS.requestNativeButton);
+            await request(IDS.requestNativeButton);
             expect(JSON.parse(text(`${IDS.requestBox(1)}-error`))).toEqual({
                 name: 'TypeError',
                 message: 'not a bridge method',
@@ -495,7 +633,7 @@ describe('the AgeRange test page', () => {
         it('a call that gives no value says so, and is not "No result yet"', async () => {
             native.requestAgeRange.mockResolvedValue(undefined);
             await open();
-            await tap(IDS.requestNativeButton);
+            await request(IDS.requestNativeButton);
             expect(text(`${IDS.requestBox(1)}-result`)).toBe(TEXTS.noValue);
             expect(nodes(`${IDS.requestBox(1)}-empty`).length).toBe(0);
         });
@@ -508,12 +646,12 @@ describe('the AgeRange test page', () => {
             native.requestAgeRange.mockRejectedValueOnce(nativeError('IN_PROGRESS', 'A request is open already'));
             await open();
 
-            await tap(IDS.requestLayerButton);
+            await request(IDS.requestLayerButton);
             expect(text(IDS.openCount)).toBe(TEXTS.openCount(1));
             expect(nodes(`${IDS.requestBox(1)}-empty`).length).toBeGreaterThan(0);
             expect(text(IDS.requestFacts(1))).toContain(TEXTS.waiting);
 
-            await tap(IDS.requestLayerButton);
+            await request(IDS.requestLayerButton);
             expect(native.requestAgeRange).toHaveBeenCalledTimes(2);
             expect(JSON.parse(text(`${IDS.requestBox(2)}-result`))).toEqual({
                 status: 'error',
@@ -542,7 +680,7 @@ describe('the AgeRange test page', () => {
             const sheet = later();
             native.requestAgeRange.mockReturnValueOnce(sheet.promise);
             await open();
-            await tap(IDS.requestLayerButton);
+            await request(IDS.requestLayerButton);
 
             act(() => tree.unmount());
             sheet.resolve({ status: 'shared', lowerBound: 18, source: 'self' });
@@ -559,7 +697,7 @@ describe('the AgeRange test page', () => {
             await open();
             for (let i = 0; i < MAX_ANSWERS + 2; i++) {
                 // eslint-disable-next-line no-await-in-loop
-                await tap(IDS.requestLayerButton);
+                await request(IDS.requestLayerButton);
             }
             expect(native.requestAgeRange).toHaveBeenCalledTimes(MAX_ANSWERS + 2);
             expect(nodes(IDS.requestBox(1)).length).toBe(0);
@@ -570,7 +708,10 @@ describe('the AgeRange test page', () => {
     });
 
     describe('nothing is stored or sent', () => {
-        it('the answer goes to no storage and to no server', async () => {
+        it('the answer goes to no storage, to no server and to no log', async () => {
+            const logs = (['log', 'info', 'warn', 'error', 'debug', 'trace'] as const).map((level) =>
+                jest.spyOn(console, level).mockImplementation(() => {}),
+            );
             const fetchSpy = jest.fn();
             const previousFetch = (global as any).fetch;
             (global as any).fetch = fetchSpy;
@@ -586,14 +727,15 @@ describe('the AgeRange test page', () => {
             try {
                 await open();
                 await tap(IDS.agesRow('13-16-18'));
-                await tap(IDS.requestLayerButton);
-                await tap(IDS.requestNativeButton);
+                await request(IDS.requestLayerButton);
+                await request(IDS.requestNativeButton);
                 await tap(IDS.availabilityButton);
                 await tap(IDS.clearButton);
                 act(() => tree.unmount());
                 await flush();
 
                 expect(fetchSpy).not.toHaveBeenCalled();
+                logs.forEach((spy) => expect(spy).not.toHaveBeenCalled());
                 expect(preferenceCalls.length).toBeGreaterThan(0);
                 preferenceCalls.forEach((mock) => expect(mock).not.toHaveBeenCalled());
             } finally {
@@ -601,11 +743,12 @@ describe('the AgeRange test page', () => {
             }
         });
 
-        it('the files of the page import only the layer, the shared parts and the settings rows', () => {
+        it('the files of the page import only the layer, the dialog helper, the shared parts and the rows', () => {
             const allowed = [
                 'react',
                 'react-native',
                 '@common/constants',
+                '@common/helpers/interface',
                 '@common/libs/ageRange',
                 '@screens/Settings/SettingsSection',
                 '@services/StyleService',
@@ -622,7 +765,11 @@ describe('the AgeRange test page', () => {
                 const source = fs.readFileSync(path.join(FOLDER, name), 'utf8');
                 const imports = Array.from(source.matchAll(/from\s+'([^']+)'/g), (match) => match[1]);
                 imports.forEach((from) => expect(allowed).toContain(from));
+                // no import for its side effect only (`import '@services/X'`), and none at run time
+                expect(source).not.toMatch(/\bimport\s*['"(]/);
                 expect(source).not.toMatch(/\brequire\(/);
+                // no log line and no clipboard: the answer stays on the page
+                expect(source).not.toMatch(/\bconsole\b|Clipboard|nativeLoggingHook|\bLogger\b|LoggerService/);
                 expect(source).not.toMatch(/\bfetch\(|XMLHttpRequest|WebSocket|AsyncStorage|Preferences|Realm/);
                 expect(source).not.toMatch(/setTimeout|setInterval|NativeEventEmitter|addListener/);
             });
