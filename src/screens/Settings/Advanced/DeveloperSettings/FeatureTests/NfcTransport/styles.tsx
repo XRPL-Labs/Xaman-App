@@ -32,6 +32,16 @@ export default StyleService.create({
         marginHorizontal: 10,
         marginBottom: 6,
     },
+    howTo: {
+        marginBottom: 12,
+    },
+    howToLine: {
+        fontFamily: AppFonts.base.family,
+        fontSize: AppFonts.small.size,
+        color: '$textPrimary',
+        marginHorizontal: 10,
+        marginBottom: 6,
+    },
     buttons: {
         flexDirection: 'row',
         flexWrap: 'wrap',

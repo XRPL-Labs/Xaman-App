@@ -17,7 +17,12 @@
  * action can not be started by a button during a session.
  *
  * Nothing runs at import. The page looks for the native module when it opens, and it ends its session, its
- * listeners and its timers when it closes.
+ * listeners and its timers when it closes. A start of a session that has not answered when the page closes
+ * gets its end after its answer: iOS can run an end that comes directly after a start before that start
+ * (issue 745), and the session would then stay open after the page closed.
+ *
+ * Issue 630: "Time a call of another native module" (and "Timed calls on", 1 second into each exchange that is
+ * still going) times a cheap call of another native module: on Android all native modules share one thread.
  */
 import React, { Component } from 'react';
 import { NativeModules, Platform, Text, View } from 'react-native';
@@ -81,6 +86,9 @@ const LOOP_PAUSE_AFTER_FAILURE_MS = 200;
 const LOOP_TAG_AGAIN_MS = 5000;
 const LOOP_KEEP_FAILURES = 10;
 const LOOP_SHOW_EVERY = 10;
+// "Timed calls on": the calls start this long after the start of an exchange that is still going
+const PROBE_AFTER_MS = 1000;
+const PROBE_KEEP = 10;
 
 const SW_OK = 0x9000;
 // a card with an access code of its own gives these for the default code: no second try
@@ -112,7 +120,9 @@ type BoxName =
     | 'readLong'
     | 'loop'
     | 'ndefRead'
-    | 'ndefWrite';
+    | 'ndefWrite'
+    | 'otherModule'
+    | 'probe';
 
 interface Box {
     result?: unknown;
@@ -137,6 +147,7 @@ export interface State {
     boxes: { [name in BoxName]?: Box };
     events: any[];
     loopRunning: boolean;
+    probe: boolean;
 }
 
 /* helpers ==================================================================== */
@@ -147,6 +158,12 @@ const now = (): number => {
     return clock && typeof clock.now === 'function' ? clock.now() : Date.now();
 };
 const round = (ms: number): number => Math.round(ms * 10) / 10;
+
+/** the other native module of the timed call: looked up at the call, never at import */
+const otherModuleCall = (): (() => Promise<unknown>) | undefined => {
+    const module = NativeModules.DeviceUtilsModule;
+    return module && typeof module.getElapsedRealtime === 'function' ? () => module.getElapsedRealtime() : undefined;
+};
 const swHex = (sw: number): string => sw.toString(16).toUpperCase().padStart(4, '0');
 
 /* Component ==================================================================== */
@@ -172,6 +189,12 @@ class NfcTransportTestView extends Component<Props, State> {
     private tickTimer: ReturnType<typeof setInterval> | undefined;
     private lastTick = 0;
     private longestGap = 0;
+    // the start time of the exchange with a tag that goes now (undefined: none)
+    private exchangeStartedAt: number | undefined;
+    private probeTimer: ReturnType<typeof setTimeout> | undefined;
+    private probeLines: object[] = [];
+    // the starts of a session that have not answered yet
+    private pendingStarts = new Set<Promise<unknown>>();
 
     static options() {
         return {
@@ -190,6 +213,7 @@ class NfcTransportTestView extends Component<Props, State> {
             boxes: {},
             events: [],
             loopRunning: false,
+            probe: false,
         };
     }
 
@@ -221,13 +245,33 @@ class NfcTransportTestView extends Component<Props, State> {
         this.wake?.();
         this.endWait?.();
         this.stopTicks();
+        this.stopProbe();
 
         if (this.startedSession) {
             this.startedSession = false;
             // no session: this resolves and does nothing
             NfcTransport.endSession().catch(() => {});
         }
+        // a start that has not answered: its end after its answer (iOS can run the end above before the start)
+        this.pendingStarts.forEach((start) => {
+            start.then(
+                () => NfcTransport.endSession().catch(() => {}),
+                () => {},
+            );
+        });
+        this.pendingStarts.clear();
     }
+
+    /** startSession of the transport, and the page knows it until it answers */
+    private startTracked = (options: { message: string; ndef: boolean; timeoutMs: number }) => {
+        const start = NfcTransport.startSession(options);
+        this.pendingStarts.add(start);
+        const done = () => {
+            this.pendingStarts.delete(start);
+        };
+        start.then(done, done);
+        return start;
+    };
 
     /* state ==================================================================== */
     private setBox = (name: BoxName, box: Box) => {
@@ -334,7 +378,7 @@ class NfcTransportTestView extends Component<Props, State> {
         const { ndef, timeoutMs } = this.state;
         this.startedSession = true;
         return this.run(name, async () => {
-            const session = await NfcTransport.startSession({ message: TEXT.sheetText, ndef, timeoutMs });
+            const session = await this.startTracked({ message: TEXT.sheetText, ndef, timeoutMs });
             this.sessionId = session.sessionId;
             this.addLine({ answer: 'startSession', ...session, ndef, timeoutMs });
             return session;
@@ -391,6 +435,8 @@ class NfcTransportTestView extends Component<Props, State> {
         }
 
         const started = now();
+        this.exchangeStartedAt = started;
+        if (!blocking) this.startProbe(started);
         try {
             const answer = blocking ? NfcTransport.transceiveSync(apdu) : await NfcTransport.transceive(apdu);
             lines.push({ command, apdu, ms: round(now() - started), answer });
@@ -401,7 +447,71 @@ class NfcTransportTestView extends Component<Props, State> {
         } catch (error) {
             lines.push({ command, apdu, ms: round(now() - started), error });
             throw error;
+        } finally {
+            if (this.exchangeStartedAt === started) this.exchangeStartedAt = undefined;
+            this.stopProbe();
         }
+    };
+
+    /* other native calls during an exchange (issue 630) ============================================ */
+    /** where the exchange of this page is, now */
+    private exchangeFacts = (when: 'AtCall' | 'AtAnswer') => {
+        const started = this.exchangeStartedAt;
+        return {
+            [`exchangeRunning${when}`]: started !== undefined,
+            ...(started !== undefined ? { [`exchangeRunningForMs${when}`]: round(now() - started) } : {}),
+        };
+    };
+
+    /** one timed call; its raw answer, its time, and where the exchange of this page was */
+    private timedCall = async (call: () => Promise<unknown>): Promise<Record<string, unknown>> => {
+        const atCall = this.exchangeFacts('AtCall');
+        const started = now();
+        try {
+            const result = await call();
+            return { ms: round(now() - started), ...atCall, ...this.exchangeFacts('AtAnswer'), result };
+        } catch (error) {
+            return { ms: round(now() - started), ...atCall, ...this.exchangeFacts('AtAnswer'), error };
+        }
+    };
+
+    /** "Time a call of another native module" */
+    private otherModule = async () => {
+        const call = otherModuleCall();
+        if (!call) {
+            this.setBox('otherModule', { error: new Error(TEXT.otherModuleMissing) });
+            return;
+        }
+        this.setBox('otherModule', { running: true });
+        const { error, ...out } = await this.timedCall(call);
+        this.setBox('otherModule', { result: out, error, ms: out.ms as number });
+    };
+
+    private startProbe = (exchangeStarted: number) => {
+        this.stopProbe();
+        const { probe } = this.state;
+        if (!probe) return;
+        this.probeTimer = setTimeout(() => {
+            this.probeTimer = undefined;
+            if (this.mounted && this.exchangeStartedAt === exchangeStarted) {
+                this.probeNow();
+            }
+        }, PROBE_AFTER_MS);
+    };
+
+    private stopProbe = () => {
+        if (this.probeTimer) clearTimeout(this.probeTimer);
+        this.probeTimer = undefined;
+    };
+
+    /** the timed calls of "Timed calls on": the other module first, then getStatus() of the transport */
+    private probeNow = async () => {
+        const call = otherModuleCall();
+        const line: Record<string, unknown> = { atMs: round(now() - this.openedAt) };
+        line.otherModule = call ? await this.timedCall(call) : { error: new Error(TEXT.otherModuleMissing) };
+        line.getStatus = await this.timedCall(() => NfcTransport.getStatus());
+        this.probeLines = [line, ...this.probeLines].slice(0, PROBE_KEEP);
+        this.setBox('probe', { result: this.probeLines });
     };
 
     /**
@@ -424,7 +534,7 @@ class NfcTransportTestView extends Component<Props, State> {
         const { ndef, timeoutMs } = this.state;
         const options = { message: TEXT.sheetText, ndef: ndef || needsNdef, timeoutMs };
         this.startedSession = true;
-        const session = await NfcTransport.startSession(options);
+        const session = await this.startTracked(options);
         this.sessionId = session.sessionId;
         this.addLine({ answer: 'startSession (for this action)', ...session, ndef: options.ndef, timeoutMs });
         try {
@@ -849,7 +959,7 @@ class NfcTransportTestView extends Component<Props, State> {
     );
 
     render() {
-        const { moduleMissing, ndef, timeoutMs, encryption, events, loopRunning } = this.state;
+        const { moduleMissing, ndef, timeoutMs, encryption, events, loopRunning, probe } = this.state;
 
         return (
             <FeatureTestScreen page={PAGE}>
@@ -861,6 +971,16 @@ class NfcTransportTestView extends Component<Props, State> {
                 <Text testID={testId('read-only-note')} style={styles.note}>
                     {TEXT.readOnly}
                 </Text>
+                <View testID={testId('how-to')} style={styles.howTo}>
+                    <Text accessibilityRole="header" style={styles.sectionTitle}>
+                        {TEXT.howToTitle}
+                    </Text>
+                    {TEXT.howTo.map((line, index) => (
+                        <Text key={line} testID={testId(`how-to-${index + 1}`)} selectable style={styles.howToLine}>
+                            {`${index + 1}. ${line}`}
+                        </Text>
+                    ))}
+                </View>
 
                 <Text accessibilityRole="header" style={styles.sectionTitle}>
                     {TEXT.sectionStatus}
@@ -947,6 +1067,21 @@ class NfcTransportTestView extends Component<Props, State> {
                 {this.renderBox('readLong', TEXT.readLong)}
                 {this.renderBox('loop', TEXT.loop)}
                 <Text style={styles.note}>{TEXT.readNote}</Text>
+
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                    {TEXT.sectionThreads}
+                </Text>
+                <View style={styles.buttons}>
+                    {this.renderButton('other-module-button', TEXT.otherModule, this.otherModule)}
+                </View>
+                <Text style={styles.optionLabel}>{TEXT.probeOption}</Text>
+                <View style={styles.buttons}>
+                    {this.renderButton('probe-off', TEXT.probeOff, () => this.setState({ probe: false }), !probe)}
+                    {this.renderButton('probe-on', TEXT.probeOn, () => this.setState({ probe: true }), probe)}
+                </View>
+                {this.renderBox('otherModule', TEXT.otherModuleBox)}
+                {this.renderBox('probe', TEXT.probeBox)}
+                <Text style={styles.note}>{TEXT.threadsNote}</Text>
 
                 <Text accessibilityRole="header" style={styles.sectionTitle}>
                     {TEXT.sectionNdef}

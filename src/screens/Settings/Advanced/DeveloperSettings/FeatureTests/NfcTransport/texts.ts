@@ -87,4 +87,63 @@ export default {
     busy: 'Another exchange of this page is going. Wait for its result, or stop the loop.',
     resolved: 'resolved (no value)',
     running: 'running',
+
+    sectionThreads: 'Other native calls during an exchange (issue 630)',
+    otherModule: 'Time a call of another native module',
+    otherModuleBox: 'another native module (DeviceUtilsModule.getElapsedRealtime)',
+    otherModuleMissing: 'DeviceUtilsModule.getElapsedRealtime is not in this build',
+    probeOption: 'Timed calls 1 s into each exchange that is still going',
+    probeOff: 'Timed calls off',
+    probeOn: 'Timed calls on',
+    probeBox: 'timed calls during exchanges (newest first)',
+    threadsNote:
+        'A cheap call of another native module, with its time in ms. On Android all native modules share one ' +
+        'thread: when this call waits for an exchange with a card that does not answer, the whole app waits. ' +
+        'exchangeRunningAtCall / exchangeRunningForMsAtCall: an exchange of this page was going when the call ' +
+        'started, and for how long. "Timed calls on": 1 second after the start of each exchange (READ, loop) ' +
+        'that is still going, the page times this call and getStatus() by itself, and adds a line to the box. ' +
+        'The blocking READ holds the JavaScript thread: no call of this page can run during it.',
+
+    howToTitle: 'How to check (issues 616, 630, 605)',
+    howTo: [
+        'Rules: wallet card = READ only (the page sends no other command). Write only to an empty NDEF test tag. ' +
+            'After each row: copy the named boxes into the issue, with the phone model and its Android or iOS version.',
+        '616 "a response longer than 256 bytes" (a card with a long answer: older firmware or more wallets) → ' +
+            'Plain → "READ of the wallet list (long answer)" → pass: status word 9000 and answerBytes above 256 ' +
+            '→ copy the "READ of the wallet list (long answer)" box.',
+        '616 "Android 13 or later: card taken away during an exchange" → 10000 ms → "startSession()" → ' +
+            '"READ loop, 20 seconds" → ' +
+            'take the card away → pass: the failure is TAG_LOST or TIMEOUT, the app does not end; then ' +
+            '"getStatus()" (tagConnected: false), "isSupported() + isEnabled()", "ndefRead()", "waitForTag()" and ' +
+            'hold the card again: tag found, "READ (transceive)" = 9000 → copy the loop, status, wait and READ boxes.',
+        '616 "NDEF: read an NDEF tag" → NDEF on → "startSession()" → hold an NDEF tag → "ndefRead()" → ' +
+            '"getStatus()" → pass: records shown, tagAvailable: true; then hold a Tangem card → "READ ' +
+            '(transceive)" = 9000 → copy the ndefRead, status and READ boxes.',
+        '616 / 605 "write only to an empty test tag" → hold an EMPTY test tag → "ndefWrite(): test record to a ' +
+            'tag without a record" → Write → pass: readBack has the test record → copy the ndefWrite box.',
+        '630 rows 1 to 4 (Android 13 or later, first with 10000 ms, then with 60000 ms) → "Timed calls on" → ' +
+            '"startSession()" → "READ loop, 20 seconds" with the card at the edge of the field (or a card that does ' +
+            'not answer) → during an exchange that waits: "getStatus()", "Time a call of another native module", ' +
+            'then "endSession()" (new session + loop) and "restartPolling()" → pass: getStatus and the other module ' +
+            'below 250 ms, endSession and restartPolling below 1000 ms → copy the timed calls, status, end, ' +
+            'restart and loop boxes.',
+        '630 row 5 "Home" → session + loop as above → press Home during an exchange that waits → pass: the ' +
+            'launcher shows at once, no "not responding"; back in the app: sessionEnded with reason background in ' +
+            'the events → copy the events box.',
+        '630 row 6 "app switcher" → the same with the app switcher, and back → pass and copy: as row 5.',
+        '630 row 7 "transceiveSync without answer" → "READ (blocking call, transceiveSync)" with a card that does ' +
+            'not answer → pass: the answer comes after 3500 ms at most, the error is TIMEOUT → copy the blocking ' +
+            'READ box.',
+        '630 row 8 → after each of rows 5 to 7: "startSession()" + "READ (transceive)" → pass: 9000 → copy the ' +
+            'READ box.',
+        '605 (iOS) "a card of the new identifiers" (FIDO key, PIV, OpenPGP, Keycard, Satochip, TAPSIGNER) → ' +
+            '"READ (transceive)" → pass: the tag box has selectedAid = the identifier of that card, and the READ ' +
+            'box says that no command was sent (not a Tangem card) → copy the tag and READ boxes.',
+        '605 (iOS) "a Type A card without a listed application" → "READ (transceive)" → pass: tag type mifare, ' +
+            'and the READ box has an answer with a status word (no transport error) → copy the tag and READ boxes.',
+        '605 (iOS) "end event, then the answer of endSession" → "READ (transceive)" with a Tangem card → pass: ' +
+            'in the events (newest first) the line "endSession (for this action)" is ABOVE the sessionEnded event ' +
+            '→ copy the events box.',
+        'Not on this page: 605 "the same card during a Tangem scan" (use the card scan of the app).',
+    ],
 };

@@ -6,9 +6,12 @@
  *
  * The page runs here on the real JS layer of the store (`@common/libs/vaultStore`) and a double of the native
  * module. The double has every function that the real module has: the ones that the page may reach, and the
- * ones that it must never reach (the list of the items, the hardware-bound keys, the vault functions). After
- * each test: no forbidden function was called, and every call that takes a name got the fixed test name.
+ * ones that it must never reach (the list of the items, the list of the keys, the vault functions). After
+ * each test: no forbidden function was called, and every call that takes a name got a fixed test name (the
+ * test entry, or one of the two test keys). The biometric module of the app is a double too: the page may
+ * call `authenticate` only.
  */
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 
@@ -19,7 +22,22 @@ import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
 import { AppScreens } from '@common/constants';
 
 import { FEATURE_TEST_PAGES } from '../../pages';
-import { READ_PROMPT, RESOLVED_WITHOUT_VALUE, TEST_ENTRY_NAME, TEST_ENTRY_VALUE, TEXTS } from '../constants';
+import { Biometric } from '@common/libs/biometric';
+
+import {
+    AGREEMENT_PEER_NUMBER,
+    BIOMETRIC_REASON,
+    HOW_TO_CHECK,
+    KEY_PROMPT,
+    READ_PROMPT,
+    RESOLVED_WITHOUT_VALUE,
+    SECOND_CALL_AFTER_MS,
+    SIGN_MESSAGE,
+    TEST_ENTRY_NAME,
+    TEST_ENTRY_VALUE,
+    TEST_KEY_IDS,
+    TEXTS,
+} from '../constants';
 import VaultStoreTestView from '..';
 
 jest.mock('@services/StyleService', () => ({
@@ -39,23 +57,31 @@ jest.mock('@components/General/TouchableDebounce', () => {
     return { TouchableDebounce: MockView };
 });
 jest.mock('@components/General/Switch', () => ({ Switch: 'Switch' }));
+jest.mock('@common/libs/biometric', () => ({
+    Biometric: { authenticate: jest.fn(), isSensorAvailable: jest.fn(), refreshAuthenticationKey: jest.fn() },
+}));
 
 const PAGE = FEATURE_TEST_PAGES.VaultStore;
 const ID = PAGE.viewTestID;
 
 /* The double of the native module ==================================================================== */
 // the functions of the store that the page may reach
-const ALLOWED = ['storeGetInfo', 'storeSetItem', 'storeGetItem', 'storeRemoveItem', 'storeHasItem'] as const;
-// of these, the ones that take the name of an item as their first argument
-const WITH_NAME = ['storeSetItem', 'storeGetItem', 'storeRemoveItem', 'storeHasItem'] as const;
-// every other function of the native module: the rest of the store and the vault functions
-const FORBIDDEN = [
-    'storeListKeys',
+const STORE_ALLOWED = ['storeGetInfo', 'storeSetItem', 'storeGetItem', 'storeRemoveItem', 'storeHasItem'] as const;
+const KEY_ALLOWED = [
     'hardwareKeyCreate',
     'hardwareKeyGetInfo',
     'hardwareKeySign',
     'hardwareKeyAgreement',
     'hardwareKeyDelete',
+] as const;
+const ALLOWED = [...STORE_ALLOWED, ...KEY_ALLOWED] as const;
+// of these, the ones that take the name of an item as their first argument
+const WITH_NAME = ['storeSetItem', 'storeGetItem', 'storeRemoveItem', 'storeHasItem'] as const;
+// and the ones that take the id of a key as their first argument
+const WITH_KEY_ID = KEY_ALLOWED;
+// every other function of the native module: the lists of the store and the vault functions
+const FORBIDDEN = [
+    'storeListKeys',
     'hardwareKeyList',
     'createVault',
     'openVault',
@@ -88,6 +114,10 @@ const INFO = {
     hardwareKeys: { available: true, hardware: 'strongBox', algorithms: ['p256'], purposes: ['sign', 'keyAgreement'] },
 };
 
+// a rejection as the native module of iOS sends it (docs/vault-store.md, "Errors")
+const nativeError = (code: string, message: string, userInfo: Record<string, unknown>) =>
+    Object.assign(new Error(message), { code, userInfo });
+
 const originalModule: any = NativeModules.VaultManagerModule;
 
 const makeNative = (): Native => {
@@ -104,12 +134,46 @@ const makeNative = (): Native => {
     native.storeGetItem = jest.fn(() => Promise.resolve(TEST_ENTRY_VALUE));
     native.storeRemoveItem = jest.fn(() => Promise.resolve(true));
     native.storeHasItem = jest.fn(() => Promise.resolve(true));
+    // the test keys: real P-256 keys of Node, so that the checks of the page run on real values
+    const signKey = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+    const agreementKey = crypto.createECDH('prime256v1');
+    agreementKey.generateKeys();
+    const keys: Record<string, any> = {};
+    const publicKeyHex = (keyId: string) =>
+        keyId === TEST_KEY_IDS.sign
+            ? signKey.publicKey.export({ format: 'der', type: 'spki' }).subarray(-65).toString('hex')
+            : agreementKey.getPublicKey('hex');
+    native.hardwareKeyCreate = jest.fn((keyId: string, options: any) => {
+        if (keys[keyId]) return Promise.reject(nativeError('ALREADY_EXISTS', 'a key with this id exists', {}));
+        keys[keyId] = {
+            keyId,
+            algorithm: 'p256',
+            purpose: options.purpose,
+            requireAuthentication: !!options.requireAuthentication,
+            hardware: 'trustedEnvironment',
+            publicKey: publicKeyHex(keyId),
+        };
+        return Promise.resolve(keys[keyId]);
+    });
+    native.hardwareKeyGetInfo = jest.fn((keyId: string) => Promise.resolve(keys[keyId] ?? null));
+    native.hardwareKeySign = jest.fn((keyId: string, data: string) =>
+        Promise.resolve(
+            crypto
+                .sign('sha256', Buffer.from(data, 'hex'), { key: signKey.privateKey, dsaEncoding: 'ieee-p1363' })
+                .toString('hex'),
+        ),
+    );
+    native.hardwareKeyAgreement = jest.fn((keyId: string, publicKey: string) =>
+        Promise.resolve(agreementKey.computeSecret(Buffer.from(publicKey, 'hex')).toString('hex').toUpperCase()),
+    );
+    native.hardwareKeyDelete = jest.fn((keyId: string) => {
+        const had = !!keys[keyId];
+        delete keys[keyId];
+        return Promise.resolve(had);
+    });
     return native;
 };
 
-// a rejection as the native module of iOS sends it (docs/vault-store.md, "Errors")
-const nativeError = (code: string, message: string, userInfo: Record<string, unknown>) =>
-    Object.assign(new Error(message), { code, userInfo });
 
 
 /* The page under test ==================================================================== */
@@ -173,9 +237,20 @@ describe('the VaultStore test page', () => {
                 const calls = module[name] ? module[name].mock.calls : [];
                 calls.forEach((call) => expect([name, call[0]]).toEqual([name, TEST_ENTRY_NAME]));
             });
+            WITH_KEY_ID.forEach((name) => {
+                const calls = module[name] ? module[name].mock.calls : [];
+                calls.forEach((call) =>
+                    expect([name, Object.values(TEST_KEY_IDS).includes(call[0])]).toEqual([name, true]),
+                );
+            });
         }
         native = undefined;
         NativeModules.VaultManagerModule = originalModule;
+
+        // the biometric module: the prompt only, never a new key
+        expect((Biometric.refreshAuthenticationKey as jest.Mock).mock.calls).toEqual([]);
+        expect((Biometric.isSensorAvailable as jest.Mock).mock.calls).toEqual([]);
+        (Biometric.authenticate as jest.Mock).mockReset();
 
         // no React warning (for example a state that is set after the page is gone)
         expect(consoleError.mock.calls).toEqual([]);
@@ -188,13 +263,13 @@ describe('the VaultStore test page', () => {
         expect(VaultStoreTestView.options()).toEqual({ bottomTabs: { visible: false } });
     });
 
-    it('has its root test id, the name of the module in the header, and the note about the delete', async () => {
+    it('has its root test id, the name of the module in the header, and the note about the removal', async () => {
         await mount(makeNative());
 
         expect(has(PAGE.viewTestID)).toBe(true);
         const header = tree!.root.find((node) => (node.type as any) === 'Header');
         expect(header.props.centerComponent).toEqual({ text: PAGE.title });
-        expect(text(`${ID}-note`)).toContain('Delete the test entry before you leave this page');
+        expect(text(`${ID}-note`)).toContain('Tap "Remove test data" before you leave this page');
     });
 
     it('has a fixed test name and a fixed test value that the store accepts, and shows both', async () => {
@@ -583,6 +658,436 @@ describe('the VaultStore test page', () => {
         });
     });
 
+    describe('how to check', () => {
+        it('has one line per open row of issue 615, each with a test id, and the buttons it names', async () => {
+            await mount(makeNative());
+
+            expect(has(`${ID}-how-to`)).toBe(true);
+            HOW_TO_CHECK.forEach((line, index) =>
+                expect(text(`${ID}-how-to-${index + 1}`)).toBe(`${index + 1}. ${line}`),
+            );
+            const all = HOW_TO_CHECK.join('\n');
+            [
+                'first read of a protected item',
+                'read inside the 10 s',
+                'three calls at the same time',
+                'two cancels',
+                'store prompt, then biometric prompt',
+                'biometric prompt, then store read',
+                'hardware value of a hardware-bound key',
+                'a signature with a protected key verifies',
+                'key agreement',
+            ].forEach((row) => expect([row, all.includes(`615 "${row}"`)]).toEqual([row, true]));
+
+            const labels = tree!.root
+                .findAll((node) => (node.type as any) === 'Button')
+                .map((node) => node.props.label as string);
+            [
+                TEXTS.create,
+                TEXTS.read,
+                TEXTS.readAtOnce,
+                TEXTS.storeThenBiometric,
+                TEXTS.biometricThenStore,
+                TEXTS.keySignCreate,
+                TEXTS.keySignInfo,
+                TEXTS.keySignUse,
+                TEXTS.keyAgreementCreate,
+                TEXTS.keyAgreementUse,
+                TEXTS.cleanup,
+            ].forEach((label) => {
+                expect([label, labels.includes(label)]).toEqual([label, true]);
+                expect([label, all.includes(`"${label}"`)]).toEqual([label, true]);
+            });
+        });
+    });
+
+    describe('the new controls', () => {
+        it('has a test id on every new control and box, and the removes are never disabled', async () => {
+            await mount(makeNative());
+
+            [
+                'keySignCreate',
+                'keySignInfo',
+                'keySignUse',
+                'keyAgreementCreate',
+                'keyAgreementInfo',
+                'keyAgreementUse',
+                'keysDelete',
+                'cleanup',
+            ].forEach((name) => {
+                expect(typeof control(`${ID}-${name}-button`).props.onPress).toBe('function');
+                expect(text(`${ID}-${name}-status`)).toBe(TEXTS.callNone);
+                expect(has(`${ID}-${name}-box`)).toBe(true);
+            });
+            ['readAtOnce', 'storeThenBiometric', 'biometricThenStore'].forEach((name) => {
+                expect(typeof control(`${ID}-${name}-button`).props.onPress).toBe('function');
+                expect(text(`${ID}-${name}-status`)).toBe(TEXTS.callNone);
+                expect(has(`${ID}-${name}-summary-box`)).toBe(true);
+                expect(has(`${ID}-${name}-1-box`)).toBe(true);
+                expect(has(`${ID}-${name}-2-box`)).toBe(true);
+            });
+            expect(has(`${ID}-readAtOnce-3-box`)).toBe(true);
+            expect(typeof control(`${ID}-key-require-authentication-switch`).props.onChange).toBe('function');
+            expect(text(`${ID}-key-sign-id`)).toBe(TEST_KEY_IDS.sign);
+            expect(text(`${ID}-key-agreement-id`)).toBe(TEST_KEY_IDS.keyAgreement);
+            expect(control(`${ID}-cleanup-button`).props.isDisabled).toBe(false);
+            expect(control(`${ID}-keysDelete-button`).props.isDisabled).toBe(false);
+        });
+
+        it('has fixed test key ids that the store accepts, and ASCII texts for the JavaScript checks', () => {
+            Object.values(TEST_KEY_IDS).forEach((keyId) => {
+                expect(keyId).toMatch(/^[A-Za-z0-9._-]{1,64}$/);
+                expect(keyId).toContain('feature-test');
+            });
+            expect(SIGN_MESSAGE).toMatch(/^[\x20-\x7e]+$/);
+            expect(AGREEMENT_PEER_NUMBER).toMatch(/^[0-9a-f]{64}$/);
+        });
+    });
+
+    describe('read 3 times at once', () => {
+        it('starts the three reads before any answer, and shows each raw answer, the order and the times', async () => {
+            await mount(makeNative());
+            const answers: Array<{ resolve: (value: any) => void; reject: (error: any) => void }> = [];
+            native!.storeGetItem.mockImplementation(
+                () =>
+                    new Promise((resolve, reject) => {
+                        answers.push({ resolve, reject });
+                    }),
+            );
+
+            await press(`${ID}-readAtOnce-button`);
+            // all three are on their way at the same time
+            expect(native!.storeGetItem.mock.calls).toEqual([
+                [TEST_ENTRY_NAME, { prompt: READ_PROMPT }],
+                [TEST_ENTRY_NAME, { prompt: READ_PROMPT }],
+                [TEST_ENTRY_NAME, { prompt: READ_PROMPT }],
+            ]);
+            expect(text(`${ID}-readAtOnce-status`)).toBe(TEXTS.callRunning);
+            expect(control(`${ID}-readAtOnce-button`).props.isDisabled).toBe(true);
+            await press(`${ID}-readAtOnce-button`);
+            expect(native!.storeGetItem).toHaveBeenCalledTimes(3);
+
+            await act(async () => answers[2].resolve(TEST_ENTRY_VALUE));
+            await act(async () =>
+                answers[0].reject(
+                    nativeError('AUTH_CANCELLED', 'The user closed the authentication', {
+                        platform: 'android',
+                        operation: 'storeGetItem',
+                        authenticationError: 10,
+                    }),
+                ),
+            );
+            await act(async () => answers[1].resolve(TEST_ENTRY_VALUE));
+            await flush();
+
+            expect(text(`${ID}-readAtOnce-status`)).toMatch(/^All calls answered \(\d+(\.\d)? ms\)$/);
+            const summary = JSON.parse(text(`${ID}-readAtOnce-summary-box-result`));
+            expect(summary.answerOrder).toEqual(['read 3', 'read 1', 'read 2']);
+            expect(summary.calls.map((call: any) => call.answer)).toEqual([2, 3, 1]);
+            summary.calls.forEach((call: any) => {
+                expect(typeof call.ms).toBe('number');
+                expect(typeof call.startedAtMs).toBe('number');
+            });
+            expect(text(`${ID}-readAtOnce-3-box-result`)).toBe(TEST_ENTRY_VALUE);
+            expect(text(`${ID}-readAtOnce-2-box-result`)).toBe(TEST_ENTRY_VALUE);
+            const error = JSON.parse(text(`${ID}-readAtOnce-1-box-error`));
+            expect(error.code).toBe('AUTH_CANCELLED');
+            expect(error.native.authenticationError).toBe(10);
+            expect(has(`${ID}-readAtOnce-1-box-result`)).toBe(false);
+            expect(control(`${ID}-readAtOnce-button`).props.isDisabled).toBe(false);
+        });
+    });
+
+    describe('the prompt of the store and the prompt of the biometric module', () => {
+        beforeEach(() => {
+            jest.useFakeTimers();
+        });
+        afterEach(() => {
+            jest.useRealTimers();
+        });
+
+        const deferred = () => {
+            let resolve: (value: any) => void = () => {};
+            let reject: (error: any) => void = () => {};
+            const promise = new Promise((done, fail) => {
+                resolve = done;
+                reject = fail;
+            });
+            return { promise, resolve, reject };
+        };
+        const biometricError = (code: string) => Object.assign(new Error(code), { name: code });
+        const later = async (ms: number) => {
+            await act(async () => {
+                jest.advanceTimersByTime(ms);
+            });
+            await flush();
+        };
+
+        it('store read, then the biometric prompt after the delay: both raw answers and their order', async () => {
+            await mount(makeNative());
+            const read = deferred();
+            native!.storeGetItem.mockImplementation(() => read.promise);
+            (Biometric.authenticate as jest.Mock).mockRejectedValue(biometricError('NOT_AVAILABLE'));
+
+            await press(`${ID}-storeThenBiometric-button`);
+            expect(native!.storeGetItem.mock.calls).toEqual([[TEST_ENTRY_NAME, { prompt: READ_PROMPT }]]);
+            expect(Biometric.authenticate).not.toHaveBeenCalled();
+
+            await later(SECOND_CALL_AFTER_MS - 1);
+            expect(Biometric.authenticate).not.toHaveBeenCalled();
+            await later(1);
+            expect((Biometric.authenticate as jest.Mock).mock.calls).toEqual([[BIOMETRIC_REASON]]);
+            expect(text(`${ID}-storeThenBiometric-status`)).toBe(TEXTS.callRunning);
+
+            await act(async () => read.resolve(TEST_ENTRY_VALUE));
+            await flush();
+
+            const summary = JSON.parse(text(`${ID}-storeThenBiometric-summary-box-result`));
+            expect(summary.answerOrder).toEqual([TEXTS.biometricPrompt, TEXTS.storeRead]);
+            expect(summary.firstAnsweredBeforeSecondStarted).toBe(false);
+            expect(summary.calls[1].startedAtMs).toBeGreaterThanOrEqual(SECOND_CALL_AFTER_MS);
+            expect(text(`${ID}-storeThenBiometric-1-box-result`)).toBe(TEST_ENTRY_VALUE);
+            expect(JSON.parse(text(`${ID}-storeThenBiometric-2-box-error`))).toEqual({
+                name: 'NOT_AVAILABLE',
+                message: 'NOT_AVAILABLE',
+            });
+        });
+
+        it('biometric prompt, then the store read after the delay: the raw AUTH_FAILED of the store', async () => {
+            await mount(makeNative());
+            const prompt = deferred();
+            (Biometric.authenticate as jest.Mock).mockImplementation(() => prompt.promise);
+            native!.storeGetItem.mockRejectedValue(
+                nativeError('AUTH_FAILED', 'storeGetItem: no device authentication', {
+                    platform: 'android',
+                    operation: 'storeGetItem',
+                    nativeMessage: 'another authentication prompt is showing',
+                }),
+            );
+
+            await press(`${ID}-biometricThenStore-button`);
+            expect((Biometric.authenticate as jest.Mock).mock.calls).toEqual([[BIOMETRIC_REASON]]);
+            expect(native!.storeGetItem).not.toHaveBeenCalled();
+            await later(SECOND_CALL_AFTER_MS);
+            expect(native!.storeGetItem).toHaveBeenCalledTimes(1);
+
+            await act(async () => prompt.resolve('Biometrics'));
+            await flush();
+
+            const summary = JSON.parse(text(`${ID}-biometricThenStore-summary-box-result`));
+            expect(summary.answerOrder).toEqual([TEXTS.storeRead, TEXTS.biometricPrompt]);
+            expect(text(`${ID}-biometricThenStore-1-box-result`)).toBe('Biometrics');
+            const error = JSON.parse(text(`${ID}-biometricThenStore-2-box-error`));
+            expect(error.code).toBe('AUTH_FAILED');
+            expect(error.native.message).toBe('another authentication prompt is showing');
+            expect(text(`${ID}-biometricThenStore-status`)).toMatch(/^All calls answered/);
+        });
+
+        it('says when the first call answered before the second one started (no prompt was up)', async () => {
+            await mount(makeNative());
+            (Biometric.authenticate as jest.Mock).mockResolvedValue('Biometrics');
+
+            await press(`${ID}-storeThenBiometric-button`);
+            await later(SECOND_CALL_AFTER_MS);
+
+            const summary = JSON.parse(text(`${ID}-storeThenBiometric-summary-box-result`));
+            expect(summary.firstAnsweredBeforeSecondStarted).toBe(true);
+            expect(summary.answerOrder).toEqual([TEXTS.storeRead, TEXTS.biometricPrompt]);
+        });
+
+        it('does not start the second call when the page closes during the delay', async () => {
+            await mount(makeNative());
+            const read = deferred();
+            native!.storeGetItem.mockImplementation(() => read.promise);
+
+            await press(`${ID}-storeThenBiometric-button`);
+            act(() => tree!.unmount());
+            tree = undefined;
+            await later(SECOND_CALL_AFTER_MS * 2);
+            await act(async () => read.resolve(TEST_ENTRY_VALUE));
+            await flush();
+
+            expect(Biometric.authenticate).not.toHaveBeenCalled();
+            // the check after each test: no state after unmount (no console.error)
+        });
+    });
+
+    describe('the test hardware keys', () => {
+        it('creates the sign key with its fixed id, and shows the raw info and its hardware value', async () => {
+            await mount(makeNative());
+            expect(text(`${ID}-key-sign-hardware`)).toBe(TEXTS.unknownValue);
+            await press(`${ID}-keySignCreate-button`);
+
+            expect(native!.hardwareKeyCreate.mock.calls).toEqual([
+                [TEST_KEY_IDS.sign, { purpose: 'sign', requireAuthentication: true }],
+            ]);
+            const created = JSON.parse(text(`${ID}-keySignCreate-box-result`));
+            expect(created.hardware).toBe('trustedEnvironment');
+            expect(created.publicKey).toMatch(/^04[0-9a-f]{128}$/);
+            expect(text(`${ID}-key-sign-hardware`)).toBe('trustedEnvironment');
+
+            await press(`${ID}-keySignInfo-button`);
+            expect(native!.hardwareKeyGetInfo.mock.calls).toEqual([[TEST_KEY_IDS.sign]]);
+            expect(JSON.parse(text(`${ID}-keySignInfo-box-result`))).toEqual(created);
+
+            // a second create: the raw ALREADY_EXISTS
+            await press(`${ID}-keySignCreate-button`);
+            expect(JSON.parse(text(`${ID}-keySignCreate-box-error`)).code).toBe('ALREADY_EXISTS');
+        });
+
+        it('creates the keys without authentication when the switch is off', async () => {
+            await mount(makeNative());
+            act(() => control(`${ID}-key-require-authentication-switch`).props.onChange(false));
+            await press(`${ID}-keyAgreementCreate-button`);
+            expect(native!.hardwareKeyCreate.mock.calls).toEqual([
+                [TEST_KEY_IDS.keyAgreement, { purpose: 'keyAgreement', requireAuthentication: false }],
+            ]);
+            expect(text(`${ID}-key-agreement-hardware`)).toBe('trustedEnvironment');
+        });
+
+        it('signs the fixed message and says "valid" when the signature is good for the public key', async () => {
+            await mount(makeNative());
+            await press(`${ID}-keySignCreate-button`);
+            await press(`${ID}-keySignUse-button`);
+
+            const messageHex = Buffer.from(SIGN_MESSAGE, 'ascii').toString('hex');
+            expect(native!.hardwareKeySign.mock.calls).toEqual([
+                [
+                    TEST_KEY_IDS.sign,
+                    messageHex,
+                    { encoding: 'hex', hash: 'sha256', format: 'raw', prompt: KEY_PROMPT },
+                ],
+            ]);
+            const out = JSON.parse(text(`${ID}-keySignUse-box-result`));
+            expect(out.message).toBe(SIGN_MESSAGE);
+            expect(out.messageHex).toBe(messageHex);
+            expect(out.signature).toMatch(/^[0-9a-f]{128}$/);
+            expect(out.check).toBe(TEXTS.valid);
+            expect(text(`${ID}-key-sign-verdict`)).toBe(TEXTS.valid);
+        });
+
+        it('says "NOT valid" for a signature that does not fit the public key', async () => {
+            await mount(makeNative());
+            await press(`${ID}-keySignCreate-button`);
+            native!.hardwareKeySign.mockResolvedValue('11'.repeat(64));
+            await press(`${ID}-keySignUse-button`);
+
+            expect(JSON.parse(text(`${ID}-keySignUse-box-result`)).check).toBe(TEXTS.notValid);
+            expect(text(`${ID}-key-sign-verdict`)).toBe(TEXTS.notValid);
+
+            // a signature in a wrong form: NOT valid, with the reason
+            native!.hardwareKeySign.mockResolvedValue('11');
+            await press(`${ID}-keySignUse-button`);
+            const out = JSON.parse(text(`${ID}-keySignUse-box-result`));
+            expect(out.check.notValid.message).toContain('64 bytes');
+            expect(text(`${ID}-key-sign-verdict`)).toBe(TEXTS.notValid);
+        });
+
+        it('does not sign when there is no test key, and shows the raw error of a failed signature', async () => {
+            await mount(makeNative());
+            await press(`${ID}-keySignUse-button`);
+            expect(native!.hardwareKeySign).not.toHaveBeenCalled();
+            expect(text(`${ID}-key-sign-verdict`)).toBe(TEXTS.noKey);
+
+            await press(`${ID}-keySignCreate-button`);
+            native!.hardwareKeySign.mockRejectedValue(
+                nativeError('AUTH_CANCELLED', 'The user closed the authentication', {
+                    platform: 'android',
+                    operation: 'hardwareKeySign',
+                }),
+            );
+            await press(`${ID}-keySignUse-button`);
+            expect(JSON.parse(text(`${ID}-keySignUse-box-error`)).code).toBe('AUTH_CANCELLED');
+            expect(text(`${ID}-key-sign-verdict`)).toBe(TEXTS.unknownValue);
+        });
+
+        it('key agreement with the fixed public key: the same value as JavaScript', async () => {
+            await mount(makeNative());
+            await press(`${ID}-keyAgreementCreate-button`);
+            await press(`${ID}-keyAgreementUse-button`);
+
+            const other = crypto.createECDH('prime256v1');
+            other.setPrivateKey(Buffer.from(AGREEMENT_PEER_NUMBER, 'hex'));
+            expect(native!.hardwareKeyAgreement.mock.calls).toEqual([
+                [TEST_KEY_IDS.keyAgreement, other.getPublicKey('hex'), { encoding: 'hex', prompt: KEY_PROMPT }],
+            ]);
+            const out = JSON.parse(text(`${ID}-keyAgreementUse-box-result`));
+            expect(out.otherPublicKey).toBe(other.getPublicKey('hex'));
+            expect(out.javaScriptValue).toBe(out.hardwareValue.toLowerCase());
+            expect(out.check).toBe(TEXTS.sameValue);
+            expect(text(`${ID}-key-agreement-verdict`)).toBe(TEXTS.sameValue);
+
+            native!.hardwareKeyAgreement.mockResolvedValue('00'.repeat(32));
+            await press(`${ID}-keyAgreementUse-button`);
+            expect(text(`${ID}-key-agreement-verdict`)).toBe(TEXTS.otherValue);
+        });
+
+        it('shows the raw NOT_SUPPORTED of a phone without key agreement', async () => {
+            await mount(makeNative());
+            native!.hardwareKeyCreate.mockRejectedValue(
+                nativeError('NOT_SUPPORTED', 'hardwareKeyCreate: no key agreement on this phone', {
+                    platform: 'android',
+                    operation: 'hardwareKeyCreate',
+                }),
+            );
+            await press(`${ID}-keyAgreementCreate-button`);
+            expect(text(`${ID}-keyAgreementCreate-status`)).toMatch(/^Not supported in this build/);
+            expect(JSON.parse(text(`${ID}-keyAgreementCreate-box-error`)).code).toBe('NOT_SUPPORTED');
+        });
+
+        it('deletes both test keys with their fixed ids, and shows the answer of each', async () => {
+            await mount(makeNative());
+            await press(`${ID}-keySignCreate-button`);
+            await press(`${ID}-keysDelete-button`);
+
+            expect(native!.hardwareKeyDelete.mock.calls).toEqual([[TEST_KEY_IDS.sign], [TEST_KEY_IDS.keyAgreement]]);
+            expect(JSON.parse(text(`${ID}-keysDelete-box-result`))).toEqual({
+                sign: { result: true },
+                keyAgreement: { result: false },
+            });
+            expect(text(`${ID}-key-sign-hardware`)).toBe(TEXTS.unknownValue);
+
+            native!.hardwareKeyDelete.mockRejectedValueOnce(nativeError('OPERATION_FAILED', 'no delete', {}));
+            await press(`${ID}-keysDelete-button`);
+            const error = JSON.parse(text(`${ID}-keysDelete-box-error`));
+            expect(error.sign.error.code).toBe('OPERATION_FAILED');
+            expect(error.keyAgreement).toEqual({ result: false });
+        });
+    });
+
+    describe('remove test data', () => {
+        it('removes the test entry and both test keys, with the fixed names; the entry is gone', async () => {
+            await mount(makeNative());
+            await press(`${ID}-create-button`);
+            await press(`${ID}-keySignCreate-button`);
+            await press(`${ID}-cleanup-button`);
+
+            expect(native!.storeRemoveItem.mock.calls).toEqual([[TEST_ENTRY_NAME]]);
+            expect(native!.hardwareKeyDelete.mock.calls).toEqual([[TEST_KEY_IDS.sign], [TEST_KEY_IDS.keyAgreement]]);
+            expect(JSON.parse(text(`${ID}-cleanup-box-result`))).toEqual({
+                testEntry: { result: true },
+                signKey: { result: true },
+                keyAgreementKey: { result: false },
+            });
+            expect(text(`${ID}-entry-state`)).toBe(TEXTS.entryAbsent);
+            expect(text(`${ID}-key-sign-hardware`)).toBe(TEXTS.unknownValue);
+        });
+
+        it('runs also while other calls are on their way, and shows a failed part as an error', async () => {
+            await mount(makeNative());
+            native!.storeGetItem.mockImplementation(() => new Promise(() => {}));
+            await press(`${ID}-readAtOnce-button`);
+            native!.storeRemoveItem.mockRejectedValueOnce(nativeError('OPERATION_FAILED', 'not removed', {}));
+            await press(`${ID}-cleanup-button`);
+
+            const error = JSON.parse(text(`${ID}-cleanup-box-error`));
+            expect(error.testEntry.error.code).toBe('OPERATION_FAILED');
+            expect(error.signKey).toEqual({ result: false });
+            expect(text(`${ID}-entry-state`)).toBe(TEXTS.entryUnknown);
+            expect(control(`${ID}-cleanup-button`).props.isDisabled).toBe(false);
+        });
+    });
+
     describe('leaving the page', () => {
         it('does no native call at unmount, and a call that ends later sets no state', async () => {
             await mount(makeNative());
@@ -619,36 +1124,59 @@ describe('the VaultStore test page', () => {
         it('reaches the store only through the JS layer, in one file, with no name from outside', () => {
             expect(sources.map((source) => source.name).sort()).toEqual([
                 'VaultStoreTestView.tsx',
+                'biometricPrompt.ts',
                 'constants.ts',
                 'index.ts',
+                'p256.ts',
                 'styles.tsx',
                 'testEntry.ts',
+                'timing.ts',
             ]);
 
             sources.forEach(({ name, text: source }) => {
-                // never the native module, never a function over all items or over the hardware-bound keys
-                // (`hardwareKeys` of the support values is a field of `getInfo`, not a function)
-                ['NativeModules', 'VaultManagerModule', 'listKeys', 'HardwareKeys'].forEach((word) =>
+                // never the native module, never a function over all items or over all keys
+                ['NativeModules', 'VaultManagerModule', 'listKeys', 'HardwareKeys.list'].forEach((word) =>
                     expect([name, word, source.includes(word)]).toEqual([name, word, false]),
                 );
                 const nativeName = /hardwareKey[A-Z]|store(GetInfo|SetItem|GetItem|RemoveItem|HasItem|ListKeys)/;
                 expect([name, nativeName.test(source)]).toEqual([name, false]);
                 // no text field: no name and no value comes from the user
                 expect([name, /TextInput|onChangeText/.test(source)]).toEqual([name, false]);
-                // only testEntry.ts imports the layer
+                // only testEntry.ts imports the layer and uses the keys
                 expect([name, source.includes('@common/libs/vaultStore')]).toEqual([name, name === 'testEntry.ts']);
+                expect([name, /HardwareKeys\./.test(source)]).toEqual([name, name === 'testEntry.ts']);
+                // only biometricPrompt.ts reaches the biometric module, and only its prompt
+                expect([name, source.includes('@common/libs/biometric')]).toEqual([
+                    name,
+                    name === 'biometricPrompt.ts',
+                ]);
+                const notThePrompt = /\.refreshAuthenticationKey\s*\(|isSensorAvailable|AuthenticationService/;
+                expect([name, notThePrompt.test(source)]).toEqual([name, false]);
             });
 
-            // every call of the layer that takes a name gets the constant
+            // every call of the layer that takes a name gets a constant
             const entry = sources.find((source) => source.name === 'testEntry.ts')!.text;
-            const calls = entry.match(/VaultStore\.\w+\([^)]*\)/g) || [];
-            expect(calls.map((call) => call.replace(/\s+/g, ' '))).toEqual([
+            const calls = entry.match(/(VaultStore|HardwareKeys)\.\w+\([^)]*\)/g) || [];
+            expect(calls.map((call) => call.replace(/\s+/g, ' ').replace(/, \)$/, ')'))).toEqual([
                 'VaultStore.getInfo()',
                 'VaultStore.setItem(TEST_ENTRY_NAME, TEST_ENTRY_VALUE, { requireAuthentication })',
                 'VaultStore.hasItem(TEST_ENTRY_NAME)',
                 'VaultStore.getItem(TEST_ENTRY_NAME, { prompt: READ_PROMPT })',
                 'VaultStore.removeItem(TEST_ENTRY_NAME)',
+                'HardwareKeys.create(TEST_KEY_IDS[purpose], { purpose, requireAuthentication })',
+                'HardwareKeys.getInfo(TEST_KEY_IDS[purpose])',
+                'HardwareKeys.sign(TEST_KEY_IDS.sign, messageHex, ' +
+                    '{ encoding: \'hex\', hash: \'sha256\', format: \'raw\', prompt: KEY_PROMPT, })',
+                'HardwareKeys.keyAgreement(TEST_KEY_IDS.keyAgreement, publicKeyHex, ' +
+                    '{ encoding: \'hex\', prompt: KEY_PROMPT })',
+                'HardwareKeys.delete(TEST_KEY_IDS[purpose])',
             ]);
+            // the purpose is a type of two values: the id is always one of the two test ids
+            const constants = sources.find((source) => source.name === 'constants.ts')!.text;
+            expect(constants).toContain('export type TestKeyPurpose = \'sign\' | \'keyAgreement\';');
+
+            const biometric = sources.find((source) => source.name === 'biometricPrompt.ts')!.text;
+            expect(biometric.match(/Biometric\.\w+\([^)]*\)/g)).toEqual(['Biometric.authenticate(BIOMETRIC_REASON)']);
         });
 
         // The words above are a list of what is forbidden. This is the list of what is allowed: a new import
@@ -666,13 +1194,19 @@ describe('the VaultStore test page', () => {
                     '../components',
                     '../pages',
                     './constants',
+                    './biometricPrompt',
+                    './p256',
                     './testEntry',
+                    './timing',
                     './styles',
                 ],
+                'biometricPrompt.ts': ['@common/libs/biometric', './constants'],
                 'constants.ts': [],
                 'index.ts': ['./VaultStoreTestView'],
+                'p256.ts': [],
                 'styles.tsx': ['@services/StyleService', '@theme'],
                 'testEntry.ts': ['@common/libs/vaultStore', './constants'],
+                'timing.ts': [],
             };
             // `import ... from 'x'`, `export ... from 'x'`, `import 'x'`, `import('x')`, `require('x')`
             const specifier = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)(['"`])([^'"`]+)\1/g;
@@ -686,8 +1220,8 @@ describe('the VaultStore test page', () => {
                 // from React Native: components only
                 const reactNative = source.match(/import\s*{([^}]*)}\s*from\s*'react-native'/);
                 if (reactNative) {
-                    const names = reactNative[1].split(',').map((part) => part.trim());
-                    expect([name, names.filter((part) => part !== '')]).toEqual([name, ['Text', 'View']]);
+                    const names = reactNative[1].split(',').map((value) => value.trim());
+                    expect([name, names.filter((value) => value !== '')]).toEqual([name, ['Text', 'View']]);
                 }
             });
             // the refused modules, as a second look at the list above
@@ -699,8 +1233,18 @@ describe('the VaultStore test page', () => {
             expect(refused.test('@store')).toBe(true);
             expect(refused.test('@store/repositories')).toBe(true);
             expect(refused.test('@services/BackendService')).toBe(true);
+            expect(refused.test('@services/AuthenticationService')).toBe(true);
             expect(refused.test('@common/libs/vaultStore')).toBe(false);
             expect(refused.test('@services/StyleService')).toBe(false);
+        });
+
+        it('keeps the guard of the library: no page file but testEntry.ts names the store', () => {
+            // src/common/libs/__tests__/vaultStore.test.ts allows one user of the layer: testEntry.ts
+            sources
+                .filter(({ name }) => name !== 'testEntry.ts')
+                .forEach(({ name, text: source }) =>
+                    expect([name, /vaultStore|hardwareKeyCreate|storeSetItem/.test(source)]).toEqual([name, false]),
+                );
         });
     });
 });

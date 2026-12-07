@@ -18,6 +18,7 @@ import { FEATURE_TEST_PAGES } from '../../pages';
 import { ResultBox } from '../../components';
 import NfcTransportTestView from '..';
 import { testRecord } from '../ndefWriteGuard';
+import TEXT from '../texts';
 
 import {
     CARD_ID,
@@ -241,13 +242,18 @@ describe('the NfcTransport test page', () => {
                     'loop-button',
                     'ndef-read-button',
                     'ndef-write-button',
+                    'other-module-button',
+                    'probe-off',
+                    'probe-on',
                 ]
                     .map(id)
                     .sort(),
             );
             const boxes = tree.root.findAll((node) => node.type === ResultBox).map((node) => node.props.testID);
             expect(new Set(boxes).size).toBe(boxes.length);
-            expect(boxes).toHaveLength(14);
+            expect(boxes).toHaveLength(16);
+            expect(boxes).toContain(id('otherModule-box'));
+            expect(boxes).toContain(id('probe-box'));
         });
 
         it('says at the time limit option what 60000 ms can do on Android', () => {
@@ -271,7 +277,7 @@ describe('the NfcTransport test page', () => {
             expect(hasButton('start-later-button')).toBe(true);
             const boxes = tree.root.findAll((node) => node.type === ResultBox).map((node) => node.props.testID);
             expect(boxes).toContain(id('startLater-box'));
-            expect(boxes).toHaveLength(15);
+            expect(boxes).toHaveLength(17);
         });
 
         it('makes no call to the native module when it opens, and none when it closes without a session', async () => {
@@ -1360,8 +1366,253 @@ describe('the NfcTransport test page', () => {
         });
     });
 
+    describe('how to check', () => {
+        beforeEach(mount);
+
+        it('has one line per open row of issues 616, 630 and 605, each with a test id', () => {
+            expect(tree.root.findAll((node) => node.props.testID === id('how-to')).length).toBeGreaterThan(0);
+            TEXT.howTo.forEach((line, index) => {
+                const found = tree.root.findAll((node) => node.props.testID === id(`how-to-${index + 1}`));
+                expect(found[0].props.children).toBe(`${index + 1}. ${line}`);
+            });
+            const all = TEXT.howTo.join('\n');
+            [
+                '616 "a response longer than 256 bytes"',
+                '616 "Android 13 or later: card taken away during an exchange"',
+                '616 "NDEF: read an NDEF tag"',
+                '616 / 605 "write only to an empty test tag"',
+                '630 rows 1 to 4',
+                '630 row 5',
+                '630 row 6',
+                '630 row 7',
+                '630 row 8',
+                '605 (iOS) "a card of the new identifiers"',
+                '605 (iOS) "a Type A card without a listed application"',
+                '605 (iOS) "end event, then the answer of endSession"',
+            ].forEach((row) => expect([row, all.includes(row)]).toEqual([row, true]));
+            // 60000 ms, as issue 630 asks
+            expect(all).toContain('60000 ms');
+        });
+
+        it('names only buttons that the page has', () => {
+            const labels = tree.root
+                .findAll((node) => (node.type as any) === 'Button')
+                .map((node) => node.props.label as string);
+            const buttonName = /"[^"]+\(\)[^"]*"|"READ[^"]*"|"Timed calls on"|"Time a call[^"]*"/g;
+            const named = TEXT.howTo.join('\n').match(buttonName);
+            expect(named!.length).toBeGreaterThan(10);
+            named!.forEach((quoted) => {
+                const label = quoted.slice(1, -1);
+                expect([label, labels.includes(label)]).toEqual([label, true]);
+            });
+        });
+    });
+
+    describe('other native calls during an exchange (issue 630)', () => {
+        let deviceUtils: any;
+        const original = NativeModules.DeviceUtilsModule;
+
+        beforeEach(() => {
+            deviceUtils = { getElapsedRealtime: jest.fn(() => Promise.resolve('1234')) };
+            NativeModules.DeviceUtilsModule = deviceUtils;
+            mount();
+        });
+        afterEach(() => {
+            NativeModules.DeviceUtilsModule = original;
+        });
+
+        // an exchange that waits until the test lets it answer
+        const slowExchange = () => {
+            let release = () => {};
+            mock.native.transceive.mockImplementationOnce(
+                (apdu: string) =>
+                    new Promise((resolve) => {
+                        release = () => resolve({ response: mock.card.answer(apdu) });
+                    }),
+            );
+            return () => release();
+        };
+
+        it('times one call of the other module, and says that no exchange was going', async () => {
+            await press('other-module-button');
+
+            expect(deviceUtils.getElapsedRealtime).toHaveBeenCalledTimes(1);
+            const out = result('otherModule');
+            expect(out).toEqual({
+                ms: expect.any(Number),
+                exchangeRunningAtCall: false,
+                exchangeRunningAtAnswer: false,
+                result: '1234',
+            });
+            expect(text('otherModule', 'error')).toBeUndefined();
+            expect(box('otherModule').title).toMatch(/ · \d+(\.\d)? ms$/);
+            // no call of the NFC module for it
+            Object.values(mock.native).forEach((method) => expect(method).not.toHaveBeenCalled());
+        });
+
+        it('during an exchange: the call answers while the exchange goes on, with how long it was going', async () => {
+            await startSession();
+            const release = slowExchange();
+            await tap('read-button');
+            expect(mock.native.transceive).toHaveBeenCalledTimes(1);
+
+            await press('other-module-button');
+            const out = result('otherModule');
+            expect(out.exchangeRunningAtCall).toBe(true);
+            expect(typeof out.exchangeRunningForMsAtCall).toBe('number');
+            expect(out.exchangeRunningAtAnswer).toBe(true);
+            expect(out.result).toBe('1234');
+            expect(box('read').result).toBeUndefined();
+
+            await act(async () => {
+                release();
+                await flush();
+            });
+            expect(result('read').card.statusWord).toBe('9000');
+            // the timed call sent nothing to the card
+            expect(mock.native.transceive).toHaveBeenCalledTimes(1);
+
+            await press('other-module-button');
+            expect(result('otherModule').exchangeRunningAtCall).toBe(false);
+        });
+
+        it('shows the raw error of the other module, and its absence in a build without it', async () => {
+            const clockError = Object.assign(new Error('no clock'), { code: 'E_CLOCK' });
+            deviceUtils.getElapsedRealtime.mockRejectedValueOnce(clockError);
+            await press('other-module-button');
+            expect(JSON.parse(text('otherModule', 'error')!)).toEqual({
+                name: 'Error',
+                message: 'no clock',
+                code: 'E_CLOCK',
+            });
+            expect(result('otherModule').exchangeRunningAtCall).toBe(false);
+
+            NativeModules.DeviceUtilsModule = undefined as any;
+            await press('other-module-button');
+            expect(text('otherModule', 'error')).toContain('DeviceUtilsModule.getElapsedRealtime is not in this build');
+        });
+
+        it('"Timed calls on": the other module and getStatus() 1 s into an exchange that is still going', async () => {
+            expect(button('probe-off').props.isSelected).toBe(true);
+            await press('probe-on');
+            expect(button('probe-on').props.isSelected).toBe(true);
+            await startSession();
+
+            // an exchange that answers at once: no timed call
+            await press('read-button');
+            await act(async () => {
+                await wait(1100);
+            });
+            expect(box('probe').result).toBeUndefined();
+            expect(deviceUtils.getElapsedRealtime).not.toHaveBeenCalled();
+
+            // an exchange that waits: the timed calls after 1 second
+            const release = slowExchange();
+            await tap('read-button');
+            await act(async () => {
+                await wait(1100);
+                await flush();
+            });
+            expect(deviceUtils.getElapsedRealtime).toHaveBeenCalledTimes(1);
+            const lines = result('probe');
+            expect(lines).toHaveLength(1);
+            expect(lines[0].otherModule.exchangeRunningAtCall).toBe(true);
+            expect(lines[0].otherModule.exchangeRunningForMsAtCall).toBeGreaterThanOrEqual(900);
+            expect(lines[0].otherModule.result).toBe('1234');
+            expect(lines[0].getStatus.result.sessionActive).toBe(true);
+            expect(typeof lines[0].getStatus.ms).toBe('number');
+
+            await act(async () => {
+                release();
+                await flush();
+            });
+            expect(result('read').card.statusWord).toBe('9000');
+        });
+
+        it('"Timed calls off" (the default): no timed call during a slow exchange', async () => {
+            await startSession();
+            const release = slowExchange();
+            await tap('read-button');
+            await act(async () => {
+                await wait(1100);
+            });
+            expect(deviceUtils.getElapsedRealtime).not.toHaveBeenCalled();
+            expect(box('probe').result).toBeUndefined();
+            await act(async () => {
+                release();
+                await flush();
+            });
+        });
+
+        it('does not touch the other module when the code of the page loads', () => {
+            jest.isolateModules(() => {
+                const getter = jest.fn(() => deviceUtils);
+                const { NativeModules: Modules } = require('react-native');
+                Object.defineProperty(Modules, 'DeviceUtilsModule', { configurable: true, get: getter });
+
+                const View = require('..').default;
+                expect(View.screenName).toBe(PAGE.screen);
+                expect(getter).not.toHaveBeenCalled();
+                Object.defineProperty(Modules, 'DeviceUtilsModule', {
+                    configurable: true,
+                    writable: true,
+                    value: original,
+                });
+            });
+        });
+    });
+
     describe('when the page closes', () => {
         beforeEach(mount);
+
+        it('ends a session whose start answers after the page closed (iOS can run an end first)', async () => {
+            const startNow = mock.native.startSession.getMockImplementation()!;
+            let release = () => {};
+            mock.native.startSession.mockImplementationOnce(
+                (...args: any[]) =>
+                    new Promise((resolve) => {
+                        release = () => resolve(startNow(...args));
+                    }),
+            );
+            await tap('start-button');
+            await act(async () => {
+                tree.unmount();
+                await flush();
+            });
+            // the end at once (it can reach the native side before the start)
+            expect(mock.native.endSession).toHaveBeenCalledTimes(1);
+
+            await act(async () => {
+                release();
+                await flush();
+            });
+            // and the end after the answer of the start
+            expect(mock.native.endSession).toHaveBeenCalledTimes(2);
+            expect(mock.native.endSession.mock.invocationCallOrder[1]).toBeGreaterThan(
+                mock.native.startSession.mock.invocationCallOrder[0],
+            );
+        });
+
+        it('sends no second end for a start that failed after the page closed', async () => {
+            let fail = () => {};
+            mock.native.startSession.mockImplementationOnce(
+                () =>
+                    new Promise((_, reject) => {
+                        fail = () => reject(rejection('NOT_ENABLED', { stage: 'start' }, 'NFC is switched off'));
+                    }),
+            );
+            await tap('start-button');
+            await act(async () => {
+                tree.unmount();
+                await flush();
+            });
+            await act(async () => {
+                fail();
+                await flush();
+            });
+            expect(mock.native.endSession).toHaveBeenCalledTimes(1);
+        });
+
 
         it('ends the session that it started, and removes its listeners', async () => {
             await startSession();

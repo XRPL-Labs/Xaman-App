@@ -2,17 +2,21 @@
  * Feature test: Vault store (issue 745)
  *
  * A tester can check the vault store (docs/vault-store.md) on a store build: the support values of the store on
- * this phone, and one test entry that can be made, checked, read (with the authentication prompt of the system)
- * and deleted. Each call shows its raw result and its raw error.
+ * this phone, one test entry that can be made, checked, read (with the authentication prompt of the system)
+ * and deleted, two test hardware keys (sign, key agreement) whose results JavaScript checks, and the prompt
+ * checks of issue 615 (reads at the same time, the prompt of the store and the prompt of the biometric module
+ * in both orders). Each call shows its raw result and its raw error. "How to check" at the top has one line
+ * per open row of issue 615.
  *
- * Safety: the page works on ONE entry with a fixed name and a fixed value that is not a secret (constants.ts).
- * All calls are in testEntry.ts: they go through the JS layer of the store, never to the native module, and no
- * call takes a name from this view. The page never reads, lists, changes or deletes another entry, a vault of
- * an account, the storage key or the passcode.
+ * Safety: the page works on ONE entry and TWO keys with fixed names (constants.ts). All store calls are in
+ * testEntry.ts: they go through the JS layer of the store, never to the native module, and no call takes a name
+ * from this view. The page never reads, lists, changes or deletes another entry or key, a vault of an account,
+ * the storage key or the passcode. The biometric prompt (biometricPrompt.ts) only answers: it unlocks nothing.
  *
- * Nothing runs at import. At mount the page reads the support values only (no item is touched). The test entry
- * stays on the phone until the tester deletes it ("Delete test entry" is always there); the wipe of the app
- * removes it too. When the user leaves the page, a call that is still on its way changes nothing on screen.
+ * Nothing runs at import. At mount the page reads the support values only (no item is touched). The test data
+ * stays on the phone until the tester removes it ("Remove test data" is always there); the wipe of the app
+ * removes it too. When the user leaves the page, a call that is still on its way changes nothing on screen, and
+ * a second call of "one after the other" that did not start yet does not start.
  */
 import React, { Component } from 'react';
 import { Text, View } from 'react-native';
@@ -26,8 +30,23 @@ import { SettingsRow, SettingsSection } from '@screens/Settings/SettingsSection'
 import { FeatureTestScreen, ResultBox } from '../components';
 import { FEATURE_TEST_PAGES } from '../pages';
 
-import { RESOLVED_WITHOUT_VALUE, TEST_ENTRY_NAME, TEST_ENTRY_VALUE, TEXTS } from './constants';
-import { TestEntry } from './testEntry';
+import {
+    AGREEMENT_PEER_NUMBER,
+    HOW_TO_CHECK,
+    READS_AT_ONCE,
+    RESOLVED_WITHOUT_VALUE,
+    SECOND_CALL_AFTER_MS,
+    SIGN_MESSAGE,
+    TEST_ENTRY_NAME,
+    TEST_ENTRY_VALUE,
+    TEST_KEY_IDS,
+    TestKeyPurpose,
+    TEXTS,
+} from './constants';
+import { BiometricPrompt } from './biometricPrompt';
+import { asciiBytes, hexOf, publicKeyOf, sharedSecretOf, verifySignature } from './p256';
+import { TestEntry, TestKeys } from './testEntry';
+import { OneAfterTheOther, runOneAfterTheOther, runTogether, TimedGroup } from './timing';
 
 import styles from './styles';
 
@@ -35,10 +54,32 @@ import styles from './styles';
 const PAGE = FEATURE_TEST_PAGES.VaultStore;
 const ID = PAGE.viewTestID;
 
+const CALL_NAMES = [
+    'info',
+    'create',
+    'exists',
+    'read',
+    'remove',
+    'keySignCreate',
+    'keySignInfo',
+    'keySignUse',
+    'keyAgreementCreate',
+    'keyAgreementInfo',
+    'keyAgreementUse',
+    'keysDelete',
+    'cleanup',
+] as const;
+
+// these always run, whatever the other calls do: the test data must be removable at any time
+const ALWAYS_RUN: CallName[] = ['remove', 'keysDelete', 'cleanup'];
+
+const GROUP_NAMES = ['readAtOnce', 'storeThenBiometric', 'biometricThenStore'] as const;
+
 /* types ==================================================================== */
 export interface Props {}
 
-type CallName = 'info' | 'create' | 'exists' | 'read' | 'remove';
+type CallName = (typeof CALL_NAMES)[number];
+type GroupName = (typeof GROUP_NAMES)[number];
 
 interface CallState {
     running: boolean;
@@ -50,17 +91,58 @@ interface CallState {
     milliseconds?: number;
 }
 
+interface GroupState {
+    running: boolean;
+    group?: TimedGroup | OneAfterTheOther;
+}
+
 type EntryState = 'unknown' | 'present' | 'absent';
 type ReadVerdict = 'matches' | 'doesNotMatch' | 'noEntry';
+type KeyVerdict = 'good' | 'bad' | 'noKey';
 
 export interface State {
     calls: Record<CallName, CallState>;
+    groups: Record<GroupName, GroupState>;
     requireAuthentication: boolean;
+    keyRequireAuthentication: boolean;
     entry: EntryState;
     readVerdict?: ReadVerdict;
+    keyHardware: Partial<Record<TestKeyPurpose, string>>;
+    signVerdict?: KeyVerdict;
+    agreementVerdict?: KeyVerdict;
 }
 
 const NO_CALL: CallState = { running: false };
+const NO_GROUP: GroupState = { running: false };
+
+const allCalls = <T,>(value: T) => Object.fromEntries(CALL_NAMES.map((name) => [name, value])) as Record<CallName, T>;
+const allGroups = <T,>(value: T) =>
+    Object.fromEntries(GROUP_NAMES.map((name) => [name, value])) as Record<GroupName, T>;
+
+/** the labels of the calls of each group, in the order of their start */
+const GROUP_CALLS: Record<GroupName, string[]> = {
+    readAtOnce: Array.from({ length: READS_AT_ONCE }, (_, index) => `${TEXTS.readAtOnceBox} ${index + 1}`),
+    storeThenBiometric: [TEXTS.storeRead, TEXTS.biometricPrompt],
+    biometricThenStore: [TEXTS.biometricPrompt, TEXTS.storeRead],
+};
+
+/** the value of a part of a multi-part call (delete of the keys, remove of the test data) */
+type Part = { result?: unknown; error?: unknown };
+
+const part = async (call: () => Promise<unknown>): Promise<Part> => {
+    try {
+        return { result: await call() };
+    } catch (error: unknown) {
+        return { error: error === undefined ? 'undefined' : error };
+    }
+};
+
+/** the `hardware` value of a key info, or the text for "no key" */
+const hardwareOf = (info: unknown): string | undefined => {
+    if (info === null) return TEXTS.noKey;
+    if (info && typeof info === 'object' && typeof (info as any).hardware === 'string') return (info as any).hardware;
+    return undefined;
+};
 
 /* Component ==================================================================== */
 class VaultStoreTestView extends Component<Props, State> {
@@ -74,18 +156,26 @@ class VaultStoreTestView extends Component<Props, State> {
 
     private mounted = false;
     // a call of this kind is on its way (set at once: a state is too late for two fast taps)
-    private busy: Record<CallName, boolean> = { info: false, create: false, exists: false, read: false, remove: false };
+    private busy = allCalls(false);
     // the number of the newest call of each kind: an older call that ends later does not show
-    private newest: Record<CallName, number> = { info: 0, create: 0, exists: 0, read: 0, remove: 0 };
+    private newest = allCalls(0);
+    private groupBusy = allGroups(false);
+    // the waits of "one after the other": ended (with false) when the page closes
+    private waits = new Set<{ timer: ReturnType<typeof setTimeout>; done: (goOn: boolean) => void }>();
 
     constructor(props: Props) {
         super(props);
 
         this.state = {
-            calls: { info: NO_CALL, create: NO_CALL, exists: NO_CALL, read: NO_CALL, remove: NO_CALL },
+            calls: allCalls(NO_CALL),
+            groups: allGroups(NO_GROUP),
             requireAuthentication: true,
+            keyRequireAuthentication: true,
             entry: 'unknown',
             readVerdict: undefined,
+            keyHardware: {},
+            signVerdict: undefined,
+            agreementVerdict: undefined,
         };
     }
 
@@ -96,16 +186,22 @@ class VaultStoreTestView extends Component<Props, State> {
     }
 
     componentWillUnmount() {
-        // the page started no session and no listener; a call that is on its way must not set a state now
+        // the page started no session and no listener; a call that is on its way must not set a state now,
+        // and the second call of "one after the other" must not start
         this.mounted = false;
+        this.waits.forEach((wait) => {
+            clearTimeout(wait.timer);
+            wait.done(false);
+        });
+        this.waits.clear();
     }
 
     /**
      * Runs one call and keeps its raw result or raw error for the result box.
-     * One call of a kind at a time, but the delete always runs: it must work whatever the other calls do.
+     * One call of a kind at a time, but the removes always run: they must work whatever the other calls do.
      */
     private run = async <T,>(name: CallName, call: () => Promise<T>, onResult?: (value: T) => Partial<State>) => {
-        if (this.busy[name] && name !== 'remove') return;
+        if (this.busy[name] && ALWAYS_RUN.indexOf(name) === -1) return;
 
         this.busy[name] = true;
         this.newest[name] += 1;
@@ -149,6 +245,38 @@ class VaultStoreTestView extends Component<Props, State> {
         this.setState((state) => ({ ...state, ...more, calls: { ...state.calls, [name]: call } }));
     };
 
+    /** Runs a group of calls (at once, or one after the other); one group of a kind at a time. */
+    private runGroup = async (name: GroupName, work: () => Promise<TimedGroup | OneAfterTheOther>) => {
+        if (this.groupBusy[name]) return;
+        this.groupBusy[name] = true;
+        this.setGroup(name, { running: true });
+        const group = await work();
+        this.groupBusy[name] = false;
+        if (this.mounted) this.setGroup(name, { running: false, group });
+    };
+
+    private setGroup = (name: GroupName, group: GroupState) => {
+        this.setState((state) => ({ ...state, groups: { ...state.groups, [name]: group } }));
+    };
+
+    /** a wait of the page: true after the time, false when the page closed */
+    private pageWait = (ms: number): Promise<boolean> =>
+        new Promise((resolve) => {
+            if (!this.mounted) {
+                resolve(false);
+                return;
+            }
+            const wait = {
+                timer: setTimeout(() => {
+                    this.waits.delete(wait);
+                    resolve(this.mounted);
+                }, ms),
+                done: resolve,
+            };
+            this.waits.add(wait);
+        });
+
+    /* the test entry ==================================================================== */
     readInfo = () => this.run('info', TestEntry.info);
 
     createEntry = () => {
@@ -180,6 +308,145 @@ class VaultStoreTestView extends Component<Props, State> {
         this.setState({ requireAuthentication: value });
     };
 
+    /* the prompt checks ==================================================================== */
+    readAtOnce = () =>
+        this.runGroup('readAtOnce', () =>
+            runTogether(GROUP_CALLS.readAtOnce.map((label) => ({ label, call: () => TestEntry.read() }))),
+        );
+
+    storeThenBiometric = () =>
+        this.runGroup('storeThenBiometric', () =>
+            runOneAfterTheOther(
+                { label: TEXTS.storeRead, call: () => TestEntry.read() },
+                { label: TEXTS.biometricPrompt, call: () => BiometricPrompt.authenticate() },
+                SECOND_CALL_AFTER_MS,
+                this.pageWait,
+            ),
+        );
+
+    biometricThenStore = () =>
+        this.runGroup('biometricThenStore', () =>
+            runOneAfterTheOther(
+                { label: TEXTS.biometricPrompt, call: () => BiometricPrompt.authenticate() },
+                { label: TEXTS.storeRead, call: () => TestEntry.read() },
+                SECOND_CALL_AFTER_MS,
+                this.pageWait,
+            ),
+        );
+
+    /* the test keys ==================================================================== */
+    onKeyRequireAuthenticationChange = (value: boolean) => {
+        this.setState({ keyRequireAuthentication: value });
+    };
+
+    private keyHardware = (purpose: TestKeyPurpose, info: unknown): Partial<State> => {
+        const { keyHardware } = this.state;
+        return { keyHardware: { ...keyHardware, [purpose]: hardwareOf(info) } };
+    };
+
+    createKey = (purpose: TestKeyPurpose) => {
+        const { keyRequireAuthentication } = this.state;
+        return this.run(
+            purpose === 'sign' ? 'keySignCreate' : 'keyAgreementCreate',
+            () => TestKeys.create(purpose, keyRequireAuthentication),
+            (info) => this.keyHardware(purpose, info),
+        );
+    };
+
+    keyInfo = (purpose: TestKeyPurpose) =>
+        this.run(
+            purpose === 'sign' ? 'keySignInfo' : 'keyAgreementInfo',
+            () => TestKeys.info(purpose),
+            (info) => this.keyHardware(purpose, info),
+        );
+
+    /** signs the fixed message with the test key, and checks the signature with its public key in JavaScript */
+    signAndCheck = () => {
+        this.setState({ signVerdict: undefined });
+        return this.run(
+            'keySignUse',
+            async () => {
+                const info = await TestKeys.info('sign');
+                if (!info) return { keyInfo: info, check: TEXTS.noKey };
+                const messageHex = hexOf(asciiBytes(SIGN_MESSAGE));
+                const signature = await TestKeys.sign(messageHex);
+                let check: unknown;
+                try {
+                    check = verifySignature(info.publicKey, messageHex, signature) ? TEXTS.valid : TEXTS.notValid;
+                } catch (error: unknown) {
+                    check = { notValid: error };
+                }
+                return { message: SIGN_MESSAGE, messageHex, publicKey: info.publicKey, signature, check };
+            },
+            (value) => ({
+                signVerdict: value.check === TEXTS.noKey ? 'noKey' : value.check === TEXTS.valid ? 'good' : 'bad',
+            }),
+        );
+    };
+
+    /** key agreement of the test key with a fixed public key, and the same value calculated in JavaScript */
+    agreeAndCheck = () => {
+        this.setState({ agreementVerdict: undefined });
+        return this.run(
+            'keyAgreementUse',
+            async () => {
+                const info = await TestKeys.info('keyAgreement');
+                if (!info) return { keyInfo: info, check: TEXTS.noKey };
+                const otherPublicKey = publicKeyOf(AGREEMENT_PEER_NUMBER);
+                const hardwareValue = await TestKeys.agree(otherPublicKey);
+                let javaScriptValue: unknown;
+                let check = TEXTS.otherValue;
+                try {
+                    javaScriptValue = sharedSecretOf(AGREEMENT_PEER_NUMBER, info.publicKey);
+                    if (typeof hardwareValue === 'string' && hardwareValue.toLowerCase() === javaScriptValue) {
+                        check = TEXTS.sameValue;
+                    }
+                } catch (error: unknown) {
+                    javaScriptValue = error;
+                }
+                return { publicKey: info.publicKey, otherPublicKey, hardwareValue, javaScriptValue, check };
+            },
+            (value) => ({
+                agreementVerdict:
+                    value.check === TEXTS.noKey ? 'noKey' : value.check === TEXTS.sameValue ? 'good' : 'bad',
+            }),
+        );
+    };
+
+    /** deletes both test keys; rejects (with the answer of each) when one delete failed */
+    deleteKeys = () =>
+        this.run(
+            'keysDelete',
+            async () => {
+                const out = { sign: await part(() => TestKeys.remove('sign')) } as Record<string, Part>;
+                out.keyAgreement = await part(() => TestKeys.remove('keyAgreement'));
+                if (Object.values(out).some((value) => 'error' in value)) throw out;
+                return out;
+            },
+            () => ({ keyHardware: {}, signVerdict: undefined, agreementVerdict: undefined }),
+        );
+
+    /** removes all test data of the page: the test entry and both test keys */
+    removeTestData = () =>
+        this.run(
+            'cleanup',
+            async () => {
+                const out = { testEntry: await part(() => TestEntry.remove()) } as Record<string, Part>;
+                out.signKey = await part(() => TestKeys.remove('sign'));
+                out.keyAgreementKey = await part(() => TestKeys.remove('keyAgreement'));
+                if (Object.values(out).some((value) => 'error' in value)) throw out;
+                return out;
+            },
+            () => ({
+                entry: 'absent',
+                readVerdict: undefined,
+                keyHardware: {},
+                signVerdict: undefined,
+                agreementVerdict: undefined,
+            }),
+        );
+
+    /* texts ==================================================================== */
     /** the facts of the last `getInfo`, when it gave an object */
     private info = (): Record<string, any> | undefined => {
         const { calls } = this.state;
@@ -196,6 +463,13 @@ class VaultStoreTestView extends Component<Props, State> {
 
     private static text = (value: unknown) =>
         typeof value === 'string' || typeof value === 'number' ? `${value}` : TEXTS.unknownValue;
+
+    private static keyVerdictText = (verdict: KeyVerdict | undefined, good: string, bad: string) => {
+        if (verdict === 'good') return good;
+        if (verdict === 'bad') return bad;
+        if (verdict === 'noKey') return TEXTS.noKey;
+        return TEXTS.unknownValue;
+    };
 
     private storeFunctionsText = () => {
         const { calls } = this.state;
@@ -221,6 +495,15 @@ class VaultStoreTestView extends Component<Props, State> {
         return TEXTS.callNone;
     };
 
+    private groupStatusText = (name: GroupName) => {
+        const { groups } = this.state;
+        const { running, group } = groups[name];
+
+        if (running) return TEXTS.callRunning;
+        if (group) return `${TEXTS.groupDone} (${group.totalMs} ms)`;
+        return TEXTS.callNone;
+    };
+
     private entryStateText = () => {
         const { entry } = this.state;
 
@@ -237,6 +520,20 @@ class VaultStoreTestView extends Component<Props, State> {
         if (readVerdict === 'noEntry') return TEXTS.noEntry;
         return TEXTS.unknownValue;
     };
+
+    /* render ==================================================================== */
+    renderHowTo = () => (
+        <View testID={`${ID}-how-to`} style={styles.howTo}>
+            <Text accessibilityRole="header" style={styles.howToTitle}>
+                {TEXTS.howToTitle}
+            </Text>
+            {HOW_TO_CHECK.map((line, index) => (
+                <Text key={line} testID={`${ID}-how-to-${index + 1}`} selectable style={styles.howToLine}>
+                    {`${index + 1}. ${line}`}
+                </Text>
+            ))}
+        </View>
+    );
 
     renderSupport = () => {
         const { calls } = this.state;
@@ -261,7 +558,7 @@ class VaultStoreTestView extends Component<Props, State> {
                   VaultStoreTestView.text(hardwareKeys.hardware),
                   Array.isArray(hardwareKeys.purposes) ? hardwareKeys.purposes.join(' + ') : '',
               ]
-                  .filter((part) => part !== '')
+                  .filter((value) => value !== '')
                   .join(', ')
             : TEXTS.unknownValue;
 
@@ -311,8 +608,9 @@ class VaultStoreTestView extends Component<Props, State> {
     };
 
     /** the button of a call and the line that says how its last call ended */
-    renderCall = (name: CallName, label: string, onPress: () => void, alwaysEnabled = false) => {
+    renderCall = (name: CallName, label: string, onPress: () => void) => {
         const { calls } = this.state;
+        const alwaysEnabled = ALWAYS_RUN.indexOf(name) !== -1;
 
         return (
             <View>
@@ -322,13 +620,29 @@ class VaultStoreTestView extends Component<Props, State> {
                     onPress={onPress}
                     isDisabled={!alwaysEnabled && calls[name].running}
                     style={styles.button}
-                    secondary={name !== 'remove'}
+                    secondary={!alwaysEnabled}
                     roundedSmallBlock
                 />
                 <Text testID={`${ID}-${name}-status`} style={styles.status}>
                     {this.callStatusText(name)}
                 </Text>
             </View>
+        );
+    };
+
+    /** a call with its button, its status line and its result box */
+    renderCallWithBox = (name: CallName, label: string, onPress: () => void, boxTitle: string) => {
+        const { calls } = this.state;
+        return (
+            <>
+                {this.renderCall(name, label, onPress)}
+                <ResultBox
+                    testID={`${ID}-${name}-box`}
+                    title={boxTitle}
+                    result={calls[name].result}
+                    error={calls[name].error}
+                />
+            </>
         );
     };
 
@@ -366,21 +680,8 @@ class VaultStoreTestView extends Component<Props, State> {
                     </SettingsRow>
                 </SettingsSection>
 
-                {this.renderCall('create', TEXTS.create, this.createEntry)}
-                <ResultBox
-                    testID={`${ID}-create-box`}
-                    title={TEXTS.createBox}
-                    result={calls.create.result}
-                    error={calls.create.error}
-                />
-
-                {this.renderCall('exists', TEXTS.exists, this.checkEntry)}
-                <ResultBox
-                    testID={`${ID}-exists-box`}
-                    title={TEXTS.existsBox}
-                    result={calls.exists.result}
-                    error={calls.exists.error}
-                />
+                {this.renderCallWithBox('create', TEXTS.create, this.createEntry, TEXTS.createBox)}
+                {this.renderCallWithBox('exists', TEXTS.exists, this.checkEntry, TEXTS.existsBox)}
 
                 {this.renderCall('read', TEXTS.read, this.readEntry)}
                 <SettingsSection>
@@ -397,13 +698,160 @@ class VaultStoreTestView extends Component<Props, State> {
                     error={calls.read.error}
                 />
 
-                {this.renderCall('remove', TEXTS.remove, this.deleteEntry, true)}
-                <ResultBox
-                    testID={`${ID}-remove-box`}
-                    title={TEXTS.removeBox}
-                    result={calls.remove.result}
-                    error={calls.remove.error}
+                {this.renderCallWithBox('remove', TEXTS.remove, this.deleteEntry, TEXTS.removeBox)}
+            </>
+        );
+    };
+
+    /** a group of calls: its button, its status line, the order of the answers, and one box per call */
+    renderGroup = (name: GroupName, label: string, onPress: () => void) => {
+        const { groups } = this.state;
+        const { running, group } = groups[name];
+
+        const summary = group
+            ? {
+                  answerOrder: group.answerOrder,
+                  totalMs: group.totalMs,
+                  ...('firstAnsweredBeforeSecondStarted' in group
+                      ? { firstAnsweredBeforeSecondStarted: group.firstAnsweredBeforeSecondStarted }
+                      : {}),
+                  calls: group.calls.map(({ label: callLabel, startedAtMs, ms, answer, notStarted }) => ({
+                      label: callLabel,
+                      startedAtMs,
+                      ms,
+                      answer,
+                      ...(notStarted ? { notStarted } : {}),
+                  })),
+              }
+            : undefined;
+
+        return (
+            <View>
+                <Button
+                    testID={`${ID}-${name}-button`}
+                    label={label}
+                    onPress={onPress}
+                    isDisabled={running}
+                    style={styles.button}
+                    secondary
+                    roundedSmallBlock
                 />
+                <Text testID={`${ID}-${name}-status`} style={styles.status}>
+                    {this.groupStatusText(name)}
+                </Text>
+                <ResultBox testID={`${ID}-${name}-summary-box`} title={TEXTS.groupSummary} result={summary} />
+                {GROUP_CALLS[name].map((callLabel, index) => {
+                    const call = group?.calls[index];
+                    return (
+                        <ResultBox
+                            key={callLabel}
+                            testID={`${ID}-${name}-${index + 1}-box`}
+                            title={TEXTS.groupCallTitle(callLabel, call?.answer, call?.ms)}
+                            result={call?.notStarted ? TEXTS.notStarted : call?.result}
+                            error={call?.error}
+                        />
+                    );
+                })}
+            </View>
+        );
+    };
+
+    renderPrompts = () => (
+        <>
+            <SettingsSection title={TEXTS.promptTitle} footer={TEXTS.promptFooter}>
+                <SettingsRow
+                    label={TEXTS.entryState}
+                    value={this.entryStateText()}
+                    valueTestID={`${ID}-prompts-entry-state`}
+                />
+            </SettingsSection>
+            {this.renderGroup('readAtOnce', TEXTS.readAtOnce, this.readAtOnce)}
+            {this.renderGroup('storeThenBiometric', TEXTS.storeThenBiometric, this.storeThenBiometric)}
+            {this.renderGroup('biometricThenStore', TEXTS.biometricThenStore, this.biometricThenStore)}
+        </>
+    );
+
+    renderKeys = () => {
+        const { keyRequireAuthentication, keyHardware, signVerdict, agreementVerdict } = this.state;
+
+        return (
+            <>
+                <SettingsSection title={TEXTS.keysTitle} footer={TEXTS.keysFooter}>
+                    <SettingsRow
+                        label={TEXTS.keySignId}
+                        value={TEST_KEY_IDS.sign}
+                        valueTestID={`${ID}-key-sign-id`}
+                        valueStyle={styles.mono}
+                        selectableValue
+                    />
+                    <SettingsRow
+                        label={TEXTS.keyAgreementId}
+                        value={TEST_KEY_IDS.keyAgreement}
+                        valueTestID={`${ID}-key-agreement-id`}
+                        valueStyle={styles.mono}
+                        selectableValue
+                    />
+                    <SettingsRow label={TEXTS.keyRequireAuthentication}>
+                        <Switch
+                            testID={`${ID}-key-require-authentication-switch`}
+                            checked={keyRequireAuthentication}
+                            onChange={this.onKeyRequireAuthenticationChange}
+                        />
+                    </SettingsRow>
+                    <SettingsRow
+                        label={TEXTS.keyHardwareSign}
+                        value={keyHardware.sign ?? TEXTS.unknownValue}
+                        valueTestID={`${ID}-key-sign-hardware`}
+                    />
+                    <SettingsRow
+                        label={TEXTS.keyHardwareAgreement}
+                        value={keyHardware.keyAgreement ?? TEXTS.unknownValue}
+                        valueTestID={`${ID}-key-agreement-hardware`}
+                    />
+                    <SettingsRow
+                        label={TEXTS.signVerdict}
+                        value={VaultStoreTestView.keyVerdictText(signVerdict, TEXTS.valid, TEXTS.notValid)}
+                        valueTestID={`${ID}-key-sign-verdict`}
+                    />
+                    <SettingsRow
+                        label={TEXTS.agreementVerdict}
+                        value={VaultStoreTestView.keyVerdictText(agreementVerdict, TEXTS.sameValue, TEXTS.otherValue)}
+                        valueTestID={`${ID}-key-agreement-verdict`}
+                    />
+                </SettingsSection>
+
+                {this.renderCallWithBox(
+                    'keySignCreate',
+                    TEXTS.keySignCreate,
+                    () => this.createKey('sign'),
+                    TEXTS.keySignCreateBox,
+                )}
+                {this.renderCallWithBox(
+                    'keySignInfo',
+                    TEXTS.keySignInfo,
+                    () => this.keyInfo('sign'),
+                    TEXTS.keySignInfoBox,
+                )}
+                {this.renderCallWithBox('keySignUse', TEXTS.keySignUse, this.signAndCheck, TEXTS.keySignUseBox)}
+                {this.renderCallWithBox(
+                    'keyAgreementCreate',
+                    TEXTS.keyAgreementCreate,
+                    () => this.createKey('keyAgreement'),
+                    TEXTS.keyAgreementCreateBox,
+                )}
+                {this.renderCallWithBox(
+                    'keyAgreementInfo',
+                    TEXTS.keyAgreementInfo,
+                    () => this.keyInfo('keyAgreement'),
+                    TEXTS.keyAgreementInfoBox,
+                )}
+                {this.renderCallWithBox(
+                    'keyAgreementUse',
+                    TEXTS.keyAgreementUse,
+                    this.agreeAndCheck,
+                    TEXTS.keyAgreementUseBox,
+                )}
+                {this.renderCallWithBox('keysDelete', TEXTS.keysDelete, this.deleteKeys, TEXTS.keysDeleteBox)}
             </>
         );
     };
@@ -414,8 +862,12 @@ class VaultStoreTestView extends Component<Props, State> {
                 <Text testID={`${ID}-note`} style={styles.note}>
                     {TEXTS.note}
                 </Text>
+                {this.renderHowTo()}
                 {this.renderSupport()}
                 {this.renderEntry()}
+                {this.renderPrompts()}
+                {this.renderKeys()}
+                {this.renderCallWithBox('cleanup', TEXTS.cleanup, this.removeTestData, TEXTS.cleanupBox)}
             </FeatureTestScreen>
         );
     }

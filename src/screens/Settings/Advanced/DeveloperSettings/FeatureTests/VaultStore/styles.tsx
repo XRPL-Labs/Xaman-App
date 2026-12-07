@@ -19,6 +19,22 @@ export default StyleService.create({
         marginTop: -12,
         marginBottom: 22,
     },
+    howTo: {
+        marginHorizontal: 10,
+        marginBottom: 22,
+    },
+    howToTitle: {
+        fontFamily: AppFonts.base.familyBold,
+        fontSize: AppFonts.base.size * 0.9,
+        color: '$textPrimary',
+        marginBottom: 6,
+    },
+    howToLine: {
+        fontFamily: AppFonts.base.family,
+        fontSize: AppFonts.small.size,
+        color: '$textPrimary',
+        marginBottom: 6,
+    },
     button: { marginBottom: 8 },
     status: {
         fontFamily: AppFonts.base.family,
