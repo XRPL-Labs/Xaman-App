@@ -56,6 +56,7 @@ const NO_RUN_IDENTITY_AT_UNLOCK = 'the device gave no identity of its run: the u
 const NO_RUN_IDENTITY_AT_CHECK = 'the device gave no identity of its run at the check of a stored unlock';
 const UNLOCK_WITNESS_NOT_STORED = 'the witness of the unlock could not be stored';
 const STORED_UNLOCK_NO_ANSWER = 'the check of the stored unlock got no answer in time';
+const FRONT_RECORD_NO_ANSWER = 'the native record of the leaves gave no answer in time';
 // The longest wait for the native side in the two steps around the witness of an unlock (ms): the
 // store of it before the app unlocks, and the read of it at a start. A call that never answers
 // must not keep the user out, and must not keep the lock check open.
@@ -146,6 +147,13 @@ class AuthenticationService extends EventEmitter {
     private heartbeatCount = 0;
     private heartbeatJudged = 0;
     private heartbeat?: ReturnType<typeof setInterval>;
+    // goes up at each leave that JavaScript handled ("background"). A late heartbeat that waits for
+    // its answer is dropped only by such a leave (the leave takes its witness), not by an "active"
+    // event alone.
+    private leavesHandled = 0;
+    // goes up at each unlock that stores a witness: an older write that is still on its way does
+    // not replace the witness of a later unlock
+    private witnessWrites = 0;
 
     constructor() {
         super();
@@ -288,10 +296,10 @@ class AuthenticationService extends EventEmitter {
      * event); then this moment is the witness for the start of the leave, not the handler's own
      * clock. A heartbeat that comes late with no leave on record is checked as a leave too.
      */
-    private startHeartbeat = () => {
+    private startHeartbeat = (keepLeavesSeen = false) => {
         this.lastSeenInFront = Date.now();
         this.readSeenInFront();
-        this.readLeavesSeen();
+        if (!keepLeavesSeen) this.readLeavesSeen();
         if (this.heartbeat) return;
         this.heartbeat = setInterval(this.onHeartbeat, HEARTBEAT_MS);
         // (jest: a timer that runs for ever must not keep the test process alive)
@@ -329,12 +337,26 @@ class AuthenticationService extends EventEmitter {
         const period = this.frontPeriod;
         this.leavesSeen = undefined;
         this.asleepSeen = undefined;
+        // (no time limit here: nothing waits for this answer, and with none the count is "not known")
         GetFrontRecord().then((record) => {
             if (period !== this.frontPeriod || !this.rawActive) return;
             this.leavesSeen = record?.leaves;
             this.asleepSeen = record?.asleep;
         });
     };
+
+    /**
+     * The native record of the leaves, with a time limit, for the handler of a leave: a native call
+     * that never answers gives "not known" after NATIVE_ANSWER_LIMIT_MS. The handler's own witness
+     * then counts (never the later one), so the lock check of a leave never waits for ever.
+     * Not for a late heartbeat: there a slow answer is the usual case on a busy device (iOS answers
+     * on the main queue), and "not known" would lock an app that stayed in front.
+     */
+    private frontRecord = (): Promise<FrontRecord> =>
+        this.withinTheLimit(GetFrontRecord(), () => {
+            this.logger.warn(FRONT_RECORD_NO_ANSWER);
+            return undefined;
+        });
 
     /**
      * The device was not asleep between the last return to the front and `asleep` (a value of the
@@ -381,14 +403,19 @@ class AuthenticationService extends EventEmitter {
             this.awayWithNoEvent(leave);
             return;
         }
-        const period = this.frontPeriod;
+        const { leavesHandled } = this;
         const seen = this.leavesSeen;
         const seenAsleep = this.asleepSeen;
         this.lateHeartbeatWitness = leave;
+        // No time limit: the answer is waited for, however slow (see `frontRecord`). With no answer
+        // at all this time is not checked, as before (open point of issue 721).
         GetFrontRecord().then((record) => {
             this.lateHeartbeatWitness = undefined;
-            // a leave or a return was handled in between: it has its own check
-            if (period !== this.frontPeriod || !this.rawActive) return;
+            // A leave was handled in between: it took this witness and has its own check. An
+            // "active" event alone in between (iOS: after "inactive"; or the event of a leave that
+            // was missed) is no such leave: the witness stays, and the answer is judged as usual,
+            // with the count from before that event.
+            if (leavesHandled !== this.leavesHandled || !this.rawActive) return;
             // The count did not move and the device was not asleep: the app stayed in front. (A
             // device that slept can have a leave that the native side did not handle yet.)
             const stayed = !!record && seen !== undefined && record.leaves === seen;
@@ -479,6 +506,7 @@ class AuthenticationService extends EventEmitter {
             const seenAsleep = this.asleepSeen;
             this.rawActive = false;
             this.frontPeriod += 1;
+            this.leavesHandled += 1;
             this.lastSeenInFrontAt = undefined;
             this.leavesSeen = undefined;
             this.asleepSeen = undefined;
@@ -495,7 +523,8 @@ class AuthenticationService extends EventEmitter {
                 // The moment of this leave as the native side saw it. Without it (no such native
                 // call, or more leaves than this one since the last return) the last heartbeat is
                 // the moment the app was still in front.
-                const native = GetFrontRecord().then((record) => this.nativeLeave(record, seenLeaves, seenAsleep));
+                // (with a time limit: with no answer the witnesses below count)
+                const native = this.frontRecord().then((record) => this.nativeLeave(record, seenLeaves, seenAsleep));
                 this.leave = {
                     // Read at once (not after an await): a resume a moment later waits for this
                     // answer. When the answer is far after the last heartbeat, the handler runs
@@ -525,10 +554,14 @@ class AuthenticationService extends EventEmitter {
             this.scheduleCheckWhileAway();
             this.checkFromEvent('background');
         } else if (state === 'active') {
+            // "active" with no leave before it, while a late heartbeat waits for its answer: the
+            // count of leaves from before that heartbeat stays. The answer, or a leave that comes
+            // first, is judged with it (a new count would hide a leave that JavaScript did not see).
+            const keepLeavesSeen = this.rawActive && !!this.lateHeartbeatWitness;
             this.rawActive = true;
             this.frontPeriod += 1;
             this.lastSeenInFrontAt = undefined;
-            this.startHeartbeat();
+            this.startHeartbeat(keepLeavesSeen);
             this.syncGate();
             // Android keeps an alert that was asked for in the moment of a pause and shows it at the
             // resume: with the app locked it goes at once (it has no connection to its caller).
@@ -702,13 +735,21 @@ class AuthenticationService extends EventEmitter {
         this.withinTheLimit(this.writeUnlockWitness(ts), () => this.logger.warn(UNLOCK_WITNESS_NOT_STORED));
 
     private writeUnlockWitness = async (ts: number): Promise<void> => {
+        // The wall clock of the unlock, read before the first wait: a write that lands late (after
+        // the time limit of storeUnlockWitness) stores the moment of the unlock, not a later one.
+        const wall = Date.now();
+        this.witnessWrites += 1;
+        const write = this.witnessWrites;
         try {
             const boot = await GetBootId();
             // the native call is there and gave nothing: this line is the only trace of it
             if (boot === null) this.logger.warn(NO_RUN_IDENTITY_AT_UNLOCK);
+            // A later unlock started its own write in the meantime: this one is too old. (Its
+            // witness would be the one of another unlock, and the next start would ask the passcode.)
+            if (write !== this.witnessWrites) return;
             await Preferences.set(
                 Preferences.keys.LAST_UNLOCK_WITNESS,
-                JSON.stringify({ at: ts, boot: typeof boot === 'string' ? boot : null, wall: Date.now() }),
+                JSON.stringify({ at: ts, boot: typeof boot === 'string' ? boot : null, wall }),
             );
         } catch {
             // (the same result for the user: the next start in a new process asks for the passcode)

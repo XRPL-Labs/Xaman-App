@@ -16,6 +16,7 @@ Feature: Lock
     Scenario: With lock timeout zero a short pause does not lock
         Then I send the app to the background
         Then I wait 0 sec and then bring the app to foreground
+        Given the pause was not longer than 5 sec for certain
         Then the app should stay unlocked for 6 sec
         Given I should see 'home-tab-view'
 
