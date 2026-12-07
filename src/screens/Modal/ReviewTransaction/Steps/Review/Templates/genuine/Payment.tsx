@@ -692,7 +692,8 @@ class PaymentTemplate extends Component<Props, State> {
                                                     ) / 100_000_000
                                                 }
                                                 style={[AppStyles.monoBold]}
-                                                currency={this.currentCurrency?.getFormattedCurrency()}
+                                                currency={this.currentCurrency?.getFormattedCurrency() ||
+                                                    (amountIssuer && transaction.Amount?.currency)}
                                                 immutable
                                             />
                                             : this.isMPTAmount() ? (

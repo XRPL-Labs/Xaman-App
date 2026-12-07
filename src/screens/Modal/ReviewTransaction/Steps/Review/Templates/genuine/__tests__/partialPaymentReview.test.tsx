@@ -18,7 +18,7 @@ jest.mock('@services', () => ({
 }));
 jest.mock('@services/NetworkService');
 jest.mock('@components/General', () => ({
-    AmountText: () => null,
+    AmountText: jest.requireActual('@components/General/AmountText/AmountText').default,
     AmountInput: () => null,
     Button: () => null,
     InfoMessage: () => null,
@@ -62,11 +62,11 @@ const text = (node: any): string =>
         .map((child: any) => React.isValidElement(child) ? text((child.props as any).children) : String(child))
         .join('');
 
-const render = (changes: Record<string, unknown> = {}, state: Record<string, unknown> = {}) => {
+const render = (changes: Record<string, unknown> = {}, state: Record<string, unknown> = {}, lines: unknown[] = []) => {
     const transaction = new Payment({ ...wire, ...changes } as any);
     const before = JSON.stringify(transaction.JsonForSigning);
     const view = new PaymentTemplate({
-        source: { address: OWNER, balance: 100, lines: [] },
+        source: { address: OWNER, balance: 100, lines },
         transaction, payload: { isPathFinding: () => false },
     } as any);
     Object.assign(view.state, { account: OWNER }, state);
@@ -115,6 +115,28 @@ it('keeps normal payments without SendMax or DeliverMin unchanged', () => {
     const { fields, labels } = render({ SendMax: undefined, DeliverMin: undefined, Flags: 0 });
     expect(labels).toEqual([Localize.t('global.amount')]);
     expect(fields.map(el => el.props.value)).toEqual([MAXIMUM]);
+});
+
+it.each([
+    { currency: 'USD', lines: [], expected: '0 USD' },
+    { currency: CURRENCY, lines: [], expected: '0 RLUSD' },
+    {
+        currency: 'USD',
+        lines: [{
+            currency: { currencyCode: 'USD', issuer: ISSUER },
+            balance: '12',
+            getFormattedCurrency: () => 'US Dollar',
+        }],
+        expected: '12 US Dollar',
+    },
+])('shows $expected as the available balance for a direct payment', ({ currency, lines, expected }) => {
+    const { tree } = render({
+        Amount: { ...wire.Amount, currency }, Destination: OTHER, SendMax: undefined, DeliverMin: undefined, Flags: 0,
+    }, {}, lines);
+    const available = elements(tree).find(el => el.type === Text &&
+        React.Children.toArray(el.props.children)[0] === Localize.t('global.available'));
+    const balance = renderer.create(available).root.findByType(AmountText).findByType(Text);
+    expect(text(balance.props.children)).toBe(expected);
 });
 
 it('retains SendMax as the second field when a path has already been selected', () => {
