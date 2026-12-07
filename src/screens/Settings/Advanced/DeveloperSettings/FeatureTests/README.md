@@ -2,8 +2,10 @@
 
 Settings → Advanced → 7 fast taps on the version (with developer mode on) → Developer settings → **Feature tests**.
 
-Each row opens one test page for a native module that no other screen of the app uses yet. With these pages the
-module can be checked on a real phone with the store build.
+Each row opens one test page. The first six pages are for a native module that no other screen of the app uses yet.
+The next four are for the open real-phone checks of the issue list: they use a module or a helper that the app has
+already, and they only read (see "The pages for the checks of the issue list" below). With these pages a check can
+be done on a real phone with the store build, in a few taps.
 
 | Page | Folder | Screen name | End-to-end feature (if the page gets one) |
 |---|---|---|---|
@@ -13,6 +15,36 @@ module can be checked on a real phone with the store build.
 | Passkeys | `Passkeys/` | `AppScreens.Settings.FeatureTests.Passkeys` | `e2e/28_feature_test_passkeys.feature` |
 | Vault store | `VaultStore/` | `AppScreens.Settings.FeatureTests.VaultStore` | `e2e/29_feature_test_vault_store.feature` |
 | Post-quantum engine | `PostQuantum/` | `AppScreens.Settings.FeatureTests.PostQuantum` | `e2e/30_feature_test_post_quantum.feature` |
+| Biometrics | `Biometrics/` | `AppScreens.Settings.FeatureTests.Biometrics` | `e2e/32_feature_test_biometrics.feature` |
+| Front record | `FrontRecord/` | `AppScreens.Settings.FeatureTests.FrontRecord` | `e2e/33_feature_test_front_record.feature` |
+| Crypto primitives | `CryptoPrimitives/` | `AppScreens.Settings.FeatureTests.CryptoPrimitives` | `e2e/34_feature_test_crypto_primitives.feature` |
+| Screen facts | `ScreenFacts/` | `AppScreens.Settings.FeatureTests.ScreenFacts` | `e2e/35_feature_test_screen_facts.feature` |
+
+(31 is the feature of the node details: it was taken when the last four pages came.)
+
+## The pages for the checks of the issue list
+
+Each of these pages has a block "How to check" at its top: the row of the issue, the button, what a pass looks
+like, and what to copy into the issue. Each one has a button that copies its results as text.
+
+| Issue row | Page | Button | What the page uses (read only) |
+|---|---|---|---|
+| #727: the fingerprint prompt refuses a finger that the phone accepts (Huawei); the biometrics check on a second Android phone | Biometrics | "Check sensor", "Authenticate", "Copy results" | `isSensorAvailable` and `authenticate` of the biometric module (never `refreshAuthenticationKey`); the error that the app gets comes from `src/common/libs/biometric.ts` |
+| #721: which system events move the counter; the sleep case on a real phone | Front record | "Read now", then the system event; "Copy log" | `GetFrontRecord`, `GetBootId`, `GetElapsedRealtime` of `src/common/helpers/device.ts`, and the events of the app state; not the lock service |
+| #615: the crypto vectors on a vendor build; #621: the Argon2id times | Crypto primitives | "Run vectors", "Run timing", "Copy results" | `src/common/libs/cryptoPrimitives.ts` with a small set of the public vectors (`scripts/crypto-vectors/`) and fixed test inputs |
+| #716: a real iPad, Split View, an external display | Screen facts | "Read snapshot", the window change; "Copy log", "Copy latest snapshot" | `getSnapshot`, `getStats`, `getLayoutRules` and the change event of `src/common/libs/screenFacts.ts`; never `setLayoutRules` |
+
+Why each one changes nothing:
+
+- **Biometrics:** the page calls the two functions of the native module that the JS layer of the app calls, with
+  the same arguments. It calls them directly because the layer keeps only the code of an error, and the issue needs
+  the raw error. Android: both calls only read the state of the sensor and of the key of the module. iOS:
+  `isSensorAvailable` makes the key of the module when it is missing (as each start of the app does), and
+  `authenticate` signs random bytes with that key. No call deletes or replaces a key, and the page reads or
+  changes no setting.
+- **Front record:** the three native calls only read (Android `FrontRecord.read()`, `BootIdentity.read()`,
+  `SystemClock`; iOS atomic loads and clocks). The page listens to the app state with a listener of its own.
+- **Crypto primitives** and **Screen facts:** see the note at the top of each page.
 
 ## The contract: a page changes only its own folder
 
@@ -25,12 +57,12 @@ same file:
   this folder, `README.md`, the developer panel (`../DeveloperSettingView.tsx`), `src/screens/index.ts`,
   `src/common/constants/screens.ts`, the locale files, `e2e/24_developer_panel.feature` with its steps
   (`e2e/step_definitions/developerPanel.js`), and `e2e/support/featureOrder.js` with its test.
-- All six screens are registered already (screen name, list of screens, row on the panel). A page keeps:
+- All screens are registered already (screen name, list of screens, row on the panel). A page keeps:
   - the default export of its `index.ts` (the view class) and the name of its view file;
   - `static screenName` of the view;
   - the root test id (`viewTestID` of its entry in `pages.ts`); the frame `FeatureTestScreen` sets it.
   - the line `<FeatureTestScreen page={...}>` as the root of what it renders.
-- **No work at import.** The app loads the code of all six pages at its start, for every user
+- **No work at import.** The app loads the code of all pages at its start, for every user
   (`src/screens/index.ts`). So the files of a page do nothing at module level: no call of a native module, no
   `NativeEventEmitter`, no listener, no timer, no read of a constant of a native module. A page starts its work after
   the user opens it (`componentDidMount`, or a tap), and a native module that is not in the build must not stop the

@@ -52,9 +52,10 @@ describe('the order of the selected features', () => {
         expect(new Set(numbers).size).toBe(numbers.length);
     });
 
-    // issue 745: the six test pages are built at the same time, each in its own pull request. A page must not
-    // need a change of featureOrder.js (all six would change the same lines and take the same number).
-    it('the six test pages of the developer panel have their number, file name and rule already', () => {
+    // issue 745: the test pages are built at the same time, each in its own pull request. A page must not
+    // need a change of featureOrder.js (all pages would change the same lines and take the same number).
+    // The first six pages have 25 to 30; 31 was taken when the next four came, so they have 32 to 35.
+    it('the test pages of the developer panel have their number, file name and rule already', () => {
         const pages = fs
             .readFileSync(
                 path.join(E2E, '../src/screens/Settings/Advanced/DeveloperSettings/FeatureTests/pages.ts'),
@@ -62,11 +63,14 @@ describe('the order of the selected features', () => {
             )
             .match(/page\('[a-z-]+'/g)
             .map((text) => text.slice(6, -1));
-        expect(pages).toHaveLength(6);
-        expect(Object.keys(TEST_PAGE_FEATURES)).toEqual(['25', '26', '27', '28', '29', '30']);
+        expect(pages).toHaveLength(10);
+        const numbers = ['25', '26', '27', '28', '29', '30', '32', '33', '34', '35'];
+        expect(Object.keys(TEST_PAGE_FEATURES)).toEqual(numbers);
         expect(Object.values(TEST_PAGE_FEATURES)).toEqual(
-            pages.map((id, index) => `${25 + index}_feature_test_${id.replace(/-/g, '_')}.feature`),
+            pages.map((id, index) => `${numbers[index]}_feature_test_${id.replace(/-/g, '_')}.feature`),
         );
+        // 31 is not a page: it is the feature of the node details
+        expect(TEST_PAGE_FEATURES['31']).toBeUndefined();
         Object.keys(TEST_PAGE_FEATURES).forEach((number) => {
             expect(featureNumber(`e2e/${TEST_PAGE_FEATURES[number]}`)).toBe(number);
             // only developer mode (01): no other page, and not the feature of the panel
@@ -81,6 +85,10 @@ describe('the order of the selected features', () => {
             '25_feature_test_bluetooth.feature needs feature 01 before it in the same run',
         ]);
         expect(featureOrderProblems([...f('01'), 'e2e/30_feature_test_post_quantum.feature'], {})).toEqual([]);
+        expect(featureOrderProblems(['e2e/35_feature_test_screen_facts.feature'], {})).toEqual([
+            '35_feature_test_screen_facts.feature needs feature 01 before it in the same run',
+        ]);
+        expect(featureOrderProblems([...f('01'), 'e2e/32_feature_test_biometrics.feature'], {})).toEqual([]);
     });
 
     it('reads the number of a feature from its path, with or without a line', () => {

@@ -31,8 +31,10 @@ gives the same values as before.
 
 ## What "dormant" means here
 
-- Nothing in `src/` imports `screenFacts.ts` (a jest test fails when a file does). The JS bundle of the app is the
-  same with and without this change.
+- Nothing in `src/` imports `screenFacts.ts` (a jest test fails when a file does), but the test page of the
+  developer panel (Settings > Advanced > Developer settings > Feature tests > Screen facts, issue #716). That page
+  only reads: a snapshot, the stats, the layout rules, and the change event while the page is open; it never calls
+  `setLayoutRules`. No other screen and no service uses the module.
 - The wrapper looks the native module up at each call, not at import.
 - iOS: `ScreenFactsModule` has no constants and `requiresMainQueueSetup` is `NO`, so React Native makes the module
   object when JS first asks for it. It adds its observers and its hidden view when JS adds the first listener, and
@@ -577,7 +579,7 @@ There is no public API for these, and the module does not give them:
 
 | Test | What it covers |
 | --- | --- |
-| `screenFacts.test.ts` (jest) | The wrapper: a binary without the module, the answers of the native side as they are, answers without a form, listeners and the groups of an event, bad input, `measureView`, the helpers, the same unit and form on both platforms. Nothing in `src/` or `index.js` imports the wrapper |
+| `screenFacts.test.ts` (jest) | The wrapper: a binary without the module, the answers of the native side as they are, answers without a form, listeners and the groups of an event, bad input, `measureView`, the helpers, the same unit and form on both platforms. Nothing in `src/` (but the Screen facts test page) or `index.js` imports the wrapper |
 | `ScreenFactsTest.m` (XCTest, in the app on a simulator) | The conversion of values; every refusal of the read-by-name function (no call for a refused name, no getter without a declaration); the check of a method before a call by name; the real objects (an action of the window is never run); the roots; the snapshot against the real window / screen / traits, JSON validity; one view; the change event (the limit of the looks, no event without a change, the first listener, a listener that comes again, the hinge steps, the settle look); the module (the running app has no instance of it; nothing stays in the window without a listener, and after `invalidate`); the layout rules (bad values, a mask without portrait, a minimum above the maximum, nothing stored = the native values, values of another bundle / build / device do not apply and are removed, nothing applies before the launch is known, the window size request of `SceneDelegate` with values of JS and after a reset, `AppDelegate` and `DeviceUtilsModule` with and without a value) |
 | `ScreenFactsReaderTest.java` (JVM) | The conversion of values, every refusal of the read-by-name function (no call for a refused name), the look-up on the public class, a member that the system marks as not part of the SDK, an OS that cannot tell, static members, the roots |
 | `ScreenFactsChangeGateTest.java` (JVM) | The change event: the same cases as the XCTest |

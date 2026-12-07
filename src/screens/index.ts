@@ -105,6 +105,10 @@ import {
     PasskeysTest,
     VaultStoreTest,
     PostQuantumTest,
+    BiometricsTest,
+    FrontRecordTest,
+    CryptoPrimitivesTest,
+    ScreenFactsTest,
 } from './Settings/Advanced/DeveloperSettings/FeatureTests';
 
 // global screens
@@ -194,6 +198,10 @@ export {
     PasskeysTest,
     VaultStoreTest,
     PostQuantumTest,
+    BiometricsTest,
+    FrontRecordTest,
+    CryptoPrimitivesTest,
+    ScreenFactsTest,
     Picker,
     Placeholder,
     AssetListFilter,

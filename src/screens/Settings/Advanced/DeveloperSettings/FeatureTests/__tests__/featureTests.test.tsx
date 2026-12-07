@@ -1,5 +1,5 @@
 /**
- * Developer settings > Feature tests (issue 745): the list of pages, the registration of the six screens,
+ * Developer settings > Feature tests (issue 745): the list of pages, the registration of the screens,
  * the shared frame and the shared result box.
  *
  * This test must pass with every page, built or not. So it does not load the code of a page: a real page
@@ -41,7 +41,7 @@ const read = (...parts: string[]): string => fs.readFileSync(path.join(FOLDER, .
 const KEYS = Object.keys(FEATURE_TEST_PAGES) as Array<keyof typeof FEATURE_TEST_PAGES>;
 
 describe('the list of test pages', () => {
-    it('has the six pages, in the order of the panel', () => {
+    it('has the ten pages, in the order of the panel', () => {
         expect(FEATURE_TEST_PAGE_LIST.map((page) => [page.id, page.title])).toEqual([
             ['bluetooth', 'Bluetooth LE'],
             ['nfc-transport', 'NFC transport'],
@@ -49,6 +49,11 @@ describe('the list of test pages', () => {
             ['passkeys', 'Passkeys'],
             ['vault-store', 'Vault store'],
             ['post-quantum', 'Post-quantum engine'],
+            // the pages for the open real-phone checks of the issue list
+            ['biometrics', 'Biometrics'],
+            ['front-record', 'Front record'],
+            ['crypto-primitives', 'Crypto primitives'],
+            ['screen-facts', 'Screen facts'],
         ]);
     });
 
@@ -128,7 +133,9 @@ describe.each(KEYS)('the shared frame, for the %s page', (key) => {
 
     it('has the root test id, the name of the module in the header, a back button, and the content', () => {
         expect(tree.root.findAll((node) => node.props.testID === page.viewTestID).length).toBeGreaterThan(0);
-        expect(tree.root.findAll((node) => node.props.testID === `${page.viewTestID}-scroll`).length).toBeGreaterThan(0);
+        expect(tree.root.findAll((node) => node.props.testID === `${page.viewTestID}-scroll`).length).toBeGreaterThan(
+            0,
+        );
         expect(tree.root.findAll((node) => node.props.testID === 'content').length).toBeGreaterThan(0);
         const header = tree.root.find((node) => (node.type as any) === 'Header');
         expect(header.props.centerComponent).toEqual({ text: page.title });

@@ -63,13 +63,17 @@ Feature: Developer panel
         Given I should not have 'feature-test-<page>-view'
 
         Examples:
-            | page          |
-            | bluetooth     |
-            | nfc-transport |
-            | age-range     |
-            | passkeys      |
-            | vault-store   |
-            | post-quantum  |
+            | page              |
+            | bluetooth         |
+            | nfc-transport     |
+            | age-range         |
+            | passkeys          |
+            | vault-store       |
+            | post-quantum      |
+            | biometrics        |
+            | front-record      |
+            | crypto-primitives |
+            | screen-facts      |
 
     Scenario: Back to Home
         Then I tap 'back-button'

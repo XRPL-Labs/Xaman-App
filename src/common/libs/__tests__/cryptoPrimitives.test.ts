@@ -519,23 +519,19 @@ describe('CryptoPrimitives', () => {
     it('is not imported by the app, but by its test page (the native primitives are not in use yet)', () => {
         // Delete this test with the first feature that uses the primitives.
         const root = path.join(__dirname, '..', '..', '..');
-        // One folder may use them: the test page of the developer panel (issue 745). The page works on public
-        // test vectors only, after a tap of the user; its own tests check that.
-        const testPage = path.join(
-            root,
-            'screens',
-            'Settings',
-            'Advanced',
-            'DeveloperSettings',
-            'FeatureTests',
-            'PostQuantum',
-        );
+        // Two folders may use them: the test pages of the developer panel (issue 745: the post-quantum engine;
+        // issues 615 and 621: the known answers and the times of the primitives). The pages work on public test
+        // vectors and fixed test inputs only, after a tap of the user; their own tests check that.
+        const featureTests = path.join(root, 'screens', 'Settings', 'Advanced', 'DeveloperSettings', 'FeatureTests');
+        const testPages = [path.join(featureTests, 'PostQuantum'), path.join(featureTests, 'CryptoPrimitives')];
         const users: string[] = [];
         const walk = (directory: string) => {
             for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
                 const full = path.join(directory, entry.name);
                 if (entry.isDirectory()) {
-                    if (entry.name !== '__tests__' && entry.name !== 'node_modules' && full !== testPage) walk(full);
+                    if (entry.name !== '__tests__' && entry.name !== 'node_modules' && !testPages.includes(full)) {
+                        walk(full);
+                    }
                 } else if (/\.(ts|tsx|js)$/.test(entry.name) && !full.endsWith(path.join('libs', 'cryptoPrimitives.ts'))) {
                     if (fs.readFileSync(full, 'utf8').includes('cryptoPrimitives')) users.push(path.relative(root, full));
                 }
@@ -543,8 +539,8 @@ describe('CryptoPrimitives', () => {
         };
         walk(root);
         expect(users).toEqual([]);
-        // the folder of the test page is there (a wrong path would make the line above pass for nothing)
-        expect(fs.existsSync(testPage)).toBe(true);
+        // the folders of the test pages are there (a wrong path would make the line above pass for nothing)
+        testPages.forEach((testPage) => expect(fs.existsSync(testPage)).toBe(true));
         expect(fs.readFileSync(path.join(root, '..', 'index.js'), 'utf8')).not.toContain('cryptoPrimitives');
     });
 });

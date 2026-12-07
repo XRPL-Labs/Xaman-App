@@ -130,7 +130,7 @@ describe('Developer settings', () => {
         expect(Preferences.set).not.toHaveBeenCalled();
     });
 
-    it('"Feature tests" has six rows, and each row opens its own screen', () => {
+    it('"Feature tests" has ten rows, and each row opens its own screen', () => {
         expect(JSON.stringify(tree.toJSON())).toContain('settings.featureTests');
         expect(FEATURE_TEST_PAGE_LIST.map((page) => page.title)).toEqual([
             'Bluetooth LE',
@@ -139,6 +139,10 @@ describe('Developer settings', () => {
             'Passkeys',
             'Vault store',
             'Post-quantum engine',
+            'Biometrics',
+            'Front record',
+            'Crypto primitives',
+            'Screen facts',
         ]);
         FEATURE_TEST_PAGE_LIST.forEach((page) => {
             push.mockClear();

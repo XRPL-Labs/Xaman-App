@@ -37,6 +37,12 @@ export const FEATURE_TEST_PAGES = {
     Passkeys: page('passkeys', 'Passkeys', AppScreens.Settings.FeatureTests.Passkeys),
     VaultStore: page('vault-store', 'Vault store', AppScreens.Settings.FeatureTests.VaultStore),
     PostQuantum: page('post-quantum', 'Post-quantum engine', AppScreens.Settings.FeatureTests.PostQuantum),
+    // pages for the open real-phone checks of the issue list: no new native module, a module that the app
+    // uses already, read only
+    Biometrics: page('biometrics', 'Biometrics', AppScreens.Settings.FeatureTests.Biometrics),
+    FrontRecord: page('front-record', 'Front record', AppScreens.Settings.FeatureTests.FrontRecord),
+    CryptoPrimitives: page('crypto-primitives', 'Crypto primitives', AppScreens.Settings.FeatureTests.CryptoPrimitives),
+    ScreenFacts: page('screen-facts', 'Screen facts', AppScreens.Settings.FeatureTests.ScreenFacts),
 };
 
 /** the pages in the order of the rows on the panel */

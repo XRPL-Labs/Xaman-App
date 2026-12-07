@@ -12,10 +12,10 @@
 //   developer mode off and on again: with the app on a test network, the app is on the main network of that
 //   ledger after it. So 24 comes after the features that need the network of 02, and a feature after 24 that
 //   needs a test network selects it again;
-// - 25 to 30 are the numbers of the six test pages of the developer panel (TEST_PAGE_FEATURES below). A page
-//   that gets an end-to-end feature uses its number and its file name: the rule is here already, so that the
-//   pull request of a page does not change this file. Each starts on Home with developer mode on (01) and
-//   ends on Home;
+// - 25 to 30 and 32 to 35 are the numbers of the test pages of the developer panel (TEST_PAGE_FEATURES below;
+//   31 was taken already when the pages 32 to 35 came). A page that gets an end-to-end feature uses its number
+//   and its file name: the rule is here already, so that the pull request of a page does not change this file.
+//   Each starts on Home with developer mode on (01) and ends on Home;
 // - 31 (a field with changed node details) signs nothing and starts from the account and the test network
 //   of 02. Its scenario runs only in a build that was made with E2E_NODE_DETAILS_FIXTURE=yes (a run of 01 + 02 +
 //   31 alone: that fixture changes the review of each request with an InvoiceID); in each other run it is skipped;
@@ -55,6 +55,10 @@ const NEEDS = {
     '29': ['01'],
     '30': ['01'],
     '31': ['01', '02'],
+    '32': ['01'],
+    '33': ['01'],
+    '34': ['01'],
+    '35': ['01'],
 };
 
 // The feature file of each test page of the developer panel (issue 745). A file is there only when the page
@@ -66,6 +70,10 @@ const TEST_PAGE_FEATURES = {
     '28': '28_feature_test_passkeys.feature',
     '29': '29_feature_test_vault_store.feature',
     '30': '30_feature_test_post_quantum.feature',
+    '32': '32_feature_test_biometrics.feature',
+    '33': '33_feature_test_front_record.feature',
+    '34': '34_feature_test_crypto_primitives.feature',
+    '35': '35_feature_test_screen_facts.feature',
 };
 
 const featureNumber = (file) => {

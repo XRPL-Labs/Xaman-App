@@ -105,6 +105,11 @@ const screens = {
             Passkeys: 'app.Settings.FeatureTests.Passkeys',
             VaultStore: 'app.Settings.FeatureTests.VaultStore',
             PostQuantum: 'app.Settings.FeatureTests.PostQuantum',
+            // open real-phone checks of the issue list (no new native module)
+            Biometrics: 'app.Settings.FeatureTests.Biometrics',
+            FrontRecord: 'app.Settings.FeatureTests.FrontRecord',
+            CryptoPrimitives: 'app.Settings.FeatureTests.CryptoPrimitives',
+            ScreenFacts: 'app.Settings.FeatureTests.ScreenFacts',
         },
         General: 'app.Settings.General',
         Advanced: 'app.Settings.Advanced',

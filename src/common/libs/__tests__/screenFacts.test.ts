@@ -122,17 +122,22 @@ describe('ScreenFacts', () => {
             });
         });
 
-        it('is not imported by any file of the app', () => {
+        it('is not imported by any file of the app (but its test page)', () => {
             const fs = require('fs');
             const path = require('path');
             const root = path.resolve(__dirname, '../../..');
             const users: string[] = [];
+            // One folder may use it: the test page of the developer panel (issue 716). The page only reads (a
+            // snapshot, the stats, the change event while it is open); its own tests check that.
+            const testPage = path.join(root, 'screens/Settings/Advanced/DeveloperSettings/FeatureTests/ScreenFacts');
 
             const walk = (dir: string) => {
                 fs.readdirSync(dir, { withFileTypes: true }).forEach((entry: any) => {
                     const file = path.join(dir, entry.name);
                     if (entry.isDirectory()) {
-                        if (entry.name !== '__tests__' && entry.name !== 'node_modules') walk(file);
+                        if (entry.name !== '__tests__' && entry.name !== 'node_modules' && file !== testPage) {
+                            walk(file);
+                        }
                     } else if (
                         /\.(ts|tsx|js)$/.test(entry.name) &&
                         file !== path.join(root, 'common/libs/screenFacts.ts')
@@ -146,6 +151,8 @@ describe('ScreenFacts', () => {
             };
             walk(root);
             expect(users).toEqual([]);
+            // the folder of the test page is there (a wrong path would make the line above pass for nothing)
+            expect(fs.existsSync(testPage)).toBe(true);
 
             const index = fs.readFileSync(path.resolve(root, '../index.js'), 'utf8');
             expect(index).not.toMatch(/screenFacts/i);

@@ -7,5 +7,9 @@ export { default as AgeRangeTest } from './AgeRange';
 export { default as PasskeysTest } from './Passkeys';
 export { default as VaultStoreTest } from './VaultStore';
 export { default as PostQuantumTest } from './PostQuantum';
+export { default as BiometricsTest } from './Biometrics';
+export { default as FrontRecordTest } from './FrontRecord';
+export { default as CryptoPrimitivesTest } from './CryptoPrimitives';
+export { default as ScreenFactsTest } from './ScreenFacts';
 
 export { FEATURE_TEST_PAGES, FEATURE_TEST_PAGE_LIST, type FeatureTestPage } from './pages';
