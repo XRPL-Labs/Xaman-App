@@ -143,6 +143,17 @@ ORDER_ERROR="$(node -e '
 ' "$ROOT/e2e/support/featureOrder.js" "${FEATURES[@]}" 2>/dev/null || true)"
 [ -z "$ORDER_ERROR" ] || die "$ORDER_ERROR"
 
+# The node details fixture (feature 31) changes the review of each request that has an InvoiceID. A run with
+# it (the value asks for it, or the clone of an earlier run that is used again has it) can have the features
+# 01, 02 and 31 only (e2e/support/nodeDetailsFixture.js has the rule).
+FIXTURE_ERROR="$(E2E_NODE_DETAILS_FIXTURE="${E2E_NODE_DETAILS_FIXTURE:-no}" node -e '
+    const { fixtureInstalled, nodeDetailsFixtureError } = require(process.argv[1]);
+    const fixture = process.env.E2E_NODE_DETAILS_FIXTURE === "yes" || fixtureInstalled(process.argv[2]);
+    const error = nodeDetailsFixtureError(process.argv.slice(3), fixture);
+    if (error) console.log(error);
+' "$ROOT/e2e/support/nodeDetailsFixture.js" "$CLONE" "${FEATURES[@]}" 2>/dev/null || true)"
+[ -z "$FIXTURE_ERROR" ] || die "$FIXTURE_ERROR"
+
 if [ "$PLATFORM" = android ]; then
     [ -x "$ADB" ] && [ -x "$EMULATOR" ] || die "Android SDK not found at $SDK"
     if [ -n "$PORT" ]; then

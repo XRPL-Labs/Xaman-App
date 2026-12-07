@@ -83,3 +83,62 @@ it('the button that closes gives no answer of another button', () => {
     expect(onDismissed).toHaveBeenCalledTimes(1);
     expect(onContinue).not.toHaveBeenCalled();
 });
+
+// Issue 719: the callers of the one-time dismiss. The alert closes itself from two places only (its own
+// "Back" button when it has no buttons, and each button of the caller); no caller needs a second dismiss.
+it('an alert with no buttons: two taps on "Back" close it one time (the tap event is no callback)', () => {
+    const onDismissed = jest.fn();
+    const alert = new AlertOverlay({ type: 'info', text: 'Information', onDismissed } as any);
+    const buttons = findAll(alert.render(), 'Button');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].props.testID).toBe('back-button');
+    // the button gives its press event to the handler
+    buttons[0].props.onPress({ nativeEvent: {} });
+    buttons[0].props.onPress({ nativeEvent: {} });
+    expect(animations).toHaveLength(1);
+    animations.forEach((done) => done());
+    expect(Navigator.dismissOverlay).toHaveBeenCalledTimes(1);
+    expect(onDismissed).toHaveBeenCalledTimes(1);
+});
+
+it('a button that shows a next alert: "one time" is per alert, the next alert closes and answers too', () => {
+    const onNext = jest.fn();
+    let next: AlertOverlay | undefined;
+    const alert = new AlertOverlay({
+        type: 'warning', text: 'First question',
+        buttons: [{
+            text: 'Continue',
+            onPress: () => {
+                next = new AlertOverlay({
+                    type: 'warning', text: 'Second question', buttons: [{ text: 'Sign', onPress: onNext }],
+                } as any);
+            },
+        }],
+    } as any);
+    findAll(alert.render(), 'Button')[0].props.onPress();
+    animations.splice(0).forEach((done) => done());
+    expect(Navigator.dismissOverlay).toHaveBeenCalledTimes(1);
+    expect(next).toBeDefined();
+    // a late second tap on the first alert does nothing to the next one
+    findAll(alert.render(), 'Button')[0].props.onPress();
+    expect(animations).toHaveLength(0);
+    findAll(next!.render(), 'Button')[0].props.onPress();
+    animations.splice(0).forEach((done) => done());
+    expect(Navigator.dismissOverlay).toHaveBeenCalledTimes(2);
+    expect(onNext).toHaveBeenCalledTimes(1);
+});
+
+it('the answer of a button comes after the alert is closed and after onDismissed, one time each', () => {
+    const order: string[] = [];
+    (Navigator.dismissOverlay as jest.Mock).mockImplementation(() => order.push('closed'));
+    const alert = new AlertOverlay({
+        type: 'warning', text: 'A question',
+        onDismissed: () => order.push('onDismissed'),
+        buttons: [{ text: 'Continue', onPress: () => order.push('onPress') }],
+    } as any);
+    const [button] = findAll(alert.render(), 'Button');
+    button.props.onPress();
+    button.props.onPress();
+    animations.forEach((done) => done());
+    expect(order).toEqual(['closed', 'onDismissed', 'onPress']);
+});
