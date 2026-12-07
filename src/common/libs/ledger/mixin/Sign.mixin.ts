@@ -404,7 +404,7 @@ export function SignMixin<TBase extends Constructor>(Base: TBase) {
                             resolve(this.SignedBlob);
                         },
                         onDismissed: reject,
-                    });
+                    }, { overlay: { isolateAccessibilityFocus: true } });
                 } catch (e) {
                     reject(e);
                 }

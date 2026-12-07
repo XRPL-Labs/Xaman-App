@@ -1064,6 +1064,7 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
  
      @Override
 diff --git a/node_modules/react-native-navigation/lib/dist/src/interfaces/Options.d.ts b/node_modules/react-native-navigation/lib/dist/src/interfaces/Options.d.ts
+index c769c1a..1a0586f 100644
 --- a/node_modules/react-native-navigation/lib/dist/src/interfaces/Options.d.ts
 +++ b/node_modules/react-native-navigation/lib/dist/src/interfaces/Options.d.ts
 @@ -951,6 +951,11 @@ export interface OptionsBottomTab {
@@ -1078,7 +1079,7 @@ diff --git a/node_modules/react-native-navigation/lib/dist/src/interfaces/Option
      /**
       * Pop to root of stack by tapping on already selected tab
       * #### (Android specific)
-@@ -1012,6 +1017,12 @@ export interface OverlayOptions {
+@@ -1012,6 +1017,14 @@ export interface OverlayOptions {
       * Capture touches outside of the Component View
       */
      interceptTouchOutside?: boolean;
@@ -1088,6 +1089,8 @@ diff --git a/node_modules/react-native-navigation/lib/dist/src/interfaces/Option
 +     * in the accessibility tree and takes no key, pointer or Back.
 +     */
 +    accessibilityModal?: boolean;
++    /** Android: isolate the overlay while preserving its normal Back handler. */
++    isolateAccessibilityFocus?: boolean;
      /**
       * Control whether this Overlay should handle Keyboard events.
       * Set this to true if your Overlay contains a TextInput.
@@ -1145,13 +1148,15 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
              }
          };
 diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/OverlayOptions.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/OverlayOptions.java
+index 4056b28..73757b4 100644
 --- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/OverlayOptions.java
 +++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/OverlayOptions.java
-@@ -8,12 +8,14 @@ import org.json.JSONObject;
+@@ -8,12 +8,16 @@ import org.json.JSONObject;
  
  public class OverlayOptions {
      public Bool interceptTouchOutside = new NullBool();
 +    public Bool accessibilityModal = new NullBool();
++    public Bool isolateAccessibilityFocus = new NullBool();
  
      public static OverlayOptions parse(JSONObject json) {
          OverlayOptions options = new OverlayOptions();
@@ -1159,6 +1164,7 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
  
          options.interceptTouchOutside = BoolParser.parse(json,"interceptTouchOutside");
 +        options.accessibilityModal = BoolParser.parse(json,"accessibilityModal");
++        options.isolateAccessibilityFocus = BoolParser.parse(json,"isolateAccessibilityFocus");
          return options;
      }
  }
@@ -1216,7 +1222,7 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
 diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/overlay/OverlayManager.kt b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/overlay/OverlayManager.kt
 --- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/overlay/OverlayManager.kt
 +++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/overlay/OverlayManager.kt
-@@ -1,15 +1,55 @@
+@@ -1,15 +1,57 @@
  package com.reactnativenavigation.viewcontrollers.overlay
  
  import android.content.res.Configuration
@@ -1261,9 +1267,11 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
 +    // views of the activity that are not content of the navigation (the launch splash): never hidden
 +    private val leftVisible = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
 +    private val accessibilityModalViews = mutableSetOf<View>()
++    private val focusModalViews = mutableSetOf<View>()
 +    // what is under a modal overlay, each view with its values from before
-+    private class Under(val importantForAccessibility: Int, val descendantFocusability: Int?, var visibility: Int)
-+    private val under = LinkedHashMap<View, Under>()
++    private class FocusState(val importance: Int, val descendants: Int?)
++    private val blockedFocus = mutableMapOf<View, FocusState>()
++    private val previousVisibility = LinkedHashMap<View, Int>()
 +    private var picture: ImageView? = null
 +    private var pictureWidth = 0
 +    private var pictureHeight = 0
@@ -1272,12 +1280,15 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
      fun show(overlaysContainer: ViewGroup, overlay: ViewController<*>, listener: CommandListener) {
          overlaysContainer.visibility = View.VISIBLE
          overlayRegistry[overlay.id] = overlay
-@@ -21,6 +61,204 @@ class OverlayManager {
+@@ -21,6 +63,226 @@
              overlay.view,
              CoordinatorLayoutUtils.matchParentWithBehaviour(BehaviourDelegate(overlay))
          )
 +        if (overlay.resolveCurrentOptions().overlayOptions.accessibilityModal.isTrue) {
 +            accessibilityModalViews.add(overlay.view)
++        } else if (overlay.resolveCurrentOptions().overlayOptions.isolateAccessibilityFocus.isTrue) {
++            // This overlay handles Android Back itself, while the review below stays visible.
++            focusModalViews.add(overlay.view)
 +        }
 +        applyAccessibilityModal(overlaysContainer)
 +    }
@@ -1293,18 +1304,20 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
 +     * stored per view and written back when the modal overlay goes.
 +     */
 +    private fun applyAccessibilityModal(overlaysContainer: ViewGroup) {
++        focusModalViews.retainAll { it.parent === overlaysContainer }
 +        accessibilityModalViews.retainAll { it.parent === overlaysContainer }
++        updateFocus(overlaysContainer)
 +        val now = viewsUnderModal(overlaysContainer)
-+        under.keys.filter { it !in now }.forEach { restore(it) }
++        previousVisibility.keys.filter { it !in now }.forEach { restoreVisibility(it) }
 +        if (now.isEmpty()) {
-+            removeGuard()
 +            removePicture()
++            if (focusModalViews.isEmpty()) removeGuard() else addGuard(overlaysContainer)
 +            return
 +        }
-+        if (now.any { it !in under }) {
++        val fresh = now.filter { it !in previousVisibility }
++        if (fresh.isNotEmpty()) {
 +            // the picture first: it holds what the user saw until now
-+            val fresh = now.filter { it !in under }
-+            fresh.forEach { under[it] = Under(it.importantForAccessibility, (it as? ViewGroup)?.descendantFocusability, it.visibility) }
++            fresh.forEach { previousVisibility[it] = it.visibility }
 +            takePicture(overlaysContainer)
 +            fresh.forEach { hide(it) }
 +        }
@@ -1318,17 +1331,18 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
 +        leftVisible.add(view)
 +    }
 +
-+    private fun topModalIndex(overlaysContainer: ViewGroup): Int {
++    private fun topModalIndex(overlaysContainer: ViewGroup, includeFocus: Boolean = false): Int {
 +        var top = -1
 +        for (i in 0 until overlaysContainer.childCount) {
-+            if (overlaysContainer.getChildAt(i) in accessibilityModalViews) top = i
++            val child = overlaysContainer.getChildAt(i)
++            if (child in accessibilityModalViews || (includeFocus && child in focusModalViews)) top = i
 +        }
 +        return top
 +    }
 +
-+    private fun viewsUnderModal(overlaysContainer: ViewGroup): LinkedHashSet<View> {
++    private fun viewsUnderModal(overlaysContainer: ViewGroup, includeFocus: Boolean = false): LinkedHashSet<View> {
 +        val views = LinkedHashSet<View>()
-+        val top = topModalIndex(overlaysContainer)
++        val top = topModalIndex(overlaysContainer, includeFocus)
 +        if (top < 0) return views
 +        val content = overlaysContainer.parent as? ViewGroup
 +        if (content != null) {
@@ -1344,22 +1358,37 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
 +        return views
 +    }
 +
++    // Both kinds of overlay restrict focus. Only a full modal takes a picture and hides views.
++    private fun updateFocus(container: ViewGroup) {
++        val targets = viewsUnderModal(container, includeFocus = true)
++        val iterator = blockedFocus.iterator()
++        while (iterator.hasNext()) {
++            val (view, previous) = iterator.next()
++            if (view in targets) continue
++            view.importantForAccessibility = previous.importance
++            if (view is ViewGroup && previous.descendants != null) view.descendantFocusability = previous.descendants
++            iterator.remove()
++        }
++        targets.forEach { view ->
++            if (view !in blockedFocus) {
++                blockedFocus[view] = FocusState(view.importantForAccessibility, (view as? ViewGroup)?.descendantFocusability)
++                view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
++                if (view is ViewGroup) view.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
++                view.findFocus()?.clearFocus()
++            }
++        }
++    }
++
 +    private fun hide(view: View) {
-+        view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-+        if (view is ViewGroup) view.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-+        // the key focus does not stay under the overlay
-+        view.findFocus()?.clearFocus()
 +        if (view.visibility == View.VISIBLE) {
 +            hiddenByModal.add(view)
 +            view.visibility = View.INVISIBLE
 +        }
 +    }
 +
-+    private fun restore(view: View) {
-+        val was = under.remove(view) ?: return
-+        view.importantForAccessibility = was.importantForAccessibility
-+        if (view is ViewGroup && was.descendantFocusability != null) view.descendantFocusability = was.descendantFocusability
-+        if (was.visibility == View.VISIBLE && view.visibility == View.INVISIBLE) view.visibility = View.VISIBLE
++    private fun restoreVisibility(view: View) {
++        val was = previousVisibility.remove(view) ?: return
++        if (was == View.VISIBLE && view.visibility == View.INVISIBLE) view.visibility = View.VISIBLE
 +        hiddenByModal.remove(view)
 +    }
 +
@@ -1373,19 +1402,20 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
 +        removeGuard()
 +        val listener = ViewTreeObserver.OnPreDrawListener {
 +            var draw = true
++            updateFocus(overlaysContainer)
 +            viewsUnderModal(overlaysContainer).forEach { view ->
-+                val was = under[view]
++                val was = previousVisibility[view]
 +                if (was == null) {
-+                    under[view] = Under(view.importantForAccessibility, (view as? ViewGroup)?.descendantFocusability, view.visibility)
++                    previousVisibility[view] = view.visibility
 +                    if (view.visibility == View.VISIBLE) draw = false
 +                    hide(view)
 +                } else if (view.visibility == View.VISIBLE) {
-+                    was.visibility = View.VISIBLE
++                    previousVisibility[view] = View.VISIBLE
 +                    hiddenByModal.add(view)
 +                    view.visibility = View.INVISIBLE
 +                    draw = false
 +                } else if (view.visibility == View.GONE) {
-+                    was.visibility = View.GONE
++                    previousVisibility[view] = View.GONE
 +                    hiddenByModal.remove(view)
 +                }
 +            }
@@ -1449,8 +1479,8 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
 +                val made = Bitmap.createBitmap(maxOf(1, width / 8), maxOf(1, height / 8), Bitmap.Config.ARGB_8888)
 +                val canvas = Canvas(made)
 +                canvas.scale(made.width / width.toFloat(), made.height / height.toFloat())
-+                under.forEach { (view, was) ->
-+                    if (was.visibility == View.VISIBLE && view.width > 0 && view.height > 0) {
++                previousVisibility.forEach { (view, was) ->
++                    if (was == View.VISIBLE && view.width > 0 && view.height > 0) {
 +                        val inOverlays = view.parent === overlaysContainer
 +                        canvas.save()
 +                        canvas.translate(
@@ -1477,7 +1507,7 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
      }
  
      fun onConfigurationChanged(configuration: Configuration?) {
-@@ -61,6 +299,7 @@ class OverlayManager {
+@@ -61,6 +323,7 @@
      private fun destroyOverlay(overlaysContainer: ViewGroup, overlay: ViewController<*>) {
          overlay.destroy()
          if (isEmpty) overlaysContainer.visibility = View.GONE
