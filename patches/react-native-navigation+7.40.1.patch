@@ -920,7 +920,7 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
 diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/views/bottomtabs/BottomTabs.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/views/bottomtabs/BottomTabs.java
 --- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/views/bottomtabs/BottomTabs.java
 +++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/views/bottomtabs/BottomTabs.java
-@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
+@@ -4,10 +4,12 @@
  import android.content.Context;
  import android.graphics.Color;
  import android.graphics.drawable.Drawable;
@@ -928,7 +928,12 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
  import android.view.View;
  import android.widget.LinearLayout;
  
-@@ -16,6 +17,11 @@ import java.util.ArrayList;
+ import com.aurelhubert.ahbottomnavigation.AHBottomNavigation;
+ import com.aurelhubert.ahbottomnavigation.AHBottomNavigationItem;
++import com.aurelhubert.ahbottomnavigation.notification.AHNotification;
+ import com.reactnativenavigation.R;
+ import com.reactnativenavigation.options.LayoutDirection;
+@@ -16,6 +18,11 @@
  import java.util.List;
  
  import androidx.annotation.IntRange;
@@ -940,7 +945,7 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
  
  import static com.reactnativenavigation.utils.CollectionUtils.*;
  import static com.reactnativenavigation.utils.ViewUtils.findChildByClass;
-@@ -25,6 +31,13 @@ public class BottomTabs extends AHBottomNavigation {
+@@ -25,9 +32,26 @@
      private boolean itemsCreationEnabled = true;
      private boolean shouldCreateItems = true;
      private List<Runnable> onItemCreationEnabled = new ArrayList<>();
@@ -954,7 +959,20 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
  
      public BottomTabs(Context context) {
          super(context);
-@@ -62,6 +75,90 @@ public class BottomTabs extends AHBottomNavigation {
+         setId(R.id.bottomTabs);
+         setDefaultBackgroundColor(Color.TRANSPARENT);
++    }
++
++    @Override
++    public void setNotification(AHNotification notification, int position) {
++        super.setNotification(notification, position);
++        // AHBottomNavigation refreshes badge text immediately, but only rebuilds the spoken
++        // descriptions of always-visible titles when it processes the current selection.
++        if (getTitleState() == TitleState.ALWAYS_SHOW && getCurrentItem() >= 0 && getCurrentItem() < getItemsCount()) {
++            super.setCurrentItem(getCurrentItem(), false);
++        }
+     }
+@@ -62,6 +86,90 @@
  
      public void superCreateItems() {
          super.createItems();

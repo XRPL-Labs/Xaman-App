@@ -418,6 +418,7 @@ dependencies {
     // carries junit 4.12 (com.madgag.spongycastle:prov depends on it), so the release test APK
     // leaves JUnit out and uses the app's copy: proguard-e2e.pro keeps it there.
     androidTestImplementation 'junit:junit:4.12'
+    androidTestImplementation 'com.github.wix-playground:ahbottomnavigation:3.3.0'
 }
 
 // The JVM unit tests of the crypto primitives (src/test/java/libs/security/crypto) run the UOV engine and the
