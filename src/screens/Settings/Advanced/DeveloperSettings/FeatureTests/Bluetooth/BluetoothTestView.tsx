@@ -13,6 +13,9 @@
  *   user opens the page. The permission question of the OS comes only from the "Request permission" button.
  * - When the user leaves the page, the listeners go and `stopAll()` ends the scan, the advertisement, the
  *   services and every connection.
+ * - A device near sets the rate of the events. So an event renders nothing by itself: the log keeps its entry
+ *   (EventLog.tsx), the page keeps what the event changed, and both show on a timer. The answer to a request
+ *   of a central goes out at once, it never waits for that timer.
  *
  * The page is built in this folder only: see README.md of the Feature tests folder for the rules.
  */
@@ -20,7 +23,6 @@ import React, { Component } from 'react';
 import { Text, View } from 'react-native';
 
 import { AppScreens } from '@common/constants';
-import { Clipboard } from '@common/helpers/clipboard';
 import BluetoothLe, {
     BluetoothLeCharacteristicRef,
     BluetoothLeEventName,
@@ -31,26 +33,27 @@ import BluetoothLe, {
 
 import { Button, Switch } from '@components/General';
 
-import { FeatureTestScreen, ResultBox, formatRaw } from '../components';
+import { FeatureTestScreen, ResultBox } from '../components';
 import { FEATURE_TEST_PAGES } from '../pages';
 
 import {
     BURST_COUNT,
     EVENT_NAMES,
+    FLUSH_MS,
     HOLD_NEW_CONNECTIONS_MS,
-    MAX_LOG_ENTRIES,
     SCAN_TIMEOUT_MS,
     TEST_CHARACTERISTICS,
     TEST_NAME,
     TEST_SERVICE,
     TEXTS,
-    hexToText,
+    knownTestValue,
     longValueHex,
     notificationHex,
     testMessageHex,
     testService,
 } from './testService';
 
+import EventLog from './EventLog';
 import styles from './styles';
 
 /* constants ==================================================================== */
@@ -82,7 +85,6 @@ export interface State {
     answerRequests: boolean;
     // the last value that came from the other phone
     received?: unknown;
-    log: string[];
 }
 
 type ButtonSpec = [name: string, label: string, onPress: () => void];
@@ -97,6 +99,14 @@ class BluetoothTestView extends Component<Props, State> {
     private notifyCount = 0;
     // what a read of the echo characteristic gives: the last value that a central wrote to it
     private echoValue: string | undefined;
+
+    // What the events changed since the last tick of the timer. The state gets it in one go (`show`).
+    private devices: BluetoothLeScanResult[] = [];
+    private lastReceived: unknown;
+    private lastAnswer: CallRecord | undefined;
+    private forgetDevice = false;
+    private timer: ReturnType<typeof setTimeout> | undefined;
+    private log = React.createRef<EventLog>();
 
     static options() {
         return {
@@ -115,7 +125,6 @@ class BluetoothTestView extends Component<Props, State> {
             holdNewConnections: false,
             answerRequests: true,
             received: undefined,
-            log: [],
         };
     }
 
@@ -137,6 +146,11 @@ class BluetoothTestView extends Component<Props, State> {
         this.removeListeners.forEach((remove) => remove());
         this.removeListeners = [];
 
+        if (this.timer !== undefined) {
+            clearTimeout(this.timer);
+            this.timer = undefined;
+        }
+
         // The end of everything that the page started: the scan, the advertisement, the services and every
         // connection. It resolves when nothing is going, in every state of the device.
         BluetoothLe.stopAll().catch(() => {});
@@ -149,21 +163,30 @@ class BluetoothTestView extends Component<Props, State> {
      * Resolves true when the call resolved.
      */
     private run = async (name: string, work: () => Promise<unknown>, label = name): Promise<boolean> => {
-        this.callCount += 1;
-        const head = `${label} · call ${this.callCount}`;
+        const head = this.nextHead(label);
         this.setCall(name, { title: `${head} · ${TEXTS.running}` });
 
+        const record = await this.settle(head, work);
+        this.setCall(name, record);
+        return record.error === undefined;
+    };
+
+    private nextHead = (label: string): string => {
+        this.callCount += 1;
+        return `${label} · call ${this.callCount}`;
+    };
+
+    // the box of a call that ended: its time, and the raw result or the raw error
+    private settle = async (head: string, work: () => Promise<unknown>): Promise<CallRecord> => {
         const started = Date.now();
-        let record: Omit<CallRecord, 'title'>;
+        let outcome: Omit<CallRecord, 'title'>;
         try {
             const result = await work();
-            record = { result: result === undefined ? TEXTS.resolvedNoValue : result };
+            outcome = { result: result === undefined ? TEXTS.resolvedNoValue : result };
         } catch (error) {
-            record = { error: error === undefined ? TEXTS.rejectedNoValue : error };
+            outcome = { error: error === undefined ? TEXTS.rejectedNoValue : error };
         }
-
-        this.setCall(name, { title: `${head} · ${Date.now() - started} ms`, ...record });
-        return record.error === undefined;
+        return { title: `${head} · ${Date.now() - started} ms`, ...outcome };
     };
 
     private setCall = (name: string, record: CallRecord) => {
@@ -262,12 +285,25 @@ class BluetoothTestView extends Component<Props, State> {
 
     /* Central role ==================================================================== */
 
-    private startScan = () => {
-        // a new scan starts with an empty list of devices in the module too
-        this.setState({ devices: [] });
-        return this.run('startScan', () =>
-            BluetoothLe.startScan({ serviceUuids: [TEST_SERVICE], timeoutMs: SCAN_TIMEOUT_MS }),
-        );
+    private startScan = async () => {
+        let scan: { scanId: number } | undefined;
+        await this.run('startScan', async () => {
+            scan = await BluetoothLe.startScan({ serviceUuids: [TEST_SERVICE], timeoutMs: SCAN_TIMEOUT_MS });
+            return scan;
+        });
+        // The new scan started: the module forgot the devices of the scan before it. (A start that was
+        // refused, for example BUSY for a second tap, changes nothing.)
+        if (scan) this.forgetDevices(scan.scanId);
+    };
+
+    /**
+     * The module forgot its devices: the list and the selection of the page go.
+     * @param scanId the scan that started now: a result of it that came before this call stays
+     */
+    private forgetDevices = (scanId?: number) => {
+        this.devices = this.devices.filter((device) => scanId !== undefined && device.scanId === scanId);
+        this.forgetDevice = false;
+        if (this.mounted) this.setState({ devices: this.devices, deviceId: undefined });
     };
 
     private stopScan = () => this.run('stopScan', () => BluetoothLe.stopScan());
@@ -294,9 +330,11 @@ class BluetoothTestView extends Component<Props, State> {
     // The order that the module asks of a central: stop the scan, connect, discover, and the first request at
     // once after it (an Android 14 peripheral ends a link with no request after 1 second).
     private connectInOneGo = async () => {
+        // each step only when the step before it worked and the page is still there
         await this.stopScan();
-        if (!(await this.connect())) return;
-        if (!(await this.discover())) return;
+        if (!this.mounted || !(await this.connect())) return;
+        if (!this.mounted || !(await this.discover())) return;
+        if (!this.mounted) return;
         await this.readFixed();
     };
 
@@ -352,7 +390,10 @@ class BluetoothTestView extends Component<Props, State> {
 
     /* All ==================================================================== */
 
-    private stopAll = () => this.run('stopAll', () => BluetoothLe.stopAll());
+    private stopAll = async () => {
+        // everything of the module ended, also its list of devices
+        if (await this.run('stopAll', () => BluetoothLe.stopAll())) this.forgetDevices();
+    };
 
     /**
      * BURST_COUNT calls that all go to the module before the first one has its answer. Resolves with the
@@ -379,11 +420,14 @@ class BluetoothTestView extends Component<Props, State> {
 
     /* Events ==================================================================== */
 
+    /**
+     * An event renders nothing by itself. The log keeps its entry, the page keeps what the event changed
+     * (`later`), and both show on a timer.
+     */
     private onEvent = <K extends BluetoothLeEventName>(name: K, payload: BluetoothLeEvents[K]) => {
         if (!this.mounted) return;
 
-        const entry = `${new Date().toISOString()} ${name} ${formatRaw(payload)}`;
-        this.setState(({ log }) => ({ log: [...log, entry].slice(-MAX_LOG_ENTRIES) }));
+        this.log.current?.add(name, payload);
 
         switch (name) {
             case 'scanResult':
@@ -400,31 +444,72 @@ class BluetoothTestView extends Component<Props, State> {
                 break;
             case 'stopped':
                 // everything of the module ended, also its list of devices: the ids of the page are of no use
-                this.setState({ devices: [], deviceId: undefined });
+                this.devices = [];
+                this.forgetDevice = true;
+                this.later();
                 break;
             default:
                 break;
         }
     };
 
-    private onScanResult = (result: BluetoothLeScanResult) => {
-        this.setState(({ devices }) => {
-            const index = devices.findIndex((device) => device.deviceId === result.deviceId);
-            if (index === -1) return { devices: [...devices, result] };
-            const next = devices.slice();
-            next[index] = result;
-            return { devices: next };
-        });
+    // what the events changed goes to the state at the next tick of the timer, in one go
+    private later = () => {
+        if (!this.mounted || this.timer !== undefined) return;
+        this.timer = setTimeout(this.show, FLUSH_MS);
     };
 
+    private show = () => {
+        this.timer = undefined;
+        if (!this.mounted) return;
+
+        const { devices, lastReceived, lastAnswer, forgetDevice } = this;
+        this.forgetDevice = false;
+        this.setState(({ calls, deviceId }) => ({
+            devices,
+            deviceId: forgetDevice ? undefined : deviceId,
+            received: lastReceived,
+            calls: lastAnswer && calls.respond !== lastAnswer ? { ...calls, respond: lastAnswer } : calls,
+        }));
+    };
+
+    private onScanResult = (result: BluetoothLeScanResult) => {
+        const index = this.devices.findIndex((device) => device.deviceId === result.deviceId);
+        const next = this.devices.slice();
+        if (index === -1) {
+            next.push(result);
+        } else {
+            next[index] = result;
+        }
+        this.devices = next;
+        this.later();
+    };
+
+    // The value comes from a device that the page did not check: hex, and text only for a test value of the page.
     private received = (event: string, characteristic: string, value: string) => {
-        this.setState({
-            received: { event, characteristic, bytes: value.length / 2, value, text: hexToText(value) },
-        });
+        this.lastReceived = {
+            event,
+            characteristic,
+            bytes: value.length / 2,
+            value,
+            testValue: knownTestValue(value),
+        };
+        this.later();
     };
 
     private onValueChanged = (event: BluetoothLeEvents['valueChanged']) => {
         this.received('valueChanged', event.characteristic, event.value);
+    };
+
+    /**
+     * The answer to a request of a central. It goes out at once; its box shows at the next tick of the timer
+     * (the last answer of that time).
+     */
+    private answer = (label: string, work: () => Promise<unknown>) => {
+        this.settle(this.nextHead(label), work).then((record) => {
+            this.lastAnswer = record;
+            this.later();
+        });
     };
 
     // A read of the echo characteristic: the last value that a central wrote, or the test message.
@@ -435,12 +520,10 @@ class BluetoothTestView extends Component<Props, State> {
 
         if (request.characteristic === TEST_CHARACTERISTICS.echo) {
             const value = this.echoValue ?? testMessageHex();
-            this.run('respond', () => BluetoothLe.respond(request.requestId, { value }), 'respond (read)');
+            this.answer('respond (read)', () => BluetoothLe.respond(request.requestId, { value }));
         } else {
-            this.run(
-                'respond',
-                () => BluetoothLe.respond(request.requestId, { status: 'requestNotSupported' }),
-                'respond (read, not supported)',
+            this.answer('respond (read, not supported)', () =>
+                BluetoothLe.respond(request.requestId, { status: 'requestNotSupported' }),
             );
         }
     };
@@ -456,21 +539,7 @@ class BluetoothTestView extends Component<Props, State> {
         // a write without response has no request id: no answer is needed
         if (request.requestId === null || !answerRequests) return;
         const { requestId } = request;
-        this.run('respond', () => BluetoothLe.respond(requestId, { status: 'success' }), 'respond (write)');
-    };
-
-    /* Log ==================================================================== */
-
-    private copyLog = () => {
-        const { log } = this.state;
-        return this.run('copyLog', async () => {
-            Clipboard.setString(log.join('\n'));
-            return `${log.length} log entries copied`;
-        });
-    };
-
-    private clearLog = () => {
-        this.setState({ log: [] });
+        this.answer('respond (write)', () => BluetoothLe.respond(requestId, { status: 'success' }));
     };
 
     /* Switches ==================================================================== */
@@ -579,12 +648,15 @@ class BluetoothTestView extends Component<Props, State> {
     };
 
     render() {
-        const { holdNewConnections, answerRequests, received, log } = this.state;
+        const { holdNewConnections, answerRequests, received } = this.state;
 
         return (
             <FeatureTestScreen page={PAGE}>
                 <Text testID={id('intro')} style={styles.note}>
                     {TEXTS.intro}
+                </Text>
+                <Text testID={id('caution')} style={styles.note}>
+                    {TEXTS.caution}
                 </Text>
 
                 <Text accessibilityRole="header" style={styles.sectionTitle}>
@@ -657,7 +729,7 @@ class BluetoothTestView extends Component<Props, State> {
                 <Text accessibilityRole="header" style={styles.sectionTitle}>
                     {TEXTS.sections.received}
                 </Text>
-                <ResultBox testID={id('received-box')} title="The last value from the other phone" result={received} />
+                <ResultBox testID={id('received-box')} title={TEXTS.receivedTitle} result={received} />
 
                 <Text accessibilityRole="header" style={styles.sectionTitle}>
                     {TEXTS.sections.all}
@@ -667,21 +739,7 @@ class BluetoothTestView extends Component<Props, State> {
                 <Text accessibilityRole="header" style={styles.sectionTitle}>
                     {TEXTS.sections.log}
                 </Text>
-                {this.renderCall('copyLog', [
-                    ['copy-log', 'Copy log', this.copyLog],
-                    ['clear-log', 'Clear log', this.clearLog],
-                ])}
-                <View style={styles.logBox}>
-                    {log.length === 0 ? (
-                        <Text testID={id('log-empty')} style={styles.note}>
-                            {TEXTS.logEmpty}
-                        </Text>
-                    ) : (
-                        <Text testID={id('log')} selectable style={styles.logText}>
-                            {log.join('\n')}
-                        </Text>
-                    )}
-                </View>
+                <EventLog ref={this.log} testID={id} />
             </FeatureTestScreen>
         );
     }

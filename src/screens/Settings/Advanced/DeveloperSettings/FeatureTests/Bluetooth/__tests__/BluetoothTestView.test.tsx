@@ -20,16 +20,21 @@ import BluetoothLe from '@common/libs/bluetoothLe';
 
 import { FEATURE_TEST_PAGES } from '../../pages';
 import BluetoothTestView from '..';
+import EventLog from '../EventLog';
 import {
     BURST_COUNT,
     EVENT_NAMES,
+    FLUSH_MS,
     HOLD_NEW_CONNECTIONS_MS,
-    MAX_LOG_ENTRIES,
+    MAX_LOG_CHARACTERS,
+    MAX_LOG_ENTRY_CHARACTERS,
     SCAN_TIMEOUT_MS,
     TEST_CHARACTERISTICS,
     TEST_MESSAGE,
     TEST_NAME,
     TEST_SERVICE,
+    TEXTS,
+    knownTestValue,
     longValueHex,
     testMessageHex,
     textToHex,
@@ -106,9 +111,9 @@ const makeNative = () => ({
 // what the native module rejects with: a code and the facts (no stack in the box)
 const rejection = (code: string, userInfo?: any) => Object.assign(new Error(''), { code, userInfo });
 
-const scanResult = (deviceId: string, rssi = -40) => ({
+const scanResult = (deviceId: string, rssi = -40, scanId = 7) => ({
     type: 'scanResult',
-    scanId: 7,
+    scanId,
     deviceId,
     localName: TEST_NAME,
     serviceUuids: [TEST_SERVICE],
@@ -129,13 +134,37 @@ describe('the Bluetooth test page', () => {
     const text = (testID: string): string => one(testID).props.children;
     const exists = (testID: string) => all(testID).length > 0;
 
-    const settle = async () => {
+    // one step: the answers of the (mock) native module arrive
+    const answers = async () => {
         await act(async () => {
             await new Promise<void>((resolve) => {
                 setImmediate(resolve);
             });
         });
     };
+    // the timer of the page and of the log
+    const tick = async () => {
+        await act(async () => {
+            jest.advanceTimersByTime(FLUSH_MS);
+        });
+    };
+    // everything that is under way ends and shows
+    const settle = async () => {
+        await answers();
+        await tick();
+        await answers();
+        await tick();
+    };
+    const emit = (event: any) => DeviceEventEmitter.emit(NATIVE_EVENT, event);
+    const writeRequest = (requestId: number | undefined, value: string) => ({
+        type: 'writeRequest',
+        requestId,
+        centralId: DEVICE,
+        service: TEST_SERVICE,
+        characteristic: TEST_CHARACTERISTICS.echo,
+        value,
+        responseNeeded: requestId !== undefined,
+    });
     const mount = async () => {
         await act(async () => {
             tree = renderer.create(<BluetoothTestView />);
@@ -167,6 +196,8 @@ describe('the Bluetooth test page', () => {
     };
 
     beforeEach(() => {
+        // the timers of the page are fake; `setImmediate` stays real (the answers of the mock native module)
+        jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
         native = makeNative();
         NativeModules.BluetoothLeModule = native;
         (Clipboard.setString as jest.Mock).mockClear();
@@ -177,6 +208,9 @@ describe('the Bluetooth test page', () => {
         });
         await settle();
         delete NativeModules.BluetoothLeModule;
+        jest.useRealTimers();
+        // the spies of a test (also of a test that failed) do not go to the next test
+        jest.restoreAllMocks();
     });
 
     describe('the screen', () => {
@@ -469,7 +503,7 @@ describe('the Bluetooth test page', () => {
                 characteristic: TEST_CHARACTERISTICS.fast,
                 bytes: 14,
                 value: MESSAGE_HEX,
-                text: TEST_MESSAGE,
+                testValue: TEST_MESSAGE,
             });
         });
 
@@ -566,9 +600,59 @@ describe('the Bluetooth test page', () => {
             expect(one(id('device-1-button')).props.isSelected).toBe(true);
             expect(one(id('device-0-button')).props.isSelected).toBe(false);
 
-            // a new scan starts with an empty list
+            // a new scan starts with an empty list, and with no selected device
+            native.startScan.mockResolvedValueOnce({ scanId: 8 });
             await press('start-scan');
             expect(exists(id('devices-empty'))).toBe(true);
+            expect(text(id('selected-device'))).toBe('No device selected');
+        });
+
+        it('keeps the list and the selection when a scan start was refused', async () => {
+            await mount();
+            await selectDevice();
+            native.startScan.mockRejectedValueOnce(rejection('BUSY'));
+            await press('start-scan');
+
+            expect(JSON.parse(text(id('startScan-box-error')))).toMatchObject({ code: 'BUSY' });
+            expect(exists(id('device-0-button'))).toBe(true);
+            expect(text(id('selected-device'))).toBe(DEVICE);
+        });
+
+        it('keeps a result of the new scan that came before the answer of its start', async () => {
+            await mount();
+            await selectDevice();
+            let answerScan: (value: any) => void = () => {};
+            native.startScan.mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        answerScan = resolve;
+                    }),
+            );
+            await act(async () => {
+                one(id('start-scan-button')).props.onPress();
+            });
+            await nativeEvent(scanResult(OTHER_DEVICE, -60, 8));
+            // no answer yet: the list is as it was, with the new device
+            expect(exists(id('device-1-button'))).toBe(true);
+
+            answerScan({ scanId: 8 });
+            await settle();
+            expect(one(id('device-0-button')).props.label).toBe(`${TEST_NAME} · -60 dBm · ${OTHER_DEVICE}`);
+            expect(exists(id('device-1-button'))).toBe(false);
+            expect(text(id('selected-device'))).toBe('No device selected');
+        });
+
+        it('"Stop all" forgets the devices when it worked, not when it failed', async () => {
+            await mount();
+            await selectDevice();
+            native.stopAll.mockRejectedValueOnce(rejection('FAILED'));
+            await press('stop-all');
+            expect(exists(id('device-0-button'))).toBe(true);
+            expect(text(id('selected-device'))).toBe(DEVICE);
+
+            await press('stop-all');
+            expect(exists(id('devices-empty'))).toBe(true);
+            expect(text(id('selected-device'))).toBe('No device selected');
         });
 
         it('without a selected device a call shows the refusal of the JS layer, and nothing goes out', async () => {
@@ -610,6 +694,33 @@ describe('the Bluetooth test page', () => {
                 code: 'CONNECT_FAILED',
                 native: { gattStatus: 133 },
             });
+            expect(native.discover).not.toHaveBeenCalled();
+            expect(native.read).not.toHaveBeenCalled();
+        });
+
+        it('ends the one go when the user leaves the page: no call after stopAll', async () => {
+            await mount();
+            await selectDevice();
+            let answerConnect: (value: any) => void = () => {};
+            native.connect.mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        answerConnect = resolve;
+                    }),
+            );
+            await act(async () => {
+                one(id('connect-in-one-go-button')).props.onPress();
+            });
+            await answers();
+            expect(native.connect).toHaveBeenCalledTimes(1);
+
+            await act(async () => {
+                tree.unmount();
+            });
+            answerConnect({ mtu: 23 });
+            await settle();
+
+            expect(native.stopAll).toHaveBeenCalledTimes(1);
             expect(native.discover).not.toHaveBeenCalled();
             expect(native.read).not.toHaveBeenCalled();
         });
@@ -696,7 +807,7 @@ describe('the Bluetooth test page', () => {
             });
         });
 
-        it('shows received bytes as printable ASCII only', async () => {
+        it('shows a value that is not a test value of the page as hex only, never as text', async () => {
             await mount();
             await selectDevice();
             await press('subscribe');
@@ -709,11 +820,36 @@ describe('the Bluetooth test page', () => {
                 value: '410AE280AE42',
             });
 
-            expect(JSON.parse(text(id('received-box-result')))).toMatchObject({
+            expect(JSON.parse(text(id('received-box-result')))).toEqual({
+                event: 'valueChanged',
+                characteristic: TEST_CHARACTERISTICS.notify,
                 bytes: 6,
                 value: '410AE280AE42',
-                text: 'A....B',
+                testValue: null,
             });
+        });
+
+        it('knows its own test values, and no other value', () => {
+            expect(knownTestValue(MESSAGE_HEX)).toBe(TEST_MESSAGE);
+            expect(knownTestValue(textToHex(`${TEST_MESSAGE} 9999`))).toBe(`${TEST_MESSAGE} 9999`);
+            expect(knownTestValue(longValueHex())).toBe('the 512 bytes test value');
+
+            expect(knownTestValue('')).toBeNull();
+            expect(knownTestValue(textToHex(`${TEST_MESSAGE} `))).toBeNull();
+            expect(knownTestValue(textToHex(`${TEST_MESSAGE} 12345`))).toBeNull();
+            expect(knownTestValue(textToHex(`${TEST_MESSAGE} 1x`))).toBeNull();
+            expect(knownTestValue(textToHex(`${TEST_MESSAGE}\u202e`))).toBeNull();
+            expect(knownTestValue(textToHex('hello'))).toBeNull();
+        });
+
+        it('says that any device near can connect, and that a received value is not checked', async () => {
+            await mount();
+            expect(text(id('caution'))).toBe(TEXTS.caution);
+            expect(TEXTS.caution).toMatch(/any device\s+near can connect/);
+            expect(TEXTS.caution).toMatch(/Do not accept a pairing question/);
+            expect(TEXTS.caution).toMatch(/Stop the advertisement/);
+            expect(TEXTS.intro).not.toMatch(/only\.? ?The link .* carries/);
+            expect(one(id('received-box')).props.title).toMatch(/any device near \(not checked\)/);
         });
 
         it('shows a notification of the other phone as received data', async () => {
@@ -733,7 +869,7 @@ describe('the Bluetooth test page', () => {
                 characteristic: TEST_CHARACTERISTICS.notify,
                 bytes: 16,
                 value: textToHex(`${TEST_MESSAGE} 1`),
-                text: `${TEST_MESSAGE} 1`,
+                testValue: `${TEST_MESSAGE} 1`,
             });
         });
     });
@@ -762,25 +898,121 @@ describe('the Bluetooth test page', () => {
 
             await press('copy-log');
             expect(Clipboard.setString).toHaveBeenCalledWith(log);
-            expect(text(id('copyLog-box-result'))).toBe('2 log entries copied');
+            // the clipboard call gives no answer: the box does not say "copied"
+            expect(text(id('copyLog-box-result'))).toBe('2 log entries sent to the clipboard');
 
             await press('clear-log');
             expect(exists(id('log-empty'))).toBe(true);
         });
 
-        it('keeps the newest entries only', async () => {
+        it('cuts a long entry, with its full length noted', async () => {
             await mount();
-            await press('start-scan');
-            await act(async () => {
-                for (let i = 0; i < MAX_LOG_ENTRIES + 5; i++) {
-                    DeviceEventEmitter.emit(NATIVE_EVENT, { type: 'requestTimedOut', requestId: i });
-                }
-            });
+            await press('add-service');
+            await nativeEvent(writeRequest(undefined, longValueHex()));
 
             const log: string = text(id('log'));
-            expect(log.match(/requestTimedOut/g)).toHaveLength(MAX_LOG_ENTRIES);
-            expect(log).not.toContain('"requestId": 4\n');
-            expect(log).toContain(`"requestId": ${MAX_LOG_ENTRIES + 4}\n`);
+            const note = log.match(/… \(the first (\d+) of (\d+) characters\)$/);
+            expect(note).not.toBeNull();
+            expect(Number(note![1])).toBe(MAX_LOG_ENTRY_CHARACTERS);
+            expect(Number(note![2])).toBeGreaterThan(1024);
+            expect(log.length).toBeLessThan(MAX_LOG_ENTRY_CHARACTERS + 60);
+        });
+
+        it('is limited in characters: the oldest entries go', async () => {
+            await mount();
+            await press('add-service');
+            await act(async () => {
+                for (let i = 0; i < 400; i++) emit(writeRequest(undefined, longValueHex()));
+                emit({ type: 'requestTimedOut', requestId: 4242 });
+            });
+            await settle();
+
+            const log: string = text(id('log'));
+            expect(log.length).toBeLessThanOrEqual(MAX_LOG_CHARACTERS);
+            expect(log.length).toBeGreaterThan(MAX_LOG_CHARACTERS - 2 * MAX_LOG_ENTRY_CHARACTERS);
+            // the newest entry is the last one
+            expect(log).toMatch(/requestTimedOut \{\n {2}"requestId": 4242\n\}$/);
+
+            await press('copy-log');
+            expect(Clipboard.setString).toHaveBeenCalledWith(log);
+        });
+
+        it('many events in one moment: every request is answered at once, the screen renders a few times', async () => {
+            await mount();
+            await press('add-service');
+            const page = jest.spyOn(BluetoothTestView.prototype, 'render');
+            const logRender = jest.spyOn(EventLog.prototype, 'render');
+            const EVENTS = 500;
+
+            await act(async () => {
+                for (let i = 0; i < EVENTS; i++) {
+                    emit(writeRequest(i, MESSAGE_HEX));
+                    emit(scanResult(DEVICE, -40 - (i % 30)));
+                    emit({
+                        type: 'readRequest',
+                        requestId: EVENTS + i,
+                        centralId: DEVICE,
+                        service: TEST_SERVICE,
+                        characteristic: TEST_CHARACTERISTICS.echo,
+                        offset: 0,
+                    });
+                }
+                // the answers went out in the same moment: none waits for the timer of the screen
+                expect(native.respond).toHaveBeenCalledTimes(2 * EVENTS);
+            });
+            // nothing rendered for 1500 events
+            expect(page).not.toHaveBeenCalled();
+            expect(logRender).not.toHaveBeenCalled();
+            expect(jest.getTimerCount()).toBe(2);
+
+            await settle();
+            expect(page.mock.calls.length).toBeLessThanOrEqual(3);
+            expect(logRender.mock.calls.length).toBeLessThanOrEqual(3);
+            expect(jest.getTimerCount()).toBe(0);
+
+            // and the last state shows
+            expect(one(id('device-0-button')).props.label).toBe(`${TEST_NAME} · -59 dBm · ${DEVICE}`);
+            expect(JSON.parse(text(id('received-box-result')))).toMatchObject({ value: MESSAGE_HEX });
+            expect(text(id('respond-box-result'))).toBe('resolved (no value)');
+            expect(one(id('respond-box')).props.title).toMatch(/^respond \(read\) · call \d+ · \d+ ms$/);
+            page.mockRestore();
+            logRender.mockRestore();
+        });
+
+        it('an event that only the log shows does not render the page again', async () => {
+            await mount();
+            await selectDevice();
+            const page = jest.spyOn(BluetoothTestView.prototype, 'render');
+
+            await nativeEvent({ type: 'requestTimedOut', requestId: 1 });
+            await nativeEvent({ type: 'connectionState', deviceId: DEVICE, state: 'connected', reason: null });
+
+            expect(text(id('log'))).toContain('connectionState {');
+            expect(page).not.toHaveBeenCalled();
+            page.mockRestore();
+        });
+
+        it('ends its timers when the user leaves the page', async () => {
+            await mount();
+            await press('add-service');
+            await press('start-scan');
+            const setState = jest.spyOn(tree.root.findByType(BluetoothTestView).instance, 'setState');
+            const logState = jest.spyOn(tree.root.findByType(EventLog).instance, 'setState');
+
+            await act(async () => {
+                emit(scanResult(DEVICE));
+                emit(writeRequest(1, MESSAGE_HEX));
+            });
+            expect(jest.getTimerCount()).toBe(2);
+
+            await act(async () => {
+                tree.unmount();
+            });
+            expect(jest.getTimerCount()).toBe(0);
+            await settle();
+            expect(jest.getTimerCount()).toBe(0);
+            expect(setState).not.toHaveBeenCalled();
+            expect(logState).not.toHaveBeenCalled();
         });
 
         it('forgets its devices when the module stopped everything', async () => {

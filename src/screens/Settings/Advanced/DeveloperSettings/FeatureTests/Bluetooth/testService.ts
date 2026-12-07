@@ -39,8 +39,13 @@ export const SCAN_TIMEOUT_MS = 30000;
 export const HOLD_NEW_CONNECTIONS_MS = 10000;
 // more than the limit of the module for one connection in one second (200)
 export const BURST_COUNT = 300;
-// the event log keeps this many entries (the oldest go)
-export const MAX_LOG_ENTRIES = 300;
+// The event log, in characters: one entry (a longer one is cut, with its full length noted), and the whole log
+// (the oldest entries go).
+export const MAX_LOG_ENTRY_CHARACTERS = 600;
+export const MAX_LOG_CHARACTERS = 30000;
+// What the events change on the screen (the log, the device list, the received value, the answer box) shows
+// on a timer of this time: the cost of the screen does not grow with the rate of the events.
+export const FLUSH_MS = 250;
 
 export const EVENT_NAMES: BluetoothLeEventName[] = [
     'stateChanged',
@@ -63,13 +68,6 @@ export const EVENT_NAMES: BluetoothLeEventName[] = [
 /* Values ==================================================================== */
 export const textToHex = (text: string): string => Buffer.from(text, 'utf8').toString('hex').toUpperCase();
 
-// For the eye only. The value comes from another device, so only printable ASCII shows as it is; every other
-// byte shows as a dot (no control character and no character that turns the direction of the text).
-export const hexToText = (hex: string): string => {
-    const printable = (byte: number) => (byte >= 0x20 && byte <= 0x7e ? String.fromCharCode(byte) : '.');
-    return Array.from(Buffer.from(hex, 'hex'), printable).join('');
-};
-
 export const testMessageHex = (): string => textToHex(TEST_MESSAGE);
 
 // 512 bytes: 00 01 02 ... FF 00 01 ...
@@ -83,6 +81,23 @@ export const longValueHex = (): string => {
 
 // a notification of the page: the message and a counter, so that the order shows on the other phone
 export const notificationHex = (counter: number): string => textToHex(`${TEST_MESSAGE} ${counter}`);
+
+/**
+ * The name of a value when it is one of the test values of the page, else null.
+ * A value comes from a device near that the page did not check: only a value that the page knows shows as
+ * text, every other value shows as hex only.
+ */
+export const knownTestValue = (hex: string): string | null => {
+    const message = testMessageHex();
+    if (hex === message) return TEST_MESSAGE;
+    // a notification: the message, a space and a counter of 1 to 4 digits
+    const counter = hex.startsWith(`${message}20`) ? hex.slice(message.length + 2) : '';
+    if (/^(?:3[0-9]){1,4}$/.test(counter)) {
+        return `${TEST_MESSAGE} ${counter.replace(/3([0-9])/g, '$1')}`;
+    }
+    if (hex === longValueHex()) return `the ${LONG_VALUE_BYTES} bytes test value`;
+    return null;
+};
 
 export const testService = (): BluetoothLeLocalService => ({
     uuid: TEST_SERVICE,
@@ -98,8 +113,13 @@ export const testService = (): BluetoothLeLocalService => ({
 export const TEXTS = {
     intro:
         'Two phones, both on this page. Phone A (peripheral): add the test service, then start advertising. ' +
-        'Phone B (central): start a scan, select the device, connect. The page uses its own test service only. ' +
-        'The link is not encrypted: it carries the fixed test message only.',
+        'Phone B (central): start a scan, select the device, connect. The page uses its own test service and ' +
+        'sends its fixed test values only.',
+    caution:
+        'The link is not encrypted and the other device is not checked. While this page advertises, any device ' +
+        'near can connect, write up to 512 bytes and read them back. Do not accept a pairing question here. ' +
+        'Stop the advertisement when the test is done.',
+    receivedTitle: 'The last value, from any device near (not checked)',
     moduleAbsent: 'module not in this build (BluetoothLeModule)',
     modulePresent: 'BluetoothLeModule is in this build',
     resolvedNoValue: 'resolved (no value)',
