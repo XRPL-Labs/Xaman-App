@@ -196,6 +196,20 @@ describe('the Passkeys test page', () => {
             expect(text('remove-note')).toContain('Passwords app');
             expect(text('remove-note')).toContain('Google Password Manager');
             expect(text('remove-note')).toContain('security key');
+            // the test passkey and its blob go to the other devices of the account of the user
+            expect(text('remove-note')).toContain('blob sync with your passkey provider');
+            expect(text('remove-note')).toContain('iCloud Keychain');
+            expect(text('remove-note')).toContain('Google account');
+            expect(text('remove-note')).toContain('other devices of that account');
+            expect(text('remove-note')).toContain('iOS 18 and later: the Passwords app');
+            expect(text('remove-note')).toContain('iOS 16 and 17: Settings, Passwords');
+        });
+
+        it('tells the tester what "sign in" without an id does with another passkey', async () => {
+            await mount();
+            expect(text('other-passkeys-note')).toBe(TEXTS.otherPasskeys);
+            expect(text('other-passkeys-note')).toContain('every passkey of xaman.app');
+            expect(text('other-passkeys-note')).toContain('it is not shown and its id is not kept');
         });
 
         it('has a test id on every control, and each test id one time', async () => {
@@ -727,6 +741,43 @@ describe('the Passkeys test page', () => {
             });
         });
 
+        it('"sign in, then cancel()": the timer is for its own sign-in, it does not end a later request', async () => {
+            jest.useFakeTimers();
+            await mount();
+            // this sign-in has its answer at once
+            await press('sign-in-then-cancel-button');
+            expect(JSON.parse(text('sign-in-result')!).id).toBe(CREDENTIAL);
+
+            // a later request is open when the delay of the first one passes
+            native.create.mockImplementation(() => new Promise<string>(() => {}));
+            await act(async () => {
+                jest.advanceTimersByTime(CANCEL_DELAY_MS - 2000);
+                await flush();
+            });
+            await press('create-button');
+            expect(text('create-note')).toBe(TEXTS.open);
+            await act(async () => {
+                jest.advanceTimersByTime(CANCEL_DELAY_MS * 2);
+                await flush();
+            });
+            expect(native.cancel).not.toHaveBeenCalled();
+            expect(text('create-note')).toBe(TEXTS.open);
+            expect(text('cancel-empty')).toBeDefined();
+        });
+
+        it('"sign in, then cancel()": a sign-in that ends with an error stops its timer too', async () => {
+            jest.useFakeTimers();
+            native.get.mockRejectedValue(nativeError(PasskeyErrors.CANCELLED));
+            await mount();
+            await press('sign-in-then-cancel-button');
+            expect(JSON.parse(text('sign-in-error')!).code).toBe(PasskeyErrors.CANCELLED);
+            await act(async () => {
+                jest.advanceTimersByTime(CANCEL_DELAY_MS * 2);
+                await flush();
+            });
+            expect(native.cancel).not.toHaveBeenCalled();
+        });
+
         it('shows TIMED_OUT of a time limit raw, with the mark of the module', async () => {
             native.create.mockRejectedValue(
                 nativeError(PasskeyErrors.TIMED_OUT, { platform: 'android', endedBy: 'module' }),
@@ -786,6 +837,14 @@ describe('the Passkeys test page', () => {
             await mount();
             await press('create-button');
             await press('unknown-credential-button');
+            // never a security key: the system shows a sheet for it and gives no NO_CREDENTIAL
+            await press('authenticators-button');
+            await press('unknown-credential-button');
+            await press('authenticators-button');
+            await press('unknown-credential-button');
+            expect(text('authenticators-value')).toBe('any');
+            expect(getSettings(1)).toEqual({ authenticators: 'platform', preferImmediatelyAvailable: true });
+            expect(getSettings(2)).toEqual({ authenticators: 'platform', preferImmediatelyAvailable: true });
 
             const request = getRequest();
             expect(request.allowCredentials).toHaveLength(1);
@@ -809,6 +868,32 @@ describe('the Passkeys test page', () => {
             expect(JSON.parse(text('excluded-error')!).code).toBe(PasskeyErrors.CREDENTIAL_EXCLUDED);
             // the box of the first create keeps its result
             expect(JSON.parse(text('create-result')!).id).toBe(CREDENTIAL);
+        });
+
+        it('"create again, excluded": always the passkey provider of the phone, with a note', async () => {
+            await mount();
+            await press('create-button');
+            native.create.mockRejectedValue(nativeError(PasskeyErrors.CREDENTIAL_EXCLUDED));
+            for (const authenticators of ['security-key', 'any']) {
+                await press('authenticators-button');
+                expect(text('authenticators-value')).toBe(authenticators);
+                await press('excluded-button');
+                expect(native.create.mock.calls[native.create.mock.calls.length - 1][1]).toEqual({
+                    authenticators: 'platform',
+                });
+                expect(createRequest(native.create.mock.calls.length - 1).authenticatorSelection).toMatchObject({
+                    authenticatorAttachment: 'platform',
+                });
+            }
+            // the other rows still use the setting
+            native.create.mockRejectedValue(nativeError(PasskeyErrors.CANCELLED));
+            await press('create-button');
+            expect(native.create.mock.calls[native.create.mock.calls.length - 1][1]).toEqual({ authenticators: 'any' });
+
+            expect(TEXTS.errorsFooter).toContain('always ask the passkey provider of the phone');
+            expect(TEXTS.errorsFooter).toContain('iOS before 17.4 does not use the exclude list');
+            expect(TEXTS.errorsFooter).toContain('security key');
+            expect(tree.root.findAll((node) => node.props.children === TEXTS.errorsFooter).length).toBeGreaterThan(0);
         });
 
         it('"two requests at the same time": the second one has its own box and its own challenge', async () => {
@@ -876,16 +961,18 @@ describe('the Passkeys test page', () => {
             error.mockRestore();
         });
 
-        it('stops the timer of "sign in, then cancel()"', async () => {
+        it('stops the timer of "sign in, then cancel()": one cancel, for the open request', async () => {
             jest.useFakeTimers();
+            native.get.mockImplementation(() => new Promise<string>(() => {}));
             await mount();
             await press('sign-in-then-cancel-button');
             act(() => tree.unmount());
+            expect(native.cancel).toHaveBeenCalledTimes(1);
             await act(async () => {
                 jest.advanceTimersByTime(CANCEL_DELAY_MS * 2);
                 await flush();
             });
-            expect(native.cancel).not.toHaveBeenCalled();
+            expect(native.cancel).toHaveBeenCalledTimes(1);
         });
     });
 });

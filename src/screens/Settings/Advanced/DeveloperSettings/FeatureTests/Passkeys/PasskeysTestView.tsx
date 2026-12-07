@@ -9,9 +9,12 @@
  * - Nothing runs before the user opens the page. The page reads the status when it opens; every other call
  *   needs a tap.
  * - The page makes no server call and keeps nothing: the id of the test passkey is in the state of the
- *   component only. It does not touch an account, a key, the vault or the passcode of the app.
- * - A result of `get` is shown only when the test passkey answered (`isTestPasskeyResult`); a large blob is
- *   written and read only with the id of the test passkey.
+ *   component only. It reads and changes no account, no key of the app, no entry of the vault and not the
+ *   passcode of the app.
+ * - Passkeys of the relying party: the page makes, uses and writes to the test passkey only. "Sign in" without
+ *   an id is the one request that another passkey can answer: the system then offers every passkey of the
+ *   relying party. A result of `get` that is not of the test passkey (`isTestPasskeyResult`) is dropped: it is
+ *   not shown, and its id is not kept. A large blob is written and read only with the id of the test passkey.
  * - When the user leaves the page: the timers stop, and a request that is still open is ended (`cancel()`).
  */
 import React, { Component } from 'react';
@@ -22,6 +25,7 @@ import {
     Base64UrlString,
     Passkey,
     PasskeyAuthenticationResponse,
+    PasskeyAuthenticators,
     PasskeyExtensionsInput,
     PasskeyGetSettings,
     PasskeyRegistrationResponse,
@@ -254,9 +258,16 @@ class PasskeysTestView extends Component<Props, State> {
 
     /**
      * @param excludeId `create` with `excludeCredentials` of this id
+     * @param authenticators this kind of authenticator, and not the one of the settings
      */
-    private registration = (box: Box, name: string, excludeId?: Base64UrlString) => {
-        const { choices } = this.state;
+    private registration = (
+        box: Box,
+        name: string,
+        excludeId?: Base64UrlString,
+        authenticators?: PasskeyAuthenticators,
+    ) => {
+        const { choices: chosen } = this.state;
+        const choices = authenticators ? { ...chosen, authenticators } : chosen;
         let challenge = '';
         return this.run<PasskeyRegistrationResponse>(
             box,
@@ -396,20 +407,28 @@ class PasskeysTestView extends Component<Props, State> {
 
     // The sheet of the system is over the page while a request is open, so the tester cannot tap "cancel()":
     // a timer of the page does it. (Android runs no timer of the app while the sheet is open: see the footer.)
+    // `cancel()` ends the open request of the module, whichever it is. So the timer is for this sign-in only:
+    // it stops when this sign-in has its answer, and then it cannot end a later request.
     signInThenCancel = () => {
-        this.signIn();
         const timer = setTimeout(() => {
             this.timers.delete(timer);
             this.cancel(false);
         }, CANCEL_DELAY_MS);
         this.timers.add(timer);
+
+        return this.signIn().then(() => {
+            clearTimeout(timer);
+            this.timers.delete(timer);
+        });
     };
 
-    // a passkey id that no passkey has, and only passkeys that are on this device: no sheet, NO_CREDENTIAL
+    // A passkey id that no passkey has, and only passkeys that are on this device: no sheet, NO_CREDENTIAL.
+    // Always the passkey provider of the phone: for a security key the system shows its sheet (iOS uses
+    // "only on this device" for platform passkeys only).
     unknownCredential = () =>
         this.assertion('unknown-credential', 'get, unknown id', {
             unknownId: true,
-            settings: { preferImmediatelyAvailableCredentials: true },
+            settings: { authenticators: 'platform', preferImmediatelyAvailableCredentials: true },
         });
 
     excluded = () => {
@@ -418,7 +437,9 @@ class PasskeysTestView extends Component<Props, State> {
             this.refuseWithoutId('excluded', 'create, excludeCredentials');
             return undefined;
         }
-        return this.registration('excluded', 'create, excludeCredentials', credentialId);
+        // Always the passkey provider of the phone: another kind of authenticator does not have the test
+        // passkey of that provider, and makes a second one.
+        return this.registration('excluded', 'create, excludeCredentials', credentialId, 'platform');
     };
 
     // the module has one request at a time: the second one must end with IN_PROGRESS
@@ -472,6 +493,9 @@ class PasskeysTestView extends Component<Props, State> {
                 </Text>
                 <Text testID={`${ID}-remove-note`} style={styles.note}>
                     {TEXTS.remove}
+                </Text>
+                <Text testID={`${ID}-other-passkeys-note`} style={styles.note}>
+                    {TEXTS.otherPasskeys}
                 </Text>
 
                 <SettingsSection title={TEXTS.sectionStatus}>
@@ -554,7 +578,7 @@ class PasskeysTestView extends Component<Props, State> {
                 </SettingsSection>
                 {this.renderBox('cancel', TEXTS.cancelBox)}
 
-                <SettingsSection title={TEXTS.sectionErrors}>
+                <SettingsSection title={TEXTS.sectionErrors} footer={TEXTS.errorsFooter}>
                     <SettingsRow
                         testID={`${ID}-unknown-credential-button`}
                         label={TEXTS.unknownCredential}

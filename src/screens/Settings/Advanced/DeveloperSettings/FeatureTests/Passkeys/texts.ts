@@ -14,11 +14,18 @@ export const TEXTS = {
         'account and it gives access to nothing. The page sends nothing to a server and keeps nothing: it forgets ' +
         'the id of the test passkey when you leave the page.',
     remove:
-        'The test passkey stays in the password manager of the phone. Remove it there when the test is done. ' +
-        'iOS: the Passwords app, search for xaman.app, delete the entry with the test user name. Android: ' +
-        'Settings, "Passwords, passkeys and accounts" (Google Password Manager), xaman.app, delete the passkey ' +
-        'with the test user name. A security key keeps the test passkey in one of its slots: remove it with the ' +
+        'The test passkey stays in the password manager of the phone. The passkey and its blob sync with your ' +
+        'passkey provider (iCloud Keychain, your Google account) to the other devices of that account. Remove ' +
+        'the test passkey when the test is done. iOS 18 and later: the Passwords app, search for xaman.app, ' +
+        'delete the entry with the test user name. iOS 16 and 17: Settings, Passwords. Android: Settings, ' +
+        '"Passwords, passkeys and accounts" (Google Password Manager), xaman.app, delete the passkey with the ' +
+        'test user name. A security key keeps the test passkey in one of its slots: remove it with the ' +
         'management tool of the key.',
+    otherPasskeys:
+        '"Sign in" without an id of the test passkey on this page lets the system offer every passkey of ' +
+        'xaman.app on the phone. Use the one with the test user name. When another passkey answers, the page ' +
+        'drops that result: it is not shown and its id is not kept. The page writes and reads a blob only with ' +
+        'the id of the test passkey.',
 
     sectionStatus: 'Status',
     readStatus: 'Read the status again',
@@ -83,7 +90,13 @@ export const TEXTS = {
     excluded: 'Create again, test passkey excluded',
     secondRequest: 'Two requests at the same time',
     unknownCredentialBox: 'Passkey.get, unknown id (expected: NO_CREDENTIAL)',
-    excludedBox: 'Passkey.create, excludeCredentials (expected: CREDENTIAL_EXCLUDED)',
+    excludedBox: 'Passkey.create, excludeCredentials (expected: CREDENTIAL_EXCLUDED, see the note above)',
+    errorsFooter:
+        'The first two rows always ask the passkey provider of the phone (authenticator "platform"), not the ' +
+        'authenticator of the settings. "Create again": the value CREDENTIAL_EXCLUDED comes on iOS 18 and later ' +
+        'and on Android. iOS before 17.4 does not use the exclude list, and a test passkey that is on a ' +
+        'security key is not known to the phone: then the test passkey is made again. iOS 17.4 to 17 can give ' +
+        'another error value.',
     secondRequestBox: 'Passkey.get, the second request (expected: IN_PROGRESS)',
 
     logBox: 'Calls of this page, in order',
