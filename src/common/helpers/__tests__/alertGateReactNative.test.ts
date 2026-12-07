@@ -75,6 +75,10 @@ describe('alert gate with the Alert code of React Native, iOS', () => {
         expect(native).not.toHaveBeenCalled();
         setUserInApp(true);
         await flush();
+        // (one after the other: the prompt after the answer to the alert)
+        expect(native.mock.calls.map((call) => call[0].title)).toEqual(['One']);
+        shown().answer('0');
+        await flush();
         expect(native.mock.calls.map((call) => call[0].title)).toEqual(['One', 'Two']);
     });
 
@@ -101,6 +105,50 @@ describe('alert gate with the Alert code of React Native, iOS', () => {
         // an answer of iOS that comes after the lock closed the alert does nothing
         shown().answer('1');
         expect(yes).toHaveBeenCalledTimes(1);
+    });
+
+    // Issue 710
+    it('alerts with a handler that waited come one after the other, not all at the unlock', async () => {
+        const first = jest.fn();
+        const second = jest.fn();
+        setUserInApp(false);
+        Alert.alert('One', 'Message', [{ text: 'OK', onPress: first }]);
+        Alert.alert('Two', 'Message', [{ text: 'OK', onPress: second }]);
+        setUserInApp(true);
+        await flush();
+        expect(native.mock.calls.map((call) => call[0].title)).toEqual(['One']);
+        shown().answer('0');
+        await flush();
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(native.mock.calls.map((call) => call[0].title)).toEqual(['One', 'Two']);
+        shown().answer('0');
+        await flush();
+        expect(second).toHaveBeenCalledTimes(1);
+        expect(native).toHaveBeenCalledTimes(2);
+    });
+
+    // Issue 710
+    it('Prompt with a callback function: "OK" gives the text; closed at the lock the callback never runs', async () => {
+        const callback = jest.fn();
+        Prompt('Name', 'Type it', callback, { type: 'plain-text', defaultValue: 'before' });
+        expect(native).toHaveBeenCalledTimes(1);
+        expect(shown().args.type).toBe('plain-text');
+        expect(shown().args.defaultValue).toBe('before');
+        // "Cancel" (key 0, the cancel button) and "OK" (key 1)
+        expect(shown().args.buttons.map((button: any) => Object.keys(button)[0])).toEqual(['0', '1']);
+        expect(shown().args.cancelButtonKey).toBe('0');
+        shown().answer('1', 'typed');
+        expect(callback).toHaveBeenCalledTimes(1);
+        expect(callback).toHaveBeenCalledWith('typed');
+
+        Prompt('Name', 'Type it', callback, { type: 'plain-text' });
+        await closeDialogsAtLock();
+        shown().answer('1', 'late');
+        expect(callback).toHaveBeenCalledTimes(1);
+        // the user's own "Cancel" runs nothing either
+        Prompt('Name', 'Type it', callback, { type: 'plain-text' });
+        shown().answer('0');
+        expect(callback).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -140,6 +188,69 @@ describe('the other dialogs and messages of the app', () => {
         await closeDialogsAtLock();
         expect(dismiss).not.toHaveBeenCalled();
         expect(callback).toHaveBeenCalledTimes(1);
+    });
+
+    // Issue 710: the Android prompt of the app with a callback function ("Cancel" + "OK")
+    describe('Android: Prompt with a callback function', () => {
+        let os: jest.ReplaceProperty<string>;
+        const callback = jest.fn();
+        // what the native prompt got, and its answer (action, button key, text)
+        const answer = (...args: any[]) => {
+            const { calls } = NativeModules.PromptAndroid.promptWithArgs.mock;
+            return calls[calls.length - 1][1](...args);
+        };
+        beforeEach(() => {
+            os = jest.replaceProperty(Platform, 'OS', 'android');
+            callback.mockClear();
+            NativeModules.PromptAndroid = {
+                promptWithArgs: jest.fn(),
+                buttonClicked: 'buttonClicked',
+                dismissed: 'dismissed',
+                buttonPositive: 'buttonPositive',
+                buttonNegative: 'buttonNegative',
+                buttonNeutral: 'buttonNeutral',
+            };
+        });
+        afterEach(() => {
+            os.restore();
+            delete NativeModules.PromptAndroid;
+        });
+
+        it('"OK" gives the text to the callback; "Cancel" and a dismiss run nothing', () => {
+            Prompt('Name', 'Type it', callback, { type: 'plain-text' });
+            const config = NativeModules.PromptAndroid.promptWithArgs.mock.calls[0][0];
+            expect([config.buttonNegative, config.buttonPositive]).toEqual(['Cancel', 'OK']);
+            answer('buttonClicked', 'buttonPositive', 'typed');
+            expect(callback).toHaveBeenCalledTimes(1);
+            expect(callback).toHaveBeenCalledWith('typed');
+
+            Prompt('Name', 'Type it', callback, { type: 'plain-text' });
+            answer('buttonClicked', 'buttonNegative', '');
+            Prompt('Name', 'Type it', callback, { type: 'plain-text' });
+            answer('dismissed');
+            expect(callback).toHaveBeenCalledTimes(1);
+        });
+
+        it('closed at the lock: the answer is "no", the callback never runs, and it does not come again', async () => {
+            Prompt('Name', 'Type it', callback, { type: 'plain-text' });
+            setUserInApp(false);
+            await closeDialogsAtLock();
+            // what Android tells after the close, and a tap that was on its way
+            answer('dismissed');
+            answer('buttonClicked', 'buttonPositive', 'late');
+            setUserInApp(true);
+            await flush();
+            answer('buttonClicked', 'buttonPositive', 'late');
+            expect(callback).not.toHaveBeenCalled();
+            expect(NativeModules.PromptAndroid.promptWithArgs).toHaveBeenCalledTimes(1);
+        });
+
+        it('"OK" while the user is not in the unlocked app (the moment of a return) is a "no"', () => {
+            Prompt('Name', 'Type it', callback, { type: 'plain-text' });
+            setUserInApp(false);
+            answer('buttonClicked', 'buttonPositive', 'typed');
+            expect(callback).not.toHaveBeenCalled();
+        });
     });
 
     it('a toast waits while the user is not in the unlocked app: the newest one comes, one time', async () => {

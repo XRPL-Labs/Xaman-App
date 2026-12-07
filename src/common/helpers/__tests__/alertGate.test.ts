@@ -10,6 +10,8 @@ import {
 } from '../alertGate';
 import { setUserInApp } from '../lockGate';
 
+import Localize from '@locale';
+
 const flush = async () => {
     for (let i = 0; i < 6; i++) await Promise.resolve();
 };
@@ -60,6 +62,10 @@ describe('alert gate', () => {
             await flush();
             expect(alert).toHaveBeenCalledTimes(1);
             expect(alert.mock.calls[0][0]).toBe('One');
+            // (one after the other: the prompt after the answer to the alert)
+            expect(prompt).not.toHaveBeenCalled();
+            alert.mock.calls[0][2][0].onPress();
+            await flush();
             expect(prompt).toHaveBeenCalledTimes(1);
         });
 
@@ -306,7 +312,11 @@ describe('alert gate', () => {
             Alert.alert('Error', 'Another text');
             setUserInApp(true);
             await flush();
+            // (one after the other: the second one after the answer to the first)
+            alert.mock.calls[0][2][0].onPress();
+            await flush();
             expect(alert.mock.calls.map((call) => call[1])).toEqual(['The request is expired', 'Another text']);
+            alert.mock.calls[1][2][0].onPress();
             // after it was shown the same text can come again
             setUserInApp(false);
             Alert.alert('Error', 'The request is expired');
@@ -323,7 +333,193 @@ describe('alert gate', () => {
             Alert.alert('Question', 'Same text', [{ text: 'OK', onPress: second }]);
             setUserInApp(true);
             await flush();
+            alert.mock.calls[0][2][0].onPress();
+            await flush();
             expect(alert).toHaveBeenCalledTimes(2);
+            alert.mock.calls[1][2][0].onPress();
+            expect(first).toHaveBeenCalledTimes(1);
+            expect(second).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    // Issue 710. iOS puts each alert on the screen at once, one over the other: the alerts that waited
+    // for the unlock all came at the same moment, the newest one on top.
+    describe('iOS: dialogs that waited come one after the other', () => {
+        const press = (index: number, button = 0) => alert.mock.calls[index][2][button].onPress();
+        const titles = () => alert.mock.calls.map((call) => call[0]);
+        beforeAll(() => {
+            expect(Platform.OS).toBe('ios');
+        });
+
+        it('three alerts with a handler: each one when the one before it has an answer, in their order', async () => {
+            const answers: string[] = [];
+            setUserInApp(false);
+            ['One', 'Two', 'Three'].forEach((title) => {
+                Alert.alert(title, 'M', [{ text: 'OK', onPress: () => answers.push(title) }]);
+            });
+            setUserInApp(true);
+            await flush();
+            expect(titles()).toEqual(['One']);
+            press(0);
+            await flush();
+            expect(titles()).toEqual(['One', 'Two']);
+            press(1);
+            await flush();
+            expect(titles()).toEqual(['One', 'Two', 'Three']);
+            press(2);
+            await flush();
+            expect(alert).toHaveBeenCalledTimes(3);
+            expect(answers).toEqual(['One', 'Two', 'Three']);
+        });
+
+        it('a cancel button is an answer too: the next one comes', async () => {
+            setUserInApp(false);
+            Alert.alert('One', 'M', [{ text: 'No', style: 'cancel' }, { text: 'Yes', onPress: jest.fn() }]);
+            Alert.alert('Two', 'M', [{ text: 'OK', onPress: jest.fn() }]);
+            setUserInApp(true);
+            await flush();
+            expect(titles()).toEqual(['One']);
+            press(0, 0);
+            await flush();
+            expect(titles()).toEqual(['One', 'Two']);
+        });
+
+        it('a lock while the first one is on the screen: after the unlock the next one comes, one time', async () => {
+            const no = jest.fn();
+            const second = jest.fn();
+            setUserInApp(false);
+            Alert.alert('One', 'M', [{ text: 'No', style: 'cancel', onPress: no }, { text: 'Yes' }]);
+            Alert.alert('Two', 'M', [{ text: 'OK', onPress: second }]);
+            setUserInApp(true);
+            await flush();
+            expect(titles()).toEqual(['One']);
+            setUserInApp(false);
+            await closeDialogsAtLock();
+            await flush();
+            expect(no).toHaveBeenCalledTimes(1);
+            // locked: the second one still waits
+            expect(titles()).toEqual(['One']);
+            setUserInApp(true);
+            await flush();
+            expect(titles()).toEqual(['One', 'Two']);
+            press(1);
+            await flush();
+            expect(alert).toHaveBeenCalledTimes(2);
+            expect(second).toHaveBeenCalledTimes(1);
+        });
+
+        it('a prompt that waited is in the same line', async () => {
+            setUserInApp(false);
+            Alert.alert('One', 'M', [{ text: 'OK', onPress: jest.fn() }]);
+            Alert.prompt('Two', 'M', [{ text: 'Cancel', style: 'cancel' }, { text: 'Save', onPress: jest.fn() }]);
+            Alert.alert('Three', 'M', [{ text: 'OK', onPress: jest.fn() }]);
+            setUserInApp(true);
+            await flush();
+            expect(titles()).toEqual(['One']);
+            expect(prompt).not.toHaveBeenCalled();
+            press(0);
+            await flush();
+            expect(prompt).toHaveBeenCalledTimes(1);
+            expect(titles()).toEqual(['One']);
+            (prompt.mock.calls[0][2] as any[])[1].onPress('text');
+            await flush();
+            expect(titles()).toEqual(['One', 'Three']);
+        });
+
+        it('an alert that code asks for with the user in the unlocked app shows at once, as before', async () => {
+            Alert.alert('One', 'M', [{ text: 'OK', onPress: jest.fn() }]);
+            Alert.alert('Two', 'M', [{ text: 'OK', onPress: jest.fn() }]);
+            Alert.prompt('Three', 'M', [{ text: 'Cancel', style: 'cancel' }, { text: 'Save' }]);
+            expect(titles()).toEqual(['One', 'Two']);
+            expect(prompt).toHaveBeenCalledTimes(1);
+        });
+
+        it('two warnings that the user must answer: the second one after the answer to the first', async () => {
+            alertUntilAnswered('Rooted', 'M', 'I understand');
+            alertUntilAnswered('Screen reader', 'M', 'OK');
+            await flush();
+            expect(titles()).toEqual(['Rooted']);
+            press(0);
+            await flush();
+            expect(titles()).toEqual(['Rooted', 'Screen reader']);
+        });
+    });
+
+    // Issue 710. A prompt with a callback function (iOS gives it "Cancel" + "OK", the callback gets the
+    // text of "OK") was not in the list of open dialogs: closed by the app it had no answer, and an "OK"
+    // that came later ran the callback.
+    describe('a prompt with a callback function', () => {
+        const callback = jest.fn();
+        const buttons = () => prompt.mock.calls[prompt.mock.calls.length - 1][2] as any[];
+        beforeEach(() => {
+            callback.mockClear();
+        });
+
+        it('has the buttons of iOS ("Cancel" + "OK"), and "OK" gives the text to the callback', () => {
+            Alert.prompt('Name', 'Type it', callback, 'plain-text', 'before', 'default');
+            expect(prompt).toHaveBeenCalledTimes(1);
+            expect(prompt.mock.calls[0].slice(0, 2)).toEqual(['Name', 'Type it']);
+            expect(prompt.mock.calls[0].slice(3, 6)).toEqual(['plain-text', 'before', 'default']);
+            expect(buttons().map((button) => [button.text, button.style])).toEqual([
+                [Localize.t('global.cancel'), 'cancel'],
+                [Localize.t('global.ok'), undefined],
+            ]);
+            buttons()[1].onPress('typed');
+            expect(callback).toHaveBeenCalledTimes(1);
+            expect(callback).toHaveBeenCalledWith('typed');
+        });
+
+        it('"Cancel" of the user: the callback does not run (as iOS does)', () => {
+            Alert.prompt('Name', 'Type it', callback);
+            buttons()[0].onPress();
+            expect(callback).not.toHaveBeenCalled();
+        });
+
+        it('closed at the lock: the answer is "no", the callback does not run, also not for a late "OK"', async () => {
+            Alert.prompt('Name', 'Type it', callback);
+            setUserInApp(false);
+            await closeDialogsAtLock();
+            // an answer of iOS that comes after the app closed the prompt
+            buttons()[1].onPress('late');
+            setUserInApp(true);
+            buttons()[1].onPress('late');
+            await flush();
+            expect(callback).not.toHaveBeenCalled();
+            // a question with a "no": it does not come again
+            expect(prompt).toHaveBeenCalledTimes(1);
+        });
+
+        it('"OK" while the user is not in the unlocked app (the moment of a return) is a "no"', () => {
+            Alert.prompt('Name', 'Type it', callback);
+            setUserInApp(false);
+            buttons()[1].onPress('typed');
+            setUserInApp(true);
+            buttons()[1].onPress('typed');
+            expect(callback).not.toHaveBeenCalled();
+        });
+
+        it('it is an open dialog: an alert that waited comes after its answer', async () => {
+            Alert.prompt('Name', 'Type it', callback);
+            setUserInApp(false);
+            Alert.alert('Waited', 'M', [{ text: 'OK', onPress: jest.fn() }]);
+            setUserInApp(true);
+            await flush();
+            expect(alert).not.toHaveBeenCalled();
+            buttons()[0].onPress();
+            await flush();
+            expect(alert).toHaveBeenCalledTimes(1);
+        });
+
+        it('the type "default" (no text field) has one "OK", as iOS gives it', () => {
+            Alert.prompt('Title', 'Message', callback, 'default');
+            expect(buttons().map((button) => button.text)).toEqual([Localize.t('global.ok')]);
+            buttons()[0].onPress();
+            expect(callback).toHaveBeenCalledTimes(1);
+        });
+
+        it('a prompt with no callback and no buttons goes to React Native as it is', () => {
+            Alert.prompt('Title', 'Message');
+            expect(prompt.mock.calls[0][2]).toBeUndefined();
         });
     });
 

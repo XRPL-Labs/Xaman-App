@@ -15,7 +15,10 @@
  *
  * Android shows one alert at a time: a new alert takes the place of the one on the screen. An alert
  * that waited, and a warning that the user must answer (`alertUntilAnswered`), are shown when no
- * dialog of the app is open, so they take the place of nothing.
+ * dialog of the app is open, so they take the place of nothing. On iOS the same line is used: the
+ * alerts and prompts that waited come one after the other, each one after the answer to the one
+ * before it (iOS would show them all at the same moment, one over the other). An alert that code
+ * asks for with the user in the unlocked app shows at once, as before.
  */
 import { Alert, AlertButton, AlertOptions, Platform } from 'react-native';
 
@@ -125,10 +128,10 @@ const whenAllowed = (show: () => void) => {
     whenUserInApp().then(show);
 };
 
-/** As `whenAllowed`, and on Android not before the dialogs of the app that are open have an answer. */
+/** As `whenAllowed`, and not before the alerts of the app that are open have an answer. */
 const whenFree = (show: () => void) => {
     whenAllowed(() => {
-        if (Platform.OS !== 'android' || !alertIsOpen()) {
+        if (!alertIsOpen()) {
             show();
             return;
         }
@@ -195,6 +198,14 @@ const withAnswers = (
         })),
         options: { ...options, onDismiss: dialog.dismissed },
     };
+};
+
+// The buttons that iOS gives a prompt with a callback function: "Cancel" + "OK" for a prompt that
+// takes text, one "OK" for a prompt of the type 'default' (no text field).
+const promptButtons = (callback: (text: string) => void, type?: string): AlertButton[] => {
+    const ok: AlertButton = { text: Localize.t('global.ok'), onPress: (value?: string) => callback(value as string) };
+    if (type === 'default') return [ok];
+    return [{ text: Localize.t('global.cancel'), style: 'cancel' }, ok];
 };
 
 const hasHandler = (buttons?: AlertButton[], options?: AlertOptions) =>
@@ -266,16 +277,28 @@ const installAlertGate = () => {
             prompt.call(Alert, title, message, callbackOrButtons, type, defaultValue, keyboardType, options);
             return;
         }
-        whenAllowed(() => {
-            if (!Array.isArray(callbackOrButtons)) {
-                prompt.call(Alert, title, message, callbackOrButtons, type, defaultValue, keyboardType, options);
+        const show = () => {
+            // A callback function in place of a list of buttons (the callback gets the text of the
+            // "OK"): the same dialog as a list of buttons, so that its answers are known too. Closed
+            // at the lock, its answer is "no" as for a cancel by the user: the callback does not run,
+            // also not for an "OK" that comes later or while the user is not in the unlocked app.
+            const list =
+                typeof callbackOrButtons === 'function' ? promptButtons(callbackOrButtons, type) : callbackOrButtons;
+            if (!Array.isArray(list)) {
+                prompt.call(Alert, title, message, list, type, defaultValue, keyboardType, options);
                 return;
             }
             const again = () =>
                 Alert.prompt(title, message, callbackOrButtons, type, defaultValue, keyboardType, options);
-            const tracked = withAnswers(callbackOrButtons, options, again, false);
+            const tracked = withAnswers(list, options, again, false);
             prompt.call(Alert, title, message, tracked.buttons, type, defaultValue, keyboardType, tracked.options);
-        });
+        };
+        if (isUserInApp()) {
+            show();
+            return;
+        }
+        // it waited: after the alerts of the app that are open, as an alert that waited
+        whenFree(show);
     };
 };
 
