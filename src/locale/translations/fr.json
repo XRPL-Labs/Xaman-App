@@ -1009,12 +1009,11 @@
     "networkUpdates": "Mises à jour réseau",
     "everythingIsUpdateToDate": "Tout est à jour",
     "networkAreUpdateToDate": "Aucun ajout ou modification pour les paramètres réseau actuellement.",
-    "experimental": "Expérimental",
-    "experimentalSimplicityUi": "UI Simplicity",
     "cache": "Cache",
     "clearResolverCache": "Vider le cache résolveur",
     "cacheClearedSuccessfully": "Cache vidé avec succès",
     "restartRequired": "Un redémarrage est requis pour appliquer ces modifications",
+    "featureTests": "Tests de fonctionnalités",
     "vaultInfo": "Infos du coffre",
     "keychainGroup": "Groupe du trousseau"
   },

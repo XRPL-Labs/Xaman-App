@@ -1009,12 +1009,11 @@
     "networkUpdates": "நெட்வொர்க் புதுப்பிப்புகள்",
     "everythingIsUpdateToDate": "எல்லாம் புதுப்பித்த நிலையில் உள்ளது",
     "networkAreUpdateToDate": "தற்போது நெட்வொர்க் அமைப்புகளுக்கு சேர்க்கப்பட்ட அல்லது மாற்றங்கள் இல்லை.",
-    "experimental": "சோதனை",
-    "experimentalSimplicityUi": "எளிமை UI",
     "cache": "தற்காலிக சேமிப்பு",
     "clearResolverCache": "resolver தற்காலிக சேமிப்பை அழி",
     "cacheClearedSuccessfully": "தற்காலிக சேமிப்பு வெற்றிகரமாக அழிக்கப்பட்டது",
     "restartRequired": "இந்த மாற்றங்கள் நடைமுறைக்கு வர மறுதொடக்கம் தேவை",
+    "featureTests": "அம்ச சோதனைகள்",
     "vaultInfo": "பெட்டகத் தகவல்",
     "keychainGroup": "கீசெயின் குழு"
   },

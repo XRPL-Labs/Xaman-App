@@ -1009,12 +1009,11 @@
     "networkUpdates": "Nätverksuppdateringar",
     "everythingIsUpdateToDate": "Allt är uppdaterat",
     "networkAreUpdateToDate": "Det finns inga tillägg eller ändringar för nätverksinställningar för tillfället.",
-    "experimental": "Experimentell",
-    "experimentalSimplicityUi": "Enkelhet UI",
     "cache": "Cache",
     "clearResolverCache": "Rensa resolver-cache",
     "cacheClearedSuccessfully": "Cache rensad framgångsrikt",
     "restartRequired": "En omstart krävs för att dessa ändringar ska träda i kraft",
+    "featureTests": "Funktionstester",
     "vaultInfo": "Valvinformation",
     "keychainGroup": "Nyckelringsgrupp"
   },

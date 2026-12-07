@@ -3,86 +3,72 @@
  *
     <MultiPressDetector pressThreshold={3} />
  *
+ * `onMultiPress` runs at press number `pressThreshold` of one series. A series is a row of presses with
+ * less than `MAX_PRESS_GAP_MS` between each press and the press before it. A slower press starts a new
+ * series, and that press is number 1 of it.
  */
 import React, { PureComponent, PropsWithChildren } from 'react';
 
 import { TouchableOpacity } from 'react-native';
 
+/* Constants ==================================================================== */
+// the longest time between two presses of one series
+export const MAX_PRESS_GAP_MS = 500;
+
 /* Types ==================================================================== */
 export interface Props extends PropsWithChildren {
+    testID?: string;
     pressThreshold?: number;
     onMultiPress?: () => void;
 }
 
-export interface State {
-    pressCount: number;
-    lastPress: number;
-}
-
 /* Component ==================================================================== */
-class MultiPressDetector extends PureComponent<Props, State> {
+class MultiPressDetector extends PureComponent<Props> {
     declare readonly props: Props & Required<Pick<Props, keyof typeof MultiPressDetector.defaultProps>>;
 
     static defaultProps: Partial<Props> = {
         pressThreshold: 3,
     };
 
-    constructor(props: Props) {
-        super(props);
-
-        this.state = {
-            pressCount: 0,
-            lastPress: 0,
-        };
-    }
+    // The count is not in the state: nothing on the screen depends on it, and a press that comes before
+    // React has applied the state of the press before it must count too.
+    private pressCount = 0;
+    private lastPress = 0;
 
     handleButtonPress = () => {
-        const { pressCount, lastPress } = this.state;
         const { pressThreshold } = this.props;
 
         const currentTime = Date.now();
-        const timeDifference = currentTime - lastPress;
+        const inSeries = this.pressCount > 0 && currentTime - this.lastPress < MAX_PRESS_GAP_MS;
 
-        if (timeDifference < 500) {
-            this.setState(
-                {
-                    pressCount: pressCount + 1,
-                    lastPress: currentTime,
-                },
-                () => {
-                    const { pressCount: newPressCount } = this.state;
-                    if (newPressCount === pressThreshold) {
-                        this.executeCallback();
-                        this.resetPressCount();
-                    }
-                },
-            );
-        } else {
-            this.resetPressCount(currentTime);
+        this.pressCount = inSeries ? this.pressCount + 1 : 1;
+        this.lastPress = currentTime;
+
+        if (this.pressCount >= pressThreshold) {
+            this.resetPressCount();
+            this.executeCallback();
         }
     };
 
-    resetPressCount = (currentTime = 0) => {
-        this.setState({
-            pressCount: 0,
-            lastPress: currentTime,
-        });
+    resetPressCount = () => {
+        this.pressCount = 0;
+        this.lastPress = 0;
     };
 
     executeCallback = () => {
         const { onMultiPress } = this.props;
 
-        // Call your callback function here
         if (typeof onMultiPress === 'function') {
             onMultiPress();
         }
     };
 
     render() {
-        const { children } = this.props;
+        const { children, testID } = this.props;
 
         return (
             <TouchableOpacity
+                testID={testID}
                 hitSlop={{ top: 10, left: 10, right: 10, bottom: 10 }}
                 activeOpacity={1}
                 onPress={this.handleButtonPress}

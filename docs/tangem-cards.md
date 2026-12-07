@@ -150,3 +150,5 @@ No simulator or emulator has NFC: these checks need a phone and cards. Do them o
   it, also when it is the wrong card.
 - On iOS the system NFC sheet shows the text of the SDK for a moment before it closes; the alert of the app comes
   after it.
+- The Huawei nova 13 can read a card, but it can not get a signature from it: the phone stops waiting about 925 ms
+  after a command and the card needs longer for a signature. The app can not move that limit (issue #662).

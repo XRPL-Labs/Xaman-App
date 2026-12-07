@@ -98,6 +98,14 @@ import ChangePasscode from './Settings/Security/ChangePasscode';
 import SessionLog from './Settings/Advanced/Logs';
 import RuntimeUpdates from './Settings/Advanced/RuntimeUpdates';
 import DeveloperSettings from './Settings/Advanced/DeveloperSettings';
+import {
+    BluetoothTest,
+    NfcTransportTest,
+    AgeRangeTest,
+    PasskeysTest,
+    VaultStoreTest,
+    PostQuantumTest,
+} from './Settings/Advanced/DeveloperSettings/FeatureTests';
 
 // global screens
 import Placeholder from './Global/Placeholder';
@@ -180,6 +188,12 @@ export {
     SessionLog,
     RuntimeUpdates,
     DeveloperSettings,
+    BluetoothTest,
+    NfcTransportTest,
+    AgeRangeTest,
+    PasskeysTest,
+    VaultStoreTest,
+    PostQuantumTest,
     Picker,
     Placeholder,
     AssetListFilter,

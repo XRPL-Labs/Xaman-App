@@ -1009,12 +1009,11 @@
     "networkUpdates": "നെറ്റ്‌വർക്ക് അപ്ഡേറ്റുകൾ",
     "everythingIsUpdateToDate": "എല്ലാം അപ്-ടു-ഡേറ്റ് ആണ്",
     "networkAreUpdateToDate": "നിലവിൽ നെറ്റ്‌വർക്ക് ക്രമീകരണങ്ങൾക്കായി ചേർത്തതോ മാറ്റങ്ങളോ ഇല്ല.",
-    "experimental": "പരീക്ഷണാത്മകം",
-    "experimentalSimplicityUi": "സിമ്പ്ലിസിറ്റി UI",
     "cache": "ക്യാഷെ",
     "clearResolverCache": "റിസോൾവർ ക്യാഷെ മായ്ക്കുക",
     "cacheClearedSuccessfully": "ക്യാഷെ വിജയകരമായി മായ്ച്ചു",
     "restartRequired": "ഈ മാറ്റങ്ങൾ പ്രാബല്യത്തിൽ വരുന്നതിന് റീസ്റ്റാർട്ട് ആവശ്യമാണ്",
+    "featureTests": "ഫീച്ചർ പരിശോധനകൾ",
     "vaultInfo": "വാൾട്ട് വിവരം",
     "keychainGroup": "കീചെയിൻ ഗ്രൂപ്പ്"
   },

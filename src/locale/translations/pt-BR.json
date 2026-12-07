@@ -1009,12 +1009,11 @@
     "networkUpdates": "Atualizações de rede",
     "everythingIsUpdateToDate": "Tudo está atualizado",
     "networkAreUpdateToDate": "Não há adições ou alterações nas configurações de rede no momento.",
-    "experimental": "Experimental",
-    "experimentalSimplicityUi": "Interface Simplicity",
     "cache": "Cache",
     "clearResolverCache": "Limpar cache do resolver",
     "cacheClearedSuccessfully": "Cache Limpo com Sucesso",
     "restartRequired": "É necessário reiniciar para que essas alterações tenham efeito",
+    "featureTests": "Testes de recursos",
     "vaultInfo": "Informações do cofre",
     "keychainGroup": "Grupo das Chaves"
   },

@@ -1009,12 +1009,11 @@
     "networkUpdates": "Nettverksoppdateringer",
     "everythingIsUpdateToDate": "Alt er oppdatert",
     "networkAreUpdateToDate": "Det er ingen tillegg eller endringer for nettverksinnstillinger for øyeblikket.",
-    "experimental": "Eksperimentell",
-    "experimentalSimplicityUi": "Simplicity UI",
     "cache": "Cache",
     "clearResolverCache": "Tøm resolver-cache",
     "cacheClearedSuccessfully": "Cache tømt vellykket",
     "restartRequired": "En omstart er nødvendig for at disse endringene skal tre i kraft",
+    "featureTests": "Funksjonstester",
     "vaultInfo": "Hvelvinfo",
     "keychainGroup": "Nøkkelringgruppe"
   },

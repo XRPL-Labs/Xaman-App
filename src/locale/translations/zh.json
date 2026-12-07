@@ -1009,12 +1009,11 @@
     "networkUpdates": "网络更新",
     "everythingIsUpdateToDate": "一切都是最新的",
     "networkAreUpdateToDate": "目前网络设置没有添加或更改。",
-    "experimental": "实验性",
-    "experimentalSimplicityUi": "简洁 UI",
     "cache": "缓存",
     "clearResolverCache": "清除解析器缓存",
     "cacheClearedSuccessfully": "缓存清除成功",
     "restartRequired": "需要重启才能使这些更改生效",
+    "featureTests": "功能测试",
     "vaultInfo": "金库信息",
     "keychainGroup": "钥匙串群组"
   },

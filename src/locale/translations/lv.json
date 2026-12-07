@@ -1009,12 +1009,11 @@
     "networkUpdates": "Tīkla atjauninājumi",
     "everythingIsUpdateToDate": "Viss ir aktuāls",
     "networkAreUpdateToDate": "Pašlaik nav pievienotu vai izmaiņu tīkla iestatījumos.",
-    "experimental": "Eksperimentāls",
-    "experimentalSimplicityUi": "Simplicity UI",
     "cache": "Kešatmiņa",
     "clearResolverCache": "Notīrīt resolver kešatmiņu",
     "cacheClearedSuccessfully": "Kešatmiņa veiksmīgi notīrīta",
     "restartRequired": "Nepieciešama atkārtota palaišana, lai šīs izmaiņas stātos spēkā",
+    "featureTests": "Funkciju testi",
     "vaultInfo": "Glabātavas informācija",
     "keychainGroup": "Keychain grupa"
   },

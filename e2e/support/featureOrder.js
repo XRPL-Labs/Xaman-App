@@ -8,6 +8,14 @@
 // - 01 makes the wallet (passcode, set-up): every feature needs it;
 // - 02 makes the first account, puts the app on Xahau Testnet and leaves a Home screen with an account:
 //   features 03 to 19 and 21 to 23 start from there;
+// - 01 also turns developer mode on: feature 24 (the developer panel) opens only with it. Feature 24 turns
+//   developer mode off and on again: with the app on a test network, the app is on the main network of that
+//   ledger after it. So 24 comes after the features that need the network of 02, and a feature after 24 that
+//   needs a test network selects it again;
+// - 25 to 30 are the numbers of the six test pages of the developer panel (TEST_PAGE_FEATURES below). A page
+//   that gets an end-to-end feature uses its number and its file name: the rule is here already, so that the
+//   pull request of a page does not change this file. Each starts on Home with developer mode on (01) and
+//   ends on Home;
 // - 04 ends with an account that has no token: feature 05 adds one.
 // - 07 signs its template with the passcode: after 01 and 02 alone the account of the app has a password,
 //   the vault shows "Enter password" and the step "I type my passcode" waits for keys that do not come.
@@ -36,6 +44,24 @@ const NEEDS = {
     '21': ['01', '02'],
     '22': ['01', '02'],
     '23': ['01', '02'],
+    '24': ['01'],
+    '25': ['01'],
+    '26': ['01'],
+    '27': ['01'],
+    '28': ['01'],
+    '29': ['01'],
+    '30': ['01'],
+};
+
+// The feature file of each test page of the developer panel (issue 745). A file is there only when the page
+// has an end-to-end feature.
+const TEST_PAGE_FEATURES = {
+    '25': '25_feature_test_bluetooth.feature',
+    '26': '26_feature_test_nfc_transport.feature',
+    '27': '27_feature_test_age_range.feature',
+    '28': '28_feature_test_passkeys.feature',
+    '29': '29_feature_test_vault_store.feature',
+    '30': '30_feature_test_post_quantum.feature',
 };
 
 const featureNumber = (file) => {
@@ -94,4 +120,11 @@ const featureOrderError = (argv, env = process.env) => {
     ].join('\n');
 };
 
-module.exports = { NEEDS, featureNumber, selectedFeatures, featureOrderProblems, featureOrderError };
+module.exports = {
+    NEEDS,
+    TEST_PAGE_FEATURES,
+    featureNumber,
+    selectedFeatures,
+    featureOrderProblems,
+    featureOrderError,
+};

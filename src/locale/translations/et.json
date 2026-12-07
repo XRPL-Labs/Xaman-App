@@ -1009,12 +1009,11 @@
     "networkUpdates": "Võrgu uuendused",
     "everythingIsUpdateToDate": "Kõik on ajakohane",
     "networkAreUpdateToDate": "Hetkel ei ole võrguseadete lisandusi ega muudatusi.",
-    "experimental": "Eksperimentaalne",
-    "experimentalSimplicityUi": "Lihtne kasutajaliides",
     "cache": "Vahemälu",
     "clearResolverCache": "Tühjenda lahendaja vahemälu",
     "cacheClearedSuccessfully": "Vahemälu edukalt tühjendatud",
     "restartRequired": "Nende muudatuste jõustumiseks on vajalik taaskäivitus",
+    "featureTests": "Funktsioonide testid",
     "vaultInfo": "Hoidla info",
     "keychainGroup": "Keychaini grupp"
   },

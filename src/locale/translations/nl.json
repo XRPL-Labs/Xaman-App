@@ -1009,12 +1009,11 @@
     "networkUpdates": "Netwerk updates",
     "everythingIsUpdateToDate": "Alles is up-to-date",
     "networkAreUpdateToDate": "Er zijn momenteel geen toevoegingen of wijzigingen voor netwerkinstellingen.",
-    "experimental": "Experimenteel",
-    "experimentalSimplicityUi": "Eenvoudige UI",
     "cache": "Cache",
     "clearResolverCache": "Resolver cache wissen",
     "cacheClearedSuccessfully": "Cache succesvol gewist",
     "restartRequired": "Een herstart is vereist om deze wijzigingen toe te passen",
+    "featureTests": "Functietests",
     "vaultInfo": "Kluisinfo",
     "keychainGroup": "Sleutelhangergroep"
   },

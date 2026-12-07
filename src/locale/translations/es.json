@@ -1009,12 +1009,11 @@
     "networkUpdates": "Actualizaciones de red",
     "everythingIsUpdateToDate": "Todo está actualizado",
     "networkAreUpdateToDate": "No hay añadidos o cambios para los ajustes de red en este momento.",
-    "experimental": "Experimental",
-    "experimentalSimplicityUi": "Simplicidad de UI",
     "cache": "Cache",
     "clearResolverCache": "Borrar caché de resolución",
     "cacheClearedSuccessfully": "Cache limpiada satisfactoriamente",
     "restartRequired": "Un reinicio es necesario para que los cambios tengan efecto",
+    "featureTests": "Pruebas de funciones",
     "vaultInfo": "Información de la bóveda",
     "keychainGroup": "Grupo del llavero"
   },

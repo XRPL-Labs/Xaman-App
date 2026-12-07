@@ -1009,12 +1009,11 @@
     "networkUpdates": "Pembaruan jaringan",
     "everythingIsUpdateToDate": "Semuanya sudah terbaru",
     "networkAreUpdateToDate": "Tidak ada penambahan atau perubahan untuk pengaturan jaringan saat ini.",
-    "experimental": "Eksperimental",
-    "experimentalSimplicityUi": "UI Kesederhanaan",
     "cache": "Cache",
     "clearResolverCache": "Hapus cache resolver",
     "cacheClearedSuccessfully": "Cache Berhasil Dihapus",
     "restartRequired": "Restart diperlukan agar perubahan ini berlaku",
+    "featureTests": "Uji fitur",
     "vaultInfo": "Info brankas",
     "keychainGroup": "Grup Rantai Kunci"
   },

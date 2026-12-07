@@ -1009,12 +1009,11 @@
     "networkUpdates": "نیٹ ورک اپ ڈیٹس",
     "everythingIsUpdateToDate": "سب کچھ اپ ٹو ڈیٹ ہے",
     "networkAreUpdateToDate": "فی الوقت نیٹ ورک کی ترتیبات کے لیے کوئی اضافہ یا تبدیلیاں نہیں ہیں۔",
-    "experimental": "تجرباتی",
-    "experimentalSimplicityUi": "سادگی UI",
     "cache": "کیش",
     "clearResolverCache": "resolver کیش صاف کریں",
     "cacheClearedSuccessfully": "کیش کامیابی سے صاف ہو گیا",
     "restartRequired": "ان تبدیلیوں کو لاگو کرنے کے لیے دوبارہ شروع کرنا ضروری ہے",
+    "featureTests": "فیچر ٹیسٹ",
     "vaultInfo": "خزانے کی معلومات",
     "keychainGroup": "کِی چین گروپ"
   },

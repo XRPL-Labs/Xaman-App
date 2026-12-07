@@ -1,33 +1,36 @@
 /**
  * Developer settings Screen
+ *
+ * Settings > Advanced, with developer mode on: 7 fast taps on the version open this screen.
  */
 
 import React, { Component } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, ScrollView } from 'react-native';
 
 import { Navigator } from '@common/helpers/navigator';
+import { Prompt, Toast } from '@common/helpers/interface';
 
 import { AppScreens } from '@common/constants';
 
-import { Header, InfoMessage, Switch, TouchableDebounce } from '@components/General';
+import ResolverService from '@services/ResolverService';
+
+import { Header } from '@components/General';
 
 import Localize from '@locale';
 
+import { SettingsRow, SettingsSection } from '@screens/Settings/SettingsSection';
+import sectionStyles from '@screens/Settings/sectionStyles';
+
+import { FEATURE_TEST_PAGE_LIST, FeatureTestPage } from './FeatureTests/pages';
+
 // style
-import { AppStyles } from '@theme';
 import styles from './styles';
-import Preferences from '@common/libs/preferences';
-import ResolverService from '@services/ResolverService';
-import { Toast } from '@common/helpers/interface';
 
 /* types ==================================================================== */
 export interface Props {}
 
-export interface State {
-    experimentalSimplicityUI: boolean;
-}
 /* Component ==================================================================== */
-class DeveloperSettingView extends Component<Props, State> {
+class DeveloperSettingView extends Component<Props> {
     static screenName = AppScreens.Settings.DeveloperSettings;
 
     static options() {
@@ -36,27 +39,18 @@ class DeveloperSettingView extends Component<Props, State> {
         };
     }
 
-    constructor(props: Props) {
-        super(props);
-        this.state = {
-            experimentalSimplicityUI: false,
-        };
-    }
-
-    componentDidMount() {
-        Preferences.get(Preferences.keys.EXPERIMENTAL_SIMPLICITY_UI).then((value) => {
-            this.setState({
-                experimentalSimplicityUI: value === 'true',
-            });
-        });
-    }
-
-    onExperimentalUIChangeRequest = (enable: boolean) => {
-        Preferences.set(Preferences.keys.EXPERIMENTAL_SIMPLICITY_UI, `${enable}`).then(() => {
-            this.setState({
-                experimentalSimplicityUI: enable,
-            });
-        });
+    // The question before the cache is cleared. It has the text about the restart. Only "Proceed" clears:
+    // "Cancel", and a dialog that goes because the app locks, change nothing.
+    askClearResolverCache = () => {
+        Prompt(
+            Localize.t('settings.clearResolverCache'),
+            Localize.t('settings.restartRequired'),
+            [
+                { text: Localize.t('global.cancel'), style: 'cancel' },
+                { text: Localize.t('global.proceed'), onPress: this.clearResolverCache },
+            ],
+            { type: 'default' },
+        );
     };
 
     clearResolverCache = () => {
@@ -65,49 +59,40 @@ class DeveloperSettingView extends Component<Props, State> {
         });
     };
 
-    render() {
-        const { experimentalSimplicityUI } = this.state;
+    showFeatureTest = (page: FeatureTestPage) => {
+        Navigator.push(page.screen, {});
+    };
 
+    render() {
         return (
             <View testID="developer-settings-view" style={styles.container}>
                 <Header
                     centerComponent={{ text: Localize.t('settings.developerSettings') }}
                     leftComponent={{
+                        testID: 'back-button',
                         icon: 'IconChevronLeft',
                         onPress: Navigator.pop,
                     }}
                 />
-                <ScrollView>
-                    <Text numberOfLines={1} style={styles.descriptionText}>
-                        {Localize.t('settings.experimental')}
-                    </Text>
-                    <View style={styles.row}>
-                        <View style={AppStyles.flex3}>
-                            <Text numberOfLines={1} style={styles.label}>
-                                {Localize.t('settings.experimentalSimplicityUi')}
-                            </Text>
-                        </View>
-                        <View style={[AppStyles.rightAligned, AppStyles.flex1]}>
-                            <Switch checked={experimentalSimplicityUI} onChange={this.onExperimentalUIChangeRequest} />
-                        </View>
-                    </View>
-
-                    <Text numberOfLines={1} style={styles.descriptionText}>
-                        {Localize.t('settings.cache')}
-                    </Text>
-                    <TouchableDebounce style={styles.row} onPress={this.clearResolverCache}>
-                        <View style={AppStyles.flex3}>
-                            <Text numberOfLines={1} style={styles.label}>
-                                {Localize.t('settings.clearResolverCache')}
-                            </Text>
-                        </View>
-                    </TouchableDebounce>
-
-                    <InfoMessage
-                        label={Localize.t('settings.restartRequired')}
-                        type="error"
-                        containerStyle={AppStyles.marginSml}
-                    />
+                <ScrollView testID="developer-settings-scroll" contentContainerStyle={sectionStyles.content}>
+                    <SettingsSection title={Localize.t('settings.cache')}>
+                        <SettingsRow
+                            testID="clear-resolver-cache-button"
+                            label={Localize.t('settings.clearResolverCache')}
+                            onPress={this.askClearResolverCache}
+                        />
+                    </SettingsSection>
+                    <SettingsSection title={Localize.t('settings.featureTests')}>
+                        {FEATURE_TEST_PAGE_LIST.map((page) => (
+                            <SettingsRow
+                                key={page.id}
+                                testID={page.rowTestID}
+                                // the names of the test pages are English only (not in the locale files)
+                                label={page.title}
+                                onPress={() => this.showFeatureTest(page)}
+                            />
+                        ))}
+                    </SettingsSection>
                 </ScrollView>
             </View>
         );

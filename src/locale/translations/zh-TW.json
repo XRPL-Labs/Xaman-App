@@ -1009,12 +1009,11 @@
     "networkUpdates": "網路更新",
     "everythingIsUpdateToDate": "一切都是最新的",
     "networkAreUpdateToDate": "目前網路設定沒有新增或變更。",
-    "experimental": "實驗性",
-    "experimentalSimplicityUi": "簡化 UI",
     "cache": "快取",
     "clearResolverCache": "清除解析器快取",
     "cacheClearedSuccessfully": "快取已成功清除",
     "restartRequired": "需要重新啟動才能使這些變更生效",
+    "featureTests": "功能測試",
     "vaultInfo": "金庫資訊",
     "keychainGroup": "鑰匙圈群組"
   },

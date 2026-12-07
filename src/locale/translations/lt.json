@@ -1009,12 +1009,11 @@
     "networkUpdates": "Tinklo atnaujinimai",
     "everythingIsUpdateToDate": "Viskas atnaujinta",
     "networkAreUpdateToDate": "Šiuo metu tinklo nustatymuose nėra pridėtų ar pakeitimų.",
-    "experimental": "Eksperimentinis",
-    "experimentalSimplicityUi": "Paprastumo sąsaja",
     "cache": "Talpykla",
     "clearResolverCache": "Išvalyti resolver talpyklą",
     "cacheClearedSuccessfully": "Talpykla sėkmingai išvalyta",
     "restartRequired": "Reikalingas paleidimas iš naujo, kad šie pakeitimai įsigaliotų",
+    "featureTests": "Funkcijų testai",
     "vaultInfo": "Saugyklos informacija",
     "keychainGroup": "Raktų saugyklos grupė"
   },

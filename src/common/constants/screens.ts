@@ -97,6 +97,15 @@ const screens = {
         SessionLog: 'app.Settings.SessionLog',
         RuntimeUpdates: 'app.Settings.RuntimeUpdates',
         DeveloperSettings: 'app.Settings.DeveloperSettings',
+        // Developer settings > Feature tests: one screen per native module that no other screen uses yet
+        FeatureTests: {
+            Bluetooth: 'app.Settings.FeatureTests.Bluetooth',
+            NfcTransport: 'app.Settings.FeatureTests.NfcTransport',
+            AgeRange: 'app.Settings.FeatureTests.AgeRange',
+            Passkeys: 'app.Settings.FeatureTests.Passkeys',
+            VaultStore: 'app.Settings.FeatureTests.VaultStore',
+            PostQuantum: 'app.Settings.FeatureTests.PostQuantum',
+        },
         General: 'app.Settings.General',
         Advanced: 'app.Settings.Advanced',
         Security: 'app.Settings.Security',

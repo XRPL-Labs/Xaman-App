@@ -1009,12 +1009,11 @@
     "networkUpdates": "Network updates",
     "everythingIsUpdateToDate": "Everything is up-to-date",
     "networkAreUpdateToDate": "There are no added or changes for network settings at the moment.",
-    "experimental": "Experimental",
-    "experimentalSimplicityUi": "Simplicity UI",
     "cache": "Cache",
     "clearResolverCache": "Clear resolver cache",
     "cacheClearedSuccessfully": "Cache Cleared Successfully",
     "restartRequired": "A restart is required for these changes to take effect",
+    "featureTests": "ਫੀਚਰ ਟੈਸਟ",
     "vaultInfo": "ਵਾਲਟ ਜਾਣਕਾਰੀ",
     "keychainGroup": "ਕੀਚੇਨ ਗਰੁੱਪ"
   },

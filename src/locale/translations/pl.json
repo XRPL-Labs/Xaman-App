@@ -1009,12 +1009,11 @@
     "networkUpdates": "Aktualizacje sieci",
     "everythingIsUpdateToDate": "Wszystko jest aktualne",
     "networkAreUpdateToDate": "W tej chwili nie ma żadnych dodatków ani zmian w ustawieniach sieci.",
-    "experimental": "Eksperymentalne",
-    "experimentalSimplicityUi": "Uproszczony interfejs",
     "cache": "Pamięć podręczna",
     "clearResolverCache": "Wyczyść pamięć podręczną resolvera",
     "cacheClearedSuccessfully": "Pamięć podręczna wyczyszczona pomyślnie",
     "restartRequired": "Wymagane jest ponowne uruchomienie, aby te zmiany weszły w życie",
+    "featureTests": "Testy funkcji",
     "vaultInfo": "Informacje o skarbcu",
     "keychainGroup": "Grupa pęku kluczy"
   },

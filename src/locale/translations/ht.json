@@ -1009,12 +1009,11 @@
     "networkUpdates": "Mizajou rezo",
     "everythingIsUpdateToDate": "Tout bagay ajou",
     "networkAreUpdateToDate": "Pa gen okenn ajout oswa chanjman pou anviwònman rezo yo pou kounye a.",
-    "experimental": "Eksperimantal",
-    "experimentalSimplicityUi": "Entèfas Senp",
     "cache": "Cache",
     "clearResolverCache": "Efase cache resolver",
     "cacheClearedSuccessfully": "Cache Efase Avèk Siksè",
     "restartRequired": "Yon redemaraj obligatwa pou chanjman sa yo pran efè",
+    "featureTests": "Tès fonksyon",
     "vaultInfo": "Enfò kofrefò",
     "keychainGroup": "Gwoup Keychain"
   },

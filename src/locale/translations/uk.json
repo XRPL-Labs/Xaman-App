@@ -1009,12 +1009,11 @@
     "networkUpdates": "Оновлення мережі",
     "everythingIsUpdateToDate": "Все оновлено",
     "networkAreUpdateToDate": "Наразі немає доданих або змін для налаштувань мережі.",
-    "experimental": "Експериментальні",
-    "experimentalSimplicityUi": "Інтерфейс простоти",
     "cache": "Кеш",
     "clearResolverCache": "Очистити кеш резолвера",
     "cacheClearedSuccessfully": "Кеш успішно очищено",
     "restartRequired": "Для застосування цих змін потрібен перезапуск",
+    "featureTests": "Тести функцій",
     "vaultInfo": "Інформація про сховище",
     "keychainGroup": "Група в'язки"
   },

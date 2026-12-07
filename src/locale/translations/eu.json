@@ -1009,12 +1009,11 @@
     "networkUpdates": "Sare eguneratzeak",
     "everythingIsUpdateToDate": "Dena eguneratuta dago",
     "networkAreUpdateToDate": "Une honetan ez dago sare ezarpenetan gehikuntzarik edo aldaketarik.",
-    "experimental": "Esperimentala",
-    "experimentalSimplicityUi": "Simplicity UI",
     "cache": "Cachea",
     "clearResolverCache": "Garbitu ebazle cachea",
     "cacheClearedSuccessfully": "Cachea arrakastaz garbitu da",
     "restartRequired": "Berrabiaraztea beharrezkoa da aldaketa hauek indarrean sartzeko",
+    "featureTests": "Funtzioen probak",
     "vaultInfo": "Kutxa gotorraren informazioa",
     "keychainGroup": "Keychain taldea"
   },

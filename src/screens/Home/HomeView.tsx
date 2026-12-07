@@ -85,7 +85,8 @@ export interface State {
     selectedNetwork: NetworkModel;
     developerMode: boolean;
     discreetMode: boolean;
-    experimentalUI?: boolean;
+    // "Simplicity UI" (issue 745): `undefined` while loading, then always `false`
+    experimentalUI?: false;
     NFCSupported: boolean;
     NFCEnabled: boolean;
     hapticFeedback: boolean;
@@ -149,18 +150,15 @@ class HomeView extends Component<Props, State> {
         // update account status
         InteractionManager.runAfterInteractions(this.updateAccountStatus);
 
-        // get experimental status
-        Preferences.get(Preferences.keys.EXPERIMENTAL_SIMPLICITY_UI)
-            .then((experimentalUI) => {
-                this.setState({
-                    experimentalUI: experimentalUI === 'true',
-                });
-            })
-            .catch(() => {
-                this.setState({
-                    experimentalUI: false,
-                });
+        // "Simplicity UI" is off for everybody (issue 745): the stored value is not used, also not a
+        // stored 'true'. The read stays, so that `experimentalUI` goes from `undefined` (loading) to `false`
+        // at the same moment as before.
+        const simplicityOff = () => {
+            this.setState({
+                experimentalUI: false,
             });
+        };
+        Preferences.get(Preferences.keys.EXPERIMENTAL_SIMPLICITY_UI).then(simplicityOff).catch(simplicityOff);
 
 
         InteractionManager.runAfterInteractions(() => {
@@ -528,7 +526,7 @@ class HomeView extends Component<Props, State> {
     };
 
     renderButtons = () => {
-        const { isSpendable, experimentalUI, isSignable } = this.state;
+        const { isSpendable, isSignable } = this.state;
 
         if (isSpendable) {
             return (
@@ -563,17 +561,15 @@ class HomeView extends Component<Props, State> {
                     <RaisedButton
                         small
                         testID="request-button"
-                        containerStyle={
-                            experimentalUI ? styles.requestButtonContainerClean : styles.requestButtonContainer
-                        }
+                        containerStyle={styles.requestButtonContainer}
                         icon="IconV2Request"
                         iconSize={18}
                         iconStyle={[
                             styles.iconRotateX,
-                            experimentalUI ? styles.requestButtonIconClean : styles.requestButtonIcon,
+                            styles.requestButtonIcon,
                         ]}
                         label={Localize.t('global.request')}
-                        textStyle={experimentalUI ? styles.requestButtonTextClean : styles.requestButtonText}
+                        textStyle={styles.requestButtonText}
                         onPress={this.onShowAccountQRPress}
                     />
                 </View>

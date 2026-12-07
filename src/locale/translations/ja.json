@@ -1009,12 +1009,11 @@
     "networkUpdates": "ネットワークの更新情報",
     "everythingIsUpdateToDate": "全て最新です",
     "networkAreUpdateToDate": "現在、ネットワーク設定の追加や変更はありません。",
-    "experimental": "実験的",
-    "experimentalSimplicityUi": "シンプルUI",
     "cache": "キャッシュ",
     "clearResolverCache": "リゾルバーキャッシュをクリア",
     "cacheClearedSuccessfully": "キャッシュが正常にクリアされました",
     "restartRequired": "これらの変更を有効にするには再起動が必要です",
+    "featureTests": "機能テスト",
     "vaultInfo": "ボールト情報",
     "keychainGroup": "キーチェーングループ"
   },

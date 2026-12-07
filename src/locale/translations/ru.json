@@ -1009,12 +1009,11 @@
     "networkUpdates": "Обновления сети",
     "everythingIsUpdateToDate": "Всё актуально",
     "networkAreUpdateToDate": "На данный момент нет добавлений или изменений в настройках сети.",
-    "experimental": "Экспериментальное",
-    "experimentalSimplicityUi": "Упрощённый интерфейс",
     "cache": "Кэш",
     "clearResolverCache": "Очистить кэш резолвера",
     "cacheClearedSuccessfully": "Кэш успешно очищен",
     "restartRequired": "Для применения этих изменений требуется перезапуск",
+    "featureTests": "Тесты функций",
     "vaultInfo": "Информация о хранилище",
     "keychainGroup": "Группа связки ключей"
   },

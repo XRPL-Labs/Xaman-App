@@ -1009,12 +1009,11 @@
     "networkUpdates": "تحديثات الشبكة",
     "everythingIsUpdateToDate": "كل شيء محدث",
     "networkAreUpdateToDate": "لا توجد إضافات أو تغييرات على إعدادات الشبكة في الوقت الحالي.",
-    "experimental": "تجريبي",
-    "experimentalSimplicityUi": "واجهة البساطة",
     "cache": "الذاكرة المؤقتة",
     "clearResolverCache": "مسح ذاكرة المحلل المؤقتة",
     "cacheClearedSuccessfully": "تم مسح الذاكرة المؤقتة بنجاح",
     "restartRequired": "يلزم إعادة التشغيل لتطبيق هذه التغييرات",
+    "featureTests": "اختبارات الميزات",
     "vaultInfo": "معلومات الخزنة",
     "keychainGroup": "مجموعة سلسلة المفاتيح"
   },

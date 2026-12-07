@@ -1009,12 +1009,11 @@
     "networkUpdates": "Cập nhật mạng",
     "everythingIsUpdateToDate": "Mọi thứ đã được cập nhật",
     "networkAreUpdateToDate": "Hiện tại không có thêm hoặc thay đổi nào cho cài đặt mạng.",
-    "experimental": "Thử nghiệm",
-    "experimentalSimplicityUi": "Giao diện đơn giản",
     "cache": "Bộ nhớ đệm",
     "clearResolverCache": "Xóa bộ nhớ đệm resolver",
     "cacheClearedSuccessfully": "Đã xóa bộ nhớ đệm thành công",
     "restartRequired": "Cần khởi động lại để các thay đổi có hiệu lực",
+    "featureTests": "Kiểm thử tính năng",
     "vaultInfo": "Thông tin kho bảo mật",
     "keychainGroup": "Nhóm chuỗi khóa"
   },

@@ -1009,12 +1009,11 @@
     "networkUpdates": "Netzwerk-Updates",
     "everythingIsUpdateToDate": "Alles ist aktuell",
     "networkAreUpdateToDate": "Es gibt momentan keine Ergänzungen oder Änderungen für Netzwerkeinstellungen.",
-    "experimental": "Experimentell",
-    "experimentalSimplicityUi": "Simplicity UI",
     "cache": "Cache",
     "clearResolverCache": "Resolver-Cache leeren",
     "cacheClearedSuccessfully": "Cache erfolgreich geleert",
     "restartRequired": "Ein Neustart ist erforderlich, damit diese Änderungen wirksam werden",
+    "featureTests": "Funktionstests",
     "vaultInfo": "Tresor-Info",
     "keychainGroup": "Schlüsselbundgruppe"
   },

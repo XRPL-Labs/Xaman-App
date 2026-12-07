@@ -1009,12 +1009,11 @@
     "networkUpdates": "עדכוני רשת",
     "everythingIsUpdateToDate": "הכל מעודכן",
     "networkAreUpdateToDate": "אין תוספות או שינויים עבור הגדרות רשת כרגע.",
-    "experimental": "ניסיוני",
-    "experimentalSimplicityUi": "ממשק פשטות",
     "cache": "מטמון",
     "clearResolverCache": "נקה מטמון פותר",
     "cacheClearedSuccessfully": "המטמון נוקה בהצלחה",
     "restartRequired": "נדרשת הפעלה מחדש כדי שהשינויים ייכנסו לתוקף",
+    "featureTests": "בדיקות תכונות",
     "vaultInfo": "מידע על הכספת",
     "keychainGroup": "קבוצת צרור המפתחות"
   },

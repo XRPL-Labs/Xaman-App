@@ -1009,12 +1009,11 @@
     "networkUpdates": "Tarmoq yangilanishlari",
     "everythingIsUpdateToDate": "Hammasi yangilangan",
     "networkAreUpdateToDate": "Hozircha tarmoq sozlamalari uchun qo'shimchalar yoki o'zgarishlar yo'q.",
-    "experimental": "Tajribaviy",
-    "experimentalSimplicityUi": "Oddiylik UI",
     "cache": "Kesh",
     "clearResolverCache": "Resolver keshini tozalash",
     "cacheClearedSuccessfully": "Kesh muvaffaqiyatli tozalandi",
     "restartRequired": "Ushbu o'zgarishlar kuchga kirishi uchun qayta ishga tushirish kerak",
+    "featureTests": "Funksiya testlari",
     "vaultInfo": "Ombor ma'lumoti",
     "keychainGroup": "Keychain guruhi"
   },

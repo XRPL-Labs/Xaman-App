@@ -1009,12 +1009,11 @@
     "networkUpdates": "نيٽ ورڪ تازه ڪاريون",
     "everythingIsUpdateToDate": "سڀ ڪجھ تازه ڪاري ٿيل آھي",
     "networkAreUpdateToDate": "نيٽ ورڪ تازه ڪاري ٿيل آھي",
-    "experimental": "تجرباتي",
-    "experimentalSimplicityUi": "تجرباتي سادگي UI",
     "cache": "ڪيش",
     "clearResolverCache": "حل ڪندڙ ڪيش صاف ڪريو",
     "cacheClearedSuccessfully": "ڪيش ڪاميابيءَ سان صاف ٿي ويو",
     "restartRequired": "ٻيهر شروع ڪرڻ گھربل آھي",
+    "featureTests": "فيچر ٽيسٽ",
     "vaultInfo": "خزاني جي معلومات",
     "keychainGroup": "Keychain گروپ"
   },

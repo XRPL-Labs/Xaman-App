@@ -1009,12 +1009,11 @@
     "networkUpdates": "নেটওয়ার্ক আপডেট",
     "everythingIsUpdateToDate": "সবকিছু আপডেট",
     "networkAreUpdateToDate": "নেটওয়ার্ক আপডেট",
-    "experimental": "পরীক্ষামূলক",
-    "experimentalSimplicityUi": "পরীক্ষামূলক সরলতা UI",
     "cache": "ক্যাশে",
     "clearResolverCache": "রিজলভার ক্যাশে সাফ করুন",
     "cacheClearedSuccessfully": "ক্যাশে সফলভাবে সাফ করা হয়েছে",
     "restartRequired": "পুনরায় চালু প্রয়োজন",
+    "featureTests": "ফিচার পরীক্ষা",
     "vaultInfo": "ভল্টের তথ্য",
     "keychainGroup": "কীচেইন গ্রুপ"
   },

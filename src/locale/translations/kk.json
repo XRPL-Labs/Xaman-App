@@ -1009,12 +1009,11 @@
     "networkUpdates": "Желі жаңартулары",
     "everythingIsUpdateToDate": "Барлығы жаңартылған",
     "networkAreUpdateToDate": "Қазіргі уақытта желі параметрлері үшін қосылған немесе өзгерістер жоқ.",
-    "experimental": "Эксперименттік",
-    "experimentalSimplicityUi": "Simplicity UI",
     "cache": "Кэш",
     "clearResolverCache": "Resolver кэшін тазалау",
     "cacheClearedSuccessfully": "Кэш сәтті тазаланды",
     "restartRequired": "Бұл өзгерістердің күшіне ену үшін қайта іске қосу қажет",
+    "featureTests": "Функция тесттері",
     "vaultInfo": "Қойма ақпараты",
     "keychainGroup": "Кілттер жинағының тобы"
   },

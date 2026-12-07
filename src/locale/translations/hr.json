@@ -1009,12 +1009,11 @@
     "networkUpdates": "Ažuriranja mreže",
     "everythingIsUpdateToDate": "Sve je ažurirano",
     "networkAreUpdateToDate": "Trenutno nema dodanih ili promijenjenih postavki mreže.",
-    "experimental": "Eksperimentalno",
-    "experimentalSimplicityUi": "Pojednostavljeno sučelje",
     "cache": "Predmemorija",
     "clearResolverCache": "Očisti predmemoriju razrješavanja",
     "cacheClearedSuccessfully": "Predmemorija uspješno očišćena",
     "restartRequired": "Ponovno pokretanje je potrebno da bi ove promjene stupile na snagu",
+    "featureTests": "Testovi značajki",
     "vaultInfo": "Informacije o trezoru",
     "keychainGroup": "Grupa privjeska ključeva"
   },

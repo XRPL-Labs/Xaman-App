@@ -1009,12 +1009,11 @@
     "networkUpdates": "Verkkopäivitykset",
     "everythingIsUpdateToDate": "Kaikki on ajan tasalla",
     "networkAreUpdateToDate": "Verkkoasetuksissa ei ole lisäyksiä tai muutoksia tällä hetkellä.",
-    "experimental": "Kokeellinen",
-    "experimentalSimplicityUi": "Yksinkertaisuus-käyttöliittymä",
     "cache": "Välimuisti",
     "clearResolverCache": "Tyhjennä resolver-välimuisti",
     "cacheClearedSuccessfully": "Välimuisti tyhjennetty onnistuneesti",
     "restartRequired": "Uudelleenkäynnistys vaaditaan, jotta nämä muutokset tulevat voimaan",
+    "featureTests": "Ominaisuustestit",
     "vaultInfo": "Holvin tiedot",
     "keychainGroup": "Avainnippuryhmä"
   },

@@ -9,6 +9,7 @@ const path = jest.requireActual('path');
 
 const {
     NEEDS,
+    TEST_PAGE_FEATURES,
     featureNumber,
     selectedFeatures,
     featureOrderProblems,
@@ -41,6 +42,45 @@ describe('the order of the selected features', () => {
         numbers.filter((number) => number !== '01').forEach((number) => expect(NEEDS[number]).toBeDefined());
         // a rule never names a feature after its own
         Object.keys(NEEDS).forEach((number) => NEEDS[number].forEach((needed) => expect(needed < number).toBe(true)));
+    });
+
+    it('no two feature files have the same number', () => {
+        const numbers = fs
+            .readdirSync(E2E)
+            .filter((file) => file.endsWith('.feature'))
+            .map(featureNumber);
+        expect(new Set(numbers).size).toBe(numbers.length);
+    });
+
+    // issue 745: the six test pages are built at the same time, each in its own pull request. A page must not
+    // need a change of featureOrder.js (all six would change the same lines and take the same number).
+    it('the six test pages of the developer panel have their number, file name and rule already', () => {
+        const pages = fs
+            .readFileSync(
+                path.join(E2E, '../src/screens/Settings/Advanced/DeveloperSettings/FeatureTests/pages.ts'),
+                'utf8',
+            )
+            .match(/page\('[a-z-]+'/g)
+            .map((text) => text.slice(6, -1));
+        expect(pages).toHaveLength(6);
+        expect(Object.keys(TEST_PAGE_FEATURES)).toEqual(['25', '26', '27', '28', '29', '30']);
+        expect(Object.values(TEST_PAGE_FEATURES)).toEqual(
+            pages.map((id, index) => `${25 + index}_feature_test_${id.replace(/-/g, '_')}.feature`),
+        );
+        Object.keys(TEST_PAGE_FEATURES).forEach((number) => {
+            expect(featureNumber(`e2e/${TEST_PAGE_FEATURES[number]}`)).toBe(number);
+            // only developer mode (01): no other page, and not the feature of the panel
+            expect(NEEDS[number]).toEqual(['01']);
+            // a file with one of these numbers is the file of that page
+            fs.readdirSync(E2E)
+                .filter((file) => file.endsWith('.feature') && featureNumber(file) === number)
+                .forEach((file) => expect(file).toBe(TEST_PAGE_FEATURES[number]));
+        });
+        // the rule is there while the file is not: a selection with such a file is checked as every other
+        expect(featureOrderProblems(['e2e/25_feature_test_bluetooth.feature'], {})).toEqual([
+            '25_feature_test_bluetooth.feature needs feature 01 before it in the same run',
+        ]);
+        expect(featureOrderProblems([...f('01'), 'e2e/30_feature_test_post_quantum.feature'], {})).toEqual([]);
     });
 
     it('reads the number of a feature from its path, with or without a line', () => {
@@ -78,6 +118,7 @@ describe('the order of the selected features', () => {
         [['01', '02', '13']],
         [['01', '02', '12', '14']],
         [['01', '20']],
+        [['01', '24']],
         [['01', '02', '21']],
         [['01', '02', '22']],
         [['01', '02', '23']],
@@ -96,6 +137,7 @@ describe('the order of the selected features', () => {
         [['01', '21'], '21_token_line_side.feature needs feature 02'],
         [['01', '22'], '22_frozen_token_send.feature needs feature 02'],
         [['01', '23'], '23_unfreeze_trust_line.feature needs feature 02'],
+        [['24'], '24_developer_panel.feature needs feature 01'],
         [['01', '02', '05', '04'], '05_auth.feature needs feature 04'],
         [['05'], '05_auth.feature needs feature 01 and 02 and 04'],
         // the template is signed with the passcode: the account after 01 and 02 alone has a password

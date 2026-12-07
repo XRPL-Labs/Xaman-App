@@ -1009,12 +1009,11 @@
     "networkUpdates": "네트워크 업데이트",
     "everythingIsUpdateToDate": "모든 것이 최신 상태입니다",
     "networkAreUpdateToDate": "현재 네트워크 설정에 대한 추가 또는 변경 사항이 없습니다.",
-    "experimental": "실험적",
-    "experimentalSimplicityUi": "간소화 UI",
     "cache": "캐시",
     "clearResolverCache": "resolver 캐시 지우기",
     "cacheClearedSuccessfully": "캐시가 성공적으로 지워졌습니다",
     "restartRequired": "이러한 변경 사항을 적용하려면 재시작이 필요합니다",
+    "featureTests": "기능 테스트",
     "vaultInfo": "금고 정보",
     "keychainGroup": "키체인 그룹"
   },

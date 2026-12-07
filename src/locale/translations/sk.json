@@ -1009,12 +1009,11 @@
     "networkUpdates": "Aktualizácie siete",
     "everythingIsUpdateToDate": "Všetko je aktuálne",
     "networkAreUpdateToDate": "Momentálne nie sú žiadne pridania ani zmeny v nastaveniach siete.",
-    "experimental": "Experimentálne",
-    "experimentalSimplicityUi": "Simplicity UI",
     "cache": "Vyrovnávacia pamäť",
     "clearResolverCache": "Vyčistiť vyrovnávaciu pamäť resolvera",
     "cacheClearedSuccessfully": "Vyrovnávacia pamäť úspešne vyčistená",
     "restartRequired": "Na uplatnenie týchto zmien je potrebný reštart",
+    "featureTests": "Testy funkcií",
     "vaultInfo": "Informácie o trezore",
     "keychainGroup": "Skupina kľúčenky"
   },

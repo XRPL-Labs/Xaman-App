@@ -1009,12 +1009,11 @@
     "networkUpdates": "Actualitzacions de xarxa",
     "everythingIsUpdateToDate": "Tot està actualitzat",
     "networkAreUpdateToDate": "No hi ha afegits ni canvis a la configuració de xarxa en aquest moment.",
-    "experimental": "Experimental",
-    "experimentalSimplicityUi": "Interfície de simplicitat",
     "cache": "Memòria cau",
     "clearResolverCache": "Esborrar memòria cau del resolutor",
     "cacheClearedSuccessfully": "Memòria cau esborrada amb èxit",
     "restartRequired": "Es requereix un reinici perquè aquests canvis tinguin efecte",
+    "featureTests": "Proves de funcions",
     "vaultInfo": "Informació de la caixa forta",
     "keychainGroup": "Grup del clauer"
   },

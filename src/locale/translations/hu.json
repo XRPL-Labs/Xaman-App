@@ -1009,12 +1009,11 @@
     "networkUpdates": "Network updates",
     "everythingIsUpdateToDate": "Minden naprakész",
     "networkAreUpdateToDate": "There are no added or changes for network settings at the moment.",
-    "experimental": "Kísérleti",
-    "experimentalSimplicityUi": "Simplicity UI",
     "cache": "Gyorsítótár",
     "clearResolverCache": "Resolver gyorsítótár törlése",
     "cacheClearedSuccessfully": "Gyorsítótár sikeresen törölve",
     "restartRequired": "Újraindítás szükséges a változások életbelépéséhez",
+    "featureTests": "Funkciótesztek",
     "vaultInfo": "Széfinformáció",
     "keychainGroup": "Kulcskarika-csoport"
   },
