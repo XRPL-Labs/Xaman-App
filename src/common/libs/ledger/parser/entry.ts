@@ -56,6 +56,9 @@ const RippleStateToTrustLine = (ledgerEntry: RippleState, account: string): Acco
     const [freeze, freeze_peer] = isHigh
         ? [has(flags.lsfHighFreeze), has(flags.lsfLowFreeze)]
         : [has(flags.lsfLowFreeze), has(flags.lsfHighFreeze)];
+    const [deep_freeze, deep_freeze_peer] = isHigh
+        ? [has(flags.lsfHighDeepFreeze), has(flags.lsfLowDeepFreeze)]
+        : [has(flags.lsfLowDeepFreeze), has(flags.lsfHighDeepFreeze)];
     const [authorized, peer_authorized] = isHigh
         ? [has(flags.lsfHighAuth), has(flags.lsfLowAuth)]
         : [has(flags.lsfLowAuth), has(flags.lsfHighAuth)];
@@ -78,6 +81,8 @@ const RippleStateToTrustLine = (ledgerEntry: RippleState, account: string): Acco
         peer_authorized,
         freeze,
         freeze_peer,
+        deep_freeze,
+        deep_freeze_peer,
     };
 };
 export { RippleStateToTrustLine };

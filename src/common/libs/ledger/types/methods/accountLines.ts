@@ -68,6 +68,13 @@ export interface AccountLinesTrustline {
      */
     freeze_peer?: boolean;
     /**
+     * If true, this account has set a deep freeze on this trust line (only on a network with the
+     * DeepFreeze amendment). A deep freeze is always on top of a freeze.
+     */
+    deep_freeze?: boolean;
+    /** If true, the peer account has set a deep freeze on this trust line. */
+    deep_freeze_peer?: boolean;
+    /**
      * self added
      */
     obligation?: boolean;

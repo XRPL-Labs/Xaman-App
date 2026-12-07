@@ -125,6 +125,7 @@ const canRemoveTrustLine = (line: TrustLineSideInput & { freeze?: boolean }): bo
 const tfSetNoRipple = 0x00020000;
 const tfClearNoRipple = 0x00040000;
 const tfClearFreeze = 0x00200000;
+const tfClearDeepFreeze = 0x00800000;
 
 /**
  * The flags of the TrustSet of "Remove" (limit 0).
@@ -170,6 +171,70 @@ const trustLineRemoveTransaction = (options: {
     };
 };
 
+/**
+ * "Unfreeze" lifts a freeze that the account itself set on a line. Is it right to offer it for this line?
+ *  - Only the account that set a freeze can lift it: the own freeze of the line (`freeze`), on whatever side
+ *    of the line the account is. Not for a line that only the other account froze, not for a line that is
+ *    not frozen.
+ *  - A deep freeze is always on top of a freeze (the ledger takes it only on a frozen line, and takes the
+ *    freeze away only together with it). It is read here too, so that the answer does not depend on that
+ *    rule of the ledger.
+ */
+const canUnfreezeTrustLine = (line: { freeze?: boolean; deep_freeze?: boolean }): boolean => {
+    return !!line.freeze || !!line.deep_freeze;
+};
+
+/**
+ * The flags of the TrustSet of "Unfreeze": tfClearFreeze, and tfClearDeepFreeze only for a line with an own
+ * deep freeze. The ledger refuses tfClearFreeze alone on such a line (tecNO_PERMISSION), and a network with
+ * no deep freeze does not know the second flag: it is never sent there, because no line has a deep freeze.
+ *
+ * No other flag: No Ripple and the authorisation of the line stay as they are.
+ */
+const trustLineUnfreezeFlags = (line: { deep_freeze?: boolean }): number => {
+    // eslint-disable-next-line no-bitwise
+    return tfClearFreeze | (line.deep_freeze ? tfClearDeepFreeze : 0);
+};
+
+/**
+ * The TrustSet of "Unfreeze", from the line as the ledger has it now (`line`).
+ *
+ * A TrustSet always carries a limit: it is the limit that the account has on the line now, as the ledger
+ * gives it (the text, not a number: no rounding). The quality values are not in the transaction: the ledger
+ * then leaves them as they are. So the one change is the freeze.
+ *
+ * undefined when the line has no own freeze (`canUnfreezeTrustLine`), or when it has no limit to keep (a row
+ * that is not a trust line).
+ */
+const trustLineUnfreezeTransaction = (options: {
+    account: string;
+    currency: string;
+    peer: string;
+    line: { limit?: string | number; freeze?: boolean; deep_freeze?: boolean };
+}) => {
+    const { line } = options;
+
+    if (!canUnfreezeTrustLine(line)) {
+        return undefined;
+    }
+
+    const limit = typeof line.limit === 'number' ? String(line.limit) : line.limit;
+    if (typeof limit !== 'string' || limit === '' || Number.isNaN(Number(limit))) {
+        return undefined;
+    }
+
+    return {
+        TransactionType: TransactionTypes.TrustSet as const,
+        Account: options.account,
+        LimitAmount: {
+            currency: options.currency,
+            issuer: options.peer,
+            value: limit,
+        },
+        Flags: trustLineUnfreezeFlags(line),
+    };
+};
+
 /* Export ==================================================================== */
 export {
     trustLineSide,
@@ -178,4 +243,7 @@ export {
     canRemoveTrustLine,
     trustLineRemoveFlags,
     trustLineRemoveTransaction,
+    canUnfreezeTrustLine,
+    trustLineUnfreezeFlags,
+    trustLineUnfreezeTransaction,
 };

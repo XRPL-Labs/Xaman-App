@@ -16,5 +16,8 @@ export interface State {
     /** the line as the ledger had it at the last look (not for an MPT) */
     latestLine?: AccountLinesTrustline;
     canRemove: boolean;
+    /** the account itself froze this line: the sheet says so and offers "Unfreeze" */
+    canUnfreeze: boolean;
+    isUnfreezing: boolean;
     issuerTransferFee?: number;
 }

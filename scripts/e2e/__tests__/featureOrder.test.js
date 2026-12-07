@@ -80,6 +80,7 @@ describe('the order of the selected features', () => {
         [['01', '20']],
         [['01', '02', '21']],
         [['01', '02', '22']],
+        [['01', '02', '23']],
         [['01']],
         [['01', '02', '03', '04', '05', '06', '07']],
         [['01', '02', '03', '04', '05', '06', '07', '13', '15', '16', '19']],
@@ -94,6 +95,7 @@ describe('the order of the selected features', () => {
         [['01', '13'], '13_multi_sign.feature needs feature 02'],
         [['01', '21'], '21_token_line_side.feature needs feature 02'],
         [['01', '22'], '22_frozen_token_send.feature needs feature 02'],
+        [['01', '23'], '23_unfreeze_trust_line.feature needs feature 02'],
         [['01', '02', '05', '04'], '05_auth.feature needs feature 04'],
         [['05'], '05_auth.feature needs feature 01 and 02 and 04'],
         // the template is signed with the passcode: the account after 01 and 02 alone has a password
