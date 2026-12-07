@@ -44,6 +44,10 @@ const TEXT = {
     runsNote:
         'Each call runs this number of times. The record of a step has the time of each run in ms (the call ' +
         'through the JS layer, not the engine alone), with min / median / max.',
+    waitNote:
+        'After a run that was stopped, or after you left the page during a run, wait some seconds before the next ' +
+        'run. A native call cannot be cancelled, and the UOV and ML-DSA calls run one at a time: the call of the ' +
+        'earlier run holds up the first call of the new run, and that time is then too high.',
     runAll: 'Run all',
     runGroup: 'Run known answers',
     stop: 'Stop',
@@ -357,6 +361,9 @@ class PostQuantumTestView extends Component<Props, State> {
                         style={styles.button}
                     />
                 </View>
+                <Text testID={`${ID}-wait-note`} style={styles.note}>
+                    {TEXT.waitNote}
+                </Text>
                 <Text testID={`${ID}-status`} style={styles.status}>
                     {status}
                 </Text>

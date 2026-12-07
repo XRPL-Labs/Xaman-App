@@ -12,9 +12,12 @@ import {
     runGroup,
     shown,
     timing,
+    UOV_MIN_EQUATION_BITS,
+    uovEquationBits,
     VectorRecord,
     verdictOf,
 } from '../runner';
+import { MLDSA_VECTORS, UOV_VECTORS } from '../vectors';
 
 import { makeEngine } from './fakeEngine';
 
@@ -132,5 +135,92 @@ describe('a run of the post-quantum vectors, without the page', () => {
         const large = records.find((record) => record.id === 'uov-256-259-96');
         expect(large?.verdict).toBe('PASS');
         expect(large?.steps[0].result).toMatch(/… \(the first 32 of 446992 bytes\)$/);
+    });
+
+    it('does not run the changed new signature check for a set with few equations, and says so', async () => {
+        const engine = makeEngine();
+        const { records } = await run(GROUPS[1], engine);
+        const changed = 'uovVerify, signature of uovSign changed';
+        const small = UOV_VECTORS.filter((vector) => uovEquationBits(vector.params) < UOV_MIN_EQUATION_BITS);
+        expect(small.map((vector) => vector.id)).toEqual(['uov-256-18-2-classic']);
+        expect(UOV_MIN_EQUATION_BITS).toBe(128);
+        expect(uovEquationBits({ ...UOV_VECTORS[0].params, field: 256, m: 2 })).toBe(16);
+        expect(uovEquationBits({ ...UOV_VECTORS[0].params, field: 256, m: 16 })).toBe(128);
+        expect(uovEquationBits({ ...UOV_VECTORS[0].params, field: 16, m: 64 })).toBe(256);
+        expect(uovEquationBits({ ...UOV_VECTORS[0].params, field: 16, m: 30 })).toBe(120);
+
+        records.forEach((record) => {
+            const steps = record.steps.map((item) => item.step);
+            expect(record.verdict).toBe('PASS');
+            if (record.id === 'uov-256-18-2-classic') {
+                // the two negative checks on the fixed signature of the vector stay
+                expect(steps).toHaveLength(8);
+                expect(steps).toContain('uovVerify, changed message');
+                expect(steps).toContain('uovVerify, changed signature');
+                expect(steps).not.toContain(changed);
+                expect(record.notes).toHaveLength(1);
+                expect(record.notes?.[0]).toContain(`Not run for this set: "${changed}"`);
+                expect(record.notes?.[0]).toContain('2 equations in GF(256)');
+                expect(record.notes?.[0]).toContain('1 in 256^2');
+            } else {
+                expect(steps).toHaveLength(9);
+                expect(steps[8]).toBe(changed);
+                expect(record.notes).toBeUndefined();
+            }
+        });
+    });
+});
+
+describe('the stand-in engine of the tests', () => {
+    const [first, second] = UOV_VECTORS;
+
+    it('verifies a UOV signature only with the parameters of its own set', async () => {
+        const engine = makeEngine();
+        const publicKey = await engine.uovPublicKey({ params: first.params, secretSeed: first.seed });
+        const call = { publicKey, message: first.message, signature: first.signature };
+        expect(await engine.uovVerify({ params: first.params, ...call })).toBe(true);
+        expect(await engine.uovVerify({ params: second.params, ...call })).toBe(false);
+        expect(await engine.uovVerify({ params: { ...first.params, keyForm: 'classic' }, ...call })).toBe(false);
+
+        const own = await engine.uovSign({ params: first.params, secretSeed: first.seed, message: first.message });
+        expect(await engine.uovVerify({ ...call, params: first.params, signature: own })).toBe(true);
+        expect(await engine.uovVerify({ ...call, params: second.params, signature: own })).toBe(false);
+    });
+
+    it('refuses a UOV call with a seed, a set or a public key that is not of the vector', async () => {
+        const engine = makeEngine();
+        const other = { ...first.params, saltBytes: 24 };
+        await expect(engine.uovPublicKey({ params: other, secretSeed: first.seed })).rejects.toMatchObject({
+            code: 'INVALID_INPUT',
+        });
+        await expect(engine.uovSign({ params: other, secretSeed: first.seed, message: '00' })).rejects.toMatchObject({
+            code: 'INVALID_INPUT',
+        });
+        const wrongKey = await engine.uovPublicKey({ params: second.params, secretSeed: second.seed });
+        await expect(
+            engine.uovSign({ params: first.params, secretSeed: first.seed, message: '00', publicKey: wrongKey }),
+        ).rejects.toMatchObject({ code: 'INVALID_KEY' });
+    });
+
+    it('verifies an ML-DSA signature only with its own parameter set, and refuses an unknown seed', async () => {
+        const engine = makeEngine();
+        const { parameterSet, sign } = MLDSA_VECTORS[0];
+        const publicKey = await engine.mldsaPublicKey({ parameterSet, seed: sign.seed });
+        const signature = await engine.mldsaSign({
+            parameterSet,
+            seed: sign.seed,
+            data: sign.data,
+            deterministic: true,
+        });
+        const call = { publicKey, data: sign.data, signature };
+        expect(await engine.mldsaVerify({ parameterSet, ...call })).toBe(true);
+        expect(await engine.mldsaVerify({ parameterSet: 65, ...call })).toBe(false);
+        expect(await engine.mldsaVerify({ parameterSet: 87, ...call })).toBe(false);
+        await expect(engine.mldsaPublicKey({ parameterSet, seed: '00'.repeat(32) })).rejects.toMatchObject({
+            code: 'INVALID_INPUT',
+        });
+        await expect(engine.mldsaSign({ parameterSet: 65, seed: '00'.repeat(32), data: '00' })).rejects.toMatchObject({
+            code: 'INVALID_INPUT',
+        });
     });
 });

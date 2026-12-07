@@ -4,7 +4,8 @@
  * Not a test file, and not part of the app. Jest has no UOV and no ML-DSA engine, so the stand-in knows the
  * vectors of the page: it gives a value with the right length for each key and signature, and its `digest` gives
  * the SHA-256 of the vector for that value. SHAKE and every other SHA-256 are the real ones of Node. `verify`
- * accepts only a signature that the stand-in knows for that key and message.
+ * accepts only a signature that the stand-in knows for that parameter set, key and message. A call with a
+ * seed, a parameter set or a public key that is not of a vector rejects, as the engine does for a wrong input.
  *
  * A test replaces one function of the answer of `makeEngine()` to get a wrong answer or an error.
  */
@@ -39,19 +40,24 @@ export const CAPABILITIES = {
 
 export const makeEngine = (): Engine => {
     const digests = new Map<string, string>();
-    const valid: { publicKey: string; message: string; signature: string }[] = [];
+    // `set`: the parameter set of the signature (UOV: all parameters as text; ML-DSA: the number of the set)
+    const valid: { set: string; publicKey: string; message: string; signature: string }[] = [];
+    const refuse = (code: string, text: string): never => {
+        throw Object.assign(new Error(`fake engine: ${text}`), { code });
+    };
     const calls: string[] = [];
     let unique = 0;
     let running = 0;
     let most = 0;
 
-    const uovKey = (params: Params, seed: string) => `${JSON.stringify(params)}|${seed}`;
+    const uovSet = (params: Params) => JSON.stringify(params);
+    const uovKey = (params: Params, seed: string) => `${uovSet(params)}|${seed}`;
     const uovKeys = new Map<string, { publicKey: string; signatureBytes: number }>();
     UOV_VECTORS.forEach((vector, index) => {
         const publicKey = filler(vector.publicKeyBytes, 0x10 + index);
         digests.set(vector.keyPrefix + publicKey, vector.publicKeySha256);
         uovKeys.set(uovKey(vector.params, vector.seed), { publicKey, signatureBytes: vector.signature.length / 2 });
-        valid.push({ publicKey, message: vector.message, signature: vector.signature });
+        valid.push({ set: uovSet(vector.params), publicKey, message: vector.message, signature: vector.signature });
     });
 
     const mldsaKeys = new Map<string, string>();
@@ -75,32 +81,47 @@ export const makeEngine = (): Engine => {
         unique += 1;
         return unique.toString(16).padStart(8, '0') + filler(bytes - 4, 0xee);
     };
-    const accepts = (publicKey: string, message: string, signature: string): boolean =>
-        valid.some((item) => item.publicKey === publicKey && item.message === message && item.signature === signature);
+    const accepts = (set: string, publicKey: string, message: string, signature: string): boolean =>
+        valid.some(
+            (item) =>
+                item.set === set &&
+                item.publicKey === publicKey &&
+                item.message === message &&
+                item.signature === signature,
+        );
+    const mldsaKey = (parameterSet: number, seed: string): string =>
+        mldsaKeys.get(`${parameterSet}|${seed}`) ?? refuse('INVALID_INPUT', 'not a set and a seed of a vector');
 
     const functions: Record<string, (params: Params) => any> = {
         getCapabilities: () => CAPABILITIES,
         digest: ({ data }) => digests.get(data) ?? sha256(data),
         xof: ({ hash, data, length }) =>
             crypto.createHash(hash, { outputLength: length }).update(Buffer.from(data, 'hex')).digest('hex'),
-        uovPublicKey: ({ params, secretSeed }) => uovKeys.get(uovKey(params, secretSeed))?.publicKey,
-        uovSign: ({ params, secretSeed, message }) => {
+        uovPublicKey: ({ params, secretSeed }) =>
+            (uovKeys.get(uovKey(params, secretSeed)) ?? refuse('INVALID_INPUT', 'not a set and a seed of a vector'))
+                .publicKey,
+        uovSign: ({ params, secretSeed, message, publicKey }) => {
             const key = uovKeys.get(uovKey(params, secretSeed));
-            if (!key) throw new Error('fake engine: not a seed of a vector');
+            if (!key) return refuse('INVALID_INPUT', 'not a set and a seed of a vector');
+            if (publicKey !== undefined && publicKey !== key.publicKey) {
+                return refuse('INVALID_KEY', 'the public key is not the key of the seed');
+            }
             const signature = fresh(key.signatureBytes);
-            valid.push({ publicKey: key.publicKey, message, signature });
+            valid.push({ set: uovSet(params), publicKey: key.publicKey, message, signature });
             return signature;
         },
-        uovVerify: ({ publicKey, message, signature }) => accepts(publicKey, message, signature),
-        mldsaPublicKey: ({ parameterSet, seed }) => mldsaKeys.get(`${parameterSet}|${seed}`),
+        uovVerify: ({ params, publicKey, message, signature }) =>
+            accepts(uovSet(params), publicKey, message, signature),
+        mldsaPublicKey: ({ parameterSet, seed }) => mldsaKey(parameterSet, seed),
         mldsaSign: ({ parameterSet, seed, data, deterministic }) => {
-            const publicKey = mldsaKeys.get(`${parameterSet}|${seed}`) as string;
+            const publicKey = mldsaKey(parameterSet, seed);
             const known = mldsaSignatures.get(parameterSet) as string;
             const signature = deterministic ? known : fresh(known.length / 2);
-            valid.push({ publicKey, message: data, signature });
+            valid.push({ set: String(parameterSet), publicKey, message: data, signature });
             return signature;
         },
-        mldsaVerify: ({ publicKey, data, signature }) => accepts(publicKey, data, signature),
+        mldsaVerify: ({ parameterSet, publicKey, data, signature }) =>
+            accepts(String(parameterSet), publicKey, data, signature),
     };
 
     const engine = { calls, maxAtOnce: () => most } as unknown as Engine;

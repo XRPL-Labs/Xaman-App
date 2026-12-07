@@ -149,6 +149,7 @@ describe('the PostQuantum test page', () => {
             'Of the OS (no known answers on this page): KEM mlkem768, mlkem1024; signatures mldsa65, mldsa87',
         );
         expect(text(`${ID}-status`)).toBe('Idle');
+        expect(text(`${ID}-wait-note`)).toContain('wait some seconds before the next run');
         expect(text(`${ID}-verdict`)).toBe('Not run yet');
         ALL.forEach((vector) => expect(node(`${ID}-${vector.id}-empty`)).toBeDefined());
 
@@ -286,6 +287,12 @@ describe('the PostQuantum test page', () => {
             'mldsaSign, hedged',
             'mldsaVerify, hedged signature',
         ]);
+        // the set with 2 equations: no negative check on a new signature, and the record says why
+        const small = record('uov-256-18-2-classic');
+        expect(small.steps).toHaveLength(8);
+        expect(small.notes).toHaveLength(1);
+        expect(small.notes[0]).toContain('Not run for this set: "uovVerify, signature of uovSign changed"');
+        expect(record(UOV_VECTORS[0].id).notes).toBeUndefined();
         // set 44: the public key byte for byte; the larger sets: by SHA-256
         expect(record('mldsa-44').steps[0].check).toBe('bytes equal to the known answer');
         expect(record('mldsa-65').steps[0].check).toBe('SHA-256 of the result');

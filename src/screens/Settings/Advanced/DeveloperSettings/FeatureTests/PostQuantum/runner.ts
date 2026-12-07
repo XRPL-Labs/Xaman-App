@@ -10,7 +10,7 @@
  * One call at a time: every call is awaited before the next one starts. A call that runs cannot be cancelled;
  * `isStopped` is read before each call and after each call, so a stop ends the run after the call that runs.
  */
-import CryptoPrimitives, { uovSizes } from '@common/libs/cryptoPrimitives';
+import CryptoPrimitives, { UovParams, uovSizes } from '@common/libs/cryptoPrimitives';
 
 import { MLDSA_VECTORS, MldsaVector, SHAKE_VECTORS, ShakeVector, UOV_VECTORS, UovVector } from './vectors';
 
@@ -52,6 +52,8 @@ export interface VectorRecord {
     source: string;
     verdict: Verdict;
     steps: StepRecord[];
+    /** what the run did not do for this vector, and why */
+    notes?: string[];
 }
 
 export interface RunContext {
@@ -96,6 +98,19 @@ export const SHORT_RESULT_BYTES = 64;
 const SHORT_RESULT_SHOWN_BYTES = 32;
 /** the most bytes of one result that the page shows */
 export const MAX_RESULT_BYTES = 4096;
+
+/**
+ * UOV: a signature is valid when the m equations of the public key give the hash of the message and the salt.
+ * A changed signature gives m other field values, so it still verifies with chance q^-m: m x 8 bits in GF(256),
+ * m x 4 bits in GF(16). For the sets of the library that is 2^-256 or less. For a test set with a small m it is
+ * not: OV(256,18,2) accepts 1 changed signature in 65,536.
+ *
+ * A negative check on fixed values (the signature of the vector) has one answer for ever. A negative check on a
+ * NEW signature (random salt) has a new chance at each run, so the page runs it only for a set with at least
+ * this number of bits: a correct engine must never show FAIL.
+ */
+export const UOV_MIN_EQUATION_BITS = 128;
+export const uovEquationBits = (params: UovParams): number => (params.field === 16 ? 4 : 8) * params.m;
 
 export const GROUPS: Group[] = [
     { id: 'shake', title: 'SHAKE128 / SHAKE256', vectors: SHAKE_VECTORS },
@@ -385,10 +400,20 @@ const runUov = async (context: RunContext, vector: UovVector, record: VectorReco
         () => CryptoPrimitives.uovVerify({ params, publicKey, message, signature: ownWithKey }),
         isExactly(true),
     );
+    const changedOwn = 'uovVerify, signature of uovSign changed';
+    if (uovEquationBits(params) < UOV_MIN_EQUATION_BITS) {
+        record.notes = [
+            `Not run for this set: "${changedOwn}". The set has ${params.m} equations in GF(${params.field}): a ` +
+                `changed signature verifies with chance 1 in ${params.field}^${params.m}, and a new signature has a ` +
+                'random salt, so this check would show FAIL now and then with a correct engine. The two negative ' +
+                'checks on the signature of the vector have fixed values: they run.',
+        ];
+        return;
+    }
     await step(
         context,
         record,
-        'uovVerify, signature of uovSign changed',
+        changedOwn,
         'negative check: that signature, changed, does not verify',
         () => CryptoPrimitives.uovVerify({ params, publicKey, message, signature: changeFirstByte(ownWithKey) }),
         isExactly(false),
