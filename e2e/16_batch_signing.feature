@@ -120,6 +120,14 @@ Feature: Batch: what the app signs for a multi signer, for an inner account and 
         Given the Batch should have a normal signature of "X" and the BatchSigners of "Y"
         Given the ledger should have the Batch that the app submitted
 
+    Scenario: A Payment for an unknown MPT issuance shows the issuer and the requested amount
+        Then I create a Payment request for an unknown MPT issuance
+        Then I open the request
+        Given I should have 'review-transaction-modal'
+        Given the review should show the requested MPT issuer and raw amount
+        Then I close the Remit review and decline the request
+        Given I should have 'home-tab-view'
+
     # The rest of the suite is on Xahau Testnet
     Scenario: Switch the app back to Xahau Testnet
         Then I tap 'network-switch-button'

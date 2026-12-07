@@ -10,6 +10,7 @@ const { Given, Then } = require('@cucumber/cucumber');
 const { element, by, waitFor, device } = require('detox');
 
 const { androidSerial } = require('../helpers/androidSerial');
+const { takeNamedScreenshot } = require('../helpers/artifacts');
 const { androidHasTestId, androidSwipeTestId, unlockAndroidPasscodeWhenItShows } = require('../helpers/tapById');
 const { createSignRequest, readSignedRequest } = require('../helpers/signRequests');
 const {
@@ -131,6 +132,15 @@ Then(
     },
 );
 
+Then('I create a Payment request for an unknown MPT issuance', async () => {
+    // A valid issuance ID with a never-used sequence. The request is reviewed and declined.
+    state.request = await createSignRequest({
+        TransactionType: 'Payment',
+        Destination: 'rUwaiErsYE5kibUUtaPczXZVVd73VNy4R9',
+        Amount: { mpt_issuance_id: 'FFFFFFFF277FC06CAE0CD32AA9BA1D4A6312BC7DE1F54029', value: '123456789' },
+    }, { force_network: 'TESTNET', submit: false });
+});
+
 const openRequest = async () => {
     const { url } = state.request;
     if (isAndroid()) {
@@ -171,6 +181,17 @@ const isInReview = async (testId) => {
     }
     return false;
 };
+
+Given('the review should show the requested MPT issuer and raw amount', { timeout: 90000 }, async () => {
+    for (const id of ['amount-mpt-amount', 'payment-mpt-requested-amount']) {
+        for (let i = 0; i < 6 && !(await has(id, 3000)); i += 1) {
+            await scrollReviewDown();
+        }
+        assert(await has(id), `missing review field: ${id}`);
+        await bringIntoView(id);
+    }
+    takeNamedScreenshot('unknown-issuance-review');
+});
 
 Given(
     'the review should name issuer {string} for the {string}',

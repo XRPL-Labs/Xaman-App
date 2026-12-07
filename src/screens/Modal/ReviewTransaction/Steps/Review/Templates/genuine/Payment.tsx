@@ -205,7 +205,7 @@ class PaymentTemplate extends Component<Props, State> {
         if (!issuance?.node || !holdingKnown) {
             this.setState({
                 mptLoading: false,
-                mptIssuanceError: { error: issuance?.error || holding?.error || 'fetch_failed' },
+                mptIssuanceError: { error: (issuance?.node ? holding?.error : issuance?.error) || 'fetch_failed' },
             }, this.setIsReady);
             return;
         }
@@ -453,6 +453,48 @@ class PaymentTemplate extends Component<Props, State> {
         return null;
     };
 
+    renderPaymentParties = () => {
+        const { transaction } = this.props;
+        const mptIssuer = issuerOfMptIssuance(transaction.Amount?.mpt_issuance_id);
+        return (
+            <>
+                {transaction.Amount?.mpt_issuance_id && (
+                    <View testID="amount-mpt-amount">
+                        <View style={styles.label}>
+                            <Text style={[AppStyles.subtext, AppStyles.bold, AppStyles.colorGrey]}>
+                                {Localize.t('global.issuer')}
+                            </Text>
+                        </View>
+
+                        {mptIssuer ? (
+                            <AccountElement
+                                address={mptIssuer}
+                                containerStyle={[styles.contentBox, styles.addressContainer]}
+                            />
+                        ) : (
+                            // an id that has not the form of one: no issuer can be read from it
+                            <View testID="payment-mpt-issuer-invalid" style={styles.contentBox}>
+                                <Text style={styles.amountIssuerNoAddress}>{Localize.t('global.invalidAddress')}</Text>
+                            </View>
+                        )}
+                    </View>
+                )}
+
+                <View style={styles.label}>
+                    <Text style={[AppStyles.subtext, AppStyles.bold, AppStyles.colorGrey]}>
+                        {Localize.t('global.to')}
+                    </Text>
+                </View>
+
+                <AccountElement
+                    address={transaction.Destination}
+                    tag={transaction.DestinationTag}
+                    containerStyle={[styles.contentBox, styles.addressContainer]}
+                />
+            </>
+        );
+    };
+
     render() {
         const { transaction, payload, source } = this.props;
         const {
@@ -477,6 +519,23 @@ class PaymentTemplate extends Component<Props, State> {
         };
 
         if (this.isMPTAmount()) {
+            if (mptIssuanceError && !mptIssuanceDetails) {
+                const reason = mptIssuanceError.error === 'entryNotFound'
+                    ? `${Localize.t('global.mpTokenIssuanceID')}: ${Localize.t('global.notFound')}`
+                    : Localize.t('mptoken.errorLoading');
+                return (
+                    <>
+                        {this.renderPaymentParties()}
+                        <Text style={styles.label}>{Localize.t('global.amount')} (JSON)</Text>
+                        <View style={styles.contentBox}>
+                            <Text selectable style={styles.amountIssuerRaw} testID="payment-mpt-requested-amount">
+                                {JSON.stringify(transaction.Amount, null, 2)}
+                            </Text>
+                        </View>
+                        <InfoMessage type="error" label={reason} />
+                    </>
+                );
+            }
             try {
                 const scale = mptIssuanceDetails?.AssetScale;
                 mptAmount.holding = mptRawToDisplay(mptDetails?.MPTAmount ?? '0', scale);
@@ -496,19 +555,6 @@ class PaymentTemplate extends Component<Props, State> {
                         <View style={styles.contentBox}>
                             <Text style={styles.value}>{Localize.t('mptoken.loading')}</Text>
                         </View>
-                    </>
-                );
-            }
-
-            if (!mptIssuanceDetails && mptIssuanceError) {
-                return (
-                    <>
-                        <Text style={styles.label}>{Localize.t('mptoken.event')}</Text>
-                        <InfoMessage
-                            type="error"
-                            label={`${Localize.t('mptoken.errorLoading')}${mptIssuanceError?.error ? `\n"${mptIssuanceError?.error}"` : ''}`}
-                            containerStyle={AppStyles.marginBottomSml}
-                        />
                     </>
                 );
             }
@@ -543,9 +589,6 @@ class PaymentTemplate extends Component<Props, State> {
             anyOfDeliverMin ? undefined : transaction.DeliverMin,
         ]);
 
-        // the issuer that the id of an MPT issuance holds; undefined for an id that has not the form of one
-        const mptIssuer = issuerOfMptIssuance(transaction.Amount?.mpt_issuance_id);
-
         // TODO: better handling this part
         if (!account) {
             return null;
@@ -553,39 +596,7 @@ class PaymentTemplate extends Component<Props, State> {
     
         return (
             <>
-                {transaction.Amount?.mpt_issuance_id && (
-                    <>
-                        <View style={styles.label}>
-                            <Text style={[AppStyles.subtext, AppStyles.bold, AppStyles.colorGrey]}>
-                                {Localize.t('global.issuer')}
-                            </Text>
-                        </View>
-
-                        {mptIssuer ? (
-                            <AccountElement
-                                address={mptIssuer}
-                                containerStyle={[styles.contentBox, styles.addressContainer]}
-                            />
-                        ) : (
-                            // an id that has not the form of one: no issuer can be read from it
-                            <View testID="payment-mpt-issuer-invalid" style={styles.contentBox}>
-                                <Text style={styles.amountIssuerNoAddress}>{Localize.t('global.invalidAddress')}</Text>
-                            </View>
-                        )}
-                    </>
-                )}
-
-                <View style={styles.label}>
-                    <Text style={[AppStyles.subtext, AppStyles.bold, AppStyles.colorGrey]}>
-                        {Localize.t('global.to')}
-                    </Text>
-                </View>
-
-                <AccountElement
-                    address={transaction.Destination}
-                    tag={transaction.DestinationTag}
-                    containerStyle={[styles.contentBox, styles.addressContainer]}
-                />
+                {this.renderPaymentParties()}
 
                 {sameCodeOtherIssuer.length > 0 && (
                     <View testID="amount-same-code-warning" style={AppStyles.paddingBottomSml}>

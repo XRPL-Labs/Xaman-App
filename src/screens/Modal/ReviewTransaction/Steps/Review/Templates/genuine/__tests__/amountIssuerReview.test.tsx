@@ -382,10 +382,32 @@ describe('Payment review', () => {
         it('an id of 48 characters that are no hex: the error of the read, and no stop', () => {
             // the screen first reads the issuance from the ledger; that read ends without one
             const read = mptReview('Z'.repeat(48), { mptIssuanceError: { error: 'entryNotFound' } });
-            expect(read).toEqual({ invalid: 0, accounts: [], errors: 1 });
+            expect(read).toEqual({ invalid: 1, accounts: [DESTINATION], errors: 1 });
             // also when a node gives details for such an id, the issuer row does not stop the review
             const answered = mptReview('Z'.repeat(48), { mptIssuanceDetails: { AssetScale: 0 } });
             expect(answered).toEqual({ invalid: 1, accounts: [DESTINATION], errors: 0 });
+        });
+
+        it('keeps the requested fields visible when the issuance cannot be found and signing stays disabled', () => {
+            const issuerHex = Buffer.from(libraries.rippleAddressCodec.decodeAccountID(ISSUER_A)).toString('hex');
+            const id = `FFFFFFFF${issuerHex.toUpperCase()}`;
+            const amount = { mpt_issuance_id: id, value: '9007199254740993' };
+            const setReady = jest.fn();
+            const view = new PaymentTemplate({
+                source: { address: OWNER, balance: 100, lines: [] },
+                transaction: new Payment({ ...payment, Amount: amount, SendMax: undefined, DestinationTag: 12 } as any),
+                payload: { isPathFinding: () => false }, setReady,
+            } as any);
+            Object.assign(view.state, { mptIssuanceError: { error: 'entryNotFound' } });
+            const tree = elements(view.render());
+            expect(tree.filter((el) => el.type === AccountElement).map((el) => el.props.address))
+                .toEqual([ISSUER_A, DESTINATION]);
+            expect(tree.find((el) => el.props.address === DESTINATION)?.props.tag).toBe(12);
+            const raw = tree.find((el) => el.props.testID === 'payment-mpt-requested-amount');
+            expect(JSON.parse(raw?.props.children)).toEqual(amount);
+            expect(tree.find((el) => el.type === InfoMessage)?.props.label).toContain(Localize.t('global.notFound'));
+            view.setIsReady();
+            expect(setReady).toHaveBeenCalledWith(false);
         });
 
         it('shows the block of the issuance for an MPT Send Max', () => {
