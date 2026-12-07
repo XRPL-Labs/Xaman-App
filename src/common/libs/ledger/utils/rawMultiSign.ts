@@ -15,15 +15,10 @@ export type PreparedRawMultiSign = {
 type SignerEntry = { Signer: { Account: string; SigningPubKey?: string; TxnSignature?: string } };
 
 /**
- * The account of a signer (the inner object of an entry of `Signers`), as a classic address.
- *
- * An X-address without a tag is the same account in another form: it is read as its classic address. An
- * X-address with a tag is not the address of a signer (a tag has no meaning there).
- *
- * @returns the classic address, or undefined when the signer names no valid account
+ * An address as a classic address: a classic address as it is, an X-address without a tag as its classic
+ * address. undefined for each other value.
  */
-const accountOfSigner = (signer: unknown): string | undefined => {
-    const account = (signer as any)?.Account;
+const classicAccountOf = (account: unknown): string | undefined => {
     if (typeof account !== 'string') return undefined;
     const codec = AccountLib.libraries.rippleAddressCodec;
     try {
@@ -38,20 +33,51 @@ const accountOfSigner = (signer: unknown): string | undefined => {
     return undefined;
 };
 
+/**
+ * The account of a signer (the inner object of an entry of `Signers`), as a classic address.
+ *
+ * An X-address without a tag is the same account in another form: it is read as its classic address. An
+ * X-address with a tag is not the address of a signer (a tag has no meaning there).
+ *
+ * @returns the classic address, or undefined when the signer names no valid account
+ */
+const accountOfSigner = (signer: unknown): string | undefined => {
+    // The payload service can expand a tagged X-address into Account and SourceTag.
+    // A signer has no tag in either representation, including tag zero.
+    if ((signer as any)?.SourceTag !== undefined) return undefined;
+    return classicAccountOf((signer as any)?.Account);
+};
+
 const MAX_SIGNERS = 32;
 
-function assertSignerAccounts(transaction: Record<string, any>, signAs: string): void {
-    const owner = accountOfSigner(transaction);
+const signerErrors = {
+    duplicateSigner: 'Multi sign: duplicate signer account',
+    signerIsOwner: 'Multi sign: the transaction account cannot be a signer',
+    tooManySigners: 'Multi sign: at most 32 signers are allowed',
+} as const;
+
+export function signerAccountError(
+    transaction: Record<string, any>, signAs: string,
+): keyof typeof signerErrors | undefined {
+    // The account of the transaction, not a signer entry: a transaction can have a SourceTag of its own, and
+    // the rule "an entry with a tag is not a signer" (accountOfSigner) is not for it.
+    const owner = classicAccountOf(transaction?.Account);
     // mergeSigners replaces all previous entries for the active account with its new signature.
     const accounts = new Set([signAs]);
     for (const entry of Array.isArray(transaction.Signers) ? transaction.Signers : []) {
         const account = accountOfSigner(entry?.Signer);
         if (!account || account === signAs) continue;
-        if (accounts.has(account)) throw new Error('Multi sign: duplicate signer account');
+        if (accounts.has(account)) return 'duplicateSigner';
         accounts.add(account);
     }
-    if (owner && accounts.has(owner)) throw new Error('Multi sign: the transaction account cannot be a signer');
-    if (accounts.size > MAX_SIGNERS) throw new Error('Multi sign: at most 32 signers are allowed');
+    if (owner && accounts.has(owner)) return 'signerIsOwner';
+    if (accounts.size > MAX_SIGNERS) return 'tooManySigners';
+    return undefined;
+}
+
+function assertSignerAccounts(transaction: Record<string, any>, signAs: string): void {
+    const error = signerAccountError(transaction, signAs);
+    if (error) throw new Error(signerErrors[error]);
 }
 
 /**

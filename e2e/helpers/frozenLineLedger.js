@@ -15,6 +15,10 @@ const ISSUED = '10';
 const asfDefaultRipple = 8;
 const tfSetNoRipple = 0x00020000;
 const tfSetFreeze = 0x00100000;
+const tfClearFreeze = 0x00200000;
+const tfSetDeepFreeze = 0x00400000;
+const tfClearDeepFreeze = 0x00800000;
+const asfGlobalFreeze = 7;
 
 // each command has a time limit (issue 655)
 const withLedger = (work) => testNetwork.withLedger('the Xahau Testnet node', NODE, work);
@@ -72,6 +76,13 @@ const prepareFrozenLineAccounts = async () => {
 const freezeLine = (issuer, holder) =>
     send(issuer, { TransactionType: 'TrustSet', LimitAmount: limit(holder, 0), Flags: tfSetFreeze });
 
+const setDeepFreeze = (issuer, holder, enabled) =>
+    send(issuer, { TransactionType: 'TrustSet', LimitAmount: limit(holder, 0),
+        Flags: enabled ? tfSetFreeze + tfSetDeepFreeze : tfClearFreeze + tfClearDeepFreeze });
+const clearFreeze = (issuer, holder) =>
+    send(issuer, { TransactionType: 'TrustSet', LimitAmount: limit(holder, 0), Flags: tfClearFreeze });
+const setGlobalFreeze = (issuer) => send(issuer, { TransactionType: 'AccountSet', SetFlag: asfGlobalFreeze });
+
 /** The line as `address` sees it (`account_lines`), or undefined when there is none. */
 const lineOf = (address, peer) =>
     withLedger(async (request) => {
@@ -89,5 +100,8 @@ module.exports = {
     ISSUED,
     prepareFrozenLineAccounts,
     freezeLine,
+    clearFreeze,
+    setDeepFreeze,
+    setGlobalFreeze,
     lineOf,
 };

@@ -82,27 +82,11 @@ class PushNotificationsService extends EventEmitter {
         this.logger = LoggerService.createLogger('Push');
     }
 
-    initialize = () => {
-        return new Promise<void>((resolve, reject) => {
-            try {
-                // check if we have right permissions
-                this.checkPermission()
-                    .then((hasPermission: boolean) => {
-                        if (hasPermission) {
-                            // if so move forward
-                            this.onPermissionGranted();
-                        } else {
-                            this.logger.warn('Push: missing permission or unable to get FCM token');
-                        }
-                        resolve();
-                    })
-                    .catch((e) => {
-                        reject(e);
-                    });
-            } catch (e) {
-                reject(e);
-            }
-        });
+    initialize = async (): Promise<void> => {
+        // Listeners need OS permission. Obtaining an FCM token can require network retries.
+        if (await this.hasNotificationPermission()) {
+            this.onPermissionGranted();
+        }
     };
 
     /**
@@ -159,17 +143,18 @@ class PushNotificationsService extends EventEmitter {
         }
     };
 
+    private hasNotificationPermission = async (): Promise<boolean> => {
+        const status = await messaging().hasPermission();
+        return status === messaging.AuthorizationStatus.AUTHORIZED ||
+            status === messaging.AuthorizationStatus.PROVISIONAL;
+    };
+
     /**
      * Check if we have right notification permissions && We are able to get the FCM token
      * @returns {Promise<boolean>} - result of the check in boolean
      */
     checkPermission = async (): Promise<boolean> => {
-        const authStatus = await messaging().hasPermission();
-        const enabled =
-            authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
-            authStatus === messaging.AuthorizationStatus.PROVISIONAL;
-
-        if (enabled) {
+        if (await this.hasNotificationPermission()) {
             const token = await this.getToken();
             return !!token;
         }

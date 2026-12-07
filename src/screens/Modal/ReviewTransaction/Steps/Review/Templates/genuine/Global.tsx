@@ -173,22 +173,23 @@ class GlobalTemplate extends Component<Props, State> {
     };
 
     renderSigners = () => {
-        const { transaction } = this.props;
+        const { transaction, payload } = this.props;
 
         // The signers that signed already (a request for one of several signers can have them): the account
         // of each one. An entry that names no valid account is not a signer: it has no row, and it is not in
         // the signed transaction.
-        const accounts = (Array.isArray(transaction.Signers) ? transaction.Signers : [])
+        const entries = transaction.Signers;
+        if (!Array.isArray(entries) || !entries.length) return null;
+        const accounts = entries
             .map((signer) => accountOfSigner(signer))
             .filter((account): account is string => account !== undefined);
 
-        if (isEmpty(accounts)) {
-            return null;
-        }
+        const omitted = accounts.length < entries.length && payload.isMultiSign();
 
         return (
             <>
-                <Text style={styles.label}>{Localize.t('global.signers')}</Text>
+                {omitted && <InfoMessage type="warning" label={Localize.t('global.invalidSignersOmitted')} />}
+                {accounts.length > 0 && <Text style={styles.label}>{Localize.t('global.signers')}</Text>}
                 <View style={styles.signersContainer}>
                     {accounts.map((account, index) => {
                         // eslint-disable-next-line react/no-array-index-key

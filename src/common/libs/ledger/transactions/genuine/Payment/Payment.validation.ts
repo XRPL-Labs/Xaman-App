@@ -1,6 +1,8 @@
 import NetworkService from '@services/NetworkService';
 import LedgerService from '@services/LedgerService';
 
+import { LedgerEntryFlags } from '@common/constants/flags';
+import { LedgerEntryTypes } from '@common/libs/ledger/types/enums';
 import { ErrorMessages } from '@common/constants';
 import { AmountType } from '@common/libs/ledger/parser/types';
 import { NormalizeAmount, NormalizeCurrencyCode } from '@common/utils/monetary';
@@ -51,6 +53,13 @@ const PaymentValidation: ValidationType<Payment> = (tx: Payment): Promise<void> 
                     issuer: tx.Amount.issuer!,
                     currency: tx.Amount.currency,
                 });
+
+                const deepFrozen = destinationLine?.deep_freeze_peer || destinationLine?.deep_freeze;
+                if (tx.Account !== tx.Amount.issuer && deepFrozen) {
+                    reject(new Error(`${Localize.t('global.to')}: ${tx.Destination}\n` +
+                        `${NormalizeCurrencyCode(tx.Amount.currency)} — Deep Freeze`));
+                    return;
+                }
 
                 if (
                     !destinationLine ||
@@ -118,6 +127,21 @@ const PaymentValidation: ValidationType<Payment> = (tx: Payment): Promise<void> 
                         issuer: IOUAmount.issuer!,
                         currency: IOUAmount.currency,
                     });
+
+                    if (IOUAmount.issuer && !IOUAmount.mpt_issuance_id && tx.Destination !== IOUAmount.issuer) {
+                        // Only a Global Freeze that the ledger gives refuses the payment. When the state of the
+                        // issuer is not known (no answer of the node, an error), the payment goes on as before
+                        // this check: the ledger decides.
+                        const issuer = await LedgerService.getAccountInfo(IOUAmount.issuer).catch(() => undefined);
+                        const issuerFlags =
+                            issuer && !('error' in issuer) ? Number(issuer.account_data?.Flags) : NaN;
+                        const { lsfGlobalFreeze } = LedgerEntryFlags[LedgerEntryTypes.AccountRoot];
+                        if (!Number.isNaN(issuerFlags) && issuerFlags & lsfGlobalFreeze) {
+                            reject(new Error(`${Localize.t('global.issuer')}: ${IOUAmount.issuer}\n` +
+                                `${NormalizeCurrencyCode(IOUAmount.currency)} — Global Freeze`));
+                            return;
+                        }
+                    }
 
                     // TODO: show proper error message
                     if (!sourceLine) {

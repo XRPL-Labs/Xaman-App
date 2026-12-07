@@ -3,6 +3,7 @@ import renderer from 'react-test-renderer';
 import { ScrollView } from 'react-native';
 import { binary, XrplDefinitions } from 'xrpl-accountlib';
 import NetworkService from '@services/NetworkService';
+import Localize from '@locale';
 import { TransactionFactory } from '@common/libs/ledger/factory';
 import { MixingTypes } from '@common/libs/ledger/mixin/types';
 import ReviewStep from '../Steps/Review/ReviewStep';
@@ -63,6 +64,30 @@ describe('the warning for names with other details of the node', () => {
         };
         return step;
     };
+
+    it('explains a refused multi-sign request and disables the slider before authentication', () => {
+        const owner = 'rPEPPER7kfTD9w2To4CQk6UCfuHM9c6GDY';
+        const peer = 'rUwaiErsYE5kibUUtaPczXZVVd73VNy4R9';
+        const entry = (Account: string) => ({ Signer: { Account, SigningPubKey: 'AB', TxnSignature: 'CD' } });
+        const review = (signers: string[]) => {
+            const transaction = TransactionFactory.fromJson({
+                ...common, Account: owner, TransactionType: 'Payment', Destination: peer, Amount: '1',
+                Signers: signers.map(entry),
+            } as any);
+            const step = reviewOf(transaction);
+            step.context.payload.isMultiSign = () => true;
+            step.state.canSendFee = true;
+            step.state.scamCheckPending = false;
+            const all = elements(step.render());
+            return {
+                refusal: all.find(el => el.props.testID === 'multi-sign-refusal')?.props.children.props.label,
+                disabled: all.find(el => el.props.testID === 'accept-button').props.isDisabled,
+            };
+        };
+        expect(review([peer, peer])).toEqual({ refusal: Localize.t('global.duplicateSigner'), disabled: true });
+        expect(review([owner])).toEqual({ refusal: Localize.t('global.signerIsOwner'), disabled: true });
+        expect(review([account.address, account.address])).toEqual({ refusal: undefined, disabled: false });
+    });
 
     it.each([
         ['a type with its own screen', { TransactionType: 'Payment', Destination: account.address, Amount: '1' }],

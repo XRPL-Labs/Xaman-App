@@ -6,6 +6,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import * as AccountLib from 'xrpl-accountlib';
 
+import { InfoMessage } from '@components/General';
 import { AccountElement } from '@components/Modules';
 import { AccountSet } from '@common/libs/ledger/transactions';
 import Localize from '@locale';
@@ -64,6 +65,7 @@ const signerRows = (Signers?: unknown) => {
     } as any);
     const all = elements(view.renderSigners());
     return {
+        notices: all.filter((el) => el.type === InfoMessage).map((el) => el.props.label),
         labels: all
             .filter((el) => el.type === Text && el.props.style === styles.label)
             .map((el) => text(el.props.children)),
@@ -95,6 +97,15 @@ describe('the review of a multi sign request: the signers that signed already', 
             signer(ONE), signer(classicAddressToXAddress(TWO, 9, false)), signer(''), signer(undefined), signer(THREE),
         ]);
         expect(accounts).toStrictEqual([ONE, THREE]);
+    });
+
+    it.each([
+        { entries: [signer(ONE), signer(classicAddressToXAddress(TWO, 12, false))], omitted: true },
+        { entries: [signer('')], omitted: true },
+        { entries: [signer(ONE), signer(TWO, { SourceTag: 0 })], omitted: true },
+        { entries: [signer(classicAddressToXAddress(ONE, false, false))], omitted: false },
+    ])('discloses omitted entries once (omitted = $omitted)', ({ entries, omitted }) => {
+        expect(signerRows(entries).notices).toEqual(omitted ? [Localize.t('global.invalidSignersOmitted')] : []);
     });
 
     it('the same account in two entries: two rows (the request has it two times)', () => {

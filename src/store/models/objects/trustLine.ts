@@ -179,7 +179,7 @@ class TrustLine extends Realm.Object<TrustLine> {
         if (this.freeze || nonDefaultQuality) return true;
 
         // No Ripple defaults to the opposite of the owning account's DefaultRipple flag.
-        const details = this.owners[0];
+        const details = this.owners?.[0];
         return !!details?.flagsString && !!this.no_ripple === !!details.flags.defaultRipple;
     }
 
@@ -191,7 +191,7 @@ class TrustLine extends Realm.Object<TrustLine> {
 
         if (this.hasAmbiguousPeer()) {
             const peer = Truncate(this.currency.issuerName || this.currency.issuer, labeledAddressLength);
-            return `${Localize.t('loan.counterparty')}: ${peer}`;
+            return Localize.t('asset.counterpartyLabel', { counterparty: peer });
         }
 
         // the account is the issuer on this line: the other account is a holder

@@ -4,7 +4,7 @@ import { verify } from 'ripple-keypairs';
 import mockTangemCard from '@common/utils/__tests__/helpers/mockTangemCard';
 
 import {
-    accountOfSigner, completeRawMultiSign, mergeSigners, prepareRawMultiSign, signMultiWithKey,
+    accountOfSigner, completeRawMultiSign, mergeSigners, prepareRawMultiSign, signerAccountError, signMultiWithKey,
 } from '../rawMultiSign';
 
 const A = String(AccountLib.derive.passphrase('xaman-test-raw-multisign-A').address); // transaction Account
@@ -395,6 +395,11 @@ describe('multi sign: the signers that the request has already', () => {
             expect(accountsOf(withTag.signedTransaction)).toStrictEqual([String(lower[0].address), card.address]);
             expect((await withCard(request([good, tagged]), card)).signedTransaction).toBe(withTag.signedTransaction);
 
+            const expanded = { Signer: { ...other.Signer, SourceTag: 0 } };
+            const expandedRequest = request([good, expanded]);
+            expect(withKey(expandedRequest, card.keyAccount).signedTransaction).toBe(withTag.signedTransaction);
+            expect((await withCard(expandedRequest, card)).signedTransaction).toBe(withTag.signedTransaction);
+
             // a value that is not a list: as no signers
             const prepared = prepareRawMultiSign(tx(), card.cardPublicKey, card.address);
             prepared.transaction.Signers = { Signer: good.Signer };
@@ -658,6 +663,28 @@ describe('multi sign: the signers that the request has already', () => {
             } finally {
                 sign.mockRestore();
             }
+        });
+
+        it.each([
+            ['a SourceTag', { SourceTag: 123 }],
+            ['SourceTag 0', { SourceTag: 0 }],
+        ])('a transaction with %s: its account is still refused as a signer', (_name, tag) => {
+            // the tag of the transaction is not the tag of a signer entry: the rules for the transaction
+            // account stay in force
+            for (const [others, own] of [[[A], S], [[], A]] as const) {
+                const json = { ...withSigners([...others]), ...tag };
+                expect(signerAccountError(json, own)).toBe('signerIsOwner');
+                const sign = jest.spyOn(AccountLib, 'sign');
+                try {
+                    expect(() => signMultiWithKey(json, signerOf(card.keyAccount, own))).toThrow('transaction account');
+                    expect(sign).not.toHaveBeenCalled();
+                    expect(() => prepareRawMultiSign(json, card.cardPublicKey, own)).toThrow('transaction account');
+                } finally {
+                    sign.mockRestore();
+                }
+            }
+            // and such a transaction with other signers only has no refusal
+            expect(signerAccountError({ ...withSigners([accounts[0]]), ...tag }, S)).toBeUndefined();
         });
 
         it('allows the 32nd signer, including replacing an existing entry', () => {

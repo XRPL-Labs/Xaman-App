@@ -46,6 +46,16 @@ describe('PushNotificationsService', () => {
         expect(pushNotificationsService.initialized).toBe(true);
     });
 
+    it('finishes launch without waiting for an FCM token when the network is unavailable', async () => {
+        const token = jest.spyOn(pushNotificationsService, 'getToken').mockImplementation(() => new Promise(() => {}));
+        try {
+            await pushNotificationsService.initialize();
+            expect(token).not.toHaveBeenCalled();
+        } finally {
+            token.mockRestore();
+        }
+    });
+
     it('should request permission and receive it', async () => {
         const hasPermission = await pushNotificationsService.requestPermission();
         expect(hasPermission).toBe(true);

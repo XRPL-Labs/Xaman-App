@@ -33,7 +33,9 @@ import { MPToken, MPTokenIssuance } from '@common/libs/ledger/objects';
 import { ComponentTypes } from '@services/NavigationService';
 import { paymentReceivesAmount, showSpendableNextToSendMax } from './paymentReviewBalance';
 import { showMinimumReceiveFirst } from './paymentAmountPresentation';
-import AmountIssuer, { anyIssuerOfPayment, currencyCodesWithMoreIssuers, issuerOfMptIssuance } from './AmountIssuer';
+import AmountIssuer, {
+    anyIssuerOfPayment, classicAccount, classicIssuer, currencyCodesWithMoreIssuers, issuerOfMptIssuance,
+} from './AmountIssuer';
 import { settleLedgerFetches } from '@screens/Modal/ReviewTransaction/settleLedgerFetches';
 
 /* types ==================================================================== */
@@ -459,7 +461,7 @@ class PaymentTemplate extends Component<Props, State> {
         return (
             <>
                 {transaction.Amount?.mpt_issuance_id && (
-                    <View testID="amount-mpt-amount">
+                    <View testID="payment-mpt-issuer">
                         <View style={styles.label}>
                             <Text style={[AppStyles.subtext, AppStyles.bold, AppStyles.colorGrey]}>
                                 {Localize.t('global.issuer')}
@@ -572,6 +574,8 @@ class PaymentTemplate extends Component<Props, State> {
         const amountIssuer = this.isMPTAmount() ? undefined : transaction.Amount?.issuer;
         // issuer values that mean "any issuer": SendMax with the sender, Amount / DeliverMin with the destination
         const sender = transaction.Account || account;
+        const canonicalIssuer = classicIssuer(amountIssuer);
+        const senderIsIssuer = !!canonicalIssuer && canonicalIssuer === classicAccount(sender);
         const anyOfAmount = anyIssuerOfPayment('amount', amountIssuer, sender, transaction.Destination);
         const anyOfSendMax = anyIssuerOfPayment(
             'sendmax', transaction.SendMax?.issuer, sender, transaction.Destination,
@@ -685,7 +689,7 @@ class PaymentTemplate extends Component<Props, State> {
                                 AppStyles.flex1,
                                 AppStyles.flexStart,
                             ]}>{this.renderAmountRate(displayAmount)}</View>
-                            {!spendableNextToSendMax && (
+                            {!spendableNextToSendMax && !senderIsIssuer && (
                             <View style={[AppStyles.flex2, AppStyles.flexEnd]}>
                                 <Text style={[
                                     !isNativeAsset

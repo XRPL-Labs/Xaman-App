@@ -139,6 +139,17 @@ it.each([
     expect(text(balance.props.children)).toBe(expected);
 });
 
+it('omits the available balance when the sender is issuing the payment currency', () => {
+    const { tree, fields } = render({
+        Amount: { currency: 'USD', value: '7', issuer: OWNER }, Destination: OTHER,
+        SendMax: undefined, DeliverMin: undefined, Flags: 0,
+    });
+    expect(fields[0].props.value).toBe('7');
+    expect(fields[0].props.currency).toBe('USD');
+    expect(elements(tree).some(el => el.type === Text &&
+        React.Children.toArray(el.props.children)[0] === Localize.t('global.available'))).toBe(false);
+});
+
 it('retains SendMax as the second field when a path has already been selected', () => {
     const { fields, labels } = render({}, { selectedPath: { source_amount: '1000000', paths_computed: [] } });
     expect(labels.slice(0, 3)).toEqual([

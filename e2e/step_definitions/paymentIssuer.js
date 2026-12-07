@@ -11,7 +11,10 @@ const { element, by, waitFor, device } = require('detox');
 
 const { androidSerial } = require('../helpers/androidSerial');
 const { takeNamedScreenshot } = require('../helpers/artifacts');
-const { androidHasTestId, androidSwipeTestId, unlockAndroidPasscodeWhenItShows } = require('../helpers/tapById');
+const {
+    androidHasTestId, androidReadTextByTestId, androidKeyThenDump, androidSwipeTestId,
+    unlockAndroidPasscodeWhenItShows,
+} = require('../helpers/tapById');
 const { createSignRequest, readSignedRequest } = require('../helpers/signRequests');
 const {
     token, prepareIssuerAccounts, tokenBalance, waitForTransaction, checksOf,
@@ -183,14 +186,49 @@ const isInReview = async (testId) => {
 };
 
 Given('the review should show the requested MPT issuer and raw amount', { timeout: 90000 }, async () => {
-    for (const id of ['amount-mpt-amount', 'payment-mpt-requested-amount']) {
+    const issuer = 'rhbiPFgA14kgchs9rH4LmJk5aA2JyyYJnq';
+    const rawId = 'payment-mpt-requested-amount';
+    for (const id of ['payment-mpt-issuer', rawId]) {
         for (let i = 0; i < 6 && !(await has(id, 3000)); i += 1) {
             await scrollReviewDown();
         }
         assert(await has(id), `missing review field: ${id}`);
         await bringIntoView(id);
+        if (id === 'payment-mpt-issuer') {
+            if (isAndroid()) {
+                assert((await androidReadTextByTestId(id)).includes(issuer), 'wrong issuer in the issuer block');
+            } else {
+                await waitFor(element(by.id(`recipient-${issuer}`).withAncestor(by.id(id)))).toExist().withTimeout(3000);
+            }
+        }
     }
+    let raw;
+    if (isAndroid()) {
+        // Read the full native tree. The selectable JSON can extend below the scroll viewport.
+        const xml = await androidKeyThenDump();
+        const node = xml.match(/<node\b[^>]*resource-id="(?:[^"]*:id\/)?payment-mpt-requested-amount"[^>]*>/);
+        assert(node, 'the requested amount is absent');
+        raw = /\btext=(["'])(.*?)\1/s.exec(node[0])[2].replace(/&quot;/g, '"').replace(/&#(?:10|x[aA]);/g, ' ');
+    } else {
+        const attributes = await element(by.id(rawId)).getAttributes();
+        raw = attributes.text || attributes.label;
+    }
+    assert.deepStrictEqual(JSON.parse(raw), {
+        mpt_issuance_id: 'FFFFFFFF277FC06CAE0CD32AA9BA1D4A6312BC7DE1F54029', value: '123456789',
+    });
     takeNamedScreenshot('unknown-issuance-review');
+});
+
+Given('the payment review slider should be disabled', { timeout: 60000 }, async () => {
+    if (isAndroid()) {
+        for (let i = 0; i < 6 && !(await has('accept-button')); i += 1) await scrollReviewDown();
+        const xml = await androidKeyThenDump();
+        const slider = xml.match(/<node\b[^>]*resource-id="(?:[^"]*:id\/)?accept-button"[^>]*>/);
+        assert(slider && /\benabled="false"/.test(slider[0]), 'the accept slider must be present and disabled');
+    } else {
+        await bringIntoView('accept-button');
+        await waitFor(element(by.id('accept-button').and(by.traits(['notEnabled'])))).toExist().withTimeout(3000);
+    }
 });
 
 Given(

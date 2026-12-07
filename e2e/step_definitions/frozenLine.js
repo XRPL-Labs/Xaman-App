@@ -13,7 +13,10 @@ const {
     waitUntilAndroidEnabled, hideAndroidKeyboard,
 } = require('../helpers/tapById');
 const { takeNamedScreenshot } = require('../helpers/artifacts');
-const { CURRENCY, ISSUED, prepareFrozenLineAccounts, freezeLine, lineOf } = require('../helpers/frozenLineLedger');
+const {
+    CURRENCY, ISSUED, prepareFrozenLineAccounts, freezeLine,
+    clearFreeze, setDeepFreeze, setGlobalFreeze, lineOf,
+} = require('../helpers/frozenLineLedger');
 const english = require('../../src/locale/en.json');
 
 // the account steps keep the account they work with on their module object (address, seed)
@@ -102,6 +105,18 @@ Then('the issuer freezes the line of the holder', { timeout: 3 * 60 * 1000 }, as
     await freezeLine(issuer, holder);
     const line = await lineOf(holder.address, issuer.address);
     assert.strictEqual(line.freeze_peer, true, 'the ledger has no freeze of the issuer on the line of the holder');
+});
+
+Then('the issuer moves the freeze to a deep freeze on the destination', { timeout: 180000 }, async () => {
+    const { issuer, holder, other } = accounts();
+    await clearFreeze(issuer, holder);
+    await setDeepFreeze(issuer, other, true);
+    assert.strictEqual((await lineOf(other.address, issuer.address)).deep_freeze_peer, true);
+});
+Then('the issuer replaces the destination freeze with a global freeze', { timeout: 180000 }, async () => {
+    const { issuer, other } = accounts();
+    await setDeepFreeze(issuer, other, false);
+    await setGlobalFreeze(issuer);
 });
 
 /* The send flow ==================================================================== */
@@ -200,6 +215,19 @@ Given('the app should say that the issuer froze the line', { timeout: 60 * 1000 
     }
     // nothing was signed: no passcode pad, no result screen
     assert(!(await has('send-result-view', 800)), 'the send flow went on to a result screen');
+});
+
+Given('the app should show the {string} refusal', { timeout: 60000 }, async (reason) => {
+    await until(() => has('send-error-alert', 2000), 30000, 'the freeze refusal');
+    const address = reason === 'Deep Freeze' ? accounts().other.address : accounts().issuer.address;
+    const message = `${reason === 'Deep Freeze' ? english.global.to : english.global.issuer}: ${address}\n${CURRENCY} — ${reason}`;
+    if (isAndroid()) {
+        const text = await androidReadTextByTestId('send-error-alert');
+        assert(text.includes(address) && text.includes(reason), 'wrong freeze reason or account');
+    } else {
+        await waitFor(element(by.text(message))).toExist().withTimeout(5000);
+    }
+    takeNamedScreenshot(reason.replace(' ', '-').toLowerCase());
 });
 
 Then('I close the alert and leave the send flow', { timeout: 60 * 1000 }, async () => {

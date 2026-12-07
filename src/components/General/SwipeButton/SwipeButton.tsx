@@ -348,6 +348,7 @@ class SwipeButton extends Component<Props, State> {
                 <Text style={[styles.label, labelColor ? { color: labelColor } : {}]}>{label}</Text>
                 <Animated.View
                     testID={testID}
+                    accessibilityState={{ disabled: !!isDisabled }}
                     style={[
                         styles.thumpContainer,
                         { transform: [ { translateX: this.animatedWidth } ] },

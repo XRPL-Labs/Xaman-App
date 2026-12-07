@@ -125,6 +125,7 @@ Feature: Batch: what the app signs for a multi signer, for an inner account and 
         Then I open the request
         Given I should have 'review-transaction-modal'
         Given the review should show the requested MPT issuer and raw amount
+        Given the payment review slider should be disabled
         Then I close the Remit review and decline the request
         Given I should have 'home-tab-view'
 

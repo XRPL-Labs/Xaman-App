@@ -16,6 +16,9 @@
 //   that gets an end-to-end feature uses its number and its file name: the rule is here already, so that the
 //   pull request of a page does not change this file. Each starts on Home with developer mode on (01) and
 //   ends on Home;
+// - 31 (a field with changed node details) signs nothing and starts from the account and the test network
+//   of 02. Its scenario runs only in a build that was made with E2E_NODE_DETAILS_FIXTURE=yes (a run of 01 + 02 +
+//   31 alone: that fixture changes the review of each request with an InvoiceID); in each other run it is skipped;
 // - 04 ends with an account that has no token: feature 05 adds one.
 // - 07 signs its template with the passcode: after 01 and 02 alone the account of the app has a password,
 //   the vault shows "Enter password" and the step "I type my passcode" waits for keys that do not come.
@@ -51,6 +54,7 @@ const NEEDS = {
     '28': ['01'],
     '29': ['01'],
     '30': ['01'],
+    '31': ['01', '02'],
 };
 
 // The feature file of each test page of the developer panel (issue 745). A file is there only when the page

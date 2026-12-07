@@ -3,6 +3,7 @@ import { binary, libraries, nativeAsset, XrplDefinitions } from 'xrpl-accountlib
 
 import Localize from '@locale';
 
+import { nodeDefinitionChanges } from './nodeDefinitionChanges';
 import { builtInDefinitions, NAME_FORM } from './checkDefinitions';
 
 /*
@@ -218,7 +219,7 @@ export function signingKind(json: Record<string, any> | undefined): 'claim' | 't
  * such a list
  */
 export function namesWithOtherDetails(json: Record<string, any>, definitions?: XrplDefinitions): string[] {
-    const list = (definitions as any)?.rawDefinitions?.__xamanChangedNames;
+    const list = nodeDefinitionChanges(definitions);
     const strings = (value: unknown): string[] =>
         (Array.isArray(value) ? value.filter((item) => typeof item === 'string') : []);
     const [types, transactionTypes, fields] =

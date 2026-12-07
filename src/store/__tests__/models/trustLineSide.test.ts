@@ -19,9 +19,11 @@ let count = 0;
 
 beforeAll(() => {
     realm = new Realm({ schema: values(models), path: './.jest/trust-line-side', inMemory: true });
-    jest.spyOn(Localize, 't').mockImplementation((key: string, options?: any) =>
-        key === 'asset.holderLabel' ? `Holder: ${options.holder}` : key,
-    );
+    jest.spyOn(Localize, 't').mockImplementation((key: string, options?: any) => {
+        if (key === 'asset.holderLabel') return `Holder: ${options.holder}`;
+        if (key === 'asset.counterpartyLabel') return `Counterparty: ${options.counterparty}`;
+        return key;
+    });
 });
 afterAll(() => {
     jest.restoreAllMocks();
@@ -66,9 +68,9 @@ describe('a line where the account is the issuer', () => {
         // default ripple, own No Ripple, own limit, expected account label
         [true, false, '0', 'Holder'],
         [false, true, '0', 'Holder'],
-        [true, true, '0', 'loan.counterparty'],
-        [false, false, '0', 'loan.counterparty'],
-        [true, false, '1000000000', 'loan.counterparty'],
+        [true, true, '0', 'Counterparty'],
+        [false, false, '0', 'Counterparty'],
+        [true, false, '1000000000', 'Counterparty'],
     ] as const)('empty line: DefaultRipple %s, No Ripple %s, own limit %s', (defaultRipple, noRipple, limit, label) => {
         const row = line({
             balance: '0', limit, limit_peer: '10000', no_ripple: noRipple, freeze_peer: true,
@@ -83,11 +85,20 @@ describe('a line where the account is the issuer', () => {
         expect(row.getFormattedIssuer(undefined, 20, 12)).toBe(`${label}: ${Truncate(HOLDER, 12)}`);
     });
 
+    it('keeps the holder label when the line has no owner record', () => {
+        const row = line({ balance: '0', limit: '0', limit_peer: '10000', no_ripple: true });
+        expect(row.owners.length).toBe(0);
+        expect(row.getFormattedIssuer(undefined, 19)).toBe(`Holder: ${Truncate(HOLDER, 19)}`);
+        // A detached line may have no backlink collection at all.
+        const detached = Object.create(row, { owners: { value: undefined } });
+        expect(detached.getFormattedIssuer(undefined, 19)).toBe(`Holder: ${Truncate(HOLDER, 19)}`);
+    });
+
     it.each([{ freeze: true }, { quality_in: 500000000 }, { quality_out: 500000000 }])(
         'labels a zero-limit side with its own freeze or quality as a counterparty',
         (settings) => {
             const row = line({ balance: '0', limit: '0', limit_peer: '10000', ...settings });
-            expect(row.getFormattedIssuer(undefined, 19)).toBe(`loan.counterparty: ${Truncate(HOLDER, 19)}`);
+            expect(row.getFormattedIssuer(undefined, 19)).toBe(`Counterparty: ${Truncate(HOLDER, 19)}`);
         },
     );
 

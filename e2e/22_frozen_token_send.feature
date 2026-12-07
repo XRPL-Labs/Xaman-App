@@ -81,3 +81,42 @@ Feature: Tokens: a token that the issuer froze, in the send flow
         Given no other alert should show in the next 20 sec
         Given the holder should still have "9" of the token on the ledger
         Given the other holder should have "1" of the token on the ledger
+
+    Scenario: The frozen holder redeems one token directly with its issuer
+        Then I start to send the token of the issuer
+        Then I enter '1' in 'amount-input'
+        Then I tap 'next-button'
+        Given I should have 'send-recipient-view'
+        Then I pick the "issuer" as the recipient
+        Then I slide the send button
+        Then I type my passcode
+        Given I should wait 90 sec to see 'send-result-view'
+        Then I tap 'close-button'
+        Given I should have 'home-tab-view'
+        Given the holder should still have "8" of the token on the ledger
+
+    Scenario: A deeply frozen destination cannot receive a transfer
+        Then the issuer moves the freeze to a deep freeze on the destination
+        Then I start to send the token of the issuer
+        Then I enter '1' in 'amount-input'
+        Then I tap 'next-button'
+        Given I should have 'send-recipient-view'
+        Then I pick the "other holder" as the recipient
+        Then I slide the send button
+        Given the app should show the "Deep Freeze" refusal
+        Then I close the alert and leave the send flow
+        Given the holder should still have "8" of the token on the ledger
+        Given the other holder should have "1" of the token on the ledger
+
+    Scenario: A global freeze blocks a transfer between holders
+        Then the issuer replaces the destination freeze with a global freeze
+        Then I start to send the token of the issuer
+        Then I enter '1' in 'amount-input'
+        Then I tap 'next-button'
+        Given I should have 'send-recipient-view'
+        Then I pick the "other holder" as the recipient
+        Then I slide the send button
+        Given the app should show the "Global Freeze" refusal
+        Then I close the alert and leave the send flow
+        Given the holder should still have "8" of the token on the ledger
+        Given the other holder should have "1" of the token on the ledger

@@ -90,8 +90,12 @@ const trustLineWarning = (line: TrustLineSideInput): TrustLineWarning | undefine
  * @param issuer      the other account of the line: the issuer of what the account holds
  * @param destination the account that the payment goes to
  */
-const isFrozenForPayment = (line: { freeze_peer?: boolean }, issuer?: string, destination?: string): boolean => {
-    if (!line.freeze_peer) {
+const isFrozenForPayment = (
+    line: { freeze_peer?: boolean; deep_freeze?: boolean; deep_freeze_peer?: boolean },
+    issuer?: string,
+    destination?: string,
+): boolean => {
+    if (!line.freeze_peer && !line.deep_freeze && !line.deep_freeze_peer) {
         return false;
     }
     return !issuer || destination !== issuer;

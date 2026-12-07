@@ -28,6 +28,7 @@ import {
 import { AccountPicker } from '@components/Modules';
 
 import { InstanceTypes, TransactionTypes } from '@common/libs/ledger/types/enums';
+import { signerAccountError } from '@common/libs/ledger/utils/rawMultiSign';
 import { isAccountControlRequest } from '@common/libs/ledger/utils/accountControl';
 import { transactionHasCriticalDelegation } from '@common/libs/ledger/utils/delegationDetails';
 
@@ -426,6 +427,9 @@ class ReviewStep extends Component<Props, State> {
             return null;
         }
 
+        const signerError = payload?.isMultiSign?.() && transaction.InstanceType !== InstanceTypes.PseudoTransaction
+            ? signerAccountError(transaction.JsonForSigning, source.address)
+            : undefined;
         const mustStillWarn = riskMustWarnUser && !riskUserWarnedAccepted;
         const accountControlWarning = this.isMarkedAccountControlRequest();
 
@@ -678,6 +682,12 @@ class ReviewStep extends Component<Props, State> {
                                             </View>
                                         )}
 
+                                        {signerError && (
+                                            <View testID="multi-sign-refusal">
+                                                <InfoMessage type="error" label={Localize.t(`global.${signerError}`)} />
+                                            </View>
+                                        )}
+
                                         {/* accept button */}
                                         {(canSendFee || isScamCounterpart) && (
                                             <View style={styles.acceptButtonContainer}>
@@ -752,7 +762,8 @@ class ReviewStep extends Component<Props, State> {
                                                         testID="accept-button"
                                                         color={this.getSwipeButtonColor()}
                                                         isLoading={isLoading}
-                                                        isDisabled={!canSlideToAccept(!!isReady, scamCheckPending)}
+                                                        isDisabled={!!signerError ||
+                                                            !canSlideToAccept(!!isReady, scamCheckPending)}
                                                         onSwipeSuccess={
                                                             isScamCounterpart
                                                                 ? this.onScamAcceptSwipe

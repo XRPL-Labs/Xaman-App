@@ -398,7 +398,11 @@ describe('Payment review', () => {
                 transaction: new Payment({ ...payment, Amount: amount, SendMax: undefined, DestinationTag: 12 } as any),
                 payload: { isPathFinding: () => false }, setReady,
             } as any);
-            Object.assign(view.state, { mptIssuanceError: { error: 'entryNotFound' } });
+            Object.assign(view.state, { mptLoading: false, mptIssuanceDetails: { AssetScale: 0 } });
+            view.setIsReady();
+            expect(setReady).toHaveBeenLastCalledWith(true);
+            setReady.mockClear();
+            Object.assign(view.state, { mptIssuanceDetails: undefined, mptIssuanceError: { error: 'entryNotFound' } });
             const tree = elements(view.render());
             expect(tree.filter((el) => el.type === AccountElement).map((el) => el.props.address))
                 .toEqual([ISSUER_A, DESTINATION]);

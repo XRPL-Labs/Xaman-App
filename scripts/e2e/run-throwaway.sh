@@ -215,6 +215,11 @@ else
     fi
     log "cloning $SOURCE -> $CLONE (APFS clone, copy-on-write)"
     cp -Rc "$SOURCE" "$CLONE"
+    # Optional test-only definitions metadata for feature 31. Never installed in the source checkout.
+    if [ "${E2E_NODE_DETAILS_FIXTURE:-no}" = yes ] && [ -z "$IOS_DEVICE$USB_SERIAL" ]; then
+        cp "$CLONE/e2e/fixtures/nodeDetails/nodeDefinitionChanges.ts" \
+            "$CLONE/src/common/libs/ledger/utils/nodeDefinitionChanges.ts"
+    fi
     SKIP_BUILD=no
 fi
 cd "$CLONE"
