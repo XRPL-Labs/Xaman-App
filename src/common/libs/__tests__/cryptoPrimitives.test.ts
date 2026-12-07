@@ -516,15 +516,26 @@ describe('CryptoPrimitives', () => {
         expect(source).not.toContain('cryptoPrimitives');
     });
 
-    it('is not imported by the app (the native primitives are not in use yet)', () => {
+    it('is not imported by the app, but by its test page (the native primitives are not in use yet)', () => {
         // Delete this test with the first feature that uses the primitives.
         const root = path.join(__dirname, '..', '..', '..');
+        // One folder may use them: the test page of the developer panel (issue 745). The page works on public
+        // test vectors only, after a tap of the user; its own tests check that.
+        const testPage = path.join(
+            root,
+            'screens',
+            'Settings',
+            'Advanced',
+            'DeveloperSettings',
+            'FeatureTests',
+            'PostQuantum',
+        );
         const users: string[] = [];
         const walk = (directory: string) => {
             for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
                 const full = path.join(directory, entry.name);
                 if (entry.isDirectory()) {
-                    if (entry.name !== '__tests__' && entry.name !== 'node_modules') walk(full);
+                    if (entry.name !== '__tests__' && entry.name !== 'node_modules' && full !== testPage) walk(full);
                 } else if (/\.(ts|tsx|js)$/.test(entry.name) && !full.endsWith(path.join('libs', 'cryptoPrimitives.ts'))) {
                     if (fs.readFileSync(full, 'utf8').includes('cryptoPrimitives')) users.push(path.relative(root, full));
                 }
@@ -532,6 +543,8 @@ describe('CryptoPrimitives', () => {
         };
         walk(root);
         expect(users).toEqual([]);
+        // the folder of the test page is there (a wrong path would make the line above pass for nothing)
+        expect(fs.existsSync(testPage)).toBe(true);
         expect(fs.readFileSync(path.join(root, '..', 'index.js'), 'utf8')).not.toContain('cryptoPrimitives');
     });
 });

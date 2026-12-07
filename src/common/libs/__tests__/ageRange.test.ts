@@ -89,8 +89,11 @@ describe('AgeRange', () => {
             }
         });
 
-        it('is imported by no file of the app', () => {
+        it('is imported by no file of the app (but its test page)', () => {
             const sourceRoot = path.resolve(__dirname, '../../..');
+            // One folder may use it: the test page of the developer panel (issue 745). The page asks the
+            // system only after a tap of the user; its own tests check that.
+            const testPage = path.join(sourceRoot, 'screens/Settings/Advanced/DeveloperSettings/FeatureTests/AgeRange');
             // the repo's jest setup mocks fs: read with the real one
             const realFs = jest.requireActual<typeof fs>('fs');
             const users: string[] = [];
@@ -98,7 +101,12 @@ describe('AgeRange', () => {
                 realFs.readdirSync(folder, { withFileTypes: true }).forEach((entry) => {
                     const file = path.join(folder, entry.name);
                     if (entry.isDirectory()) {
-                        if (entry.name !== '__tests__' && entry.name !== '__mocks__' && entry.name !== 'node_modules') {
+                        if (
+                            entry.name !== '__tests__' &&
+                            entry.name !== '__mocks__' &&
+                            entry.name !== 'node_modules' &&
+                            file !== testPage
+                        ) {
                             walk(file);
                         }
                         return;
@@ -114,6 +122,8 @@ describe('AgeRange', () => {
             };
             walk(sourceRoot);
             expect(users).toEqual([]);
+            // the folder of the test page is there (a wrong path would make the line above pass for nothing)
+            expect(realFs.existsSync(testPage)).toBe(true);
         });
 
         it('calls nothing native for options that are not valid', async () => {
