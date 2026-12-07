@@ -38,6 +38,9 @@ const { LocalNotificationModule } = NativeModules;
 // how many times the start asks the native side for an opened notification (see readInitialNotification)
 const INITIAL_NOTIFICATION_READS = 3;
 
+// the answer of `tokenWithin` when the push token is not there in time (issue 729)
+const TOKEN_LATE: unique symbol = Symbol('push token late');
+
 /* Types  ==================================================================== */
 
 export enum NotificationType {
@@ -68,6 +71,12 @@ class PushNotificationsService extends EventEmitter {
     // sign requests of notifications between "asked from the backend" and "review asked for on the screen"
     private signRequestsOnTheirWay = 0;
     private logger: LoggerInstance;
+
+    /**
+     * How long a set-up screen waits for the push token (issue 729). On a bad network the token can take
+     * minutes; after this time the set-up goes on, and the token is asked again later.
+     */
+    readonly SETUP_TOKEN_WAIT_MS = 10_000;
 
     constructor() {
         super();
@@ -150,12 +159,42 @@ class PushNotificationsService extends EventEmitter {
     };
 
     /**
+     * The token, or `TOKEN_LATE` when it is not there within `waitMs` (issue 729). Without `waitMs` it waits as
+     * long as the token takes. A token that comes late is not lost: the next call of `getToken` gives it.
+     */
+    private tokenWithin = async (waitMs?: number): Promise<string | undefined | typeof TOKEN_LATE> => {
+        if (!waitMs) {
+            return this.getToken();
+        }
+
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const late = new Promise<typeof TOKEN_LATE>((resolve) => {
+            timer = setTimeout(() => resolve(TOKEN_LATE), waitMs);
+        });
+
+        try {
+            return await Promise.race([this.getToken(), late]);
+        } finally {
+            clearTimeout(timer);
+        }
+    };
+
+    /**
      * Check if we have right notification permissions && We are able to get the FCM token
+     *
+     * @param options.tokenWaitMs - the set-up screens (issue 729): wait at most this long for the token. The
+     *   token can take minutes on a bad network, and a set-up screen must never wait for it. A token that is
+     *   late counts as "permission there": the OS permission is what the listeners need, and the token is
+     *   asked again when it is sent to the backend.
      * @returns {Promise<boolean>} - result of the check in boolean
      */
-    checkPermission = async (): Promise<boolean> => {
+    checkPermission = async (options?: { tokenWaitMs?: number }): Promise<boolean> => {
         if (await this.hasNotificationPermission()) {
-            const token = await this.getToken();
+            const token = await this.tokenWithin(options?.tokenWaitMs);
+            if (token === TOKEN_LATE) {
+                this.logger.warn('checkPermission: no push token in time, the set-up goes on');
+                return true;
+            }
             return !!token;
         }
         return false;
@@ -163,9 +202,12 @@ class PushNotificationsService extends EventEmitter {
 
     /**
      * Request permission for notifications
+     *
+     * @param options.tokenWaitMs - as for `checkPermission`: the time starts after the answer of the user to
+     *   the question of the OS, so the question itself has no time limit.
      * @returns {Promise<boolean>} - results of permission request
      */
-    requestPermission = async (): Promise<boolean> => {
+    requestPermission = async (options?: { tokenWaitMs?: number }): Promise<boolean> => {
         try {
             const authStatus = await messaging().requestPermission();
             const enabled =
@@ -173,7 +215,10 @@ class PushNotificationsService extends EventEmitter {
                 authStatus === messaging.AuthorizationStatus.PROVISIONAL;
 
             if (enabled) {
-                const token = await this.getToken();
+                const token = await this.tokenWithin(options?.tokenWaitMs);
+                if (token === TOKEN_LATE) {
+                    this.logger.warn('requestPermission: no push token in time, the set-up goes on');
+                }
                 if (token) {
                     this.onPermissionGranted();
                     return true;

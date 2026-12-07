@@ -100,7 +100,8 @@ class BiometrySetupView extends Component<Props, State> {
         }
 
         // if push notification already granted then go to last part
-        PushNotificationsService.checkPermission()
+        // the set-up never waits long for the push token (issue 729): after the time limit it goes on
+        PushNotificationsService.checkPermission({ tokenWaitMs: PushNotificationsService.SETUP_TOKEN_WAIT_MS })
             .then((granted) => {
                 if (granted) {
                     Navigator.push<FinishSetupViewProps>(AppScreens.Setup.Finish, {});

@@ -109,7 +109,10 @@ class PasscodeSetupView extends Component<Props, State> {
             CoreRepository.saveSettings({ biometricMethod: BiometryType.None });
 
             // if push notification already granted then go to last part
-            const granted = await PushNotificationsService.checkPermission();
+            // the set-up never waits long for the push token (issue 729): after the time limit it goes on
+            const granted = await PushNotificationsService.checkPermission({
+                tokenWaitMs: PushNotificationsService.SETUP_TOKEN_WAIT_MS,
+            });
             if (granted) {
                 Navigator.push<FinishSetupViewProps>(AppScreens.Setup.Finish, {});
                 return;

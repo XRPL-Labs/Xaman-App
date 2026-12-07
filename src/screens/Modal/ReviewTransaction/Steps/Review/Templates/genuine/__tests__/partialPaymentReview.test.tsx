@@ -150,6 +150,48 @@ it('omits the available balance when the sender is issuing the payment currency'
         React.Children.toArray(el.props.children)[0] === Localize.t('global.available'))).toBe(false);
 });
 
+describe('Send Max row of an issuer (issue 729)', () => {
+    const availableShown = (tree: any) =>
+        elements(tree).some(el => el.type === Text &&
+            React.Children.toArray(el.props.children)[0] === Localize.t('global.available'));
+
+    it('has no available balance when the issuer pays with its own token', () => {
+        const { tree, labels } = render({
+            Amount: { currency: 'USD', value: '7', issuer: OWNER },
+            SendMax: { currency: 'USD', value: '8', issuer: OWNER },
+            Destination: OTHER, DeliverMin: undefined, Flags: 0,
+        });
+        expect(labels).toContain(Localize.t('global.sendMax'));
+        expect(availableShown(tree)).toBe(false);
+    });
+
+    it('has no available balance when a line of the sender with that code is below zero', () => {
+        const { tree } = render({
+            Amount: { currency: 'USD', value: '7', issuer: ISSUER },
+            SendMax: { currency: 'USD', value: '8', issuer: OWNER },
+            Destination: OTHER, DeliverMin: undefined, Flags: 0,
+        }, {}, [{
+            currency: { currencyCode: 'USD', issuer: OTHER },
+            balance: '-5',
+            getFormattedCurrency: () => 'USD',
+        }]);
+        expect(availableShown(tree)).toBe(false);
+    });
+
+    it('keeps the available balance of a holder that pays with any issuer of a code', () => {
+        const { tree } = render({
+            Amount: { currency: 'USD', value: '7', issuer: ISSUER },
+            SendMax: { currency: 'USD', value: '8', issuer: OWNER },
+            Destination: OTHER, DeliverMin: undefined, Flags: 0,
+        }, {}, [{
+            currency: { currencyCode: 'USD', issuer: ISSUER },
+            balance: '12',
+            getFormattedCurrency: () => 'USD',
+        }]);
+        expect(availableShown(tree)).toBe(true);
+    });
+});
+
 it('retains SendMax as the second field when a path has already been selected', () => {
     const { fields, labels } = render({}, { selectedPath: { source_amount: '1000000', paths_computed: [] } });
     expect(labels.slice(0, 3)).toEqual([

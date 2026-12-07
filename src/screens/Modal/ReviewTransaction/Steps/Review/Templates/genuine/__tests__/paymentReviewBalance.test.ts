@@ -1,4 +1,32 @@
-import { paymentReceivesAmount, showSpendableNextToSendMax } from '../paymentReviewBalance';
+import { paymentReceivesAmount, sendMaxIssuedBySender, showSpendableNextToSendMax } from '../paymentReviewBalance';
+
+describe('sendMaxIssuedBySender (issue 729)', () => {
+    const base = { sendMaxOfSender: true, sendMaxCurrency: 'USD', amountCurrency: 'USD', amountOfSender: false };
+
+    it('is true when the Amount is the own token of the sender with the same code', () => {
+        expect(sendMaxIssuedBySender({ ...base, amountOfSender: true })).toBe(true);
+    });
+
+    it('is true when a line of the sender with that code is below zero', () => {
+        expect(sendMaxIssuedBySender({
+            ...base, lines: [{ currency: { currencyCode: 'USD' }, balance: '-1' }],
+        })).toBe(true);
+    });
+
+    it('is false for a holder (lines above zero, the Amount of another issuer)', () => {
+        expect(sendMaxIssuedBySender({
+            ...base, lines: [{ currency: { currencyCode: 'USD' }, balance: '3' }],
+        })).toBe(false);
+    });
+
+    it('is false when the Send Max has another issuer than the sender', () => {
+        expect(sendMaxIssuedBySender({ ...base, sendMaxOfSender: false, amountOfSender: true })).toBe(false);
+    });
+
+    it('is false when the own Amount has another code than the Send Max', () => {
+        expect(sendMaxIssuedBySender({ ...base, amountOfSender: true, amountCurrency: 'EUR' })).toBe(false);
+    });
+});
 
 describe('payment review spendable balance', () => {
     it('keeps a direct payment balance next to Amount', () => {

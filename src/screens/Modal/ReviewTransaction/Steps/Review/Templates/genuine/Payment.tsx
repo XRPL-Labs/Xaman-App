@@ -31,7 +31,7 @@ import styles from '../styles';
 import { TemplateProps } from '../types';
 import { MPToken, MPTokenIssuance } from '@common/libs/ledger/objects';
 import { ComponentTypes } from '@services/NavigationService';
-import { paymentReceivesAmount, showSpendableNextToSendMax } from './paymentReviewBalance';
+import { paymentReceivesAmount, sendMaxIssuedBySender, showSpendableNextToSendMax } from './paymentReviewBalance';
 import { showMinimumReceiveFirst } from './paymentAmountPresentation';
 import AmountIssuer, {
     anyIssuerOfPayment, classicAccount, classicIssuer, currencyCodesWithMoreIssuers, issuerOfMptIssuance,
@@ -585,6 +585,14 @@ class PaymentTemplate extends Component<Props, State> {
         );
         // the Send Max row is not on screen when the user chose a payment option (the picker shows it)
         const sendMaxRowShown = !!transaction.SendMax && (!selectedPath || minimumReceiveFirst);
+        // an issuer that pays with its own token: no "Available" in the Send Max row (it issues, it holds none)
+        const sendMaxOfIssuer = sendMaxIssuedBySender({
+            sendMaxOfSender: anyOfSendMax === 'sender',
+            sendMaxCurrency: transaction.SendMax?.currency,
+            amountCurrency: transaction.Amount?.currency,
+            amountOfSender: senderIsIssuer,
+            lines: source?.lines,
+        });
         // the same currency code from two issuers, in the rows that are on screen and name one issuer:
         // two different tokens that look the same
         const sameCodeOtherIssuer = currencyCodesWithMoreIssuers([
@@ -771,16 +779,18 @@ class PaymentTemplate extends Component<Props, State> {
                                 currency={transaction.SendMax.currency}
                                 anyIssuerOf={anyOfSendMax}
                             />
-                            <View style={[AppStyles.flexEnd, AppStyles.stretchSelf]}>
-                                <Text style={[AppStyles.textRightAligned, SummaryStepStyle.currencyBalance]}>
-                                    {Localize.t('global.available')}{': '}
-                                    {this.renderSpendableBalance(
-                                        transaction.SendMax.currency,
-                                        transaction.SendMax.issuer,
-                                        Boolean(anyOfSendMax),
-                                    )}
-                                </Text>
-                            </View>
+                            {!sendMaxOfIssuer && (
+                                <View style={[AppStyles.flexEnd, AppStyles.stretchSelf]}>
+                                    <Text style={[AppStyles.textRightAligned, SummaryStepStyle.currencyBalance]}>
+                                        {Localize.t('global.available')}{': '}
+                                        {this.renderSpendableBalance(
+                                            transaction.SendMax.currency,
+                                            transaction.SendMax.issuer,
+                                            Boolean(anyOfSendMax),
+                                        )}
+                                    </Text>
+                                </View>
+                            )}
                         </View>
                     </>
                 )}

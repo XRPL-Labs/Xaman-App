@@ -56,6 +56,87 @@ describe('PushNotificationsService', () => {
         }
     });
 
+    describe('time limit for the push token of the set-up screens (issue 729)', () => {
+        const never = () => new Promise<string | undefined>(() => {});
+
+        afterEach(() => {
+            jest.useRealTimers();
+            jest.restoreAllMocks();
+        });
+
+        const settle = async <T>(promise: Promise<T>) => {
+            let done = false;
+            let value: T | undefined;
+            promise.then((v) => {
+                done = true;
+                value = v;
+            });
+            // let the permission answer of the OS come in
+            for (let i = 0; i < 5; i += 1) {
+                await Promise.resolve();
+            }
+            return { isDone: () => done, value: () => value };
+        };
+
+        it('the set-up waits 10 seconds at most', () => {
+            expect(pushNotificationsService.SETUP_TOKEN_WAIT_MS).toBe(10_000);
+        });
+
+        it('requestPermission goes on after the time limit when the token does not come', async () => {
+            jest.useFakeTimers();
+            jest.spyOn(pushNotificationsService, 'getToken').mockImplementation(never);
+            const listeners = jest.spyOn(pushNotificationsService, 'onPermissionGranted');
+
+            const result = await settle(pushNotificationsService.requestPermission({ tokenWaitMs: 10_000 }));
+            jest.advanceTimersByTime(9_999);
+            await Promise.resolve();
+            expect(result.isDone()).toBe(false);
+
+            jest.advanceTimersByTime(1);
+            for (let i = 0; i < 5; i += 1) {
+                await Promise.resolve();
+            }
+            expect(result.isDone()).toBe(true);
+            expect(result.value()).toBe(true);
+            // the OS permission is there: the listeners are made
+            expect(listeners).toHaveBeenCalled();
+        });
+
+        it('checkPermission goes on after the time limit when the token does not come', async () => {
+            jest.useFakeTimers();
+            jest.spyOn(pushNotificationsService, 'getToken').mockImplementation(never);
+
+            const result = await settle(pushNotificationsService.checkPermission({ tokenWaitMs: 10_000 }));
+            expect(result.isDone()).toBe(false);
+
+            jest.advanceTimersByTime(10_000);
+            for (let i = 0; i < 5; i += 1) {
+                await Promise.resolve();
+            }
+            expect(result.isDone()).toBe(true);
+            expect(result.value()).toBe(true);
+        });
+
+        it('a token that comes in time is used as before, and no token at all is still "no"', async () => {
+            await expect(pushNotificationsService.requestPermission({ tokenWaitMs: 10_000 })).resolves.toBe(true);
+            jest.spyOn(pushNotificationsService, 'getToken').mockResolvedValue(undefined);
+            await expect(pushNotificationsService.requestPermission({ tokenWaitMs: 10_000 })).resolves.toBe(false);
+            await expect(pushNotificationsService.checkPermission({ tokenWaitMs: 10_000 })).resolves.toBe(false);
+        });
+
+        it('without a time limit (the settings screens) it waits for the token as before', async () => {
+            jest.useFakeTimers();
+            jest.spyOn(pushNotificationsService, 'getToken').mockImplementation(never);
+
+            const result = await settle(pushNotificationsService.checkPermission());
+            jest.advanceTimersByTime(600_000);
+            for (let i = 0; i < 5; i += 1) {
+                await Promise.resolve();
+            }
+            expect(result.isDone()).toBe(false);
+        });
+    });
+
     it('should request permission and receive it', async () => {
         const hasPermission = await pushNotificationsService.requestPermission();
         expect(hasPermission).toBe(true);
