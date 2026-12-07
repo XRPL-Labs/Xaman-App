@@ -650,5 +650,57 @@ describe('the VaultStore test page', () => {
                 'VaultStore.removeItem(TEST_ENTRY_NAME)',
             ]);
         });
+
+        // The words above are a list of what is forbidden. This is the list of what is allowed: a new import
+        // (for example the vault of the accounts, the data store, a service) fails here until it is added, and
+        // so is seen in a review. A module that reads a native module at its import would not reach the double
+        // of the native module in this test, so the calls can not show it.
+        it('imports only the modules of this list, each file its own', () => {
+            const allowed: Record<string, string[]> = {
+                'VaultStoreTestView.tsx': [
+                    'react',
+                    'react-native',
+                    '@common/constants',
+                    '@components/General',
+                    '@screens/Settings/SettingsSection',
+                    '../components',
+                    '../pages',
+                    './constants',
+                    './testEntry',
+                    './styles',
+                ],
+                'constants.ts': [],
+                'index.ts': ['./VaultStoreTestView'],
+                'styles.tsx': ['@services/StyleService', '@theme'],
+                'testEntry.ts': ['@common/libs/vaultStore', './constants'],
+            };
+            // `import ... from 'x'`, `export ... from 'x'`, `import 'x'`, `import('x')`, `require('x')`
+            const specifier = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)(['"`])([^'"`]+)\1/g;
+
+            expect(Object.keys(allowed).sort()).toEqual(sources.map((source) => source.name).sort());
+            sources.forEach(({ name, text: source }) => {
+                const imported = Array.from(source.matchAll(specifier), (match) => match[2]);
+                expect([name, imported]).toEqual([name, allowed[name]]);
+                // no module that is loaded at run time, with or without a fixed name
+                expect([name, /\brequire\s*\(|\bimport\s*\(/.test(source)]).toEqual([name, false]);
+                // from React Native: components only
+                const reactNative = source.match(/import\s*{([^}]*)}\s*from\s*'react-native'/);
+                if (reactNative) {
+                    const names = reactNative[1].split(',').map((part) => part.trim());
+                    expect([name, names.filter((part) => part !== '')]).toEqual([name, ['Text', 'View']]);
+                }
+            });
+            // the refused modules, as a second look at the list above
+            const refused = /^(@common\/libs\/vault|@store|@services\/(?!StyleService$).*)(\/|$)/;
+            Object.values(allowed).forEach((modules) =>
+                modules.forEach((module) => expect([module, refused.test(module)]).toEqual([module, false])),
+            );
+            expect(refused.test('@common/libs/vault')).toBe(true);
+            expect(refused.test('@store')).toBe(true);
+            expect(refused.test('@store/repositories')).toBe(true);
+            expect(refused.test('@services/BackendService')).toBe(true);
+            expect(refused.test('@common/libs/vaultStore')).toBe(false);
+            expect(refused.test('@services/StyleService')).toBe(false);
+        });
     });
 });
