@@ -137,17 +137,22 @@ describe('NfcTransport', () => {
             });
         });
 
-        it('is not imported by any file of the app', () => {
+        it('is not imported by any file of the app (but its test page)', () => {
             const fs = require('fs');
             const path = require('path');
             const root = path.resolve(__dirname, '../../..');
             const users: string[] = [];
+            // One folder may use it: the test page of the developer panel (issue 745). The page calls the
+            // transport only after the user opened it; its own tests check that, and what it can send.
+            const testPage = path.join(root, 'screens/Settings/Advanced/DeveloperSettings/FeatureTests/NfcTransport');
 
             const walk = (dir: string) => {
                 fs.readdirSync(dir, { withFileTypes: true }).forEach((entry: any) => {
                     const file = path.join(dir, entry.name);
                     if (entry.isDirectory()) {
-                        if (entry.name !== '__tests__' && entry.name !== 'node_modules') walk(file);
+                        if (entry.name !== '__tests__' && entry.name !== 'node_modules' && file !== testPage) {
+                            walk(file);
+                        }
                     } else if (
                         /\.(ts|tsx|js)$/.test(entry.name) &&
                         file !== path.join(root, 'common/libs/nfcTransport.ts')
@@ -159,6 +164,8 @@ describe('NfcTransport', () => {
             };
             walk(root);
             expect(users).toEqual([]);
+            // the folder of the test page is there (a wrong path would make the line above pass for nothing)
+            expect(fs.existsSync(testPage)).toBe(true);
 
             // the files next to src/ that the bundle starts from
             const top = path.resolve(root, '..');

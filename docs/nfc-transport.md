@@ -3,7 +3,8 @@
 A native NFC transport for JS: command APDUs (ISO 7816-4, short and extended length) and NDEF, on iOS and
 Android, with one JS API. Issue 586.
 
-The module is **dormant**: no screen and no service of the app uses it. It is in the build so that a feature
+The module is **dormant**: no screen and no service of the app uses it; only its test page in the developer
+panel does (issue 745), after the user opened that page. It is in the build so that a feature
 can be written in JS later and can change with an OTA update. The Tangem flow of the app (the Tangem SDK and
 its React Native module) does not use this module and is not changed.
 
@@ -16,8 +17,9 @@ its React Native module) does not use this module and is not changed.
 
 ## What "dormant" means here
 
-- Nothing in `src/` imports `nfcTransport.ts` (a jest test fails when a file does). The JS bundle of the app is
-  the same with and without this change.
+- Nothing in `src/` imports `nfcTransport.ts` (a jest test fails when a file does), with one exception: the test
+  page of the developer panel (issue 745, `FeatureTests/NfcTransport/`). That page calls the transport only
+  after the user opened it, and nothing of it runs when the app starts.
 - The wrapper looks the native module up at the first call, not at import.
 - iOS: the module (JS name `NFCTransportModule`) has no constants and `requiresMainQueueSetup` is `NO`, so
   React Native makes the module object when JS first asks for it. The Swift object that holds the session is
