@@ -54,10 +54,21 @@ const PaymentValidation: ValidationType<Payment> = (tx: Payment): Promise<void> 
                     currency: tx.Amount.currency,
                 });
 
+                // A deep freeze on the line of the destination: it cannot receive the token from other accounts.
+                // The text says who set it, because only that account can lift it: the issuer, or the
+                // destination itself.
                 const deepFrozen = destinationLine?.deep_freeze_peer || destinationLine?.deep_freeze;
                 if (tx.Account !== tx.Amount.issuer && deepFrozen) {
-                    reject(new Error(`${Localize.t('global.to')}: ${tx.Destination}\n` +
-                        `${NormalizeCurrencyCode(tx.Amount.currency)} — Deep Freeze`));
+                    reject(
+                        new Error(
+                            Localize.t(
+                                destinationLine?.deep_freeze_peer
+                                    ? 'send.recipientTrustLineIsDeepFrozenByIssuer'
+                                    : 'send.recipientTrustLineIsDeepFrozenByRecipient',
+                                { currency: NormalizeCurrencyCode(tx.Amount.currency) },
+                            ),
+                        ),
+                    );
                     return;
                 }
 
@@ -137,8 +148,13 @@ const PaymentValidation: ValidationType<Payment> = (tx: Payment): Promise<void> 
                             issuer && !('error' in issuer) ? Number(issuer.account_data?.Flags) : NaN;
                         const { lsfGlobalFreeze } = LedgerEntryFlags[LedgerEntryTypes.AccountRoot];
                         if (!Number.isNaN(issuerFlags) && issuerFlags & lsfGlobalFreeze) {
-                            reject(new Error(`${Localize.t('global.issuer')}: ${IOUAmount.issuer}\n` +
-                                `${NormalizeCurrencyCode(IOUAmount.currency)} — Global Freeze`));
+                            reject(
+                                new Error(
+                                    Localize.t('send.issuerHasGlobalFreeze', {
+                                        currency: NormalizeCurrencyCode(IOUAmount.currency),
+                                    }),
+                                ),
+                            );
                             return;
                         }
                     }
@@ -149,13 +165,21 @@ const PaymentValidation: ValidationType<Payment> = (tx: Payment): Promise<void> 
                         return;
                     }
 
-                    // check if asset is frozen by issuer (a payment to the issuer itself is still possible)
+                    // check if asset is frozen (a payment to the issuer itself is still possible). A freeze of
+                    // the issuer comes first: the account cannot lift that one. With only a deep freeze of its
+                    // own, the text says so, and where the account lifts it.
                     if (isFrozenForPayment(sourceLine, IOUAmount.issuer, tx.Destination)) {
+                        const byIssuer = sourceLine.freeze_peer || sourceLine.deep_freeze_peer;
                         reject(
                             new Error(
-                                Localize.t('send.trustLineIsFrozenByIssuer', {
-                                    currency: NormalizeCurrencyCode(sourceLine.currency),
-                                }),
+                                byIssuer
+                                    ? Localize.t('send.trustLineIsFrozenByIssuer', {
+                                        currency: NormalizeCurrencyCode(sourceLine.currency),
+                                    })
+                                    : Localize.t('send.trustLineIsDeepFrozenByYou', {
+                                        currency: NormalizeCurrencyCode(sourceLine.currency),
+                                        unfreeze: Localize.t('asset.unfreeze'),
+                                    }),
                             ),
                         );
                         return;

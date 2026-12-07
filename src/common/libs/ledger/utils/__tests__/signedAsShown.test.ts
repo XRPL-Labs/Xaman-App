@@ -396,7 +396,7 @@ describe('the transaction that is shown is the transaction that is signed', () =
 
         it('a value that the codec can not make into bytes: refused with the name of the field, also at the review start', () => {
             const transaction = TransactionFactory.fromJson({ ...request, Amount: 'not-an-amount' } as any, [MixingTypes.Sign]);
-            expect(() => transaction.assertSigningFields(true)).toThrow('Xaman cannot sign this request as it is shown');
+            expect(() => transaction.assertSigningFields(true)).toThrow('Xaman does not sign this request');
             expect(() => transaction.assertSigningFields(true)).toThrow(': Amount');
             expect(() => transaction.assertSigningFields()).toThrow(': Amount');
         });
@@ -706,7 +706,7 @@ describe('the transaction that is shown is the transaction that is signed', () =
             const json = XRPL_REQUESTS['Payment, issued amounts, SendMax, DeliverMin, Paths with type keys'];
             let message = '';
             try { assertSignedAsShown(json, table); } catch (error: any) { message = error.message; }
-            expect(message).toContain('Xaman cannot sign this request as it is shown');
+            expect(message).toContain('Xaman does not sign this request');
             expect(message).toContain('(+2)');
             // no value of the request is in the text
             for (const value of [B, C, '2000000', '1.50']) expect(message).not.toContain(value);

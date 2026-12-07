@@ -90,7 +90,11 @@ describe('PaymentValidation: a token that the issuer froze', () => {
 
     it('blocks transfers during a global freeze and allows direct redemption', async () => {
         jest.spyOn(LedgerService, 'getAccountInfo').mockResolvedValue({ account_data: { Flags: 0x00400000 } } as any);
-        await expect(PaymentValidation(payment(NOT_FROZEN, FROZEN))).rejects.toThrow('Global Freeze');
+        const text = Localize.t('send.issuerHasGlobalFreeze', { currency: 'FRZ' });
+        // the text says what the issuer did and what it means; it does not repeat an address
+        expect(text).toContain('Global Freeze');
+        expect(text).not.toContain(ISSUER);
+        await expect(PaymentValidation(payment(NOT_FROZEN, FROZEN))).rejects.toThrow(new Error(text));
         await expect(PaymentValidation(payment(NOT_FROZEN, ISSUER))).resolves.toBeUndefined();
     });
 
@@ -119,7 +123,62 @@ describe('PaymentValidation: a token that the issuer froze', () => {
             const line = await original(address, peer);
             return address === FROZEN ? { ...line!, deep_freeze_peer: true } : line;
         });
-        await expect(PaymentValidation(payment(NOT_FROZEN, FROZEN))).rejects.toThrow('Deep Freeze');
+        const text = Localize.t('send.recipientTrustLineIsDeepFrozenByIssuer', { currency: 'FRZ' });
+        expect(text).not.toContain(FROZEN);
+        await expect(PaymentValidation(payment(NOT_FROZEN, FROZEN))).rejects.toThrow(new Error(text));
+    });
+
+    it('says that the recipient set the deep freeze, when it is on the own side of the destination', async () => {
+        const original = LedgerService.getFilteredAccountLine;
+        jest.spyOn(LedgerService, 'getFilteredAccountLine').mockImplementation(async (address, peer) => {
+            const line = await original(address, peer);
+            return address === FROZEN ? { ...line!, deep_freeze: true } : line;
+        });
+        const text = Localize.t('send.recipientTrustLineIsDeepFrozenByRecipient', { currency: 'FRZ' });
+        expect(text).not.toBe(Localize.t('send.recipientTrustLineIsDeepFrozenByIssuer', { currency: 'FRZ' }));
+        await expect(PaymentValidation(payment(NOT_FROZEN, FROZEN))).rejects.toThrow(new Error(text));
+    });
+
+    it('says that the account set the deep freeze itself, and where it lifts it', async () => {
+        const original = LedgerService.getFilteredAccountLine;
+        jest.spyOn(LedgerService, 'getFilteredAccountLine').mockImplementation(async (address, peer) => {
+            const line = await original(address, peer);
+            return address === NOT_FROZEN ? { ...line!, deep_freeze: true } : line;
+        });
+        const text = Localize.t('send.trustLineIsDeepFrozenByYou', {
+            currency: 'FRZ',
+            unfreeze: Localize.t('asset.unfreeze'),
+        });
+        expect(text).toContain(`'${Localize.t('asset.unfreeze')}'`);
+        expect(text).not.toContain('%{');
+        await expect(PaymentValidation(payment(NOT_FROZEN, FROZEN))).rejects.toThrow(new Error(text));
+        // to the issuer itself: still possible
+        await expect(PaymentValidation(payment(NOT_FROZEN, ISSUER))).resolves.toBeUndefined();
+    });
+
+    it('gives the text about the issuer when the issuer froze the line, also with an own deep freeze', async () => {
+        const original = LedgerService.getFilteredAccountLine;
+        jest.spyOn(LedgerService, 'getFilteredAccountLine').mockImplementation(async (address, peer) => {
+            const line = await original(address, peer);
+            return address === FROZEN ? { ...line!, deep_freeze: true } : line;
+        });
+        // FROZEN has `freeze_peer` in the fixture: the account cannot lift that one
+        await expect(PaymentValidation(payment(FROZEN, NOT_FROZEN))).rejects.toThrow(new Error(frozenText));
+    });
+
+    it('explains each refusal in plain words: what, why, and who can lift it', () => {
+        const texts = [
+            'send.trustLineIsFrozenByIssuer', 'send.trustLineIsDeepFrozenByYou',
+            'send.recipientTrustLineIsDeepFrozenByIssuer', 'send.recipientTrustLineIsDeepFrozenByRecipient',
+            'send.issuerHasGlobalFreeze',
+        ].map((key) => Localize.t(key, { currency: 'FRZ', unfreeze: 'Unfreeze' }));
+        texts.forEach((text) => {
+            expect(text).toContain('FRZ');
+            expect(text).toContain('\n\n');
+            expect(text).not.toContain('%{');
+            expect(text).not.toMatch(/\br[1-9A-HJ-NP-Za-km-z]{24,34}\b/);
+        });
+        expect(new Set(texts).size).toBe(texts.length);
     });
 
     it('still refuses more than the balance of a holder that is not frozen: the text about the balance', async () => {
