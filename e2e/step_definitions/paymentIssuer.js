@@ -226,8 +226,16 @@ Given('the payment review slider should be disabled', { timeout: 60000 }, async 
         const slider = xml.match(/<node\b[^>]*resource-id="(?:[^"]*:id\/)?accept-button"[^>]*>/);
         assert(slider && /\benabled="false"/.test(slider[0]), 'the accept slider must be present and disabled');
     } else {
+        // No trait matcher here: it finds only accessibility elements, and the thumb of the slider is not
+        // one (a screen reader gets a button in its place). The proof is what the slider does: a full
+        // slide starts no signing, and the review stays.
         await bringIntoView('accept-button');
-        await waitFor(element(by.id('accept-button').and(by.traits(['notEnabled'])))).toExist().withTimeout(3000);
+        await element(by.id('accept-button')).swipe('right', 'slow', 0.8);
+        for (const id of ['virtual-keyboard', 'passphrase-input', 'sign-button']) {
+            assert(!(await has(id, 2000)), `the disabled slider started the signing: ${id} is on the screen`);
+        }
+        assert(await has('accept-button'), 'the review with its slider must stay on the screen');
+        takeNamedScreenshot('unknown-issuance-after-slide');
     }
 });
 
