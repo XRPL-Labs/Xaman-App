@@ -8,8 +8,8 @@ const { element, by, waitFor, device } = require('detox');
 const { androidHasTestId, androidReadTextByTestId, clickByTestId, clickAndroidLabel } = require('../helpers/tapById');
 const { takeNamedScreenshot } = require('../helpers/artifacts');
 const {
-    CURRENCY, ISSUED, HOLDER_LIMIT, ISSUER_QUALITY_IN, ISSUER_QUALITY_OUT, prepareUnfreezeAccounts, lineOf,
-    hasDeepFreeze,
+    CURRENCY, ISSUED, HOLDER_LIMIT, ISSUER_QUALITY_IN, ISSUER_QUALITY_OUT, prepareUnfreezeAccounts, freezeOwnSide,
+    setNoFreeze, lineOf, hasDeepFreeze, hasOwnDeepFreeze,
 } = require('../helpers/unfreezeLedger');
 const english = require('../../src/locale/en.json');
 
@@ -154,15 +154,16 @@ Given('the token sheet should not have "Unfreeze" for the {string}', async (role
     takeNamedScreenshot(`unfreeze-sheet-without-the-button-${slug(role)}`);
 });
 
-// The dialog of "Unfreeze" for the line to `peer`: the explanation with the currency and the address of the other
-// account of the line, then the paragraphs of `more`, and the two buttons.
-const dialogShouldExplain = async (peer, more, picture) => {
-    await until(() => has(DIALOG, 2000), 20000, 'the dialog of "Unfreeze"');
+// The dialog of "Unfreeze" for the line to `peer`: the explanation `first` (the text of the side of the account)
+// with the currency and the address of the other account of the line, then the paragraphs of `more`, and the
+// two buttons. The app reads the line from the ledger before the dialog shows.
+const dialogShouldExplain = async (peer, more, picture, first = english.asset.unfreezeExplanation) => {
+    await until(() => has(DIALOG, 2000), 30000, 'the dialog of "Unfreeze"');
     await sleep(800);
     takeNamedScreenshot(picture);
     const { address } = accountOf(peer);
     const explanation = [
-        english.asset.unfreezeExplanation.replace('%{address}', address).replace('%{currency}', CURRENCY),
+        first.replace('%{address}', address).replace('%{currency}', CURRENCY),
         ...more,
     ].join('\n\n');
     if (isAndroid()) {
@@ -191,6 +192,41 @@ Given('the dialog should explain the unfreeze and the deep freeze of the line to
         );
     });
 
+// an account with No Freeze: one more paragraph (there is no way back), after that of the deep freeze
+Given('the dialog should explain the unfreeze, the deep freeze and No Freeze, for the line to the {string}',
+    { timeout: 60 * 1000 }, async (peer) => {
+        await dialogShouldExplain(
+            peer,
+            [
+                english.asset.unfreezeExplanationDeepFreeze.replace('%{currency}', CURRENCY),
+                english.asset.unfreezeExplanationNoFreeze,
+            ],
+            'unfreeze-dialog-deep-freeze-no-freeze',
+        );
+    });
+
+// the side of a holder: what its own freeze does is not what the freeze of an issuer does
+Given('the dialog should explain the unfreeze of a holder, for its line to the {string}', { timeout: 60 * 1000 },
+    async (peer) => {
+        await dialogShouldExplain(peer, [], 'unfreeze-dialog-holder', english.asset.unfreezeExplanationHolder);
+    });
+
+Given('the dialog should explain the unfreeze and the deep freeze of a holder, for its line to the {string}',
+    { timeout: 60 * 1000 }, async (peer) => {
+        await dialogShouldExplain(
+            peer,
+            [english.asset.unfreezeExplanationDeepFreezeHolder.replace('%{currency}', CURRENCY)],
+            'unfreeze-dialog-holder-deep-freeze',
+            english.asset.unfreezeExplanationHolder,
+        );
+    });
+
+// the dialog shows after the answer of the node about the line
+Given('the dialog of "Unfreeze" should be open', { timeout: 60 * 1000 }, async () => {
+    await until(() => has(DIALOG, 2000), 30000, 'the dialog of "Unfreeze"');
+    assert(await has('token-unfreeze-proceed-button', 2000), 'the dialog has no Proceed button');
+});
+
 Given('the dialog should be closed, with no review screen', { timeout: 60 * 1000 }, async () => {
     await until(async () => !(await has(DIALOG, 500)), 10000, 'the dialog to close');
     // time for a review screen that should not come
@@ -216,12 +252,76 @@ Then('I open the token sheet of its line to the {string} until it has no "Unfree
         }
     });
 
+// The sheet shows the line of the ledger of the moment it opened: open it again until it offers "Unfreeze".
+Then('I open the token sheet of its line to the {string} until it has "Unfreeze"', { timeout: 4 * 60 * 1000 },
+    async (peer) => {
+        const deadline = Date.now() + 120000;
+        for (;;) {
+            await openSheet(peer);
+            if ((await has(FROZEN_BOX, 1500)) && (await has(UNFREEZE, 1500))) {
+                takeNamedScreenshot('unfreeze-sheet-of-a-holder-that-froze-its-side');
+                return;
+            }
+            assert(Date.now() < deadline, 'the token sheet does not offer "Unfreeze"');
+            await closeSheet();
+            await sleep(4000);
+        }
+    });
+
 Given('the line to the {string} should leave the token list', { timeout: 3 * 60 * 1000 }, async (peer) => {
     await until(async () => !(await has(rowOf(peer), 800)), 120000, `the row of the line to the ${peer} to go away`);
     takeNamedScreenshot('unfreeze-token-list-after-the-line-left');
 });
 
 /* The ledger ==================================================================== */
+// A holder can freeze its own side of its line (the issuer side of this line is frozen too: the two do not
+// depend on each other).
+const holderFreezesOwnSide = async (name, deep) => {
+    const { issuer } = accounts();
+    const account = accountOf(name);
+    await freezeOwnSide(account, issuer, HOLDER_LIMIT, deep);
+    const line = await lineOf(account.address, issuer.address);
+    assert.strictEqual(line.freeze, true, 'the own freeze of the holder');
+    assert.strictEqual(line.limit, HOLDER_LIMIT);
+    assert.strictEqual(await hasOwnDeepFreeze(account.address, issuer.address), deep, 'the own deep freeze');
+};
+Then('the {string} freezes its own side of the line', { timeout: 3 * 60 * 1000 }, async (name) => {
+    await holderFreezesOwnSide(name, false);
+});
+Then('the {string} freezes its own side of the line, with a deep freeze', { timeout: 3 * 60 * 1000 }, async (name) => {
+    await holderFreezesOwnSide(name, true);
+});
+
+// "No Freeze" on the account: the ledger takes no new freeze from it. A freeze that is there can be lifted.
+Then('the {string} sets No Freeze on its account', { timeout: 3 * 60 * 1000 }, async (name) => {
+    const flags = await setNoFreeze(accountOf(name));
+    assert.strictEqual(flags.noFreeze, true, 'the account has No Freeze on the ledger');
+});
+
+Given('the own side of the {string} should have no freeze on the ledger, and its other values as before',
+    { timeout: 3 * 60 * 1000 }, async (name) => {
+        const { issuer } = accounts();
+        const account = accountOf(name);
+        let line;
+        await until(async () => {
+            line = await lineOf(account.address, issuer.address);
+            return !!line && !line.freeze;
+        }, 90000, 'a line without the freeze of the holder');
+        assert.strictEqual(!!line.freeze, false);
+        assert.strictEqual(await hasOwnDeepFreeze(account.address, issuer.address), false, 'no own deep freeze');
+        // the own limit, above zero and with decimals, as it was
+        assert.strictEqual(line.limit, HOLDER_LIMIT, 'the limit of the holder');
+        assert.strictEqual(line.limit_peer, '0', 'the limit of the issuer');
+        assert.strictEqual(line.balance, ISSUED);
+        assert.strictEqual(line.no_ripple, true, 'No Ripple on the side of the holder');
+        // the freeze of the issuer is not the business of this transaction: it is still there
+        assert.strictEqual(line.freeze_peer, true, 'the freeze of the issuer');
+        const ofIssuer = await lineOf(issuer.address, account.address);
+        assert.strictEqual(ofIssuer.freeze, true);
+        assert.strictEqual(ofIssuer.quality_in, ISSUER_QUALITY_IN);
+        assert.strictEqual(ofIssuer.quality_out, ISSUER_QUALITY_OUT);
+    });
+
 Given('the line to the {string} should still be frozen on the ledger', { timeout: 60 * 1000 }, async (peer) => {
     // time for a transaction that should not be there to get in a ledger
     await sleep(8000);

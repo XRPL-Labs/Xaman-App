@@ -16,6 +16,10 @@
  *           ledger refuses a new one.
  *
  * fixtures/trustLineCases.json (issues 702 and 718): the lines of the "freeze-cases" snapshot.
+ *
+ * fixtures/freezeEffectCases.json: what a freeze does on each side of a line. Payments of 1 UNF between an
+ * issuer and two holders, on the two test networks, by script, with the validated result of the ledger. The
+ * texts of the dialog of "Unfreeze" say what this file shows.
  */
 
 import { RippleStateToTrustLine } from '@common/libs/ledger/parser/entry';
@@ -27,9 +31,11 @@ import {
     canUnfreezeTrustLine,
     trustLineUnfreezeFlags,
     trustLineUnfreezeTransaction,
+    unfreezeDialogFacts,
 } from '../trustLineSide';
 
 import unfreezeCases from './fixtures/unfreezeCases.json';
+import freezeEffectCases from './fixtures/freezeEffectCases.json';
 import lineCases from './fixtures/trustLineCases.json';
 
 /* Helpers ==================================================================== */
@@ -413,4 +419,95 @@ describe.each(NETWORKS)('the frozen branch of the send flow and "Remove" stay ri
         expect(canRemoveTrustLine(zero)).toBe(false);
         expect(canRemoveTrustLine({ ...zero, freeze: false, deep_freeze: false })).toBe(true);
     });
+});
+
+/* What the dialog tells ==================================================================== */
+describe.each(NETWORKS)('the facts of the dialog of "Unfreeze" on %s', (network) => {
+    it.each([
+        // the side of the account that froze, and whether a deep freeze of that account goes with it
+        ['A1-frozen', { side: 'issuer', deepFreeze: false }],
+        ['B1-after-deep-freeze-try', { side: 'issuer', deepFreeze: true }],
+        ['B2-after-clear-freeze-alone', { side: 'issuer', deepFreeze: true }],
+        ['C1-frozen', { side: 'issuer', deepFreeze: false }],
+        ['D1-holder-froze', { side: 'holder', deepFreeze: false }],
+        ['E1-frozen-no-freeze-account', { side: 'issuer', deepFreeze: false }],
+    ])('%s: %o', (label, facts) => {
+        const { own } = parsed(network, label);
+        expect(canUnfreezeTrustLine(own)).toBe(true);
+        expect(unfreezeDialogFacts(own)).toEqual(facts);
+    });
+
+    it('a deep freeze of the other account is not a fact of the dialog of this account', () => {
+        const { other } = parsed(network, 'B1-after-deep-freeze-try');
+        expect(other.deep_freeze_peer).toBe(true);
+        expect(unfreezeDialogFacts(other)).toEqual({ side: 'holder', deepFreeze: false });
+    });
+
+    it('the dialog and the TrustSet read the same fact: a deep freeze in the one is the flag in the other', () => {
+        Object.keys(unfreezeCases.networks[network].snapshots).forEach((label) => {
+            const { own } = parsed(network, label);
+            if (!canUnfreezeTrustLine(own)) return;
+            // eslint-disable-next-line no-bitwise
+            expect((trustLineUnfreezeFlags(own) & tfClearDeepFreeze) !== 0).toBe(unfreezeDialogFacts(own).deepFreeze);
+        });
+    });
+});
+
+/* What a freeze does, by side ==================================================================== */
+// The texts of the dialog (asset.unfreezeExplanation…) say this. The results are those of the ledger.
+describe.each(Object.keys(freezeEffectCases.networks) as (keyof typeof freezeEffectCases.networks)[])(
+    'what a freeze does on %s (the validated results of payments of the token)',
+    (network) => {
+        const effect = freezeEffectCases.networks[network];
+        const OK = 'tesSUCCESS';
+        const NO = 'tecPATH_DRY';
+
+        it('no freeze, before and after: every payment gets through', () => {
+            [effect.noFreeze, effect.noFreezeAgain].forEach((results) => {
+                expect(Object.values(results)).toEqual([OK, OK, OK, OK]);
+            });
+        });
+
+        it('a freeze by the issuer: the holder can send only back to the issuer (unfreezeExplanation)', () => {
+            expect(effect.freezeByIssuer).toEqual({
+                holderSendsToOtherHolder: NO,
+                holderReceivesFromOtherHolder: OK,
+                issuerSendsToHolder: OK,
+                holderSendsToIssuer: OK,
+            });
+        });
+
+        it('a deep freeze by the issuer: no receipt from other accounts either (unfreezeExplanationDeepFreeze)', () => {
+            expect(effect.deepFreezeByIssuer).toEqual({
+                holderSendsToOtherHolder: NO,
+                holderReceivesFromOtherHolder: NO,
+                // the issuer itself can still send to the holder
+                issuerSendsToHolder: OK,
+                holderSendsToIssuer: OK,
+            });
+        });
+
+        it('a freeze by the holder: it receives only from the issuer (unfreezeExplanationHolder)', () => {
+            expect(effect.freezeByHolder).toEqual({
+                // not the effect of a freeze by the issuer: the holder can still send
+                holderSendsToOtherHolder: OK,
+                holderReceivesFromOtherHolder: NO,
+                issuerSendsToHolder: OK,
+                holderSendsToIssuer: OK,
+            });
+        });
+
+        it('a deep freeze by the holder: no send to other accounts either (…DeepFreezeHolder)', () => {
+            expect(effect.deepFreezeByHolder).toEqual({
+                holderSendsToOtherHolder: NO,
+                holderReceivesFromOtherHolder: NO,
+                issuerSendsToHolder: OK,
+                holderSendsToIssuer: OK,
+            });
+        });
+    },
+);
+
+it('the two test networks gave the same results', () => {
+    expect(freezeEffectCases.networks.xahau).toEqual(freezeEffectCases.networks.xrpl);
 });

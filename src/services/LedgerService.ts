@@ -66,6 +66,12 @@ export type LedgerServiceEvent = {
     ) => void;
 };
 
+/** The line of an account to a peer, or why there is none (getFilteredAccountLineState). */
+export type AccountLineState =
+    | { state: 'line'; line: AccountLinesTrustline }
+    | { state: 'none' }
+    | { state: 'unknown' };
+
 declare interface LedgerService {
     on<U extends keyof LedgerServiceEvent>(event: U, listener: LedgerServiceEvent[U]): this;
     off<U extends keyof LedgerServiceEvent>(event: U, listener: LedgerServiceEvent[U]): this;
@@ -639,31 +645,37 @@ class LedgerService extends EventEmitter {
     };
 
     /**
-     * Get account line base on provided peer
+     * The line of the account to a peer, with the reason when there is none:
+     *   line      the line as the account sees it
+     *   none      the ledger has no line of the account here: no entry, or the side of the account is in the
+     *             default state (such a line is not a line of the account; it has no own freeze either)
+     *   unknown   no answer of the node, or an error: nothing is known about the line
      */
-    getFilteredAccountLine = async (
-        account: string,
-        peer: IssuedCurrency,
-    ): Promise<AccountLinesTrustline | undefined> => {
+    getFilteredAccountLineState = async (account: string, peer: IssuedCurrency): Promise<AccountLineState> => {
         if (!peer?.currency || (peer?.currency || '').length === 48) {
             // MPT
-            return undefined;
+            return { state: 'none' };
         }
 
         return this.getLedgerEntry<RippleState>({
             ripple_state: { accounts: [account, peer.issuer], currency: peer.currency },
         })
-            .then((resp) => {
+            .then((resp): AccountLineState => {
                 if ('error' in resp) {
                     this.logger.debug('Unable to get account ripple_state entry', resp.error);
-                    return undefined;
+                    // the node looked in the validated ledger and found no such entry
+                    return { state: resp.error === 'entryNotFound' ? 'none' : 'unknown' };
                 }
 
                 const { node } = resp;
 
-                // return undefined if in default state or no ripple state found
+                // an answer without the entry and without an error says nothing about the line
+                if (!node) {
+                    return { state: 'unknown' };
+                }
+
+                // the side of the account is in the default state
                 if (
-                    !node ||
                     !(
                         node.Flags &
                         LedgerEntryFlags[LedgerEntryTypes.RippleState]![
@@ -671,15 +683,28 @@ class LedgerService extends EventEmitter {
                         ]
                     )
                 ) {
-                    return undefined;
+                    return { state: 'none' };
                 }
 
-                return RippleStateToTrustLine(node, account);
+                return { state: 'line', line: RippleStateToTrustLine(node, account) };
             })
-            .catch((error) => {
+            .catch((error): AccountLineState => {
                 this.logger.error('getFilteredAccountLine', error);
-                return undefined;
+                return { state: 'unknown' };
             });
+    };
+
+    /**
+     * Get account line base on provided peer
+     * (undefined when there is no line of the account, and also when the node gave no answer: use
+     * getFilteredAccountLineState to tell the two apart)
+     */
+    getFilteredAccountLine = async (
+        account: string,
+        peer: IssuedCurrency,
+    ): Promise<AccountLinesTrustline | undefined> => {
+        const result = await this.getFilteredAccountLineState(account, peer);
+        return result.state === 'line' ? result.line : undefined;
     };
 
     /**

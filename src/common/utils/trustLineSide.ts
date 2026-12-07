@@ -185,6 +185,17 @@ const canUnfreezeTrustLine = (line: { freeze?: boolean; deep_freeze?: boolean })
 };
 
 /**
+ * What the dialog of "Unfreeze" tells about a line: the side of the account (what a freeze does is not the
+ * same on the two sides) and whether a deep freeze goes with the freeze. The dialog and the TrustSet must come
+ * from the same facts: Proceed makes the TrustSet only when the line still has the facts that the dialog told.
+ */
+export type UnfreezeDialogFacts = { side: TrustLineSide; deepFreeze: boolean };
+
+const unfreezeDialogFacts = (line: TrustLineSideInput & { deep_freeze?: boolean }): UnfreezeDialogFacts => {
+    return { side: trustLineSide(line), deepFreeze: !!line.deep_freeze };
+};
+
+/**
  * The flags of the TrustSet of "Unfreeze": tfClearFreeze, and tfClearDeepFreeze only for a line with an own
  * deep freeze. The ledger refuses tfClearFreeze alone on such a line (tecNO_PERMISSION), and a network with
  * no deep freeze does not know the second flag: it is never sent there, because no line has a deep freeze.
@@ -244,6 +255,7 @@ export {
     trustLineRemoveFlags,
     trustLineRemoveTransaction,
     canUnfreezeTrustLine,
+    unfreezeDialogFacts,
     trustLineUnfreezeFlags,
     trustLineUnfreezeTransaction,
 };

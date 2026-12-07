@@ -2,7 +2,11 @@
  * The token sheet: "Unfreeze" for a line that the account itself froze (issue 746).
  *
  *   which lines get the button   own freeze: yes; frozen by the other account only: no; not frozen: no
- *   the dialog                   an explanation with Cancel / Proceed; Cancel makes and sends nothing
+ *   the dialog                   the line is read from the ledger first: the explanation tells the facts of
+ *                                that line (the side of the account, a deep freeze), with Cancel / Proceed;
+ *                                Cancel makes and sends nothing
+ *   no freeze to lift            "not frozen" and the button goes away; no answer of the node: an alert, and
+ *                                the button stays
  *   Proceed                      one TrustSet from the line as the ledger has it at that moment: the own limit
  *                                as it is, tfClearFreeze (and tfClearDeepFreeze only for an own deep freeze),
  *                                into the normal review screen
@@ -86,6 +90,7 @@ jest.mock('@services/LedgerService', () => ({
     __esModule: true,
     default: {
         getFilteredAccountLine: jest.fn(),
+        getFilteredAccountLineState: jest.fn(),
         getAccountTransferRate: jest.fn(() => Promise.resolve(0)),
         getAccountInfo: jest.fn(),
         getGatewayBalances: jest.fn(),
@@ -158,17 +163,28 @@ const findAll = (node: any, match: (element: any) => boolean): any[] => {
 const byTestId = (tree: any, testID: string) => findAll(tree, (element) => element.props?.testID === testID);
 
 const flush = async () => {
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 30; i++) {
         // eslint-disable-next-line no-await-in-loop
         await Promise.resolve();
     }
 };
 
+/**
+ * What the node says about the line from now on: a line, no line of the account (`undefined`: no entry, or the
+ * side of the account is in the default state), or nothing ('unknown': an error, no answer).
+ */
+const ledgerHas = (line: object | undefined | 'unknown') => {
+    (LedgerService.getFilteredAccountLine as jest.Mock).mockResolvedValue(line === 'unknown' ? undefined : line);
+    let state: object = { state: 'none' };
+    if (line === 'unknown') state = { state: 'unknown' };
+    else if (line) state = { state: 'line', line };
+    (LedgerService.getFilteredAccountLineState as jest.Mock).mockResolvedValue(state);
+};
+const lineReads = () => (LedgerService.getFilteredAccountLineState as jest.Mock).mock.calls;
+
 /** The sheet as a mounted component: its state changes at once, as the tests read it. */
 const openSheet = async (options: { token?: object; line?: object | undefined; accountFlags?: object } = {}) => {
-    (LedgerService.getFilteredAccountLine as jest.Mock).mockResolvedValue(
-        'line' in options ? options.line : ledgerLine(),
-    );
+    ledgerHas('line' in options ? options.line : ledgerLine());
     const sheet: any = new TokenSettingsOverlay({
         account: { address: ACCOUNT, flags: options.accountFlags ?? {} },
         token: tokenRow(options.token),
@@ -186,9 +202,20 @@ const openSheet = async (options: { token?: object; line?: object | undefined; a
 const frozenBox = (sheet: any) => byTestId(sheet.render(), 'token-frozen-by-account');
 const dialog = () => (Navigator.showAlertModal as jest.Mock).mock.calls.at(-1)[0];
 const dialogButton = (testID: string) => dialog().buttons.find((button: any) => button.testID === testID);
+/** A tap on "Unfreeze", and the answers of the node to it. */
+const press = async (sheet: any) => {
+    sheet.onUnfreezePress();
+    await flush();
+};
+const text = (key: string, values?: object) => (values ? `${key} ${JSON.stringify(values)}` : key);
+const ISSUER_SIDE = text('asset.unfreezeExplanation', { currency: 'FRZ', address: PEER });
+const HOLDER_SIDE = text('asset.unfreezeExplanationHolder', { currency: 'FRZ', address: PEER });
+// a line of a holder that froze its own side: it holds the token of the other account
+const holderLine = (values: object = {}) => ledgerLine({ balance: '10', limit: '1000', limit_peer: '0', ...values });
 
 beforeEach(() => {
     jest.clearAllMocks();
+    (LedgerService.getAccountInfo as jest.Mock).mockResolvedValue(undefined);
 });
 
 /* Which lines get the button ==================================================================== */
@@ -259,39 +286,40 @@ describe('which lines get "Unfreeze"', () => {
 
 /* The dialog ==================================================================== */
 describe('a tap on "Unfreeze": the explanation, with Cancel and Proceed', () => {
-    it('shows a warning with the explanation and two buttons; nothing is made or sent yet', async () => {
+    it('reads the line, then shows a warning with the explanation and two buttons; nothing is made yet', async () => {
         const { sheet } = await openSheet();
-        (LedgerService.getFilteredAccountLine as jest.Mock).mockClear();
+        (LedgerService.getFilteredAccountLineState as jest.Mock).mockClear();
 
-        sheet.onUnfreezePress();
+        await press(sheet);
 
+        // the facts of the dialog come from the ledger of this moment
+        expect(lineReads()).toEqual([[ACCOUNT, { issuer: PEER, currency: 'FRZ' }]]);
         expect(Navigator.showAlertModal).toHaveBeenCalledTimes(1);
         expect(dialog()).toMatchObject({
             testID: 'token-unfreeze-alert',
             type: 'warning',
             title: 'asset.unfreezeTrustLine',
-            text: `asset.unfreezeExplanation ${JSON.stringify({ currency: 'FRZ', address: PEER })}`,
+            text: ISSUER_SIDE,
         });
         expect(dialog().buttons.map((button: any) => [button.testID, button.text, button.type])).toEqual([
             ['token-unfreeze-cancel-button', 'global.cancel', 'dismiss'],
             ['token-unfreeze-proceed-button', 'global.proceed', 'continue'],
         ]);
 
-        expect(LedgerService.getFilteredAccountLine).not.toHaveBeenCalled();
         expect(Payload.build).not.toHaveBeenCalled();
         expect(Navigator.showModal).not.toHaveBeenCalled();
+        // the button of the sheet is free again: Cancel leaves nothing behind
+        expect(sheet.state.isUnfreezing).toBe(false);
     });
 
     it('Cancel only closes the dialog: it has no action, and nothing is made or sent', async () => {
         const { sheet } = await openSheet();
-        (LedgerService.getFilteredAccountLine as jest.Mock).mockClear();
 
-        sheet.onUnfreezePress();
+        await press(sheet);
         const cancel = dialogButton('token-unfreeze-cancel-button');
         expect(cancel.onPress).toBeUndefined();
         await flush();
 
-        expect(LedgerService.getFilteredAccountLine).not.toHaveBeenCalled();
         expect(Payload.build).not.toHaveBeenCalled();
         expect(Navigator.showModal).not.toHaveBeenCalled();
         expect(sheet.state).toMatchObject({ isUnfreezing: false, isReviewScreenVisible: false, canUnfreeze: true });
@@ -301,29 +329,185 @@ describe('a tap on "Unfreeze": the explanation, with Cancel and Proceed', () => 
 
     it('says that a deep freeze goes with it, for a line with an own deep freeze', async () => {
         const { sheet } = await openSheet({ line: ledgerLine({ deep_freeze: true }) });
-        sheet.onUnfreezePress();
+        await press(sheet);
         expect(dialog().text.split('\n\n')).toEqual([
-            `asset.unfreezeExplanation ${JSON.stringify({ currency: 'FRZ', address: PEER })}`,
-            `asset.unfreezeExplanationDeepFreeze ${JSON.stringify({ currency: 'FRZ' })}`,
+            ISSUER_SIDE,
+            text('asset.unfreezeExplanationDeepFreeze', { currency: 'FRZ' }),
         ]);
+    });
+
+    it('a tap before the first answer of the node: the dialog waits for the line, with its deep freeze', async () => {
+        // the stored row knows no deep freeze, and the read of the sheet at its start gets no answer yet
+        ledgerHas(ledgerLine({ deep_freeze: true }));
+        (LedgerService.getFilteredAccountLine as jest.Mock).mockReturnValue(new Promise(() => {}));
+        let answer: (state: object) => void = () => {};
+        (LedgerService.getFilteredAccountLineState as jest.Mock).mockReturnValue(
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+        );
+        const sheet: any = new TokenSettingsOverlay({
+            account: { address: ACCOUNT, flags: {} },
+            token: tokenRow(),
+        } as any);
+        sheet.setState = (change: any, done?: () => void) => {
+            sheet.state = { ...sheet.state, ...change };
+            if (done) done();
+        };
+        sheet.componentDidMount();
+        await flush();
+        expect(sheet.state.latestLine).toBeUndefined();
+        // the box is there from the stored row
+        expect(frozenBox(sheet)).toHaveLength(1);
+
+        await press(sheet);
+
+        // no dialog on the facts of the stored row: the button waits for the ledger
+        expect(Navigator.showAlertModal).not.toHaveBeenCalled();
+        expect(frozenBox(sheet)[0].props.isActionButtonLoading).toBe(true);
+        // a second tap while it waits does nothing
+        await press(sheet);
+        expect(lineReads()).toHaveLength(1);
+
+        answer({ state: 'line', line: ledgerLine({ deep_freeze: true }) });
+        await flush();
+
+        expect(Navigator.showAlertModal).toHaveBeenCalledTimes(1);
+        expect(dialog().text.split('\n\n')).toEqual([
+            ISSUER_SIDE,
+            text('asset.unfreezeExplanationDeepFreeze', { currency: 'FRZ' }),
+        ]);
+        expect(frozenBox(sheet)[0].props.isActionButtonLoading).toBe(false);
+
+        // and the transaction says what the dialog said
+        ledgerHas(ledgerLine({ deep_freeze: true }));
+        dialogButton('token-unfreeze-proceed-button').onPress();
+        await flush();
+        // eslint-disable-next-line no-bitwise
+        expect((Payload.build as jest.Mock).mock.calls[0][0].Flags).toBe(tfClearFreeze | tfClearDeepFreeze);
+    });
+
+    it('the side of a holder: the explanation of what its own freeze does, not that of an issuer', async () => {
+        const { sheet } = await openSheet({
+            token: { balance: '10', limit: '1000', limit_peer: '0', isIssuerSide: () => false },
+            line: holderLine(),
+        });
+        await press(sheet);
+        expect(dialog().text).toBe(HOLDER_SIDE);
+    });
+
+    it('the side of a holder with an own deep freeze: its own second paragraph', async () => {
+        const { sheet } = await openSheet({
+            token: { balance: '10', limit: '1000', limit_peer: '0', isIssuerSide: () => false },
+            line: holderLine({ deep_freeze: true }),
+        });
+        await press(sheet);
+        expect(dialog().text.split('\n\n')).toEqual([
+            HOLDER_SIDE,
+            text('asset.unfreezeExplanationDeepFreezeHolder', { currency: 'FRZ' }),
+        ]);
+    });
+
+    it('the side comes from the line of the ledger, not from the stored row', async () => {
+        // the stored row is from before the account got the tokens back: it says "issuer side"
+        const { sheet } = await openSheet({ token: { isIssuerSide: () => true }, line: holderLine() });
+        await press(sheet);
+        expect(dialog().text).toBe(HOLDER_SIDE);
     });
 
     it('warns an account with No Freeze that there is no way back; it is not refused', async () => {
         const { sheet } = await openSheet({ accountFlags: { noFreeze: true } });
         expect(frozenBox(sheet)).toHaveLength(1);
-        sheet.onUnfreezePress();
-        expect(dialog().text.split('\n\n')).toEqual([
-            `asset.unfreezeExplanation ${JSON.stringify({ currency: 'FRZ', address: PEER })}`,
-            'asset.unfreezeExplanationNoFreeze',
-        ]);
-        expect(dialogButton('token-unfreeze-proceed-button').onPress).toBe(sheet.unfreezeTrustLine);
+        await press(sheet);
+        expect(dialog().text.split('\n\n')).toEqual([ISSUER_SIDE, 'asset.unfreezeExplanationNoFreeze']);
+        expect(dialogButton('token-unfreeze-proceed-button').onPress).toEqual(expect.any(Function));
+    });
+
+    it('No Freeze comes from the ledger when the node answers: set since the last update of the account', async () => {
+        const { sheet } = await openSheet({ accountFlags: { noFreeze: false } });
+        (LedgerService.getAccountInfo as jest.Mock).mockResolvedValue({ account_flags: { noFreeze: true } });
+        await press(sheet);
+        expect(LedgerService.getAccountInfo).toHaveBeenCalledWith(ACCOUNT);
+        expect(dialog().text.split('\n\n')).toEqual([ISSUER_SIDE, 'asset.unfreezeExplanationNoFreeze']);
+    });
+
+    it.each([
+        ['an error', () => Promise.resolve({ error: 'actNotFound' })],
+        ['no answer', () => Promise.reject(new Error('no connection'))],
+        ['an answer without the flags', () => Promise.resolve({ account_data: {} })],
+    ])('No Freeze from the stored account when the node gives %s', async (_, info) => {
+        const { sheet } = await openSheet({ accountFlags: { noFreeze: true } });
+        (LedgerService.getAccountInfo as jest.Mock).mockImplementation(info);
+        await press(sheet);
+        expect(dialog().text.split('\n\n')).toEqual([ISSUER_SIDE, 'asset.unfreezeExplanationNoFreeze']);
+    });
+});
+
+/* Nothing to lift ==================================================================== */
+describe('a tap on "Unfreeze" when the ledger has no own freeze, or says nothing', () => {
+    const noDialog = () => {
+        expect(Navigator.showAlertModal).not.toHaveBeenCalled();
+        expect(Payload.build).not.toHaveBeenCalled();
+        expect(Navigator.showModal).not.toHaveBeenCalled();
+    };
+
+    it('the freeze is gone since the sheet opened: "not frozen", and the button goes away', async () => {
+        const { sheet } = await openSheet();
+        ledgerHas(ledgerLine({ freeze: false }));
+
+        await press(sheet);
+
+        noDialog();
+        expect(Toast).toHaveBeenCalledWith('asset.trustLineIsNotFrozen');
+        expect(Alert.alert).not.toHaveBeenCalled();
+        expect(sheet.state).toMatchObject({ isUnfreezing: false, canUnfreeze: false });
+        expect(frozenBox(sheet)).toHaveLength(0);
+    });
+
+    it('no line of the account any more (its side is in the default state): "not frozen", no error', async () => {
+        const { sheet } = await openSheet();
+        ledgerHas(undefined);
+
+        await press(sheet);
+
+        noDialog();
+        expect(Toast).toHaveBeenCalledWith('asset.trustLineIsNotFrozen');
+        expect(Alert.alert).not.toHaveBeenCalled();
+        expect(sheet.state).toMatchObject({ isUnfreezing: false, canUnfreeze: false });
+        expect(frozenBox(sheet)).toHaveLength(0);
+    });
+
+    it('no answer of the node: an alert, and the button stays (nothing is known about the line)', async () => {
+        const { sheet } = await openSheet();
+        ledgerHas('unknown');
+
+        await press(sheet);
+
+        noDialog();
+        expect(Alert.alert).toHaveBeenCalledWith('global.error', 'asset.failedUnfreeze');
+        expect(Toast).not.toHaveBeenCalled();
+        expect(sheet.state).toMatchObject({ isUnfreezing: false, canUnfreeze: true });
+        expect(frozenBox(sheet)).toHaveLength(1);
+    });
+
+    it('the read fails with an exception: the same as no answer', async () => {
+        const { sheet } = await openSheet();
+        (LedgerService.getFilteredAccountLineState as jest.Mock).mockRejectedValue(new Error('no connection'));
+
+        await press(sheet);
+
+        noDialog();
+        expect(Alert.alert).toHaveBeenCalledWith('global.error', 'asset.failedUnfreeze');
+        expect(sheet.state).toMatchObject({ isUnfreezing: false, canUnfreeze: true });
     });
 });
 
 /* Proceed ==================================================================== */
 describe('Proceed: one TrustSet into the normal review screen', () => {
-    const proceed = async (sheet: any) => {
-        sheet.onUnfreezePress();
+    const proceed = async (sheet: any, atProceed?: object | 'unknown' | 'none') => {
+        await press(sheet);
+        (LedgerService.getFilteredAccountLineState as jest.Mock).mockClear();
+        if (atProceed) ledgerHas(atProceed === 'none' ? undefined : atProceed);
         dialogButton('token-unfreeze-proceed-button').onPress();
         await flush();
     };
@@ -331,13 +515,10 @@ describe('Proceed: one TrustSet into the normal review screen', () => {
     it('reads the line from the ledger again and builds the TrustSet from that line', async () => {
         // the sheet opened on a line with a limit of 0; the limit changed before Proceed
         const { sheet } = await openSheet();
-        (LedgerService.getFilteredAccountLine as jest.Mock).mockClear();
-        (LedgerService.getFilteredAccountLine as jest.Mock).mockResolvedValue(ledgerLine({ limit: '1234567.891' }));
 
-        await proceed(sheet);
+        await proceed(sheet, ledgerLine({ limit: '1234567.891' }));
 
-        expect(LedgerService.getFilteredAccountLine).toHaveBeenCalledTimes(1);
-        expect(LedgerService.getFilteredAccountLine).toHaveBeenCalledWith(ACCOUNT, { issuer: PEER, currency: 'FRZ' });
+        expect(lineReads()).toEqual([[ACCOUNT, { issuer: PEER, currency: 'FRZ' }]]);
 
         // exactly this, and no other field: no QualityIn / QualityOut, no flag for No Ripple
         expect(Payload.build).toHaveBeenCalledTimes(1);
@@ -377,11 +558,10 @@ describe('Proceed: one TrustSet into the normal review screen', () => {
         expect((Payload.build as jest.Mock).mock.calls[0][0].Flags).toBe(tfClearFreeze);
     });
 
-    it('the freeze is gone since the sheet opened: nothing to sign, and the button goes away', async () => {
+    it('the freeze is gone since the dialog opened: nothing to sign, and the button goes away', async () => {
         const { sheet } = await openSheet();
-        (LedgerService.getFilteredAccountLine as jest.Mock).mockResolvedValue(ledgerLine({ freeze: false }));
 
-        await proceed(sheet);
+        await proceed(sheet, ledgerLine({ freeze: false }));
 
         expect(Payload.build).not.toHaveBeenCalled();
         expect(Navigator.showModal).not.toHaveBeenCalled();
@@ -392,19 +572,88 @@ describe('Proceed: one TrustSet into the normal review screen', () => {
 
     it('no answer of the node: an alert, nothing to sign, the button stays', async () => {
         const { sheet } = await openSheet();
-        (LedgerService.getFilteredAccountLine as jest.Mock).mockResolvedValue(undefined);
 
-        await proceed(sheet);
+        await proceed(sheet, 'unknown');
 
         expect(Payload.build).not.toHaveBeenCalled();
         expect(Navigator.showModal).not.toHaveBeenCalled();
         expect(Alert.alert).toHaveBeenCalledWith('global.error', 'asset.failedUnfreeze');
+        expect(Toast).not.toHaveBeenCalled();
         expect(sheet.state).toMatchObject({ isUnfreezing: false, canUnfreeze: true });
+        expect(frozenBox(sheet)).toHaveLength(1);
+    });
+
+    it('no line of the account any more: "not frozen" and no button, not an error', async () => {
+        const { sheet } = await openSheet();
+
+        await proceed(sheet, 'none');
+
+        expect(Payload.build).not.toHaveBeenCalled();
+        expect(Navigator.showModal).not.toHaveBeenCalled();
+        expect(Toast).toHaveBeenCalledWith('asset.trustLineIsNotFrozen');
+        expect(Alert.alert).not.toHaveBeenCalled();
+        expect(sheet.state).toMatchObject({ isUnfreezing: false, canUnfreeze: false });
+        expect(frozenBox(sheet)).toHaveLength(0);
+    });
+
+    it('a deep freeze came since the dialog: no TrustSet that the dialog did not explain; it shows again', async () => {
+        const { sheet } = await openSheet();
+
+        await proceed(sheet, ledgerLine({ deep_freeze: true }));
+
+        // nothing to sign yet: the dialog shows again, now with the deep freeze
+        expect(Payload.build).not.toHaveBeenCalled();
+        expect(Navigator.showModal).not.toHaveBeenCalled();
+        expect(Navigator.showAlertModal).toHaveBeenCalledTimes(2);
+        expect(dialog().text.split('\n\n')).toEqual([
+            ISSUER_SIDE,
+            text('asset.unfreezeExplanationDeepFreeze', { currency: 'FRZ' }),
+        ]);
+        expect(sheet.state.isUnfreezing).toBe(false);
+
+        // Proceed of that dialog signs what it told
+        dialogButton('token-unfreeze-proceed-button').onPress();
+        await flush();
+        expect(Payload.build).toHaveBeenCalledTimes(1);
+        // eslint-disable-next-line no-bitwise
+        expect((Payload.build as jest.Mock).mock.calls[0][0].Flags).toBe(tfClearFreeze | tfClearDeepFreeze);
+    });
+
+    it('a deep freeze went since the dialog: the dialog again, without that paragraph', async () => {
+        const { sheet } = await openSheet({ line: ledgerLine({ deep_freeze: true }) });
+
+        await proceed(sheet, ledgerLine());
+
+        expect(Payload.build).not.toHaveBeenCalled();
+        expect(Navigator.showAlertModal).toHaveBeenCalledTimes(2);
+        expect(dialog().text).toBe(ISSUER_SIDE);
+    });
+
+    it('the side of the account changed since the dialog: the dialog again, with the text of that side', async () => {
+        const { sheet } = await openSheet();
+
+        await proceed(sheet, holderLine());
+
+        expect(Payload.build).not.toHaveBeenCalled();
+        expect(Navigator.showAlertModal).toHaveBeenCalledTimes(2);
+        expect(dialog().text).toBe(HOLDER_SIDE);
+    });
+
+    it('a tap on "Unfreeze" of the sheet while Proceed is at work does nothing', async () => {
+        const { sheet } = await openSheet();
+        await press(sheet);
+        (LedgerService.getFilteredAccountLineState as jest.Mock).mockClear();
+        dialogButton('token-unfreeze-proceed-button').onPress();
+        sheet.onUnfreezePress();
+        await flush();
+        expect(lineReads()).toHaveLength(1);
+        expect(Navigator.showAlertModal).toHaveBeenCalledTimes(1);
+        expect(Payload.build).toHaveBeenCalledTimes(1);
     });
 
     it('a second Proceed while the first is at work makes no second transaction', async () => {
         const { sheet } = await openSheet();
-        sheet.onUnfreezePress();
+        await press(sheet);
         const { onPress } = dialogButton('token-unfreeze-proceed-button');
         onPress();
         onPress();
@@ -418,7 +667,7 @@ describe('Proceed: one TrustSet into the normal review screen', () => {
 describe('after the review screen', () => {
     const toReview = async () => {
         const opened = await openSheet();
-        opened.sheet.onUnfreezePress();
+        await press(opened.sheet);
         dialogButton('token-unfreeze-proceed-button').onPress();
         await flush();
         return opened.sheet;
