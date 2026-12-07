@@ -47,6 +47,11 @@ const styles = StyleService.create({
         ...AppStyles.h5,
         color: '$contrast',
     },
+    // the text keeps the full width of the card; it takes the height of its content, up to its limit
+    textScroll: {
+        flexGrow: 0,
+        alignSelf: 'stretch',
+    },
     subTitle: {
         ...AppStyles.p,
         textAlign: 'center',

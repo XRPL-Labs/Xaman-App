@@ -14,4 +14,7 @@ export interface Props {
     onDismissed?: () => void;
 }
 
-export interface State {}
+export interface State {
+    // the most height that the text of the alert gets, when the alert is higher than its screen; else undefined
+    textMaxHeight?: number;
+}

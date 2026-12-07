@@ -5,7 +5,7 @@ import AlertOverlay from '../AlertOverlay';
 // the animation of the alert ends when the test says so
 const animations: (() => void)[] = [];
 jest.mock('react-native', () => ({
-    View: 'View', Text: 'Text',
+    View: 'View', Text: 'Text', ScrollView: 'ScrollView',
     StyleSheet: { flatten: (style: any) => Object.assign({}, ...[].concat(style)) },
     BackHandler: { addEventListener: () => ({ remove: jest.fn() }) },
     Animated: {
@@ -19,7 +19,9 @@ jest.mock('@common/helpers/navigator', () => ({ Navigator: { dismissOverlay: jes
 jest.mock('@common/helpers/sideSafeArea', () => ({ SideSafeAreaFill: 'SideSafeAreaFill' }));
 jest.mock('@common/constants', () => ({ AppScreens: { Overlay: { Alert: 'Alert' } } }));
 jest.mock('@components/General', () => ({ Button: 'Button', Spacer: 'Spacer', Icon: 'Icon' }));
-jest.mock('@components/General/AndroidPaneCard/AndroidPaneCard', () => ({ AnimatedAndroidPaneCard: 'PaneCard' }));
+jest.mock('@components/General/AndroidPaneCard/AndroidPaneCard', () => ({
+    AnimatedAndroidPaneCard: 'PaneCard', androidPaneCardWrapsChildren: () => false,
+}));
 jest.mock('@services/StyleService', () => ({
     __esModule: true, default: { create: (styles: any) => styles, isDarkMode: () => false },
 }));

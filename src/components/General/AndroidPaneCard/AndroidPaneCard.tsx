@@ -17,6 +17,16 @@ const VIEWPORT_STYLE = {
 
 type Props = ViewProps & { scrollable?: boolean; normalWidth?: number; normalFill?: boolean };
 
+/**
+ * True when the card puts its children in its own scroll view (a new Android build, and `scrollable`). Layout
+ * gives such a scroll view no more height than the room of the card, and gives its children all the height
+ * that they ask for: the height of the card then says nothing about the height of its content. A child that
+ * must know the full height of the content works it out from its own places in that scroll view.
+ */
+export const androidPaneCardWrapsChildren = (scrollable = true): boolean => (
+    supportsAndroidMultiWindowLayout() && scrollable
+);
+
 /** Keep the same input subtree while a new Android build enters or leaves a split pane. */
 const AndroidPaneCard = React.forwardRef<View, Props>(({
     children, style, scrollable = true, normalWidth, normalFill = false, ...props

@@ -198,6 +198,8 @@ Feature: Tokens: "Unfreeze" for a trust line that the account itself froze
         Given the token sheet should say that the account froze the line, with "Unfreeze"
         Then I tap 'token-unfreeze-button'
         Given the dialog should explain the unfreeze, the deep freeze and No Freeze, for the line to the "deep frozen holder"
+        # the longest dialog: on a small screen its text scrolls inside the alert
+        Then I scroll the text of the dialog to its end, and the buttons stay in view
         Then I tap 'token-unfreeze-proceed-button'
         Given I should have 'review-transaction-modal'
         Then I bring the slide button of the payment review on screen

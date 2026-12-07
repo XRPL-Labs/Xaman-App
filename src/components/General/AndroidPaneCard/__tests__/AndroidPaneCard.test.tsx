@@ -3,7 +3,7 @@ import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 import { AndroidWindowSurroundContext } from '@common/helpers/androidWindowContext';
-import AndroidPaneCard from '../AndroidPaneCard';
+import AndroidPaneCard, { androidPaneCardWrapsChildren } from '../AndroidPaneCard';
 import KeyboardAwareScrollView from '../../KeyboardAwareScrollView/KeyboardAwareScrollView';
 import scrollStyles from '../../KeyboardAwareScrollView/styles';
 
@@ -201,4 +201,22 @@ it('adds no style to the view that holds the children for a card without an alig
     expect(scroll.props.contentContainerStyle).toBeUndefined();
     expect(scroll.instance.render().props.children.props.style).toHaveLength(3);
     act(() => tree.unmount());
+});
+
+it.each([
+    [true, true], [true, false], [false, true], [false, false],
+])('says if its children are in its own scroll view: new Android build %s, scrollable %s', (supports, scrollable) => {
+    mockSupports = supports;
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+        tree = renderer.create(
+            <AndroidPaneCard style={CARD_STYLE} scrollable={scrollable}><Text>content</Text></AndroidPaneCard>,
+        );
+    });
+    const wraps = tree!.root.findAllByType(KeyboardAwareScrollView).length === 1;
+    expect(wraps).toBe(supports && scrollable);
+    // a child (the alert) works with this fact: it must be the same as the tree
+    expect(androidPaneCardWrapsChildren(scrollable)).toBe(wraps);
+    act(() => tree!.unmount());
+    mockSupports = false;
 });

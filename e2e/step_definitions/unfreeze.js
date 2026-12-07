@@ -5,7 +5,10 @@ const assert = require('assert');
 const { Given, Then } = require('@cucumber/cucumber');
 const { element, by, waitFor, device } = require('detox');
 
-const { androidHasTestId, androidReadTextByTestId, clickByTestId, clickAndroidLabel } = require('../helpers/tapById');
+const {
+    androidHasTestId, androidReadTextByTestId, androidLayoutByTestId, androidSwipeTestId, clickByTestId,
+    clickAndroidLabel,
+} = require('../helpers/tapById');
 const { takeNamedScreenshot } = require('../helpers/artifacts');
 const {
     CURRENCY, ISSUED, HOLDER_LIMIT, ISSUER_QUALITY_IN, ISSUER_QUALITY_OUT, prepareUnfreezeAccounts, freezeOwnSide,
@@ -154,6 +157,25 @@ Given('the token sheet should not have "Unfreeze" for the {string}', async (role
     takeNamedScreenshot(`unfreeze-sheet-without-the-button-${slug(role)}`);
 });
 
+// The two buttons of the dialog are all on the screen, also on a small one: a text that is too long for the
+// screen scrolls inside the alert (before, the alert was cut off at the top and at the bottom).
+const buttonsShouldBeInView = async () => {
+    for (const id of ['token-unfreeze-cancel-button', 'token-unfreeze-proceed-button']) {
+        if (isAndroid()) {
+            const dialog = await androidLayoutByTestId(DIALOG);
+            const button = await androidLayoutByTestId(id);
+            assert(dialog && button, `no place on the screen for ${id}`);
+            // a button that is cut off ends at the edge of the screen: there must be room under it
+            assert(
+                button.bounds.y1 > dialog.bounds.y1 && button.bounds.y2 + 8 <= dialog.bounds.y2,
+                `${id} is not all on the screen: ${JSON.stringify(button.bounds)} in ${JSON.stringify(dialog.bounds)}`,
+            );
+        } else {
+            await waitFor(element(by.id(id))).toBeVisible(100).withTimeout(3000);
+        }
+    }
+};
+
 // The dialog of "Unfreeze" for the line to `peer`: the explanation `first` (the text of the side of the account)
 // with the currency and the address of the other account of the line, then the paragraphs of `more`, and the
 // two buttons. The app reads the line from the ledger before the dialog shows.
@@ -177,7 +199,25 @@ const dialogShouldExplain = async (peer, more, picture, first = english.asset.un
     }
     assert(await has('token-unfreeze-cancel-button', 2000), 'the dialog has no Cancel button');
     assert(await has('token-unfreeze-proceed-button', 2000), 'the dialog has no Proceed button');
+    await buttonsShouldBeInView();
 };
+
+// On a screen that is too low for the text, the text scrolls and the buttons stay where they are. On a screen
+// where all of it fits, this step changes nothing.
+Then('I scroll the text of the dialog to its end, and the buttons stay in view', { timeout: 60 * 1000 }, async () => {
+    if (isAndroid()) {
+        await androidSwipeTestId('alert-text-scroll', 'up');
+    } else {
+        try {
+            await element(by.id('alert-text-scroll')).scrollTo('bottom');
+        } catch (e) {
+            // all of the text is in view: nothing to scroll
+        }
+    }
+    await sleep(800);
+    takeNamedScreenshot('unfreeze-dialog-text-at-its-end');
+    await buttonsShouldBeInView();
+});
 
 Given('the dialog should explain the unfreeze, with Cancel and Proceed', { timeout: 60 * 1000 }, async () => {
     await dialogShouldExplain('holder', [], 'unfreeze-dialog');
