@@ -2,7 +2,8 @@
 
 The native part of [issue 585](https://github.com/WietseWind/Xaman-App/issues/585): the app can make a passkey for
 `xaman.app` and sign a challenge with it, in the passkey provider of the phone or on a hardware security key. This
-is the module only. No screen uses it yet, and no code of it runs until JS calls it.
+is the module only. No screen uses it yet, but its test page in the developer panel (issue 745), and no code of it
+runs until JS calls it.
 
 | Part | Where |
 | --- | --- |

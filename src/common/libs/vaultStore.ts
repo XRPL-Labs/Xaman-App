@@ -6,7 +6,8 @@
  * Every item and key is bound to this device: none is part of a back-up, and none is there after a restore to
  * another device. The wipe of the app (clearStorage / wipeLocalDatastore) removes all of them.
  *
- * Nothing in the app imports this file yet.
+ * Nothing in the app imports this file yet, but the test page of the developer panel (issue 745): it works on
+ * one test item of its own with a fixed name.
  *
  * A failed call rejects with a VaultStoreError: `code` is a stable value, `native` holds the facts of the
  * native error. The mapping from native facts to `code` values is `toVaultStoreErrorCode` below, in JS.

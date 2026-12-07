@@ -747,7 +747,7 @@ without the native library answers `NOT_SUPPORTED` before it checks the paramete
 | iOS | `ios/XamanTests/CryptoPrimitivesTest.swift` | The vectors, round trips with new keys, refusals, error facts, capabilities, signature forms |
 | Android (JVM) | `android/app/src/test/java/libs/security/crypto/CryptoPrimitivesTest.java` | The same |
 | Vector files against Node | `src/common/libs/__tests__/cryptoVectors.test.ts` | The expected values agree with OpenSSL |
-| JS layer | `src/common/libs/__tests__/cryptoPrimitives.test.ts` | Parameters, results, error mapping, `randomBytesSync` checks; imported by no file of the app |
+| JS layer | `src/common/libs/__tests__/cryptoPrimitives.test.ts` | Parameters, results, error mapping, `randomBytesSync` checks; imported by no file of the app but the test page of the developer panel (issue 745) |
 | `crypto.getRandomValues` | `src/common/libs/__tests__/globalRandom.test.ts` (and `randomValues.test.ts` for the function itself) | `global.ts` takes the bytes from `randomBytesSync`, from `randomKeySync` on an older native build, and from no other method after a failure; secret numbers, family seed and mnemonic are made from exactly the native bytes |
 | iOS against Android | `scripts/crypto-vectors/compare-outcomes.js` | The same outcome (result or error value) for every vector case |
 | iOS and Android, new keys | `testArtifactsOfTheOtherPlatform` / `artifactsOfTheOtherPlatform` | Each platform writes new signatures, ciphertexts and key agreements to a file; the other platform must accept them. UOV: a signature of a new seed for each of the 4 sets |

@@ -4,7 +4,8 @@ A native Bluetooth Low Energy module for JS: state and permission, the central r
 read, write, notifications, MTU) and the peripheral role (advertise, a GATT server, answers to reads and
 writes, notifications), on iOS and Android, with one JS API. Issue 587.
 
-The module is **dormant**: no screen and no service of the app uses it. It is in the build so that a feature
+The module is **dormant**: no screen and no service of the app uses it; only its test page in the developer
+panel does (issue 745), after the user opened that page. It is in the build so that a feature
 can be written in JS later and can change with an OTA update. The purpose that the owner gave for it, and the
 only one that the permission texts name: the exchange of information, such as a wallet (contact) address,
 with a device near the user, when the user starts it.
@@ -104,8 +105,9 @@ required" attribute or a call for a device list comes in (`bluetoothLe.test.ts`,
 
 ## What "dormant" means here
 
-- Nothing in `src/` imports `bluetoothLe.ts` (a jest test fails when a file does). The JS bundle of the app is
-  the same with and without this change.
+- Nothing in `src/` imports `bluetoothLe.ts` (a jest test fails when a file does), with one exception: the test
+  page of the developer panel (issue 745, `FeatureTests/Bluetooth/`). That page calls the module only after
+  the user opened it, and nothing of it runs when the app starts.
 - The wrapper looks the native module up at the first call, not at import. A listener alone does not touch it.
   The listener for native events is added by the first call that can start something, and a start that the
   native gate refuses takes it away again (see "Events").
@@ -120,7 +122,7 @@ required" attribute or a call for a device list comes in (`bluetoothLe.test.ts`,
   background, a reload); they stay after "Bluetooth off" (see "One rule for the end"). A permission question
   has its own listener for the activity while it is open.
 - No permission question at the start of the app or in any flow of the app: the question comes from
-  `requestPermission()` only, and nothing calls it.
+  `requestPermission()` only, and only the test page of the developer panel calls it, from a button.
 
 New in the build, also while the module is dormant: the permission entries (see "Permissions and what the
 stores show").
@@ -684,7 +686,7 @@ it.** Do not promise more than that, and do not name a feature that is not in th
 | Store form | Answer for this module |
 | --- | --- |
 | App Store, App Privacy ("nutrition labels") | No change. The module sends nothing to a server; an address that the user gives to a device near is not data that the developer collects. |
-| App Store, App Review notes | If asked why the key is there: the reason above; no feature uses it yet. |
+| App Store, App Review notes | If asked why the key is there: the reason above; no feature uses it yet (only a test page in the hidden developer panel). |
 | Google Play, Data safety | No change: no data type is collected or shared by the module. |
 | Google Play, permission declaration | The Bluetooth permissions need no declaration form today. If Play asks for a reason: the reason above, and "`BLUETOOTH_SCAN` has `neverForLocation`; the app has no location permission". |
 

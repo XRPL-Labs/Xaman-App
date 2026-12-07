@@ -6,7 +6,8 @@
  * The answer is an age range, never a date of birth. The user, or the parent or guardian, decides in a sheet of
  * the OS if the range is shared. In some regions the law makes the store share it without a question.
  *
- * Dormant: nothing in the app imports this file. Nothing here runs at start-up, the native module is looked up at
+ * Dormant: nothing in the app imports this file, but the test page of the developer panel (issue 745), which
+ * asks only after a tap of the user. Nothing here runs at start-up, the native module is looked up at
  * the first call and not at import. The answer is not stored and not sent anywhere; the caller gets it and that
  * is all.
  */

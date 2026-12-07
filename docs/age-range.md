@@ -7,7 +7,8 @@ Some regions have laws that make an app ask the app store for the age range of i
 this are native only. This module is the bridge, so that a feature can be written in JS later and can change
 with an OTA update.
 
-The module is **dormant**: no screen and no service of the app uses it. No code of it runs until JS calls it.
+The module is **dormant**: no screen and no service of the app uses it; only its test page in the developer
+panel does (issue 745), after a tap of the user on that page. No code of it runs until JS calls it.
 The app asks the user nothing at start-up.
 
 | Part | File |
