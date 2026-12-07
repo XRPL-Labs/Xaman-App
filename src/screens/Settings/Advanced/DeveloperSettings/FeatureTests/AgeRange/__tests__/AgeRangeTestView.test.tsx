@@ -712,12 +712,16 @@ describe('the AgeRange test page', () => {
             const logs = (['log', 'info', 'warn', 'error', 'debug', 'trace'] as const).map((level) =>
                 jest.spyOn(console, level).mockImplementation(() => {}),
             );
-            const fetchSpy = jest.fn();
-            const previousFetch = (global as any).fetch;
-            (global as any).fetch = fetchSpy;
-            // the test environment has no XMLHttpRequest and no WebSocket: `fetch` is the one way out
-            expect((global as any).XMLHttpRequest).toBeUndefined();
-            expect((global as any).WebSocket).toBeUndefined();
+            // The ways out to a server: `fetch`, XMLHttpRequest and WebSocket. Each gets a spy in its place, so
+            // the test does not depend on what the Node version of the machine has (Node 22 and later have a
+            // global WebSocket, earlier versions have none).
+            const WAYS_OUT = ['fetch', 'XMLHttpRequest', 'WebSocket'] as const;
+            const previous = WAYS_OUT.map((name) => Object.getOwnPropertyDescriptor(global, name));
+            const waysOut = WAYS_OUT.map((name) => {
+                const spy = jest.fn();
+                Object.defineProperty(global, name, { value: spy, configurable: true, writable: true });
+                return spy;
+            });
             const preferences = NativeModules.SharedPreferencesModule;
             const preferenceCalls = Object.keys(preferences ?? {})
                 .filter((key) => jest.isMockFunction(preferences[key]))
@@ -734,12 +738,19 @@ describe('the AgeRange test page', () => {
                 act(() => tree.unmount());
                 await flush();
 
-                expect(fetchSpy).not.toHaveBeenCalled();
+                waysOut.forEach((spy) => expect(spy).not.toHaveBeenCalled());
                 logs.forEach((spy) => expect(spy).not.toHaveBeenCalled());
                 expect(preferenceCalls.length).toBeGreaterThan(0);
                 preferenceCalls.forEach((mock) => expect(mock).not.toHaveBeenCalled());
             } finally {
-                (global as any).fetch = previousFetch;
+                WAYS_OUT.forEach((name, index) => {
+                    const descriptor = previous[index];
+                    if (descriptor) {
+                        Object.defineProperty(global, name, descriptor);
+                    } else {
+                        delete (global as any)[name];
+                    }
+                });
             }
         });
 
