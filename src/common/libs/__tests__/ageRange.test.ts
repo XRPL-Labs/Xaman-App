@@ -62,6 +62,33 @@ describe('AgeRange', () => {
             }
         });
 
+        it('agrees with the iOS and Android result values on the bridge', () => {
+            const read = (file: string) => jest.requireActual<typeof fs>('fs')
+                .readFileSync(path.resolve(__dirname, '../../../..', file), 'utf8');
+            const swift = read('ios/Xaman/Libs/Common/AgeRange/AgeRange.swift');
+            const java = read('android/app/src/main/java/libs/agerange/AgeRangeOutcome.java');
+            const nativeStatuses = [AgeRangeStatus.SHARED, AgeRangeStatus.DECLINED, AgeRangeStatus.NOT_AVAILABLE];
+            const androidReasons = Object.values(AgeRangeNotAvailableReasons)
+                .filter(reason => reason !== AgeRangeNotAvailableReasons.ACCOUNT);
+            const iosReasons = [AgeRangeNotAvailableReasons.NOT_SUPPORTED, AgeRangeNotAvailableReasons.ACCOUNT,
+                AgeRangeNotAvailableReasons.SERVICE];
+
+            const groups = [
+                ['Status', 'STATUS', nativeStatuses, nativeStatuses],
+                ['Source', 'SOURCE', Object.values(AgeRangeSource), Object.values(AgeRangeSource)],
+                ['ErrorCode', 'ERROR', Object.values(AgeRangeErrors), Object.values(AgeRangeErrors)],
+                ['Reason', 'REASON', iosReasons, androidReasons],
+            ] as const;
+            for (const [group, prefix, ios, android] of groups) {
+                const block = swift.split(`enum AgeRange${group} {`)[1].split('}')[0];
+                const iosValues = Array.from(block.matchAll(/static let \w+ = "([^"]+)"/g), match => match[1]);
+                const pattern = new RegExp(`public static final String ${prefix}_[A-Z_]+ = "([^"]+)"`, 'g');
+                const androidValues = Array.from(java.matchAll(pattern), match => match[1]);
+                expect(iosValues.sort()).toEqual([...ios].sort());
+                expect(androidValues.sort()).toEqual([...android].sort());
+            }
+        });
+
         it('is imported by no file of the app', () => {
             const sourceRoot = path.resolve(__dirname, '../../..');
             // the repo's jest setup mocks fs: read with the real one

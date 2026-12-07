@@ -104,6 +104,19 @@ describe('RippleStateToTrustLine: the line as the account sees it', () => {
         expect(parsed.quality_out).toBe(ledger.quality_out);
     });
 
+    it('reads low-side authorization, high-side qualities and a freeze from both sides', () => {
+        const { line } = lineOf('xahau', 'before', 'ISS', 'ABC', 'HOLD');
+        // A constructed combination on a real RippleState. LowAuth, LowFreeze and HighFreeze are set.
+        const entry = { ...line.state, Flags: 0x00040000 | 0x00400000 | 0x00800000,
+            LowQualityIn: 0, LowQualityOut: 0, HighQualityIn: 900000000, HighQualityOut: 1100000000 };
+        const low = RippleStateToTrustLine(entry as any, entry.LowLimit.issuer);
+        const high = RippleStateToTrustLine(entry as any, entry.HighLimit.issuer);
+        expect(low).toMatchObject({ authorized: true, peer_authorized: false, freeze: true, freeze_peer: true,
+            quality_in: 0, quality_out: 0 });
+        expect(high).toMatchObject({ authorized: false, peer_authorized: true, freeze: true, freeze_peer: true,
+            quality_in: 900000000, quality_out: 1100000000 });
+    });
+
     it('gives a balance below zero to the issuing side, as the high account and as the low account', () => {
         // ISS is the high account of its line to HOLD and the low account of its line to H2
         const toLow = lineOf('xahau', 'before', 'ISS', 'ABC', 'HOLD');

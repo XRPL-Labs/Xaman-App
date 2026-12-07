@@ -206,6 +206,24 @@ describe('the notification that started the app (issue 728)', () => {
         expect(reviews()).toEqual([REQUEST_A]);
     });
 
+    it('opens the initial request on an older native build without startIntentRead', async () => {
+        const module = NativeModules.LocalNotificationModule;
+        const mark = module.startIntentRead;
+        const log = jest.spyOn((PushNotificationsService as any).logger, 'error');
+        try {
+            delete module.startIntentRead;
+            setUserInApp(true);
+            startedBy(signRequestPush('message-a', REQUEST_A));
+            PushNotificationsService.checkInitialNotification();
+            await settle();
+            expect(reviews()).toEqual([REQUEST_A]);
+            expect(log).not.toHaveBeenCalled();
+        } finally {
+            module.startIntentRead = mark;
+            log.mockRestore();
+        }
+    });
+
     it('tells it also when no notification started the app', async () => {
         const mark = NativeModules.LocalNotificationModule.startIntentRead as jest.Mock;
         mark.mockClear();
