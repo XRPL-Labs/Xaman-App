@@ -633,3 +633,45 @@ describe('"Remove" (issue 718)', () => {
         expect(removeOf(lineOf('xahau', 'before', 'ISS', 'ABC', 'HOLD').parsed, true)).toBeUndefined();
     });
 });
+
+describe('"Remove" resets the quality values of the own side (issue 718)', () => {
+    // HA holds AUT of IA with quality values on its own side, and no balance yet
+    const withQuality = lineOf('xahau', 'auth-1-not-authorized', 'HA', 'AUT', 'IA').parsed;
+
+    it('the fixture line has quality values and can be removed', () => {
+        expect(withQuality).toMatchObject({ balance: '0', quality_in: 990000000, quality_out: 980000000 });
+        expect(canRemoveTrustLine(withQuality)).toBe(true);
+    });
+
+    it('sets QualityIn and QualityOut to 0, so that the own side is in the default state and the line can go', () => {
+        const transaction = trustLineRemoveTransaction({
+            account: 'rHolder', currency: 'AUT', peer: 'rIssuer', defaultRipple: false, line: withQuality,
+        });
+        expect(transaction).toEqual({
+            TransactionType: 'TrustSet',
+            Account: 'rHolder',
+            LimitAmount: { currency: 'AUT', issuer: 'rIssuer', value: 0 },
+            Flags: 2228224,
+            QualityIn: 0,
+            QualityOut: 0,
+        });
+    });
+
+    it('sends only the quality field that the line has', () => {
+        const onlyIn = trustLineRemoveTransaction({
+            account: 'rHolder', currency: 'AUT', peer: 'rIssuer', defaultRipple: false,
+            line: { ...withQuality, quality_out: 0 },
+        });
+        expect(onlyIn).toMatchObject({ QualityIn: 0 });
+        expect(onlyIn).not.toHaveProperty('QualityOut');
+    });
+
+    it('builds the TrustSet of a line without quality values as before: no quality field', () => {
+        const plain = trustLineRemoveTransaction({
+            account: 'rHolder', currency: 'ZER', peer: 'rIssuer', defaultRipple: false,
+            line: lineOf('xahau', 'before', 'HOLD', 'ZER', 'ISS').parsed,
+        });
+        expect(plain).not.toHaveProperty('QualityIn');
+        expect(plain).not.toHaveProperty('QualityOut');
+    });
+});

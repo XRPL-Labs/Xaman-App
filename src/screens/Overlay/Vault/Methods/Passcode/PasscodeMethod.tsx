@@ -25,6 +25,7 @@ import { BiometricErrors } from '@common/libs/biometric';
 // import { BiometryType } from '@store/types';
 
 import Localize from '@locale';
+import { biometricFailedText } from '@common/utils/biometricText';
 
 // style
 import { AppStyles, AppSizes } from '@theme';
@@ -241,7 +242,7 @@ class PasscodeMethod extends Component<InternalProps, State> {
                         this.startAuthentication,
                     );
                 } else if (error.name !== BiometricErrors.ERROR_USER_CANCEL) {
-                    errorMessage = Localize.t('global.invalidBiometryAuth');
+                    errorMessage = biometricFailedText();
                 }
 
                 if (errorMessage && !system) {

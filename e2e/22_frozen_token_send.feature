@@ -79,6 +79,8 @@ Feature: Tokens: a token that the issuer froze, in the send flow
         Then I close the alert and leave the send flow
         # the timer of the validation (15 seconds) must not show a second alert
         Given no other alert should show in the next 20 sec
+        # the ledger refuses the same payment too (a script sends it): the app does not stop a payment that works
+        Given the ledger should refuse the same payment of the holder to the other holder
         Given the holder should still have "9" of the token on the ledger
         Given the other holder should have "1" of the token on the ledger
 
@@ -105,6 +107,7 @@ Feature: Tokens: a token that the issuer froze, in the send flow
         Then I slide the send button
         Given the app should show the "Deep Freeze" refusal
         Then I close the alert and leave the send flow
+        Given the ledger should refuse the same payment of the holder to the other holder
         Given the holder should still have "8" of the token on the ledger
         Given the other holder should have "1" of the token on the ledger
 
@@ -118,5 +121,6 @@ Feature: Tokens: a token that the issuer froze, in the send flow
         Then I slide the send button
         Given the app should show the "Global Freeze" refusal
         Then I close the alert and leave the send flow
+        Given the ledger should refuse the same payment of the holder to the other holder
         Given the holder should still have "8" of the token on the ledger
         Given the other holder should have "1" of the token on the ledger

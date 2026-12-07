@@ -83,6 +83,65 @@ const clearFreeze = (issuer, holder) =>
     send(issuer, { TransactionType: 'TrustSet', LimitAmount: limit(holder, 0), Flags: tfClearFreeze });
 const setGlobalFreeze = (issuer) => send(issuer, { TransactionType: 'AccountSet', SetFlag: asfGlobalFreeze });
 
+/**
+ * Is the answer of the ledger a refusal of the ledger? Only a "tec" result in a VALIDATED ledger is (tecPATH_DRY):
+ * the transaction is in the ledger, only the fee goes, no token moves. Gives undefined for a refusal, else the
+ * fault as text:
+ *  - tesSUCCESS: the ledger took the payment;
+ *  - no validated result: the first answer of the node (a ter, tef or tem result, or a tec that did not get in a
+ *    validated ledger) is not the decision of the ledger. A ter, tef or tem result never gets in a ledger.
+ */
+const ledgerRefusalFault = ({ preliminary, validated } = {}) => {
+    if (validated === 'tesSUCCESS') {
+        return 'the ledger took the payment that the app refused (tesSUCCESS in a validated ledger)';
+    }
+    if (!validated) {
+        return (
+            'no validated result of the ledger for the payment (first answer of the node: ' +
+            `${preliminary || 'none'}): only a validated tec result is a refusal of the ledger`
+        );
+    }
+    if (!/^tec/.test(String(validated))) {
+        return `not a refusal of the ledger: ${validated} in a validated ledger (only a tec result is one)`;
+    }
+    return undefined;
+};
+
+/**
+ * The ledger must refuse a payment that the app refused (issue 718): the same payment (`value` of the token, from
+ * `from` to `to`), signed with the key of `from` by this script and submitted. Gives the validated tec result.
+ * Fails with a clear text for any other answer (`ledgerRefusalFault`), and for a fault of this script (no
+ * sequence, no connection, a signing error): that is no answer of the ledger.
+ */
+const ledgerRefusalOfTransfer = async (from, issuer, to, value) => {
+    let result;
+    try {
+        const signed = AccountLib.sign(
+            {
+                TransactionType: 'Payment',
+                Account: from.address,
+                Destination: to.address,
+                Amount: limit(issuer, value),
+                NetworkID: NETWORK_ID,
+                Fee: FEE,
+                Sequence: await accountSequence(from.address),
+            },
+            AccountLib.derive.familySeed(from.seed),
+        );
+        result = await submitAndWait(signed.signedTransaction);
+    } catch (error) {
+        throw new Error(
+            'the script could not get the answer of the ledger to the payment (a fault of the test, not of the ' +
+                `app): ${(error && error.message) || error}`,
+        );
+    }
+    const fault = ledgerRefusalFault(result);
+    if (fault) {
+        throw new Error(fault);
+    }
+    return result.validated;
+};
+
 /** The line as `address` sees it (`account_lines`), or undefined when there is none. */
 const lineOf = (address, peer) =>
     withLedger(async (request) => {
@@ -103,5 +162,7 @@ module.exports = {
     clearFreeze,
     setDeepFreeze,
     setGlobalFreeze,
+    ledgerRefusalFault,
+    ledgerRefusalOfTransfer,
     lineOf,
 };

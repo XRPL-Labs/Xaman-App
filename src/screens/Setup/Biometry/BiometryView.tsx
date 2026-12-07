@@ -19,6 +19,7 @@ import { PushNotificationsService, StyleService } from '@services';
 import { Button, Spacer, Footer } from '@components/General';
 
 import Localize from '@locale';
+import { biometricFailedText } from '@common/utils/biometricText';
 
 import { FinishSetupViewProps } from '@screens/Setup/Finish';
 import { PushNotificationSetupViewProps } from '@screens/Setup/PushNotification';
@@ -66,7 +67,7 @@ class BiometrySetupView extends Component<Props, State> {
             // go to next step
             this.nextStep(biometricMethod);
         } catch {
-            Alert.alert(Localize.t('global.invalidAuth'), Localize.t('global.invalidBiometryAuth'));
+            Alert.alert(Localize.t('global.invalidAuth'), biometricFailedText());
         }
     };
 

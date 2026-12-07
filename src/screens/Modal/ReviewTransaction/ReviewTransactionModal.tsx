@@ -17,6 +17,7 @@ import { transactionHasCriticalDelegation } from '@common/libs/ledger/utils/dele
 
 import { MutatedTransaction, SignableTransaction } from '@common/libs/ledger/transactions/types';
 import ValidationFactory from '@common/libs/ledger/factory/validation';
+import { PaymentFreezeWarning } from '@common/libs/ledger/transactions/genuine/Payment';
 
 import { PatchSuccessType, PayloadOrigin } from '@common/libs/payload';
 
@@ -602,6 +603,47 @@ class ReviewTransactionModal extends Component<Props, State> {
                     ],
                 });
                 return;
+            }
+
+            // A Payment that delivers a token of an issuer with a Global Freeze, paid with another asset (issue
+            // 718): the ledger most likely refuses it, and the fee is then gone. Not certain: a warning, the user
+            // can go on. Last of the warnings, so that it never hides one of the warnings above.
+            if (
+                transaction.Type === TransactionTypes.Payment &&
+                !payload.isMultiSign() &&
+                payload.shouldSubmit()
+            ) {
+                const freezeWarning = await PaymentFreezeWarning(transaction).catch((): undefined => undefined);
+
+                if (!this.mounted) {
+                    return;
+                }
+
+                if (freezeWarning) {
+                    Navigator.showAlertModal({
+                        testID: 'payment-global-freeze-warning',
+                        type: 'warning',
+                        title: Localize.t('global.warning'),
+                        text: freezeWarning,
+                        buttons: [
+                            {
+                                testID: 'back-button',
+                                text: Localize.t('global.back'),
+                                light: false,
+                            },
+                            {
+                                testID: 'continue-button',
+                                text: Localize.t('global.continue'),
+                                onPress: this.prepareAndSignTransaction,
+                                type: 'dismiss',
+                                light: true,
+                            },
+                        ],
+                    });
+
+                    // do not continue
+                    return;
+                }
             }
 
             // if everything is fine prepare the transaction for signing

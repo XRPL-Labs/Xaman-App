@@ -15,6 +15,8 @@
  * So from the issuing side there is no warning and no Fix.
  */
 
+import BigNumber from 'bignumber.js';
+
 import { TransactionTypes } from '@common/libs/ledger/types/enums';
 
 /* Types ==================================================================== */
@@ -154,11 +156,20 @@ const trustLineRemoveTransaction = (options: {
     currency: string;
     peer: string;
     defaultRipple: boolean;
-    line: TrustLineSideInput & { freeze?: boolean };
+    line: TrustLineSideInput & { freeze?: boolean; quality_in?: number; quality_out?: number };
 }) => {
     if (!canRemoveTrustLine(options.line)) {
         return undefined;
     }
+
+    // Quality values on the own side are not the default state either (issue 718): with them the line stays, with
+    // its reserve. A value of 0 in the TrustSet takes them away. Only when the line has them, so that the
+    // TrustSet of every other line is the same as before.
+    const { quality_in: qualityIn, quality_out: qualityOut } = options.line;
+    const resetQuality = {
+        ...(Number(qualityIn) > 0 ? { QualityIn: 0 } : {}),
+        ...(Number(qualityOut) > 0 ? { QualityOut: 0 } : {}),
+    };
 
     return {
         TransactionType: TransactionTypes.TrustSet as const,
@@ -172,6 +183,7 @@ const trustLineRemoveTransaction = (options: {
             defaultRipple: options.defaultRipple,
             issuingSide: trustLineSide(options.line) === 'issuer',
         }),
+        ...resetQuality,
     };
 };
 
@@ -250,8 +262,26 @@ const trustLineUnfreezeTransaction = (options: {
     };
 };
 
+/**
+ * What the account can spend of a line: the balance without the amount that an escrow locks (issue 718).
+ *
+ * The ledger gives the balance WITH the locked amount in it (`locked_balance`, Xahau token escrow). The token list
+ * takes it out already (AccountService); a check that reads the line from the ledger must do the same, or it lets
+ * the user send (or pay back) an amount that the ledger refuses. As text: no rounding of the ledger value.
+ *
+ * The parser gives `locked_balance` only to the holding side; an issuing side has a balance below zero and no
+ * locked amount of its own, so its balance stays as it is.
+ */
+const spendableLineBalance = (line: { balance: string; locked_balance?: string }): string => {
+    if (!line.locked_balance || Number(line.locked_balance) === 0) {
+        return line.balance;
+    }
+    return new BigNumber(line.balance).minus(new BigNumber(line.locked_balance)).toString(10);
+};
+
 /* Export ==================================================================== */
 export {
+    spendableLineBalance,
     trustLineSide,
     trustLineWarning,
     isFrozenForPayment,

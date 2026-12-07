@@ -19,6 +19,7 @@ import { Prompt } from '@common/helpers/interface';
 
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
 import { CalculateAvailableBalance } from '@common/utils/balance';
+import { spendableLineBalance } from '@common/utils/trustLineSide';
 import { mptDisplayToRaw, mptScaleFromCache } from '@common/utils/mptAmount';
 import { mptAmountMessage } from '../../mptAmountMessage';
 
@@ -140,7 +141,8 @@ class DetailsStep extends Component<Props, State> {
                 })
                     .then((line) => {
                         if (line) {
-                            resolve(line.balance);
+                            // without the amount that an escrow locks: the ledger does not let it go (issue 718)
+                            resolve(spendableLineBalance(line));
                             return;
                         }
                         resolve(token.balance);

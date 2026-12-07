@@ -11,7 +11,7 @@ import Localize from '@locale';
 
 import LedgerService from '@services/LedgerService';
 
-import { Payment, PaymentValidation } from '../Payment';
+import { Payment, PaymentFreezeWarning, PaymentValidation } from '../Payment';
 
 import cases from '../../../../../utils/__tests__/fixtures/trustLineCases.json';
 
@@ -171,6 +171,12 @@ describe('PaymentValidation: a token that the issuer froze', () => {
             'send.trustLineIsFrozenByIssuer', 'send.trustLineIsDeepFrozenByYou',
             'send.recipientTrustLineIsDeepFrozenByIssuer', 'send.recipientTrustLineIsDeepFrozenByRecipient',
             'send.issuerHasGlobalFreeze',
+            // issue 718, the cases that the app let through and the ledger refuses
+            'send.recipientTrustLineIsFrozenByRecipient', 'send.ownTrustLineIsFrozenPaymentToYourself',
+            'send.frozenByIssuerOnlyBackWithoutExchange', 'send.globalFreezeOnlyBackWithoutExchange',
+            'send.deepFrozenByYouOnlyBackWithoutExchange',
+            // the warning (not a refusal) of the same issue
+            'send.amountIssuerHasGlobalFreezeWarning',
         ].map((key) => Localize.t(key, { currency: 'FRZ', unfreeze: 'Unfreeze' }));
         texts.forEach((text) => {
             expect(text).toContain('FRZ');
@@ -179,6 +185,224 @@ describe('PaymentValidation: a token that the issuer froze', () => {
             expect(text).not.toMatch(/\br[1-9A-HJ-NP-Za-km-z]{24,34}\b/);
         });
         expect(new Set(texts).size).toBe(texts.length);
+    });
+
+    describe('the cases that the ledger refuses for certain (issue 718)', () => {
+        const withLine = (address: string, values: object) => {
+            const original = LedgerService.getFilteredAccountLine;
+            jest.spyOn(LedgerService, 'getFilteredAccountLine').mockImplementation(async (account, peer) => {
+                const line = await original(account, peer);
+                return account === address ? { ...line!, ...values } : line;
+            });
+        };
+        // a payment to the issuer that spends FRZ and delivers another asset
+        const exchangeToIssuer = (Account: string, Amount: unknown, SendMaxValue = '1') =>
+            new Payment({
+                TransactionType: 'Payment',
+                Account,
+                Destination: ISSUER,
+                Amount,
+                SendMax: { currency: 'FRZ', issuer: ISSUER, value: SendMaxValue },
+            } as any);
+        // the text of the cause: who froze the token, and who can lift the freeze
+        const exchangeText = (key: string) =>
+            Localize.t(key, { currency: 'FRZ', unfreeze: Localize.t('asset.unfreeze') });
+        const BY_ISSUER = 'send.frozenByIssuerOnlyBackWithoutExchange';
+        const GLOBAL_FREEZE = 'send.globalFreezeOnlyBackWithoutExchange';
+        const DEEP_BY_YOU = 'send.deepFrozenByYouOnlyBackWithoutExchange';
+        // a payment of the account to itself: FRZ in, paid with the native asset (an exchange)
+        const toYourself = (Account: string) =>
+            new Payment({
+                TransactionType: 'Payment',
+                Account,
+                Destination: Account,
+                Amount: { currency: 'FRZ', issuer: ISSUER, value: '1' },
+                SendMax: '2000000',
+            } as any);
+        const ownFreezeText = () =>
+            Localize.t('send.ownTrustLineIsFrozenPaymentToYourself', {
+                currency: 'FRZ',
+                unfreeze: Localize.t('asset.unfreeze'),
+            });
+
+        it('refuses a payment to a recipient that froze its own side of the line (ordinary freeze)', async () => {
+            withLine(FROZEN, { freeze: true });
+            const text = Localize.t('send.recipientTrustLineIsFrozenByRecipient', { currency: 'FRZ' });
+            expect(text).not.toContain(FROZEN);
+            await expect(PaymentValidation(payment(NOT_FROZEN, FROZEN))).rejects.toThrow(new Error(text));
+        });
+
+        it.each([
+            ['an ordinary freeze', { freeze: true }],
+            ['a deep freeze', { freeze: true, deep_freeze: true }],
+        ])('a payment to yourself with %s of your own: the text says "you", and where you lift it', async (
+            _name,
+            values,
+        ) => {
+            withLine(NOT_FROZEN, values);
+            expect(ownFreezeText()).toContain(`'${Localize.t('asset.unfreeze')}'`);
+            expect(ownFreezeText()).not.toMatch(/recipient/i);
+            await expect(PaymentValidation(toYourself(NOT_FROZEN))).rejects.toThrow(new Error(ownFreezeText()));
+        });
+
+        it('a payment to yourself with a deep freeze of the issuer: the text about the issuer, as before', async () => {
+            withLine(NOT_FROZEN, { freeze: true, deep_freeze_peer: true });
+            const text = Localize.t('send.recipientTrustLineIsDeepFrozenByIssuer', { currency: 'FRZ' });
+            await expect(PaymentValidation(toYourself(NOT_FROZEN))).rejects.toThrow(new Error(text));
+        });
+
+        it('takes a payment to yourself without a freeze of your own, as before', async () => {
+            // the Send Max is the native asset: 2 of 100 that can be spent
+            jest.spyOn(LedgerService, 'getAccountAvailableBalance').mockResolvedValue(100 as any);
+            await expect(PaymentValidation(toYourself(NOT_FROZEN))).resolves.toBeUndefined();
+        });
+
+        it('takes the payment of the issuer itself to that recipient: one direct step', async () => {
+            withLine(NOT_FROZEN, { freeze: true });
+            await expect(PaymentValidation(payment(ISSUER, NOT_FROZEN))).resolves.toBeUndefined();
+        });
+
+        it('a freeze of the ISSUER on the line of the recipient still lets it receive (as before)', async () => {
+            // FROZEN: `freeze_peer` in the fixture, no own freeze
+            await expect(PaymentValidation(payment(NOT_FROZEN, FROZEN))).resolves.toBeUndefined();
+        });
+
+        it.each([
+            ['the native asset', '1000000'],
+            ['another token of the issuer', { currency: 'USD', issuer: 'ISSUER', value: '1' }],
+        ])('refuses FRZ that the issuer froze to the issuer, exchanged for %s', async (_name, amount) => {
+            const Amount = typeof amount === 'object' ? { ...amount, issuer: ISSUER } : amount;
+            // FROZEN: `freeze_peer` in the fixture
+            await expect(PaymentValidation(exchangeToIssuer(FROZEN, Amount))).rejects.toThrow(
+                new Error(exchangeText(BY_ISSUER)),
+            );
+        });
+
+        it('says the issuer froze it also for a deep freeze of the issuer, and only the issuer lifts it', async () => {
+            withLine(NOT_FROZEN, { freeze_peer: true, deep_freeze_peer: true });
+            await expect(PaymentValidation(exchangeToIssuer(NOT_FROZEN, '1000000'))).rejects.toThrow(
+                new Error(exchangeText(BY_ISSUER)),
+            );
+            expect(exchangeText(BY_ISSUER)).toMatch(/Only the issuer can lift this freeze/);
+        });
+
+        it('takes frozen FRZ to the issuer as FRZ itself, also with a Send Max (one direct step)', async () => {
+            await expect(
+                PaymentValidation(exchangeToIssuer(FROZEN, { currency: 'FRZ', issuer: ISSUER, value: '1' })),
+            ).resolves.toBeUndefined();
+        });
+
+        it('refuses the exchange to the issuer with an own deep freeze too, and says where you lift it', async () => {
+            withLine(NOT_FROZEN, { freeze: true, deep_freeze: true });
+            await expect(PaymentValidation(exchangeToIssuer(NOT_FROZEN, '1000000'))).rejects.toThrow(
+                new Error(exchangeText(DEEP_BY_YOU)),
+            );
+            expect(exchangeText(DEEP_BY_YOU)).toContain(`'${Localize.t('asset.unfreeze')}'`);
+        });
+
+        it('refuses the exchange to the issuer during a Global Freeze of the issuer', async () => {
+            jest.spyOn(LedgerService, 'getAccountInfo').mockResolvedValue(
+                { account_data: { Flags: 0x00400000 } } as any,
+            );
+            await expect(PaymentValidation(exchangeToIssuer(NOT_FROZEN, '1000000'))).rejects.toThrow(
+                new Error(exchangeText(GLOBAL_FREEZE)),
+            );
+            expect(exchangeText(GLOBAL_FREEZE)).toMatch(/Global Freeze[\s\S]*Only the issuer can lift this freeze/);
+        });
+
+        it('gives the Global Freeze text also to an account without a line: it does not say "your" token', async () => {
+            jest.spyOn(LedgerService, 'getAccountInfo').mockResolvedValue(
+                { account_data: { Flags: 0x00400000 } } as any,
+            );
+            jest.spyOn(LedgerService, 'getFilteredAccountLine').mockResolvedValue(undefined);
+            await expect(PaymentValidation(exchangeToIssuer(NOT_FROZEN, '1000000'))).rejects.toThrow(
+                new Error(exchangeText(GLOBAL_FREEZE)),
+            );
+            expect(exchangeText(GLOBAL_FREEZE)).not.toMatch(/\byour\b/i);
+        });
+
+        it('each cause has its own text, and each says FRZ goes back only in a direct payment', () => {
+            const texts = [BY_ISSUER, GLOBAL_FREEZE, DEEP_BY_YOU].map(exchangeText);
+            expect(new Set(texts).size).toBe(3);
+            texts.forEach((text) => expect(text).toMatch(/only go back to the issuer[\s\S]*direct payment/));
+        });
+
+        it('takes the exchange to the issuer of a holder that is not frozen, as before', async () => {
+            await expect(PaymentValidation(exchangeToIssuer(NOT_FROZEN, '1000000'))).resolves.toBeUndefined();
+        });
+    });
+
+    describe('PaymentFreezeWarning: a Global Freeze of the issuer of the Amount, paid with another asset', () => {
+        const GLOBAL = { account_data: { Flags: 0x00400000 } } as any;
+        const crossPayment = (values: object = {}) =>
+            new Payment({
+                TransactionType: 'Payment',
+                Account: NOT_FROZEN,
+                Destination: FROZEN,
+                Amount: { currency: 'FRZ', issuer: ISSUER, value: '1' },
+                SendMax: '2000000',
+                ...values,
+            } as any);
+        const warningText = () => Localize.t('send.amountIssuerHasGlobalFreezeWarning', { currency: 'FRZ' });
+
+        it('warns when the Send Max is the native asset or another token', async () => {
+            const info = jest.spyOn(LedgerService, 'getAccountInfo').mockResolvedValue(GLOBAL);
+            await expect(PaymentFreezeWarning(crossPayment())).resolves.toBe(warningText());
+            await expect(
+                PaymentFreezeWarning(crossPayment({ SendMax: { currency: 'USD', issuer: NOT_FROZEN, value: '2' } })),
+            ).resolves.toBe(warningText());
+            // the issuer of the Amount, not the sender
+            expect(info).toHaveBeenCalledWith(ISSUER);
+            expect(warningText()).not.toContain(ISSUER);
+        });
+
+        it('does not hold the user up: no answer of the node within 5 seconds = no warning', async () => {
+            jest.useFakeTimers();
+            try {
+                jest.spyOn(LedgerService, 'getAccountInfo').mockImplementation(() => new Promise(() => {}));
+                let result: string | undefined = 'pending';
+                const check = PaymentFreezeWarning(crossPayment()).then((value) => {
+                    result = value;
+                });
+                await Promise.resolve();
+                jest.advanceTimersByTime(4_999);
+                await Promise.resolve();
+                expect(result).toBe('pending');
+                jest.advanceTimersByTime(1);
+                await check;
+                expect(result).toBeUndefined();
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
+        it('is a warning, not a refusal: the text says the user can go on', () => {
+            expect(warningText()).toMatch(/Continue only if/);
+        });
+
+        it('does not warn without a Global Freeze, or when the state of the issuer is not known', async () => {
+            await expect(PaymentFreezeWarning(crossPayment())).resolves.toBeUndefined();
+            jest.spyOn(LedgerService, 'getAccountInfo').mockRejectedValue(new Error('timeout'));
+            await expect(PaymentFreezeWarning(crossPayment())).resolves.toBeUndefined();
+            jest.spyOn(LedgerService, 'getAccountInfo').mockResolvedValue({ error: 'actNotFound' } as any);
+            await expect(PaymentFreezeWarning(crossPayment())).resolves.toBeUndefined();
+        });
+
+        it.each([
+            ['no Send Max (PaymentValidation refuses it)', () => ({ SendMax: undefined })],
+            ['a Send Max in the same token (PaymentValidation refuses it)', () => ({
+                SendMax: { currency: 'FRZ', issuer: ISSUER, value: '2' },
+            })],
+            ['a payment to the issuer itself', () => ({ Destination: ISSUER })],
+            ['a payment of the issuer itself', () => ({ Account: ISSUER })],
+            ['a native Amount', () => ({
+                Amount: '1000000', SendMax: { currency: 'FRZ', issuer: ISSUER, value: '1' },
+            })],
+        ])('does not warn for %s', async (_name, values) => {
+            const info = jest.spyOn(LedgerService, 'getAccountInfo').mockResolvedValue(GLOBAL);
+            await expect(PaymentFreezeWarning(crossPayment(values()))).resolves.toBeUndefined();
+            expect(info).not.toHaveBeenCalled();
+        });
     });
 
     it('still refuses more than the balance of a holder that is not frozen: the text about the balance', async () => {

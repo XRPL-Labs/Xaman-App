@@ -19,6 +19,7 @@ import { IsDebugBuild, IsFlagSecure, SetFlagSecure } from '@common/helpers/app';
 import { Header, Switch, InfoMessage } from '@components/General';
 
 import Localize from '@locale';
+import { biometricFailedText } from '@common/utils/biometricText';
 
 import { PickerModalProps } from '@screens/Global/Picker';
 import { ChangePasscodeViewProps } from '@screens/Settings/Security/ChangePasscode';
@@ -128,7 +129,7 @@ class SecuritySettingsView extends Component<Props, State> {
             })
             .catch((error: any) => {
                 if (error.name !== BiometricErrors.ERROR_USER_CANCEL) {
-                    Alert.alert(Localize.t('global.invalidAuth'), Localize.t('global.invalidBiometryAuth'));
+                    Alert.alert(Localize.t('global.invalidAuth'), biometricFailedText());
                 }
             });
     };

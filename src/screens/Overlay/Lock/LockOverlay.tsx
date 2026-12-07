@@ -30,6 +30,7 @@ import { AppScreens } from '@common/constants';
 import { BlurView, SecurePinInput } from '@components/General';
 
 import Localize from '@locale';
+import { biometricFailedText } from '@common/utils/biometricText';
 
 import { AppStyles } from '@theme';
 import { sideBleedAbsolute } from '@common/helpers/sideSafeArea';
@@ -196,7 +197,7 @@ class LockOverlay extends Component<Props, State> {
                     });
                 } else if (error.name !== BiometricErrors.ERROR_USER_CANCEL) {
                     // craft a new Error and ignore errors from user cancel
-                    errorMessage = Localize.t('global.invalidBiometryAuth');
+                    errorMessage = biometricFailedText();
                 }
 
                 if (errorMessage && !system) {
