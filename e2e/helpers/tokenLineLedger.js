@@ -79,7 +79,7 @@ const prepareTokenLineAccounts = async () => {
 };
 
 /** The line as `address` sees it (`account_lines`), or undefined when there is none. */
-const lineOf = (address, peer) =>
+const lineOf = (address, peer, currency = CURRENCY) =>
     withLedger(async (request) => {
         const lines = await request({
             command: 'account_lines',
@@ -87,12 +87,24 @@ const lineOf = (address, peer) =>
             peer,
             ledger_index: 'validated',
         });
-        return (lines.lines || []).find((entry) => entry.currency === CURRENCY);
+        return (lines.lines || []).find((entry) => entry.currency === currency);
     });
+
+const prepareZeroBalanceLine = async ({ issuer, holder }, currency, ownLimit) => {
+    await send(holder, {
+        TransactionType: 'TrustSet',
+        LimitAmount: { currency, issuer: issuer.address, value: '10000' },
+    });
+    await send(issuer, {
+        TransactionType: 'TrustSet', Flags: tfSetNoRipple,
+        LimitAmount: { currency, issuer: holder.address, value: ownLimit },
+    });
+};
 
 module.exports = {
     CURRENCY,
     ISSUED,
     prepareTokenLineAccounts,
+    prepareZeroBalanceLine,
     lineOf,
 };

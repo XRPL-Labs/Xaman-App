@@ -119,3 +119,12 @@ Feature: Tokens: a trust line from the side of the holder and from the side of t
         Then I close the token sheet
         Given I should have 'home-tab-view'
         Given the line of the issuer should be as before on the ledger
+
+    Scenario Outline: An empty trust line with a peer limit identifies the counterparty
+        Then I prepare the zero-balance "<currency>" line with own limit "<limit>"
+        Then the "<currency>" token sheet should identify the holder account as the counterparty
+
+        Examples:
+            | currency | limit      |
+            | ZER      | 0          |
+            | FIX      | 1000000000 |

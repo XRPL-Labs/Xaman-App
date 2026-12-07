@@ -12,6 +12,7 @@ import { NormalizeCurrencyCode } from '@common/utils/monetary';
 import { trustLineSide, trustLineWarning, TrustLineWarning } from '@common/utils/trustLineSide';
 
 import CurrencyModel from '@store/models/objects/currency';
+import type AccountDetails from './accountDetails';
 
 import { TrustLineSchema } from '@store/models/schemas/latest';
 
@@ -22,6 +23,8 @@ import Localize from '@locale';
 /* Model  ==================================================================== */
 class TrustLine extends Realm.Object<TrustLine> {
     public static schema: Realm.ObjectSchema = TrustLineSchema.schema;
+
+    public declare owners: Realm.Results<AccountDetails>;
 
     /** Balance identity scoped to account details (account/network) and currency. */
     public declare id: string;
@@ -164,18 +167,37 @@ class TrustLine extends Realm.Object<TrustLine> {
         return NormalizeCurrencyCode(this.currency.currencyCode);
     }
 
-    getFormattedIssuer(owner?: string, maxLength = 11): string {
+    private hasAmbiguousPeer(): boolean {
+        if (Number(this.balance) !== 0 || !(Number(this.limit_peer) > 0) ||
+            this.obligation || this.isMPToken() || this.isLiquidityPoolToken() || this.isExternalAsset()) {
+            return false;
+        }
+        if (Number(this.limit) > 0) return true;
+        const nonDefaultQuality = [this.quality_in, this.quality_out].some(
+            (quality) => !!quality && quality !== 1_000_000_000,
+        );
+        if (this.freeze || nonDefaultQuality) return true;
+
+        // No Ripple defaults to the opposite of the owning account's DefaultRipple flag.
+        const details = this.owners[0];
+        return !!details?.flagsString && !!this.no_ripple === !!details.flags.defaultRipple;
+    }
+
+    getFormattedIssuer(owner?: string, maxLength = 11, labeledAddressLength = maxLength): string {
         // self issued
         if (owner && this.currency.issuer === owner) {
             return Localize.t('home.selfIssued');
         }
 
+        if (this.hasAmbiguousPeer()) {
+            const peer = Truncate(this.currency.issuerName || this.currency.issuer, labeledAddressLength);
+            return `${Localize.t('loan.counterparty')}: ${peer}`;
+        }
+
         // the account is the issuer on this line: the other account is a holder
         if (this.isIssuerSide()) {
             return Localize.t('asset.holderLabel', {
-                holder: this.currency.issuerName
-                    ? Truncate(this.currency.issuerName, maxLength)
-                    : Truncate(this.currency.issuer, maxLength),
+                holder: Truncate(this.currency.issuerName || this.currency.issuer, labeledAddressLength),
             });
         }
 

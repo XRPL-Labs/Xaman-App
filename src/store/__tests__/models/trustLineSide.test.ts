@@ -11,7 +11,7 @@ import { Truncate } from '@common/utils/string';
 import { EXTERNAL_ASSET_LIMIT } from '@common/helpers/externalAssets';
 
 import * as models from '../../models';
-import { CurrencyModel, TrustLineModel } from '../../models';
+import { AccountDetailsModel, CurrencyModel, TrustLineModel } from '../../models';
 
 const HOLDER = 'rHoLDeRHoLDeRHoLDeRHoLDeRHoLDeRHoL';
 let realm: Realm;
@@ -61,6 +61,35 @@ describe('a line where the account is the issuer', () => {
         expect(row.isIssuerSide()).toBe(true);
         expect(row.getConfigurationWarning()).toBeUndefined();
     });
+
+    it.each([
+        // default ripple, own No Ripple, own limit, expected account label
+        [true, false, '0', 'Holder'],
+        [false, true, '0', 'Holder'],
+        [true, true, '0', 'loan.counterparty'],
+        [false, false, '0', 'loan.counterparty'],
+        [true, false, '1000000000', 'loan.counterparty'],
+    ] as const)('empty line: DefaultRipple %s, No Ripple %s, own limit %s', (defaultRipple, noRipple, limit, label) => {
+        const row = line({
+            balance: '0', limit, limit_peer: '10000', no_ripple: noRipple, freeze_peer: true,
+            quality_in: 1_000_000_000, quality_out: 1_000_000_000, authorized: true,
+        });
+        realm.write(() => {
+            realm.create(AccountDetailsModel, {
+                id: `details-${count}`, flagsString: JSON.stringify({ defaultRipple }), lines: [row],
+            });
+        });
+        expect(row.getFormattedIssuer(undefined, 19)).toBe(`${label}: ${Truncate(HOLDER, 19)}`);
+        expect(row.getFormattedIssuer(undefined, 20, 12)).toBe(`${label}: ${Truncate(HOLDER, 12)}`);
+    });
+
+    it.each([{ freeze: true }, { quality_in: 500000000 }, { quality_out: 500000000 }])(
+        'labels a zero-limit side with its own freeze or quality as a counterparty',
+        (settings) => {
+            const row = line({ balance: '0', limit: '0', limit_peer: '10000', ...settings });
+            expect(row.getFormattedIssuer(undefined, 19)).toBe(`loan.counterparty: ${Truncate(HOLDER, 19)}`);
+        },
+    );
 
     it('has no warning when rippling is on (a line that the issuer froze)', () => {
         const row = line({ balance: '-10', limit: '0', limit_peer: '1000', no_ripple: false });

@@ -10,7 +10,9 @@ const {
     androidHasTestId, androidReadTextByTestId, clickByTestId, clickAndroidLabel,
 } = require('../helpers/tapById');
 const { takeNamedScreenshot } = require('../helpers/artifacts');
-const { CURRENCY, ISSUED, prepareTokenLineAccounts, lineOf } = require('../helpers/tokenLineLedger');
+const {
+    CURRENCY, ISSUED, prepareTokenLineAccounts, prepareZeroBalanceLine, lineOf,
+} = require('../helpers/tokenLineLedger');
 
 // the account steps keep the account they work with on their module object (address, seed)
 const accountSteps = require('./account');
@@ -37,7 +39,7 @@ const accountOf = (name) => {
 };
 const other = (name) => (name === 'issuer' ? 'holder' : 'issuer');
 // the row of a trust line in the token list: the other account of the line and the currency code
-const rowOf = (peer) => `${accountOf(peer).address}.${CURRENCY}`;
+const rowOf = (peer, currency) => `${accountOf(peer).address}.${currency}`;
 
 const has = async (testId, timeout = 1500) => {
     if (isAndroid()) {
@@ -75,9 +77,9 @@ const until = async (check, limitMs, what) => {
     throw new Error(`${what}: not in ${limitMs / 1000} s`);
 };
 
-const openSheet = async (peer) => {
-    await until(() => has(rowOf(peer), 2000), 90000, `the token row of the line to the ${peer}`);
-    await tap(rowOf(peer));
+const openSheet = async (peer, currency = CURRENCY) => {
+    await until(() => has(rowOf(peer, currency), 2000), 90000, `the token row of the line to the ${peer}`);
+    await tap(rowOf(peer, currency));
     await until(() => has(SHEET), 15000, 'the token sheet');
     // the sheet asks the node for the transfer fee
     await sleep(2500);
@@ -205,3 +207,25 @@ Given('the line of the issuer should be as before on the ledger', { timeout: 60 
     assert.strictEqual(line.limit, '0', 'the issuer has no limit for its holder');
     assert.strictEqual(line.no_ripple, true);
 });
+
+Then('I prepare the zero-balance {string} line with own limit {string}', { timeout: 180000 },
+    async (currency, limit) => {
+        const { issuer, holder } = accounts();
+        await prepareZeroBalanceLine({ issuer, holder }, currency, limit);
+        const line = await lineOf(issuer.address, holder.address, currency);
+        assert.strictEqual(line.balance, '0');
+        assert.strictEqual(line.limit, limit);
+        assert.strictEqual(line.limit_peer, '10000');
+        assert.strictEqual(line.no_ripple, true);
+    });
+
+Then('the {string} token sheet should identify the holder account as the counterparty', { timeout: 150000 },
+    async (currency) => {
+        await openSheet('holder', currency);
+        const label = await textOf(LABEL);
+        const match = /^Counterparty: (.+)\.\.\.(.+)$/.exec(label);
+        const { address } = accountOf('holder');
+        assert(match && address.startsWith(match[1]) && address.endsWith(match[2]), `unexpected label: ${label}`);
+        takeNamedScreenshot(`neutral-${currency}`);
+        await closeSheet();
+    });
