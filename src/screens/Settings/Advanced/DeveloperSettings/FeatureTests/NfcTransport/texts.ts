@@ -21,15 +21,17 @@ export default {
         'before the app gets it.',
     timeoutOption: 'Time limit of one exchange (Android)',
     timeoutNote:
-        'The blocking call has its own limit: 3000 ms. iOS has its own limit for an exchange (about 5 seconds).',
+        'The blocking call has its own limit: 3000 ms. iOS has its own limit for an exchange (about 5 seconds). ' +
+        '60000 ms: on Android an exchange with a card that does not answer can hold the app that long.',
     sessionNote:
         'READ, the loop and the NDEF calls use the open session. Without a session each of them runs a session of ' +
         'its own: start, wait for a tag (30 seconds at most), the action, end. iOS: the system sheet is over the ' +
         'page while a session is open, so use those actions without startSession() there. The buttons below are ' +
         'for the checks of the session itself (the end by the user, the time limits of the system, the events). ' +
-        '"After 5 seconds": the time to send the app to the background, for a start while the app is not in front.',
+        '"After 5 seconds" (Android only): the time to send the app to the background, for a start while the app ' +
+        'is not in front. The phone refuses that start (NO_ACTIVITY).',
     start: 'startSession()',
-    startLater: 'startSession() after 5 seconds',
+    startLater: 'startSession() after 5 seconds (Android)',
     wait: 'waitForTag()',
     restart: 'restartPolling()',
     end: 'endSession()',
@@ -58,22 +60,30 @@ export default {
         'with Fast or Strong the key calculation runs in JavaScript and is in the value. For an exchange without ' +
         'answer: take the card away during the loop, or hold it at the edge of the field, and read the error of ' +
         'that exchange; after a failed exchange the loop waits for the tag again (waitForTag(), 5 seconds at most). ' +
-        'getStatus(), restartPolling() and endSession() can be used during the loop: each shows its time.',
+        'getStatus(), restartPolling() and endSession() can be used during the loop: each shows its time. The 20 ' +
+        'seconds start when the tag is there. The loop stops after 5 failures in a row, and at the first status ' +
+        'word 6A86 or 6AF1 (a card with an access code of its own): the page sends such a card no second READ.',
 
     sectionNdef: 'NDEF',
     ndefRead: 'ndefRead()',
-    ndefWrite: 'ndefWrite(): test record to an empty tag',
+    ndefWrite: 'ndefWrite(): test record to a tag without a record',
     ndefNote:
-        'The write goes only to an empty tag of the type MIFARE Ultralight / NTAG (a memory tag), after a question. ' +
-        'The page refuses a wallet card, each card that answers ISO 7816 commands, a tag that is not empty and a ' +
-        'tag that can not be written.',
+        'The write goes only to an NDEF tag of the type MIFARE Ultralight / NTAG (a memory tag) on which the phone ' +
+        'reads no record, after a question. The page refuses a wallet card, each card that answers ISO 7816 ' +
+        'commands, a tag with a record, a tag that is not NDEF-formatted (a write would format it) and a tag ' +
+        'that can not be written.',
     writeTitle: 'Write to this tag?',
     writeQuestion:
-        'The tag is empty and it is a memory tag. The page writes one text record ("Xaman NFC transport test"). ' +
-        'Do this only with a test tag.',
+        'The phone reads no NDEF record on this tag. Data in another form on the tag can be lost. ' +
+        'The page writes one text record ("Xaman NFC transport test"). Do this only with a test tag.',
     writeCancel: 'Cancel',
     writeConfirm: 'Write',
 
+    loopFailures: '5 failures in a row (exchanges, or waits for the tag)',
+    loopAccessCode: 'a card with an access code of its own? The loop stops: no second READ with the default code',
+    accessCodeCard:
+        'NO READ: this card gave the status word 6A86 or 6AF1 to a command of this page (a card with an access ' +
+        'code of its own). The page sends it no second READ while the page is open.',
     busy: 'Another exchange of this page is going. Wait for its result, or stop the loop.',
     resolved: 'resolved (no value)',
     running: 'running',

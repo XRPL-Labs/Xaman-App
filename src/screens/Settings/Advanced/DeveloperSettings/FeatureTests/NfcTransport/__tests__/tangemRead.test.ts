@@ -220,6 +220,28 @@ describe('the gate: read commands only', () => {
         expect(checkReadOnlyCommand(frame('00FF0001', `1010${key}`))).toContain('one session key');
     });
 
+    it('refuses bytes after the fields: the fields use all the data', () => {
+        const key = '11'.repeat(16);
+        // one byte after the fields of a READ, and after the key of an OPEN_SESSION
+        expect(checkReadOnlyCommand(frame('00F20000', `${pin}23010100`))).toContain('not a TLV list');
+        expect(checkReadOnlyCommand(frame('00F20000', `${pin}230101FF`))).toContain('not a TLV list');
+        expect(checkReadOnlyCommand(frame('00FF0001', `1A10${key}00`))).toContain('not a TLV list');
+        // a field header that is cut
+        expect(checkReadOnlyCommand(frame('00F20000', `${pin}23010110FF`))).toContain('not a TLV list');
+        expect(checkReadOnlyCommand(frame('00FF0001', `1A10${key}1AFF00`))).toContain('not a TLV list');
+        // (the same commands without those bytes pass)
+        expect(checkReadOnlyCommand(frame('00F20000', `${pin}230101`))).toBeUndefined();
+        expect(checkReadOnlyCommand(frame('00FF0001', `1A10${key}`))).toBeUndefined();
+    });
+
+    it('reads a TLV list strictly when asked: no byte after the last field', () => {
+        expect(decodeTlv('23010100')).toEqual([{ tag: 0x23, value: '01' }]);
+        expect(() => decodeTlv('23010100', true)).toThrow('bytes after the last field');
+        expect(() => decodeTlv('23010110FF', true)).toThrow('bytes after the last field');
+        expect(decodeTlv('230101', true)).toEqual([{ tag: 0x23, value: '01' }]);
+        expect(decodeTlv('', true)).toEqual([]);
+    });
+
     it('refuses what is not a hex text', () => {
         [undefined, null, 5, {}, [], '', 'zz', '00F2000', '00 F2 00 00 01 00'].forEach((value) => {
             expect(checkReadOnlyCommand(value)).toEqual(expect.any(String));
@@ -253,6 +275,12 @@ describe('no work at import, no package', () => {
         files.forEach((name: string) => {
             const source: string = fs.readFileSync(path.join(folder, name), 'utf8');
             const specifiers = [...source.matchAll(/\bfrom\s+'([^']+)'/g)].map((hit) => hit[1]);
+            // a test file can use jest (the card simulation does): a page file that imports one would throw
+            // when the app loads it
+            expect(`${name}: ${specifiers.filter((specifier) => /__tests__|\.test$/.test(specifier))}`).toBe(
+                `${name}: `,
+            );
+            expect(`${name}: ${/__tests__/.test(source.replace(/^\s*(\/?\*|\/\/).*$/gm, ''))}`).toBe(`${name}: false`);
             const other = specifiers.filter(
                 (specifier) =>
                     !/^(\.|@common\/|@components\/|@services\/|@theme$|react$|react-native$|buffer$)/.test(specifier),

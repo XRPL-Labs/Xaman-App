@@ -119,16 +119,23 @@ export const tlv = (tag: number, value: string): string => {
     return header + value.toUpperCase();
 };
 
-/** The TLV list of a card answer. Throws for a value that is longer than the data. */
-export const decodeTlv = (hex: string): TlvEntry[] => {
+/**
+ * The TLV list of a card answer. Throws for a value that is longer than the data.
+ * @param strict for the gate: the fields must use all the bytes (no byte after the last field, no cut header)
+ */
+export const decodeTlv = (hex: string, strict = false): TlvEntry[] => {
     const data = bytes(hex);
     const out: TlvEntry[] = [];
     let i = 0;
+    let cut = false;
     while (i + 2 <= data.length) {
         const tag = data[i++];
         let length = data[i++];
         if (length === 0xff) {
-            if (i + 2 > data.length) break;
+            if (i + 2 > data.length) {
+                cut = true;
+                break;
+            }
             length = data[i] * 256 + data[i + 1];
             i += 2;
         }
@@ -137,6 +144,9 @@ export const decodeTlv = (hex: string): TlvEntry[] => {
         }
         out.push({ tag, value: toHex(data.slice(i, i + length)) });
         i += length;
+    }
+    if (strict && (cut || i !== data.length)) {
+        throw new Error('TLV: bytes after the last field');
     }
     return out;
 };
@@ -301,7 +311,7 @@ export const checkReadOnlyCommand = (apdu: unknown): string | undefined => {
             return 'OPEN_SESSION: P1 is 00 and P2 is 01 (fast) or 02 (strong)';
         }
         try {
-            entries = decodeTlv(toHex(body));
+            entries = decodeTlv(toHex(body), true);
         } catch {
             return 'OPEN_SESSION: the data is not a TLV list';
         }
@@ -324,7 +334,7 @@ export const checkReadOnlyCommand = (apdu: unknown): string | undefined => {
         return 'READ: P1 is 00, 01 (fast) or 02 (strong)';
     }
     try {
-        entries = decodeTlv(toHex(body));
+        entries = decodeTlv(toHex(body), true);
     } catch {
         return 'READ: the data is not a TLV list';
     }

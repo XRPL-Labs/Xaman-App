@@ -9,6 +9,9 @@
  *     (ISO-DEP), so it has the type `iso7816` (or, on iOS without a listed application, `mifare` with the
  *     family `desfire`, `plus` or `unknown`). Every type and family that is not `mifare` / `ultralight`
  *     is refused; so is a tag with ISO-DEP in its technology list and a tag that selected an application.
+ *   - The tag is an NDEF tag: it has a known NDEF size (`capacity` above 0). Android gives `readWrite` with
+ *     the size 0 and no records for a tag that is NOT NDEF-formatted, and its write would format that tag:
+ *     data in another form on it (a ticket, a key card) would be lost. Such a tag is refused.
  *   - The tag can be written (`readWrite`) and holds no record (or empty records only).
  *   - The tag of the write is the tag of the check: the same UID.
  *
@@ -17,6 +20,10 @@
  *
  * Not possible with this rule: a write to an NDEF tag of another type (Type 4, Type 5). JavaScript can not
  * prove that such a tag is not a card with applications.
+ *
+ * A limit of the proof: "no record" is what the phone reads. Android also gives no record for an NDEF
+ * message that it can not read, and JavaScript can not see the difference. So the question to the user does
+ * not say "the tag is empty": it says what the phone read and that other data on the tag can be lost.
  */
 import { Buffer } from 'buffer';
 
@@ -90,6 +97,13 @@ export const checkNdefWriteTarget = (
 
     if (!message || message.status !== 'readWrite') {
         reasons.push(`the tag can not be written (NDEF status ${String(message?.status)})`);
+    }
+    if (typeof message?.capacity !== 'number' || !(message.capacity > 0)) {
+        reasons.push(
+            `the tag is not an NDEF tag, or its NDEF size is not known (capacity ${String(
+                message?.capacity,
+            )}): a write would format it`,
+        );
     }
     const records = Array.isArray(message?.records) ? message!.records : undefined;
     if (!records) {

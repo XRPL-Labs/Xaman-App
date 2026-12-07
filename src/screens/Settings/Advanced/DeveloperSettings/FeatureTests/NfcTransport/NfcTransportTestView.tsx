@@ -20,7 +20,7 @@
  * listeners and its timers when it closes.
  */
 import React, { Component } from 'react';
-import { NativeModules, Text, View } from 'react-native';
+import { NativeModules, Platform, Text, View } from 'react-native';
 
 import { AppScreens } from '@common/constants';
 import { Prompt } from '@common/helpers/interface';
@@ -83,6 +83,10 @@ const LOOP_KEEP_FAILURES = 10;
 const LOOP_SHOW_EVERY = 10;
 
 const SW_OK = 0x9000;
+// a card with an access code of its own gives these for the default code: no second try
+const ACCESS_CODE_SW = [0x6a86, 0x6af1];
+// the value that a wait gives when the Stop button of the loop ended it
+const STOPPED = { stopped: true };
 const SW_NOTES: { [sw: number]: string } = {
     0x6982: 'the card wants encryption, or a stronger encryption',
     0x6a86: 'not valid for the card (a card with an access code of its own gives this for a READ)',
@@ -159,6 +163,10 @@ class NfcTransportTestView extends Component<Props, State> {
     private exchangeBusy = false;
     private loopStop = false;
     private wake: (() => void) | undefined;
+    private endWait: (() => void) | undefined;
+    // the tag of the READ that goes now, and the tags that gave 6A86 / 6AF1 while the page is open
+    private cardKey = '';
+    private refusedCards = new Set<string>();
     private sleepTimer: ReturnType<typeof setTimeout> | undefined;
     private laterTimer: ReturnType<typeof setTimeout> | undefined;
     private tickTimer: ReturnType<typeof setInterval> | undefined;
@@ -211,6 +219,7 @@ class NfcTransportTestView extends Component<Props, State> {
         if (this.laterTimer) clearTimeout(this.laterTimer);
         this.laterTimer = undefined;
         this.wake?.();
+        this.endWait?.();
         this.stopTicks();
 
         if (this.startedSession) {
@@ -334,10 +343,11 @@ class NfcTransportTestView extends Component<Props, State> {
 
     /**
      * startSession after 5 seconds: the time to send the app to the background (a start while the app is
-     * not in front).
+     * not in front). Android only: there the native module refuses that start (NO_ACTIVITY) and nothing
+     * starts. iOS has no such control: a session there shows the system sheet.
      */
     private startSessionLater = () => {
-        if (this.laterTimer) return;
+        if (Platform.OS !== 'android' || this.laterTimer) return;
         this.setBox('startLater', { running: true });
         this.laterTimer = setTimeout(() => {
             this.laterTimer = undefined;
@@ -384,6 +394,9 @@ class NfcTransportTestView extends Component<Props, State> {
         try {
             const answer = blocking ? NfcTransport.transceiveSync(apdu) : await NfcTransport.transceive(apdu);
             lines.push({ command, apdu, ms: round(now() - started), answer });
+            if (ACCESS_CODE_SW.indexOf(answer.sw) !== -1) {
+                this.refusedCards.add(this.cardKey);
+            }
             return answer;
         } catch (error) {
             lines.push({ command, apdu, ms: round(now() - started), error });
@@ -398,7 +411,11 @@ class NfcTransportTestView extends Component<Props, State> {
      *   ends the session. iOS needs this: its system sheet is over the page while a session is open, so no
      *   button of the page can be used then.
      */
-    private withTag = async <T,>(needsNdef: boolean, work: (tag: NfcTagInfo | null) => Promise<T>): Promise<T> => {
+    private withTag = async <T,>(
+        needsNdef: boolean,
+        work: (tag: NfcTagInfo | null) => Promise<T>,
+        wait: (timeoutMs: number) => Promise<NfcTagInfo> = (timeoutMs) => NfcTransport.waitForTag({ timeoutMs }),
+    ): Promise<T> => {
         const status: NfcStatus = await NfcTransport.getStatus();
         if (status.sessionActive) {
             return work(status.tag);
@@ -411,7 +428,7 @@ class NfcTransportTestView extends Component<Props, State> {
         this.sessionId = session.sessionId;
         this.addLine({ answer: 'startSession (for this action)', ...session, ndef: options.ndef, timeoutMs });
         try {
-            const tag = await NfcTransport.waitForTag({ timeoutMs: WAIT_FOR_TAG_MS });
+            const tag = await wait(WAIT_FOR_TAG_MS);
             this.setBox('tag', { result: tag });
             return await work(tag);
         } finally {
@@ -421,8 +438,11 @@ class NfcTransportTestView extends Component<Props, State> {
     };
 
     /**
-     * A tag that selected an application that is not the Tangem application (iOS gives this fact) gets no
-     * command.
+     * The check of a tag before it gets a command; each tag of the loop gets it too.
+     * - A tag that selected an application that is not the Tangem application (iOS gives this fact) gets no
+     *   command.
+     * - A card that gave 6A86 / 6AF1 (an access code of its own) gets no second READ while the page is open:
+     *   a card can count the tries with a wrong code, and a normal scan sends the default code one time.
      */
     private checkCardTag = (tag: NfcTagInfo | null) => {
         const aid = tag?.selectedAid;
@@ -431,7 +451,44 @@ class NfcTransportTestView extends Component<Props, State> {
                 `READ ONLY: the tag selected the application ${aid}: not a Tangem card. No command is sent`,
             );
         }
+        // (a tag without a UID: one entry for all of them)
+        const key = typeof tag?.uid === 'string' ? tag.uid.toUpperCase() : '';
+        if (this.refusedCards.has(key)) {
+            throw new Error(TEXT.accessCodeCard);
+        }
+        this.cardKey = key;
     };
+
+    /**
+     * waitForTag that the Stop button of the loop can end. (The wait of the transport itself goes on to its
+     * time limit or to the end of the session; its answer is not used then.)
+     */
+    private waitForTagOrStop = (timeoutMs: number): Promise<NfcTagInfo> =>
+        new Promise((resolve, reject) => {
+            if (this.loopStop) {
+                reject(STOPPED);
+                return;
+            }
+            let end = () => {};
+            const done = () => {
+                if (this.endWait === end) this.endWait = undefined;
+            };
+            end = () => {
+                done();
+                reject(STOPPED);
+            };
+            this.endWait = end;
+            NfcTransport.waitForTag({ timeoutMs }).then(
+                (tag) => {
+                    done();
+                    resolve(tag);
+                },
+                (error) => {
+                    done();
+                    reject(error);
+                },
+            );
+        });
 
     private openCardSession = async (
         encryption: 'fast' | 'strong',
@@ -528,8 +585,9 @@ class NfcTransportTestView extends Component<Props, State> {
     };
 
     /**
-     * READ after READ for 20 seconds: the time of each exchange, and each exchange that failed with its raw
-     * error. For the checks with a card that is taken away or that is at the edge of the field.
+     * READ after READ for 20 seconds (from the first tag): the time of each exchange, and each exchange that
+     * failed with its raw error. For the checks with a card that is taken away or that is at the edge of the
+     * field.
      */
     private loop = async () => {
         if (!this.claimExchange('loop')) return;
@@ -539,17 +597,21 @@ class NfcTransportTestView extends Component<Props, State> {
         const failures: any[] = [];
         let good = 0;
         let failed = 0;
+        let waitsFailed = 0;
         let inRow = 0;
         let stopped = 'time';
         let failure: unknown;
+        let tagAfterMs: number | undefined;
 
         const summary = () => {
             const sorted = [...times].sort((a, b) => a - b);
             return {
                 encryption,
+                tagAfterMs,
                 exchanges: good + failed,
                 good,
                 failed,
+                waitsFailed,
                 ms: sorted.length
                     ? { min: sorted[0], median: sorted[Math.floor(sorted.length / 2)], max: sorted[sorted.length - 1] }
                     : undefined,
@@ -562,61 +624,112 @@ class NfcTransportTestView extends Component<Props, State> {
         this.setBox('loop', { running: true });
         const started = now();
         try {
-            await this.withTag(false, async (firstTag) => {
-                this.checkCardTag(firstTag);
-                this.startTicks();
-                let tag = firstTag;
-                let key: string | undefined;
-                while (now() - started < LOOP_MS) {
-                    if (this.loopStop || !this.mounted) {
-                        stopped = 'stop';
-                        break;
-                    }
-                    const lines: ExchangeLine[] = [];
-                    try {
-                        if (encryption !== 'none' && key === undefined) {
-                            key = await this.openCardSession(encryption, false, lines, tag);
-                            if (key === undefined) {
-                                throw new Error(
-                                    `OPEN_SESSION: status word ${swHex(lines[lines.length - 1].answer!.sw)}`,
-                                );
-                            }
-                        }
-                        const { answer } = await this.readExchange('card', undefined, encryption, key, false, lines);
-                        if (answer.sw !== SW_OK) {
-                            throw new Error(`READ: status word ${swHex(answer.sw)}`);
-                        }
-                        times.push(lines[lines.length - 1].ms);
-                        good += 1;
-                        inRow = 0;
-                    } catch (error) {
-                        failed += 1;
-                        inRow += 1;
-                        key = undefined;
-                        const line: any = { atMs: round(now() - started), exchanges: lines, error };
-                        failures.push(line);
-                        if (inRow >= LOOP_MAX_FAILURES_IN_ROW) {
-                            stopped = `${LOOP_MAX_FAILURES_IN_ROW} exchanges failed in a row`;
+            await this.withTag(
+                false,
+                async (firstTag) => {
+                    // (an open session without a tag: the tag first)
+                    let tag = firstTag ?? (await this.waitForTagOrStop(WAIT_FOR_TAG_MS));
+                    this.checkCardTag(tag);
+                    this.startTicks();
+                    // the 20 seconds start with the tag
+                    const loopStarted = now();
+                    tagAfterMs = round(loopStarted - started);
+                    let key: string | undefined;
+                    let last: any;
+                    let needTag = false;
+                    while (now() - loopStarted < LOOP_MS) {
+                        if (this.loopStop || !this.mounted) {
+                            stopped = 'stop';
                             break;
                         }
-                        // the tag again, then the next READ (for a tag that is gone the transport looks again)
-                        const waitStarted = now();
-                        try {
-                            tag = await NfcTransport.waitForTag({ timeoutMs: LOOP_TAG_AGAIN_MS });
-                            line.tagAgain = { ms: round(now() - waitStarted) };
-                        } catch (waitError) {
-                            line.tagAgain = { ms: round(now() - waitStarted), error: waitError };
-                            await this.sleep(LOOP_PAUSE_AFTER_FAILURE_MS);
+
+                        // after a failed exchange: the tag again, and its check, before the next READ
+                        let ready = !needTag;
+                        if (needTag) {
+                            const waitStarted = now();
+                            try {
+                                tag = await this.waitForTagOrStop(LOOP_TAG_AGAIN_MS);
+                                last.tagAgain = { ms: round(now() - waitStarted) };
+                                ready = true;
+                            } catch (waitError) {
+                                if (waitError === STOPPED) {
+                                    stopped = 'stop';
+                                    break;
+                                }
+                                last.tagAgain = { ms: round(now() - waitStarted), error: waitError };
+                                waitsFailed += 1;
+                                inRow += 1;
+                                if (inRow >= LOOP_MAX_FAILURES_IN_ROW) {
+                                    stopped = TEXT.loopFailures;
+                                    break;
+                                }
+                                await this.sleep(LOOP_PAUSE_AFTER_FAILURE_MS);
+                            }
+                            if (ready) {
+                                this.checkCardTag(tag);
+                                needTag = false;
+                            }
+                        }
+
+                        if (ready) {
+                            const lines: ExchangeLine[] = [];
+                            try {
+                                if (encryption !== 'none' && key === undefined) {
+                                    key = await this.openCardSession(encryption, false, lines, tag);
+                                    if (key === undefined) {
+                                        throw new Error(
+                                            `OPEN_SESSION: status word ${swHex(lines[lines.length - 1].answer!.sw)}`,
+                                        );
+                                    }
+                                }
+                                const { answer } = await this.readExchange(
+                                    'card',
+                                    undefined,
+                                    encryption,
+                                    key,
+                                    false,
+                                    lines,
+                                );
+                                if (answer.sw !== SW_OK) {
+                                    throw new Error(`READ: status word ${swHex(answer.sw)}`);
+                                }
+                                times.push(lines[lines.length - 1].ms);
+                                good += 1;
+                                inRow = 0;
+                            } catch (error) {
+                                failed += 1;
+                                inRow += 1;
+                                key = undefined;
+                                last = { atMs: round(now() - loopStarted), exchanges: lines, error };
+                                failures.push(last);
+                                const refused = lines.find(
+                                    (line) => line.answer && ACCESS_CODE_SW.indexOf(line.answer.sw) !== -1,
+                                );
+                                if (refused) {
+                                    stopped = `status word ${swHex(refused.answer!.sw)}: ${TEXT.loopAccessCode}`;
+                                    break;
+                                }
+                                if (inRow >= LOOP_MAX_FAILURES_IN_ROW) {
+                                    stopped = TEXT.loopFailures;
+                                    break;
+                                }
+                                needTag = true;
+                            }
+                            if ((good + failed) % LOOP_SHOW_EVERY === 0) {
+                                this.setBox('loop', { running: true, result: summary() });
+                            }
                         }
                     }
-                    if ((good + failed) % LOOP_SHOW_EVERY === 0) {
-                        this.setBox('loop', { running: true, result: summary() });
-                    }
-                }
-            });
+                },
+                this.waitForTagOrStop,
+            );
         } catch (error) {
-            stopped = 'error';
-            failure = error;
+            if (error === STOPPED) {
+                stopped = 'stop';
+            } else {
+                stopped = 'error';
+                failure = error;
+            }
         } finally {
             this.releaseExchange();
         }
@@ -632,6 +745,7 @@ class NfcTransportTestView extends Component<Props, State> {
     private stopLoop = () => {
         this.loopStop = true;
         this.wake?.();
+        this.endWait?.();
     };
 
     /* NDEF ==================================================================== */
@@ -782,13 +896,14 @@ class NfcTransportTestView extends Component<Props, State> {
                 <Text style={styles.note}>{TEXT.sessionNote}</Text>
                 <View style={styles.buttons}>
                     {this.renderButton('start-button', TEXT.start, () => this.startSession())}
-                    {this.renderButton('start-later-button', TEXT.startLater, this.startSessionLater)}
+                    {Platform.OS === 'android' &&
+                        this.renderButton('start-later-button', TEXT.startLater, this.startSessionLater)}
                     {this.renderButton('wait-button', TEXT.wait, this.waitForTag)}
                     {this.renderButton('restart-button', TEXT.restart, this.restartPolling)}
                     {this.renderButton('end-button', TEXT.end, this.endSession)}
                 </View>
                 {this.renderBox('start', TEXT.start)}
-                {this.renderBox('startLater', TEXT.startLater)}
+                {Platform.OS === 'android' && this.renderBox('startLater', TEXT.startLater)}
                 {this.renderBox('wait', TEXT.wait)}
                 {this.renderBox('restart', TEXT.restart)}
                 {this.renderBox('end', TEXT.end)}

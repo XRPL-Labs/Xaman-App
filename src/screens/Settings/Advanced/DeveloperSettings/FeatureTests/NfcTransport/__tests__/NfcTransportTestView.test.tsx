@@ -8,7 +8,7 @@
  * (cardSimulation.ts); the JavaScript layer of the transport (`@common/libs/nfcTransport`) is the real one.
  */
 import React from 'react';
-import { DeviceEventEmitter, NativeModules } from 'react-native';
+import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
 
 import { AppScreens } from '@common/constants';
@@ -182,7 +182,18 @@ describe('the NfcTransport test page', () => {
             });
         }
         delete NativeModules.NFCTransportModule;
+        (Platform as any).OS = 'ios';
     });
+
+    // the page again, as it is on Android
+    const mountOnAndroid = async () => {
+        await act(async () => {
+            tree?.unmount();
+            await flush();
+        });
+        (Platform as any).OS = 'android';
+        mount();
+    };
 
     describe('the screen', () => {
         beforeEach(mount);
@@ -217,7 +228,6 @@ describe('the NfcTransport test page', () => {
                     'timeout-10000',
                     'timeout-60000',
                     'start-button',
-                    'start-later-button',
                     'wait-button',
                     'restart-button',
                     'end-button',
@@ -237,6 +247,30 @@ describe('the NfcTransport test page', () => {
             );
             const boxes = tree.root.findAll((node) => node.type === ResultBox).map((node) => node.props.testID);
             expect(new Set(boxes).size).toBe(boxes.length);
+            expect(boxes).toHaveLength(14);
+        });
+
+        it('says at the time limit option what 60000 ms can do on Android', () => {
+            const notes = tree.root
+                .findAll((node) => (node.type as any) === 'Text' && typeof node.props.children === 'string')
+                .map((node) => node.props.children as string);
+            expect(
+                notes.some((note) =>
+                    note.includes(
+                        '60000 ms: on Android an exchange with a card that does not answer can hold the app that long.',
+                    ),
+                ),
+            ).toBe(true);
+        });
+
+        it('has the start after 5 seconds on Android only (iOS: a session shows the system sheet)', async () => {
+            expect(hasButton('start-later-button')).toBe(false);
+            expect(tree.root.findAll((node) => node.props.testID === id('startLater-box'))).toHaveLength(0);
+
+            await mountOnAndroid();
+            expect(hasButton('start-later-button')).toBe(true);
+            const boxes = tree.root.findAll((node) => node.type === ResultBox).map((node) => node.props.testID);
+            expect(boxes).toContain(id('startLater-box'));
             expect(boxes).toHaveLength(15);
         });
 
@@ -369,7 +403,8 @@ describe('the NfcTransport test page', () => {
             );
         });
 
-        it('starts a session 5 seconds after the tap, one time, and not after the page closed', async () => {
+        it('Android: starts a session 5 seconds after the tap, one time, and not after the page closed', async () => {
+            await mountOnAndroid();
             // the timer of the page, kept here: the test runs it when it wants
             const timers: Array<{ run: () => void; ms: number }> = [];
             const TIMER = 4711;
@@ -793,8 +828,8 @@ describe('the NfcTransport test page', () => {
             });
 
             const out = result('loop');
-            expect(out.stopped).toBe('5 exchanges failed in a row');
-            expect(out).toMatchObject({ exchanges: 5, good: 0, failed: 5 });
+            expect(out.stopped).toBe('5 failures in a row (exchanges, or waits for the tag)');
+            expect(out).toMatchObject({ exchanges: 5, good: 0, failed: 5, waitsFailed: 0 });
             expect(out.failures).toHaveLength(5);
             expect(out.failures[0].error).toMatchObject({
                 code: 'TAG_LOST',
@@ -820,6 +855,9 @@ describe('the NfcTransport test page', () => {
                     supported: true,
                     enabled: true,
                     sessionActive: mock.native.transceive.mock.calls.length === 0,
+                    tagConnected: true,
+                    tagAvailable: true,
+                    tag: WALLET_CARD,
                 }),
             );
             await tap('loop-button');
@@ -827,9 +865,100 @@ describe('the NfcTransport test page', () => {
                 await wait(1100);
             });
             const out = result('loop');
-            expect(out.failed).toBe(5);
+            // no READ without the tag: one exchange, then four waits that failed
+            expect(out).toMatchObject({ exchanges: 1, failed: 1, waitsFailed: 4 });
+            expect(out.stopped).toBe('5 failures in a row (exchanges, or waits for the tag)');
+            expect(mock.native.transceive).toHaveBeenCalledTimes(1);
             expect(out.failures[0].error).toMatchObject({ code: 'FAILED', native: { responseLength: 0 } });
             expect(out.failures[0].tagAgain.error).toMatchObject({ code: 'NO_SESSION' });
+        });
+
+        it('the loop checks each new tag before its READ: another application gets no command', async () => {
+            mock.native.transceive.mockImplementation(() =>
+                Promise.reject(
+                    rejection('NATIVE_ERROR', { platform: 'ios', stage: 'transceive', domain: 'NFCError', code: 102 }),
+                ),
+            );
+            // after the lost card the phone finds a tag with another application
+            mock.native.restartPolling.mockImplementation(() => {
+                setTimeout(() => {
+                    DeviceEventEmitter.emit(NATIVE_EVENT, {
+                        type: 'tagFound',
+                        sessionId: 1,
+                        tag: { ...WALLET_CARD, uid: '04000000000001', selectedAid: 'A0000006472F0001' },
+                    });
+                }, 2);
+                return Promise.resolve({});
+            });
+            await act(async () => {
+                DeviceEventEmitter.emit(NATIVE_EVENT, { type: 'tagFound', sessionId: 1, tag: WALLET_CARD });
+                await flush();
+            });
+            await tap('loop-button');
+            await act(async () => {
+                await wait(200);
+            });
+
+            expect(mock.native.transceive).toHaveBeenCalledTimes(1);
+            expect(text('loop', 'error')).toContain('READ ONLY');
+            expect(text('loop', 'error')).toContain('A0000006472F0001');
+            expect(result('loop')).toMatchObject({ stopped: 'error', exchanges: 1 });
+            expect(hasButton('loop-button')).toBe(true);
+        });
+
+        it.each(['6A86', '6AF1'])(
+            'a card with an access code of its own (%s): the loop stops at once, and the card gets no second READ',
+            async (statusWord) => {
+                mock.native.transceive.mockImplementation(() => Promise.resolve({ response: statusWord }));
+                await tap('loop-button');
+                await act(async () => {
+                    await wait(50);
+                });
+                const out = result('loop');
+                expect(out.stopped).toContain(`status word ${statusWord}`);
+                expect(out.stopped).toContain('no second READ');
+                expect(out).toMatchObject({ exchanges: 1, failed: 1 });
+                expect(mock.native.transceive).toHaveBeenCalledTimes(1);
+
+                // each READ control refuses this card now
+                await press('read-button');
+                await press('read-sync-button');
+                await press('read-long-button');
+                await press('encryption-fast');
+                await press('read-button');
+                await tap('loop-button');
+                await act(async () => {
+                    await wait(20);
+                });
+                expect(sent()).toHaveLength(1);
+                expect(text('read', 'error')).toContain('NO READ');
+                expect(text('readSync', 'error')).toContain('NO READ');
+                expect(text('readLong', 'error')).toContain('NO READ');
+                expect(text('loop', 'error')).toContain('NO READ');
+
+                // another card gets its READ
+                mock.native.transceive.mockImplementation((apdu: string) =>
+                    Promise.resolve({ response: mock.card.answer(apdu) }),
+                );
+                mock.world.tag = { ...WALLET_CARD, uid: '04000000000002' };
+                await press('encryption-none');
+                await press('read-button');
+                expect(sent()).toHaveLength(2);
+                expect(result('read').card.statusWord).toBe('9000');
+            },
+        );
+
+        it('one READ that gets 6A86: the next READ to that card is refused (also in a new session)', async () => {
+            mock.native.transceive.mockImplementation(() => Promise.resolve({ response: '6A86' }));
+            await press('read-long-button');
+            // (no READ of the wallet list after it)
+            expect(sent()).toHaveLength(1);
+            expect(result('readLong').card.statusWord).toBe('6A86');
+
+            await press('end-button');
+            await press('read-button');
+            expect(sent()).toHaveLength(1);
+            expect(text('read', 'error')).toContain('NO READ');
         });
 
         it('the loop stops when the session ends', async () => {
@@ -942,6 +1071,10 @@ describe('the NfcTransport test page', () => {
 
             expect(Prompt).toHaveBeenCalledTimes(1);
             expect(question()[0]).toBe('Write to this tag?');
+            // what the phone knows, and what can go wrong: not "the tag is empty"
+            expect(question()[1]).toContain('The phone reads no NDEF record on this tag.');
+            expect(question()[1]).toContain('Data in another form on the tag can be lost.');
+            expect(question()[1]).not.toMatch(/tag is empty/i);
             expect(question()[2].map((entry: any) => [entry.text, entry.style])).toEqual([
                 ['Cancel', 'cancel'],
                 ['Write', 'destructive'],
@@ -953,6 +1086,22 @@ describe('the NfcTransport test page', () => {
             expect(mock.native.ndefWrite).not.toHaveBeenCalled();
             expect(result('ndefWrite')).toMatchObject({ checkBeforeTheQuestion: { allowed: true }, answer: 'cancel' });
             expect(text('ndefWrite', 'error')).toBeUndefined();
+        });
+
+        it.each([
+            ['size 0 (Android: a tag that is not NDEF-formatted)', { status: 'readWrite', capacity: 0, records: [] }],
+            ['no size', { status: 'readWrite', records: [] }],
+        ])('asks nothing and writes nothing for a tag with %s: the write would format it', async (_name, ndef) => {
+            mock.world.tag = MEMORY_TAG;
+            mock.world.ndef = ndef;
+            await startNdefSession();
+            await press('ndef-write-button');
+
+            expect(Prompt).not.toHaveBeenCalled();
+            expect(mock.native.ndefWrite).not.toHaveBeenCalled();
+            expect(text('ndefWrite', 'error')).toContain('NO WRITE');
+            expect(text('ndefWrite', 'error')).toContain('a write would format it');
+            expect(result('ndefWrite').checkBeforeTheQuestion.allowed).toBe(false);
         });
 
         it('writes nothing when the question is closed without an answer', async () => {
@@ -1103,6 +1252,55 @@ describe('the NfcTransport test page', () => {
             expect(mock.native.startSession).toHaveBeenCalledTimes(1);
             expect(mock.native.endSession).toHaveBeenCalledTimes(1);
             expect(result('loop').good).toBeGreaterThan(2);
+        });
+
+        it('the loop: "Stop" ends the wait for the tag, with no error and no command', async () => {
+            mock.world.tag = null;
+            await tap('loop-button');
+            await act(async () => {
+                await wait(30);
+            });
+            expect(hasButton('loop-stop-button')).toBe(true);
+            expect(mock.native.endSession).not.toHaveBeenCalled();
+
+            await tap('loop-stop-button');
+            await act(async () => {
+                await wait(20);
+            });
+            expect(hasButton('loop-button')).toBe(true);
+            expect(result('loop')).toMatchObject({ stopped: 'stop', exchanges: 0 });
+            expect(text('loop', 'error')).toBeUndefined();
+            expect(mock.native.transceive).not.toHaveBeenCalled();
+            // the session of the loop is ended
+            expect(mock.native.endSession).toHaveBeenCalledTimes(1);
+
+            // the page is free for the next exchange
+            mock.world.tag = WALLET_CARD;
+            await press('read-button');
+            expect(result('read').card.statusWord).toBe('9000');
+        });
+
+        it('the loop: its time starts when the tag is there, not at the tap', async () => {
+            mock.world.tag = null;
+            mock.native.transceive.mockImplementation(async (apdu: string) => {
+                await wait(2);
+                return { response: mock.card.answer(apdu) };
+            });
+            await tap('loop-button');
+            await act(async () => {
+                await wait(60);
+                DeviceEventEmitter.emit(NATIVE_EVENT, { type: 'tagFound', sessionId: 1, tag: WALLET_CARD });
+                await wait(60);
+            });
+            await tap('loop-stop-button');
+            await act(async () => {
+                await wait(30);
+            });
+            const out = result('loop');
+            expect(out.tagAfterMs).toBeGreaterThanOrEqual(50);
+            expect(out.good).toBeGreaterThan(2);
+            // the time of a failure, and the 20 seconds, count from the tag
+            expect(out.stopped).toBe('stop');
         });
 
         it('NDEF read: a session with NDEF, also when the NDEF option of the page is off', async () => {

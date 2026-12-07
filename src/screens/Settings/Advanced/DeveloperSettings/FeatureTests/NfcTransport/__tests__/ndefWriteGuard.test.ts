@@ -135,6 +135,25 @@ describe('the write rule', () => {
         expect(verdict.reasons.join(' ')).toContain('can not be written');
     });
 
+    it.each([
+        ['0 (Android: a tag that is not NDEF-formatted; its write would format the tag)', 0],
+        ['not there', undefined],
+        ['null', null],
+        ['a text', '137'],
+        ['below 0', -1],
+        ['not a number', NaN],
+    ])('refuses a tag with the NDEF size %s', (_name, capacity) => {
+        const message = { status: 'readWrite', records: [], capacity } as any;
+        if (capacity === undefined) delete message.capacity;
+        [MEMORY_TAG_IOS, MEMORY_TAG_ANDROID].forEach((tag) => {
+            const verdict = checkNdefWriteTarget(status(tag), message);
+            expect(verdict.allowed).toBe(false);
+            expect(verdict.target).toBeUndefined();
+            expect(verdict.reasons).toHaveLength(1);
+            expect(verdict.reasons[0]).toContain('a write would format it');
+        });
+    });
+
     it('refuses when a fact is missing', () => {
         expect(checkNdefWriteTarget(undefined, EMPTY).allowed).toBe(false);
         expect(checkNdefWriteTarget(null, EMPTY).allowed).toBe(false);
