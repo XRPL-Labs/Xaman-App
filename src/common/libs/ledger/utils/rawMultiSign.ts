@@ -12,47 +12,6 @@ export type PreparedRawMultiSign = {
 };
 
 /* Utils ==================================================================== */
-/**
- * Multi sign with a key that only signs a hash (a Tangem card), "as" a given account.
- *
- * The signer of a multi signature (Signer.Account) is the account in the signer list. Its key can be the
- * key of another account: its regular key. xrpl-accountlib's rawSigning always signs as the account of the
- * key itself, so a signer with a card as regular key came out as the card account.
- *
- * @param txJson the transaction to sign
- * @param publicKey public key of the card (as the card gives it, or compressed / with the ED prefix)
- * @param signAs the account the signature is made as (Signer.Account)
- * @param definitions network definitions
- * @returns the data and the hash the card has to sign
- */
-const prepareRawMultiSign = (
-    txJson: Record<string, any>,
-    publicKey: string,
-    signAs: string,
-    definitions?: AccountLib.XrplDefinitions,
-): PreparedRawMultiSign => {
-    if (!AccountLib.utils.isValidClassicAddress(signAs)) {
-        throw new Error('Multi sign: the account to sign as is not a valid address');
-    }
-
-    const signingPubKey = AccountLib.utils.compressPubKey(publicKey);
-    const transaction = { ...txJson, SigningPubKey: '' };
-    // the signing data ends with the account the signature is made as
-    const message = AccountLib.utils.encodeTransaction(transaction, signAs, definitions);
-
-    return {
-        signAs,
-        signingPubKey,
-        transaction,
-        message,
-        // an ed25519 card signs the data itself, a secp256k1 card its SHA-512Half
-        hashToSign:
-            AccountLib.utils.getAlgorithmFromKey(signingPubKey) === 'ed25519'
-                ? message
-                : AccountLib.utils.bytesToHex(AccountLib.utils.hash(message)),
-    };
-};
-
 type SignerEntry = { Signer: { Account: string; SigningPubKey?: string; TxnSignature?: string } };
 
 /**
@@ -77,6 +36,64 @@ const accountOfSigner = (signer: unknown): string | undefined => {
         // not an address
     }
     return undefined;
+};
+
+const MAX_SIGNERS = 32;
+
+function assertSignerAccounts(transaction: Record<string, any>, signAs: string): void {
+    const owner = accountOfSigner(transaction);
+    // mergeSigners replaces all previous entries for the active account with its new signature.
+    const accounts = new Set([signAs]);
+    for (const entry of Array.isArray(transaction.Signers) ? transaction.Signers : []) {
+        const account = accountOfSigner(entry?.Signer);
+        if (!account || account === signAs) continue;
+        if (accounts.has(account)) throw new Error('Multi sign: duplicate signer account');
+        accounts.add(account);
+    }
+    if (owner && accounts.has(owner)) throw new Error('Multi sign: the transaction account cannot be a signer');
+    if (accounts.size > MAX_SIGNERS) throw new Error('Multi sign: at most 32 signers are allowed');
+}
+
+/**
+ * Multi sign with a key that only signs a hash (a Tangem card), "as" a given account.
+ *
+ * The signer of a multi signature (Signer.Account) is the account in the signer list. Its key can be the
+ * key of another account: its regular key. xrpl-accountlib's rawSigning always signs as the account of the
+ * key itself, so a signer with a card as regular key came out as the card account.
+ *
+ * @param txJson the transaction to sign
+ * @param publicKey public key of the card (as the card gives it, or compressed / with the ED prefix)
+ * @param signAs the account the signature is made as (Signer.Account)
+ * @param definitions network definitions
+ * @returns the data and the hash the card has to sign
+ */
+const prepareRawMultiSign = (
+    txJson: Record<string, any>,
+    publicKey: string,
+    signAs: string,
+    definitions?: AccountLib.XrplDefinitions,
+): PreparedRawMultiSign => {
+    if (!AccountLib.utils.isValidClassicAddress(signAs)) {
+        throw new Error('Multi sign: the account to sign as is not a valid address');
+    }
+
+    assertSignerAccounts(txJson, signAs);
+    const signingPubKey = AccountLib.utils.compressPubKey(publicKey);
+    const transaction = { ...txJson, SigningPubKey: '' };
+    // the signing data ends with the account the signature is made as
+    const message = AccountLib.utils.encodeTransaction(transaction, signAs, definitions);
+
+    return {
+        signAs,
+        signingPubKey,
+        transaction,
+        message,
+        // an ed25519 card signs the data itself, a secp256k1 card its SHA-512Half
+        hashToSign:
+            AccountLib.utils.getAlgorithmFromKey(signingPubKey) === 'ed25519'
+                ? message
+                : AccountLib.utils.bytesToHex(AccountLib.utils.hash(message)),
+    };
 };
 
 // the account id of an account (20 bytes) as hex: the ledger wants the signers in the order of this number
@@ -148,15 +165,16 @@ const signMultiWithKey = (
     definitions?: AccountLib.XrplDefinitions,
 ): SignedObjectType => {
     const { Signers: requestSigners, ...transaction } = txJson;
+    const signAs = (signer as any)?._signAs;
+    if (typeof signAs !== 'string' || signAs === '') {
+        throw new Error('Multi sign: no account to sign as');
+    }
+    assertSignerAccounts(txJson, signAs);
     const signed = AccountLib.sign(transaction, signer, definitions) as SignedObjectType;
     // What the library signed is in its bytes. Not a transaction (the library signed another kind of thing):
     // as it is, the checks of the vault look at it.
     if (signed?.type !== 'SignedTx' || typeof signed.signedTransaction !== 'string') return signed;
 
-    const signAs = (signer as any)?._signAs;
-    if (typeof signAs !== 'string' || signAs === '') {
-        throw new Error('Multi sign: no account to sign as');
-    }
     // the bytes for this signer of the transaction that was given (the transaction of the review)
     const message = AccountLib.utils.encodeTransaction(transaction, signAs, definitions);
 
@@ -192,6 +210,7 @@ const completeRawMultiSign = (
     signature: string,
     definitions?: AccountLib.XrplDefinitions,
 ): SignedObjectType => {
+    assertSignerAccounts(prepared.transaction, prepared.signAs);
     const rawSignature = String(signature).trim().toUpperCase();
     if (!/^[0-9A-F]{128}$/.test(rawSignature)) {
         throw new Error('Multi sign: the card did not give a 64 byte signature');
