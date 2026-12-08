@@ -2,7 +2,7 @@
  * DeepLink service
  * handle app deep linking
  */
-import { Linking, Alert, EmitterSubscription } from 'react-native';
+import { Linking, Alert, EmitterSubscription, NativeModules } from 'react-native';
 import { OptionsModalPresentationStyle, OptionsModalTransitionStyle } from 'react-native-navigation';
 
 import { StringTypeDetector, StringDecoder, StringType, XrplDestination, PayId } from 'xumm-string-decode';
@@ -69,6 +69,8 @@ class LinkingService {
     };
 
     checkInitialDeepLink = () => {
+        // The Android activity reader handles links and notifications together after unlock.
+        if (NativeModules.LocalNotificationModule?.peekPendingStart) return;
         // handle if app opens with link
         Linking.getInitialURL().then((url) => {
             if (url && this.initialURL !== url) {

@@ -20,6 +20,8 @@ export interface LocalNotificationModuleInterface extends NativeModule {
      * Not in a native build from before issue 728, and not on iOS.
      */
     startIntentRead?: () => void;
+    peekPendingStart?: () => Promise<{ key: string; url?: string; messageId?: string } | null>;
+    finishPendingStart?: (key: string, messageRead: boolean) => Promise<void>;
 
     /**
      * Retrieves the current badge count.

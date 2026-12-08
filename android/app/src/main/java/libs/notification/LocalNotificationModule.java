@@ -1,10 +1,11 @@
 package libs.notification;
 
 import com.xrpllabs.xumm.R;
-import com.xrpllabs.xumm.StartIntent;
+import com.xrpllabs.xumm.LaunchActivity;
+import android.os.Bundle;
 
 import android.content.Context;
-import android.os.SystemClock;
+import com.facebook.react.bridge.UiThreadUtil;
 
 import android.app.Notification;
 import android.content.SharedPreferences;
@@ -61,16 +62,14 @@ public class LocalNotificationModule extends ReactContextBaseJavaModule {
             RemoteMessage.Notification notification = remoteMessage.getNotification();
 
             if (show && notification != null) {
-                int notificationId = (int) SystemClock.uptimeMillis();
+                String notificationId = handlerKey;
 
                 // The tap starts the launch activity, with the id of the message: the same as a tap on a
                 // notification that the system showed for a push. The app comes to the front in every state
                 // (in front, in the background, process ended) and the JavaScript gets "notification opened"
                 // for this message. A broadcast can not do that: it can not bring the app to the front
                 // (issue 728).
-                PendingIntent pendingActionIntent = PendingIntent.getActivity(this.context, notificationId,
-                        NotificationOpen.launchIntent(this.context, remoteMessage.getMessageId()),
-                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                PendingIntent pendingActionIntent = NotificationOpen.tapIntent(this.context, notificationId);
 
                 NotificationCompat.Builder builder = new NotificationCompat.Builder(
                         this.context,
@@ -108,14 +107,30 @@ public class LocalNotificationModule extends ReactContextBaseJavaModule {
         }
     }
 
-    /**
-     * The JavaScript read what started the app (the opened notification, the link), after an unlock. The launch
-     * activity keeps this in its saved state: when the system ends the process and makes the activity again
-     * with the same intent, that notification or link is not handled a second time (StartIntent.oldOnRestore).
-     */
+    @ReactMethod
+    public void peekPendingStart(Promise promise) {
+        UiThreadUtil.runOnUiThread(() -> {
+            LaunchActivity activity = LaunchActivity.forStartRead();
+            Bundle start = activity == null ? null : activity.pendingStart();
+            promise.resolve(start == null ? null : Arguments.fromBundle(start));
+        });
+    }
+
+    @ReactMethod
+    public void finishPendingStart(String key, boolean messageRead, Promise promise) {
+        UiThreadUtil.runOnUiThread(() -> {
+            LaunchActivity activity = LaunchActivity.forStartRead();
+            if (activity != null) activity.finishStart(key, messageRead);
+            promise.resolve(null);
+        });
+    }
+
     @ReactMethod
     public void startIntentRead() {
-        StartIntent.markRead();
+        UiThreadUtil.runOnUiThread(() -> {
+            LaunchActivity activity = LaunchActivity.forStartRead();
+            if (activity != null) activity.legacyStartRead();
+        });
     }
 
     @ReactMethod

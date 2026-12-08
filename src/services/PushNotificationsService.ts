@@ -6,7 +6,7 @@
 import { get, isEqual } from 'lodash';
 import EventEmitter from 'events';
 
-import { Alert, Linking, NativeModules, Platform } from 'react-native';
+import { Alert, DeviceEventEmitter, Linking, NativeModules, Platform } from 'react-native';
 import { OptionsModalPresentationStyle, OptionsModalTransitionStyle } from 'react-native-navigation';
 import { utils as AccountLibUtils } from 'xrpl-accountlib';
 import { utils as firebaseUtils } from '@react-native-firebase/app';
@@ -23,13 +23,15 @@ import { AppScreens } from '@common/constants';
 import { Payload, PayloadOrigin, XAppOrigin } from '@common/libs/payload';
 
 import LoggerService, { LoggerInstance } from '@services/LoggerService';
-import NavigationService, { ComponentTypes } from '@services/NavigationService';
+import NavigationService, { ComponentTypes, RootType } from '@services/NavigationService';
 import NetworkService from '@services/NetworkService';
 
 import { StringTypeCheck } from '@common/utils/string';
 import { hasTangemIdentifyExit } from '@common/utils/tangemIdentifyNavigation';
 import { captureTangemIdentifyRoute } from '@common/helpers/tangemIdentifyRoute';
 
+import LinkingService from '@services/LinkingService';
+import { pendingStartReader } from './pendingStartIntents';
 import Localize from '@locale';
 
 /* Constants  ==================================================================== */
@@ -71,6 +73,33 @@ class PushNotificationsService extends EventEmitter {
     // sign requests of notifications between "asked from the backend" and "review asked for on the screen"
     private signRequestsOnTheirWay = 0;
     private logger: LoggerInstance;
+    private startListener?: ReturnType<typeof DeviceEventEmitter.addListener>;
+    private readAndroidStarts = pendingStartReader({
+        peek: () => LocalNotificationModule.peekPendingStart!(),
+        finish: (key, messageRead) => LocalNotificationModule.finishPendingStart!(key, messageRead),
+        handle: async start => {
+            let messageRead = !start.messageId;
+            if (start.messageId) {
+                const notification = await messaging().getInitialNotification();
+                if (notification) {
+                    messageRead = notification.messageId === start.messageId;
+                    await this.handleNotificationOpen(notification);
+                }
+            }
+            if (start.url) await LinkingService.handleDeepLink({ url: start.url });
+            return messageRead;
+        },
+        // Not during the set-up of the app (and not before a root is there): a link or a tap that
+        // comes then waits for the main screens (LinkingService listens for links on the same root).
+        // Before this reader only the link that STARTED the app waited so; a link that came while
+        // the set-up was on the screen had no listener and was dropped. Now it opens after the set-up.
+        mainRoot: () => NavigationService.getCurrentRoot() === RootType.DefaultRoot,
+        nextRoot: () =>
+            new Promise<void>((resolve) => {
+                NavigationService.once('setRoot', () => resolve());
+            }),
+        onError: (step, error) => this.logger.error(`pending Android start: ${step}`, error),
+    });
 
     /**
      * How long a set-up screen waits for the push token (issue 729). On a bad network the token can take
@@ -92,6 +121,10 @@ class PushNotificationsService extends EventEmitter {
     }
 
     initialize = async (): Promise<void> => {
+        if (LocalNotificationModule.peekPendingStart && !this.startListener) {
+            // Links also wake this reader on devices where notifications are disabled.
+            this.startListener = DeviceEventEmitter.addListener('xamanPendingStart', this.checkInitialNotification);
+        }
         // Listeners need OS permission. Obtaining an FCM token can require network retries.
         if (await this.hasNotificationPermission()) {
             this.onPermissionGranted();
@@ -295,7 +328,11 @@ class PushNotificationsService extends EventEmitter {
      * Check if the app was launched by a push notification and handle
      */
     checkInitialNotification = () => {
-        this.readInitialNotification(INITIAL_NOTIFICATION_READS);
+        if (LocalNotificationModule.peekPendingStart) {
+            this.readAndroidStarts().catch(error => this.logger.error('read pending Android intent', error));
+        } else {
+            this.readInitialNotification(INITIAL_NOTIFICATION_READS);
+        }
     };
 
     /**

@@ -1,7 +1,9 @@
 package libs.notification;
 
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 
 import com.xrpllabs.xumm.LaunchActivity;
 
@@ -27,7 +29,19 @@ public final class NotificationOpen {
         }
         intent.setPackage(context.getPackageName());
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) intent.setIdentifier(messageId);
+        else intent.addCategory("com.xrpllabs.xumm.notification." + messageId);
         intent.putExtra(KEY_MESSAGE_ID, messageId);
         return intent;
+    }
+
+    /**
+     * What the notification of one message starts at a tap. The system keeps one PendingIntent per intent
+     * identity (the extras do not count), so the identity of `launchIntent` has the whole id of the message:
+     * two notifications that wait at the same time each open their own message.
+     */
+    public static PendingIntent tapIntent(Context context, String messageId) {
+        return PendingIntent.getActivity(context, 0, launchIntent(context, messageId),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 }

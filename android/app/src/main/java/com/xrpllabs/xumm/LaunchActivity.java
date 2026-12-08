@@ -20,7 +20,8 @@ import com.facebook.react.ReactNativeHost;
 import com.reactnativenavigation.react.CommandListenerAdapter;
 import com.reactnativenavigation.views.bottomtabs.BottomTabsContainer;
 
-import libs.notification.NotificationOpen;
+import com.facebook.react.bridge.ReactContext;
+import com.facebook.react.modules.core.DeviceEventManagerModule;
 import libs.security.authentication.Biometric.BiometricModule;
 
 import java.util.Locale;
@@ -46,7 +47,8 @@ import java.lang.ref.WeakReference;
 
 public class LaunchActivity extends NavigationActivity {
 
-    private static final String STATE_START_INTENT_READ = "xaman.startIntentRead";
+    private final PendingStartIntents starts = new PendingStartIntents();
+    private boolean legacyStartReader;
     private static WeakReference<LaunchActivity> currentLaunch;
     private static double desiredWindowColumnWidthDp = Double.NaN;
 
@@ -121,95 +123,83 @@ public class LaunchActivity extends NavigationActivity {
         super.onDestroy();
     }
 
-    /**
-     * An intent that comes while React Native has no context yet is not delivered: React Native drops it.
-     * This happens when the system ended the process and kept the task. A tap on a notification (or a link)
-     * then starts the process again, the activity is made again with its OLD intent, and the tap comes as a
-     * new intent directly after onCreate. Keep that intent as the intent of the activity: the start reads
-     * it as the intent that started the app (the opened notification, the link), the same as after a cold
-     * start. With a context, React Native delivers the intent itself and the activity keeps its intent
-     * (issue 728). A plain start (the launcher) carries nothing to open and is not kept.
-     */
     @Override
     public void onNewIntent(Intent intent) {
-        if (StartIntent.keepForStart(carriesSomethingToOpen(intent), reactContextUp())) {
-            setIntent(intent);
+        if (!starts.add(intent)) {
+            // Nothing to open: not kept, the intent goes on as it came.
+            super.onNewIntent(intent);
+            return;
         }
-        super.onNewIntent(intent);
+        setIntent(starts.liveIntent(getIntent()));
+        if (legacyStartReader) {
+            // JavaScript that calls startIntentRead and has no peekPendingStart, on this binary: it does not
+            // exist in a store build. Each store build has its own over-the-air runtime version, so this
+            // binary only runs JavaScript made with it (which has the reader), and older JavaScript never
+            // gets this binary. In that mix a tap before the first startIntentRead would be taken off the
+            // intent with no reader, and later entries would stay in the list (the limits of
+            // PendingStartQueue keep it small). The branch only keeps such a mix on the path of the
+            // library; do not build on it.
+            super.onNewIntent(intent);
+        } else {
+            // Firebase otherwise consumes its persisted notification here, even if the JS has no
+            // listener yet. The unlocked reader resolves it using the id on the live intent.
+            super.onNewIntent(PendingStartIntents.withoutOpenFields(intent));
+            wakeStartReader();
+        }
     }
 
-    /**
-     * The id of a notification, or a link: what the JavaScript reads from the intent that started the app
-     * (the rule is StartIntent.carriesSomethingToOpen).
-     */
-    private static boolean carriesSomethingToOpen(@Nullable Intent intent) {
-        if (intent == null) {
-            return false;
-        }
-        try {
-            // the extras first: an intent whose extras can not be read carries nothing for the start
-            Bundle extras = intent.getExtras();
-            Object messageId = extras != null ? extras.get(NotificationOpen.KEY_MESSAGE_ID) : null;
-            Object messageIdOld = extras != null ? extras.get(NotificationOpen.KEY_MESSAGE_ID_OLD) : null;
-            return StartIntent.carriesSomethingToOpen(
-                    intent.getAction(), intent.getData() != null, messageId, messageIdOld);
-        } catch (RuntimeException ignored) {
-            return false;
+    private void prepareStartIntent(Bundle savedInstanceState) {
+        starts.restore(getIntent(), savedInstanceState);
+        setIntent(starts.liveIntent(getIntent()));
+    }
+
+    private void wakeStartReader() {
+        ReactNativeHost host = ((ReactApplication) getApplication()).getReactNativeHost();
+        if (!host.hasInstance() || starts.first() == null) return;
+        ReactContext react = host.getReactInstanceManager().getCurrentReactContext();
+        if (react != null && react.hasActiveReactInstance()) {
+            react.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class).emit("xamanPendingStart", null);
         }
     }
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putBoolean(STATE_START_INTENT_READ, StartIntent.wasRead());
+        starts.save(outState);
     }
 
-    /**
-     * An activity that the system makes again gets the intent that first started its task. When the JavaScript
-     * read that intent in an earlier process, its notification and link are old (StartIntent.oldOnRestore).
-     */
-    private void prepareStartIntent(@Nullable Bundle savedInstanceState) {
-        boolean startIntentReadBefore =
-                savedInstanceState != null && savedInstanceState.getBoolean(STATE_START_INTENT_READ, false);
-        StartIntent.startOfActivity(startIntentReadBefore);
-        if (StartIntent.oldOnRestore(savedInstanceState != null, startIntentReadBefore)) {
-            forgetStartIntent();
+    @Nullable
+    public Bundle pendingStart() {
+        legacyStartReader = false;
+        return starts.first();
+    }
+
+    public static LaunchActivity forStartRead() {
+        return currentLaunch == null ? null : currentLaunch.get();
+    }
+
+    public void finishStart(String key, boolean messageRead) {
+        if (messageRead) startRead(key);
+        else {
+            starts.deferMessage(key);
+            setIntent(starts.liveIntent(getIntent()));
         }
     }
 
-    /**
-     * Takes the notification and the link off the intent of this activity (see StartIntent.oldOnRestore). The
-     * rest of the intent stays.
-     */
-    private void forgetStartIntent() {
-        try {
-            Intent intent = getIntent();
-            if (intent == null) {
-                return;
-            }
-            intent.removeExtra(NotificationOpen.KEY_MESSAGE_ID);
-            intent.removeExtra(NotificationOpen.KEY_MESSAGE_ID_OLD);
-            if (intent.getData() != null) {
-                intent.setData(null);
-            }
-        } catch (RuntimeException ignored) {
-            // an intent that can not be read: nothing to forget
-        }
+    public void startRead(String key) {
+        if (starts.read(key)) setIntent(starts.liveIntent(getIntent()));
     }
 
-    private boolean reactContextUp() {
-        try {
-            ReactNativeHost host = ((ReactApplication) getApplication()).getReactNativeHost();
-            return host.hasInstance() && host.getReactInstanceManager().getCurrentReactContext() != null;
-        } catch (RuntimeException ignored) {
-            // not known: the intent goes the way it went before
-            return true;
-        }
+    public void legacyStartRead() {
+        legacyStartReader = true;
+        Bundle head = starts.first();
+        if (head != null) startRead(head.getString("key"));
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        wakeStartReader();
         AndroidWindowLayout.refreshWindowState(this);
     }
 

@@ -171,6 +171,7 @@ public class LaunchActivity extends android.app.Activity {
   public static void hideLaunchSplashIfPresent(){}
   private void seedInsetsFromResources(){} private void finishOtherXamanTasks(){} private void setSplashLayout(){}
   private void prepareStartIntent(Bundle state){}
+  private void wakeStartReader(){}
   public void create(){onCreate(null);} public void destroy(){onDestroy();} public void resume(){onResume();}
   METHODS
 }

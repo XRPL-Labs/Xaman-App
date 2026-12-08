@@ -11,6 +11,8 @@ import messaging from '@react-native-firebase/messaging';
 import { AppScreens } from '@common/constants';
 import { setUserInApp } from '@common/helpers/lockGate';
 import { Navigator } from '@common/helpers/navigator';
+import LinkingService from '../LinkingService';
+import NavigationService, { RootType } from '../NavigationService';
 import { Payload, PayloadOrigin } from '@common/libs/payload';
 
 import PushNotificationsService from '../PushNotificationsService';
@@ -51,8 +53,11 @@ describe('the notification that started the app (issue 728)', () => {
     let payloadFrom: jest.SpyInstance;
     let showModal: jest.SpyInstance;
     let alert: jest.SpyInstance;
+    let root: jest.SpyInstance;
 
     beforeEach(() => {
+        // the main screens are the root (the set-up: pendingStartSetUp.test.ts)
+        root = jest.spyOn(NavigationService, 'getCurrentRoot').mockReturnValue(RootType.DefaultRoot);
         payloadFrom = jest.spyOn(Payload, 'from').mockImplementation(async (uuid: any) => {
             const payload = new Payload();
             // @ts-ignore (the test reads back which request the review got)
@@ -70,6 +75,7 @@ describe('the notification that started the app (issue 728)', () => {
     afterEach(() => {
         setUserInApp(true);
         startedBy(null);
+        root.mockRestore();
         payloadFrom.mockRestore();
         showModal.mockRestore();
         alert.mockRestore();
@@ -98,6 +104,60 @@ describe('the notification that started the app (issue 728)', () => {
         expect(payloadFrom).toHaveBeenCalledWith(REQUEST_A, PayloadOrigin.PUSH_NOTIFICATION);
         expect(reviews()).toEqual([REQUEST_A]);
         expect(alert).not.toHaveBeenCalled();
+    });
+
+    it('keeps an unread Android tap across a locked start and repeated resume events', async () => {
+        setUserInApp(false);
+        const native = NativeModules.LocalNotificationModule;
+        const peek = jest.fn().mockResolvedValueOnce({ key: 'activity-slot', messageId: 'message-a' })
+            .mockResolvedValue(null);
+        const finish = jest.fn().mockResolvedValue(undefined);
+        native.peekPendingStart = peek;
+        native.finishPendingStart = finish;
+        try {
+            startedBy(signRequestPush('message-a', REQUEST_A));
+            PushNotificationsService.checkInitialNotification();
+            PushNotificationsService.checkInitialNotification();
+            await settle();
+            expect(peek).not.toHaveBeenCalled();
+            expect(finish).not.toHaveBeenCalled();
+            expect(payloadFrom).not.toHaveBeenCalled();
+            expect(showModal).not.toHaveBeenCalled();
+            setUserInApp(true);
+            await settle();
+            expect(reviews()).toEqual([REQUEST_A]);
+            expect(finish.mock.calls).toEqual([['activity-slot', true]]);
+            expect(payloadFrom).toHaveBeenCalledTimes(1);
+        } finally {
+            delete native.peekPendingStart;
+            delete native.finishPendingStart;
+        }
+    });
+
+    it('delivers an early Android link only after unlock, even when Firebase has no message yet', async () => {
+        setUserInApp(false);
+        const native = NativeModules.LocalNotificationModule;
+        const url = 'https://xaman.app/';
+        const link = jest.spyOn(LinkingService, 'handleDeepLink').mockResolvedValue(undefined);
+        const entry = { key: 'activity-slot', url, messageId: 'message-b' };
+        native.peekPendingStart = jest.fn().mockResolvedValueOnce(entry).mockResolvedValueOnce(entry);
+        const finish = jest.fn().mockResolvedValue(undefined);
+        native.finishPendingStart = finish;
+        try {
+            startedBy(null);
+            PushNotificationsService.checkInitialNotification();
+            await settle();
+            expect(link).not.toHaveBeenCalled();
+            expect(finish).not.toHaveBeenCalled();
+            setUserInApp(true);
+            await settle();
+            expect(link.mock.calls).toEqual([[{ url }]]);
+            expect(finish.mock.calls).toEqual([['activity-slot', false]]);
+        } finally {
+            link.mockRestore();
+            delete native.peekPendingStart;
+            delete native.finishPendingStart;
+        }
     });
 
     it('opens at once when the app is unlocked at the start (no lock needed)', async () => {
