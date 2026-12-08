@@ -45,16 +45,18 @@ class LabelStep extends Component<Props, State> {
             return;
         }
 
-        // set the label
-        setLabel(label, () => {
+        // set the label, without spaces at the start and the end
+        setLabel(label.trim(), () => {
             // go to next step
             goNext('FinishStep');
         });
     };
 
     onLabelTextChange = (label: string) => {
+        // No trim here: a trim at each change removes the space that the user types between two words (issue 801).
+        // The label is trimmed when the user goes on.
         this.setState({
-            label: label.trim().replace(/\n/g, '').substring(0, AppConfig.accountLabelLimit),
+            label: label.replace(/\n/g, '').substring(0, AppConfig.accountLabelLimit),
         });
     };
 

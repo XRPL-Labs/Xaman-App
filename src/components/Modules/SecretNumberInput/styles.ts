@@ -25,8 +25,12 @@ export default StyleService.create({
     inputBoxActiveError: {
         borderColor: '$red',
     },
+    // The digits of the secret numbers. Not the mono font: its zero has a dot in the middle, and at this size
+    // a reader can take it for an 8 (issue 800). This font has a plain zero; `tabular-nums` gives each digit
+    // the same width.
     inputText: {
-        fontFamily: AppFonts.base.familyMonoBold,
+        fontFamily: AppFonts.base.familyBold,
+        fontVariant: ['tabular-nums'],
         fontSize: AppFonts.h4.size,
         textAlign: 'center',
         color: '$blue',

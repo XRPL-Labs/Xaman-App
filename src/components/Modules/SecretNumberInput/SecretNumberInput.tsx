@@ -151,7 +151,14 @@
             const fullPane = context?.fullPane === true;
 
             if (readonly) {
-                return <SensitiveAccessibilityView>{this.renderRows()}</SensitiveAccessibilityView>;
+                // The rows have a width of 80 % of this view. Without the full width of its parent, the view is
+                // only as wide as its content: the bars of the other rows shrink and their letter is not in the
+                // centre (as it was before this view came around the rows).
+                return (
+                    <SensitiveAccessibilityView style={AppStyles.stretchSelf}>
+                        {this.renderRows()}
+                    </SensitiveAccessibilityView>
+                );
             }
 
             return (
