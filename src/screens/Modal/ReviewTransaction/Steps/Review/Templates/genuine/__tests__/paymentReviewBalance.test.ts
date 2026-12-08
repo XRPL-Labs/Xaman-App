@@ -13,6 +13,31 @@ describe('sendMaxIssuedBySender (issue 729)', () => {
         })).toBe(true);
     });
 
+    // low point of the review of PR 781
+    it('is false for an issuer that also holds the code of another issuer (a line above zero)', () => {
+        const lines = [
+            { currency: { currencyCode: 'USD' }, balance: '-1' },
+            { currency: { currencyCode: 'USD' }, balance: '2' },
+        ];
+        expect(sendMaxIssuedBySender({ ...base, lines })).toBe(false);
+        // a line of another code above zero does not count
+        expect(sendMaxIssuedBySender({
+            ...base,
+            lines: [
+                { currency: { currencyCode: 'USD' }, balance: '-1' },
+                { currency: { currencyCode: 'EUR' }, balance: '2' },
+            ],
+        })).toBe(true);
+    });
+
+    it('is true for an own-token Amount with that code, also when it holds the code of another issuer', () => {
+        const lines = [
+            { currency: { currencyCode: 'USD' }, balance: '-1' },
+            { currency: { currencyCode: 'USD' }, balance: '2' },
+        ];
+        expect(sendMaxIssuedBySender({ ...base, amountOfSender: true, lines })).toBe(true);
+    });
+
     it('is false for a holder (lines above zero, the Amount of another issuer)', () => {
         expect(sendMaxIssuedBySender({
             ...base, lines: [{ currency: { currencyCode: 'USD' }, balance: '3' }],

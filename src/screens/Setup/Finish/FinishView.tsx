@@ -13,7 +13,7 @@ import { Navigator } from '@common/helpers/navigator';
 import { AppScreens } from '@common/constants';
 import { WebLinks } from '@common/constants/endpoints';
 
-import { BackendService, AuthenticationService, StyleService } from '@services';
+import { BackendService, AuthenticationService, PushNotificationsService, StyleService } from '@services';
 
 import Localize from '@locale';
 
@@ -68,7 +68,10 @@ class FinishView extends Component<Props, State> {
             const { user, device } = await BackendService.initUser();
 
             // register the device in Xaman backend
-            const accessToken = await BackendService.activateDevice(user, device);
+            // the set-up never waits long for the push token (issue 729): after the time limit it goes on
+            const accessToken = await BackendService.activateDevice(user, device, {
+                tokenWaitMs: PushNotificationsService.SETUP_TOKEN_WAIT_MS,
+            });
 
             // persist profile before marking the app initialized
             await ProfileRepository.saveProfile({

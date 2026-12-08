@@ -55,6 +55,15 @@ const alertIsOpen = () => [...openDialogs].some((dialog) => dialog.alert);
 
 const showNextWhenFree = () => {
     if (alertIsOpen()) return;
+    if (!isUserInApp()) {
+        // The app locked while a dialog of the line was open (issue 710): every dialog of the line waits
+        // for the user again, in the order of the line. (One at a time here put the later ones of the
+        // line behind the first one, and the order after the unlock was 1, 3, 2.)
+        const line = whenFreeLine;
+        whenFreeLine = [];
+        line.forEach((next) => next());
+        return;
+    }
     whenFreeLine.shift()?.();
 };
 
@@ -133,6 +142,9 @@ const whenFree = (show: () => void) => {
     whenAllowed(() => {
         if (!alertIsOpen()) {
             show();
+            // A dialog whose answer the app can not know (iOS: one with no list of buttons) is not an open
+            // dialog of the line: the dialogs after it do not wait for its answer (issue 710).
+            if (whenFreeLine.length > 0 && !alertIsOpen()) Promise.resolve().then(showNextWhenFree);
             return;
         }
         whenFreeLine.push(() => whenFree(show));

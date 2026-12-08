@@ -408,6 +408,74 @@ describe('alert gate', () => {
             expect(second).toHaveBeenCalledTimes(1);
         });
 
+        // Issue 710 (low point of the review of PR 783): the order was 1, 3, 2
+        it('one-button information that the lock closed comes first again; the rest keep their order', async () => {
+            const answers: string[] = [];
+            setUserInApp(false);
+            Alert.alert('One', 'M', [{ text: 'OK' }]);
+            Alert.alert('Two', 'M', [{ text: 'OK', onPress: () => answers.push('Two') }]);
+            Alert.alert('Three', 'M', [{ text: 'OK', onPress: () => answers.push('Three') }]);
+            setUserInApp(true);
+            await flush();
+            expect(titles()).toEqual(['One']);
+            // a lock while "One" is on the screen
+            setUserInApp(false);
+            await closeDialogsAtLock();
+            await flush();
+            expect(titles()).toEqual(['One']);
+            setUserInApp(true);
+            await flush();
+            expect(titles()).toEqual(['One', 'One']);
+            press(1);
+            await flush();
+            expect(titles()).toEqual(['One', 'One', 'Two']);
+            press(2);
+            await flush();
+            expect(titles()).toEqual(['One', 'One', 'Two', 'Three']);
+            press(3);
+            await flush();
+            expect(answers).toEqual(['Two', 'Three']);
+            expect(alert).toHaveBeenCalledTimes(4);
+        });
+
+        it('a lock with "One" open, then a new dialog while locked: all come after the unlock, in order', async () => {
+            setUserInApp(false);
+            Alert.alert('One', 'M', [{ text: 'OK' }]);
+            Alert.alert('Two', 'M', [{ text: 'OK', onPress: jest.fn() }]);
+            setUserInApp(true);
+            await flush();
+            setUserInApp(false);
+            await closeDialogsAtLock();
+            Alert.alert('Three', 'M', [{ text: 'OK', onPress: jest.fn() }]);
+            await flush();
+            setUserInApp(true);
+            await flush();
+            expect(titles()).toEqual(['One', 'One']);
+            press(1);
+            await flush();
+            press(2);
+            await flush();
+            expect(titles()).toEqual(['One', 'One', 'Two', 'Three']);
+        });
+
+        // Issue 710 (low point of the review of PR 783): such a dialog stopped the line
+        it('a dialog with no list of buttons (its answer is not known) does not stop the ones after it', async () => {
+            setUserInApp(false);
+            Alert.alert('One', 'M', [{ text: 'OK', onPress: jest.fn() }]);
+            Alert.prompt('Bare prompt', 'M');
+            Alert.alert('Bare alert', 'M', []);
+            Alert.alert('After', 'M', [{ text: 'OK', onPress: jest.fn() }]);
+            setUserInApp(true);
+            await flush();
+            expect(titles()).toEqual(['One']);
+            expect(prompt).not.toHaveBeenCalled();
+            press(0);
+            await flush();
+            expect(prompt).toHaveBeenCalledTimes(1);
+            expect(prompt.mock.calls[0][2]).toBeUndefined();
+            expect(titles()).toEqual(['One', 'Bare alert', 'After']);
+        });
+
         it('a prompt that waited is in the same line', async () => {
             setUserInApp(false);
             Alert.alert('One', 'M', [{ text: 'OK', onPress: jest.fn() }]);

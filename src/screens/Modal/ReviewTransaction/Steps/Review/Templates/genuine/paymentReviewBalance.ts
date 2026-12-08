@@ -23,6 +23,11 @@ export function showSpendableNextToSendMax(
  *
  * The sender issues the code when the Amount is its own token with the same code, or when one of its lines with
  * that code has a balance below zero (what it issued on that line).
+ *
+ * An issuer that also holds a token with the same code of another issuer (a line with that code above zero) keeps
+ * the "Available" line: "any issuer" can pay with that held token, and the row shows what it holds of the code.
+ * Not when the Amount is its own token with that code: that payment issues the token and uses no held token, so
+ * a held amount under the Send Max would read as a shortage that is not there.
  */
 export function sendMaxIssuedBySender(options: {
     /** the Send Max has the sender as its issuer ("any issuer") */
@@ -39,11 +44,17 @@ export function sendMaxIssuedBySender(options: {
         return false;
     }
 
+    // the Amount is its own token: the payment issues it and uses no held token of another issuer
     if (amountOfSender && amountCurrency === sendMaxCurrency) {
         return true;
     }
 
-    return Array.from(lines || []).some(
-        (line) => line?.currency?.currencyCode === sendMaxCurrency && Number(line.balance) < 0,
-    );
+    const linesOfCode = Array.from(lines || []).filter((line) => line?.currency?.currencyCode === sendMaxCurrency);
+
+    // it holds this code of another issuer: the row shows what it holds (issue 729)
+    if (linesOfCode.some((line) => Number(line.balance) > 0)) {
+        return false;
+    }
+
+    return linesOfCode.some((line) => Number(line.balance) < 0);
 }
