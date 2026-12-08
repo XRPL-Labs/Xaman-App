@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Šis tokens jau eksistē. Jūs nevarat pievienot to pašu tokenu vēlreiz.",
     "issuerAddressCopiedToClipboard": "Izdevēja adrese nokopēta starpliktuvē",
     "holderAddressCopiedToClipboard": "Turētāja adrese nokopēta starpliktuvē",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Turētājs: %{holder}",
     "counterpartyLabel": "Pretpuse: %{counterparty}",
     "youFrozeThisTrustLine": "Jūs iesaldējāt šo TrustLine",

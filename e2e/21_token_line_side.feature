@@ -128,3 +128,7 @@ Feature: Tokens: a trust line from the side of the holder and from the side of t
             | currency | limit      |
             | ZER      | 0          |
             | FIX      | 1000000000 |
+
+    Scenario: Three holders are accessible from the issued total
+        Then the issuer has three holders and one frozen line
+        Then the total opens its three holders and the frozen holder opens the existing sheet

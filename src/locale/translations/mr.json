@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "This token already exists. You cannot add the same token again.",
     "issuerAddressCopiedToClipboard": "Issuer address copied to the clipboard",
     "holderAddressCopiedToClipboard": "धारकाचा पत्ता क्लिपबोर्डवर कॉपी केला",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "धारक: %{holder}",
     "counterpartyLabel": "प्रतिपक्ष: %{counterparty}",
     "youFrozeThisTrustLine": "आपण ही TrustLine गोठवली आहे",

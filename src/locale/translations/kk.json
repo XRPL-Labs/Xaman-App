@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Бұл токен бұрыннан бар. Бірдей токенді екі рет қосу мүмкін емес!",
     "issuerAddressCopiedToClipboard": "Шығарушы мекенжайы алмасу буферіне көшірілді",
     "holderAddressCopiedToClipboard": "Ұстаушы мекенжайы алмасу буферіне көшірілді",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Ұстаушы: %{holder}",
     "counterpartyLabel": "Контрагент: %{counterparty}",
     "youFrozeThisTrustLine": "Бұл TrustLine-ды сіз мұздаттыңыз",

@@ -37,6 +37,9 @@ import { XAppOrigin } from '@common/libs/payload';
 import { OptionsModalPresentationStyle, OptionsModalTransitionStyle } from 'react-native-navigation';
 import { TokenAvatar } from '@components/Modules/TokenElement';
 import AccountService from '@services/AccountService';
+import { type IssuerHolders, HOLDER_LIST_LIMIT } from '@common/utils/issuerHolders';
+import { homeTokenRows, isDisplayRow, reorderedPositions } from './holderRows';
+import type { TokenHoldersProps } from '@screens/Overlay/TokenHolders';
 
 /* Types ==================================================================== */
 interface Props {
@@ -54,6 +57,10 @@ interface Props {
 
 interface State {
     accountStateVersion: number;
+    groups?: IssuerHolders;
+    // an issuer's rows: a request to build them again (revision) and the request they are built for
+    revision: number;
+    builtRevision: number;
     lineWorthLoading?: boolean;
     account: AccountModel;
     tokens: TrustLineModel[];
@@ -82,6 +89,12 @@ interface State {
     };
 }
 
+// The holder groups of the account. None for an account that issues nothing: its list is as before.
+const holderGroups = (account: AccountModel, network: Props['network']) => {
+    const groups = AccountService.getIssuerHolders(account.address, network);
+    return groups?.size ? groups : undefined;
+};
+
 /* Component ==================================================================== */
 class TokensList extends Component<Props, State> {
     private readonly dragSortableRef: React.RefObject<SortableFlatList>;
@@ -90,7 +103,8 @@ class TokensList extends Component<Props, State> {
         super(props);
 
         const { account } = props;
-        const tokens = (account.lines?.sorted([['order', false]]) as TrustLineModel[] | undefined) ?? [];
+        const groups = holderGroups(account, props.network);
+        const tokens = homeTokenRows(account.lines?.sorted([['order', false]]) ?? [], account.address, groups);
 
         const settings = CoreRepository.getSettings();
 
@@ -98,7 +112,10 @@ class TokensList extends Component<Props, State> {
         const accWorthContext = !settings.discreetMode && isValidNetwork;
 
         this.state = {
-            accountStateVersion: account.getStateVersion(),
+            groups,
+            revision: 0,
+            builtRevision: 0,
+            accountStateVersion: groups ? account.sequence : account.getStateVersion(),
             account,
             tokens,
             dataSource: tokens,
@@ -138,6 +155,7 @@ class TokensList extends Component<Props, State> {
     };
 
     componentDidMount(): void {
+        AccountService.on('issuerHoldersUpdated', this.onHoldersUpdate);
         // listen for token updates
         // this is needed when a single token favorite status changed
         TrustLineRepository.on('trustLineUpdate', this.onTrustLineUpdate);
@@ -166,6 +184,7 @@ class TokensList extends Component<Props, State> {
     }
 
     componentWillUnmount(): void {
+        AccountService.off('issuerHoldersUpdated', this.onHoldersUpdate);
         // remove trustLine update listener
         TrustLineRepository.off('trustLineUpdate', this.onTrustLineUpdate);
         // remove listener
@@ -178,6 +197,8 @@ class TokensList extends Component<Props, State> {
         const { discreetMode, spendable, experimentalUI, network, headerHidden } = this.props;
         const {
             dataSource,
+            groups,
+            builtRevision,
             accountStateVersion,
             reorderEnabled,
             filters,
@@ -192,6 +213,8 @@ class TokensList extends Component<Props, State> {
                     !isEqual(nextState.tokenPrices, tokenPrices) ||
                     !isEqual(nextState.accWorthEnabled, accWorthEnabled) ||
                     !isEqual(nextState.assetPricesInList, assetPricesInList) ||
+                    nextState.groups !== groups ||
+                    nextState.builtRevision !== builtRevision ||
                     nextProps.headerHidden !== headerHidden ||
                     !isEqual(nextProps.spendable, spendable) ||
                     !isEqual(nextProps.network, network) ||
@@ -213,12 +236,15 @@ class TokensList extends Component<Props, State> {
     }
 
     static getDerivedStateFromProps(nextProps: Props, prevState: State): Partial<State> | null {
-        // calculate account state version
-        const accountStateVersion = nextProps.account.getStateVersion();
-
         // on switch account or data update replace the dataSource and account
         // check if prev account is not valid anymore
-        if (!prevState.account.isValid() || !isEqual(accountStateVersion, prevState.accountStateVersion)) {
+        const groups = holderGroups(nextProps.account, nextProps.network);
+        // The account sync publishes a new complete holder index with every line refresh.
+        // Serializing thousands of hidden Realm objects here blocks every Home render.
+        const accountStateVersion = groups ? nextProps.account.sequence : nextProps.account.getStateVersion();
+        if (!prevState.account.isValid() || prevState.account.address !== nextProps.account.address ||
+            groups !== prevState.groups || prevState.revision !== prevState.builtRevision ||
+            !isEqual(accountStateVersion, prevState.accountStateVersion)) {
             // check if account switched then clear filter and reordering state
             let filtersState = {
                 filters: prevState.filters,
@@ -244,7 +270,8 @@ class TokensList extends Component<Props, State> {
             const { filters, reorderEnabled } = filtersState;
 
             // update tokens and dataSource
-            const tokens = nextProps.account.lines?.sorted([['order', false]]) as TrustLineModel[] | undefined;
+            const tokens = homeTokenRows(nextProps.account.lines?.sorted([['order', false]]) ?? [],
+                nextProps.account.address, groups);
             let dataSource = filters ? TokensList.getFilteredList(tokens, filters) : tokens;
 
             // if reorder already enabled, keep the sorting in the dataSource and update the list
@@ -253,6 +280,8 @@ class TokensList extends Component<Props, State> {
             }
 
             return {
+                groups,
+                builtRevision: prevState.revision,
                 accountStateVersion,
                 account: nextProps.account,
                 tokens,
@@ -303,14 +332,35 @@ class TokensList extends Component<Props, State> {
         return filtered ?? [];
     };
 
+    onHoldersUpdate = (address: string) => {
+        const { account } = this.props;
+        // A new zero-balance holder can leave every stored field, including the version, unchanged.
+        if (account.address === address) this.setState({});
+    };
+
+    // An issuer's list holds its rows (see homeTokenRows) and its version is the account sequence: build the rows
+    // again, so that each row draws again with the new values.
+    rebuildRows = () => {
+        this.setState(({ revision }) => ({ revision: revision + 1 }));
+    };
+
     onCurrencyDetailsUpdate = () => {
         // update the token list if any of token details changed
-        this.forceUpdate();
+        const { groups } = this.state;
+        if (groups) {
+            this.rebuildRows();
+        } else {
+            this.forceUpdate();
+        }
     };
 
     onTrustLineUpdate = (updatedToken: TrustLineModel, changes: Partial<TrustLineModel>) => {
         // update the token in the list if token favorite changed
-        if (has(changes, 'favorite')) {
+        // An issuer: also for a change of the order (see rebuildRows). Each other account: as before.
+        const { groups } = this.state;
+        if (groups && (has(changes, 'favorite') || has(changes, 'order'))) {
+            this.rebuildRows();
+        } else if (has(changes, 'favorite')) {
             this.forceUpdate();
         }
     };
@@ -329,7 +379,7 @@ class TokensList extends Component<Props, State> {
 
     onTokenItemPress = (token: TrustLineModel) => {
         const { spendable } = this.props;
-        const { account, reorderEnabled } = this.state;
+        const { account, groups, reorderEnabled } = this.state;
 
         // ignore if reordering is enabled
         if (!token || reorderEnabled || token?.id === 'native') {
@@ -403,7 +453,10 @@ class TokensList extends Component<Props, State> {
         if (spendable) {
             Navigator.showOverlay<TokenSettingsOverlayProps>(
                 AppScreens.Overlay.TokenSettings,
-                { token, account },
+                {
+                    token, account, displayOnly: isDisplayRow(token),
+                    holderCount: token.obligation ? groups?.get(token.currency.currencyCode)?.count : undefined,
+                },
                 {
                     overlay: {
                         interceptTouchOutside: false,
@@ -412,6 +465,19 @@ class TokensList extends Component<Props, State> {
                 },
             );
         }
+    };
+
+    onHoldersPress = (token: TrustLineModel) => {
+        const { discreetMode, network } = this.props;
+        const { account, groups } = this.state;
+        const group = groups?.get(token.currency.currencyCode);
+        if (!group || !group.lines.length) return;
+        Navigator.showOverlay<TokenHoldersProps>(AppScreens.Overlay.TokenHolders, {
+            title: token.getFormattedCurrency(),
+            account, network, currency: token.currency.currencyCode,
+            discreetMode,
+            onSelect: this.onTokenItemPress,
+        });
     };
 
     onNativeItemPress = () => {
@@ -464,15 +530,11 @@ class TokensList extends Component<Props, State> {
     };
 
     saveTokensOrder = () => {
-        const { dataSource } = this.state;
+        const { dataSource, account } = this.state;
 
-        for (let i = 0; i < dataSource.length; i++) {
-            if (dataSource[i].id) {
-                TrustLineRepository.update({
-                    id: dataSource[i].id,
-                    order: i,
-                });
-            }
+        const stored = Array.from(account.lines?.sorted([['order', false]]) ?? []);
+        for (const position of reorderedPositions(stored, dataSource)) {
+            TrustLineRepository.update(position);
         }
 
         // toggle reordering
@@ -532,6 +594,7 @@ class TokensList extends Component<Props, State> {
         const { discreetMode, experimentalUI, network } = this.props;
         const {
             account,
+            groups,
             reorderEnabled,
             assetPricesInList,
             tokenPrices,
@@ -566,6 +629,9 @@ class TokensList extends Component<Props, State> {
                 subPrefix={asset}
                 saturate={experimentalUI}
                 selfIssued={item.currency.issuer === account.address}
+                onHoldersPress={!reorderEnabled && item.obligation &&
+                    (groups?.get(item.currency.currencyCode)?.count ?? HOLDER_LIST_LIMIT) < HOLDER_LIST_LIMIT
+                    ? this.onHoldersPress : undefined}
                 onPress={this.onTokenItemPress}
                 onMoveTopPress={this.onItemMoveTopPress}
             />
@@ -664,7 +730,7 @@ class TokensList extends Component<Props, State> {
                     <ReorderableList
                         key={`token-reorder-${account.address}-${network?.key ?? ''}`}
                         testID="token-reorder-scroll"
-                        data={Array.from(dataSource).filter(token => token?.isValid())}
+                        data={Array.from(dataSource).filter(token => token?.isValid() && !isDisplayRow(token))}
                         sortable
                         keyExtractor={this.keyExtractor}
                         renderItem={(item, index) => this.renderItem({ item, index })}

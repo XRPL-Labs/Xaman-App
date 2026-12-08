@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Tento token už existuje. Nemôžete pridať rovnaký token znova.",
     "issuerAddressCopiedToClipboard": "Adresa emitenta skopírovaná do schránky",
     "holderAddressCopiedToClipboard": "Adresa držiteľa bola skopírovaná do schránky",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Držiteľ: %{holder}",
     "counterpartyLabel": "Protistrana: %{counterparty}",
     "youFrozeThisTrustLine": "Tento TrustLine ste zmrazili vy",

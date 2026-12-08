@@ -8,6 +8,7 @@
 import Realm from 'realm';
 import { EXTERNAL_ASSET_LIMIT } from '@common/helpers/externalAssets';
 
+import { ambiguousPeer } from '@common/utils/issuerHolders';
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
 import { trustLineSide, trustLineWarning, TrustLineWarning } from '@common/utils/trustLineSide';
 
@@ -167,20 +168,11 @@ class TrustLine extends Realm.Object<TrustLine> {
         return NormalizeCurrencyCode(this.currency.currencyCode);
     }
 
-    private hasAmbiguousPeer(): boolean {
-        if (Number(this.balance) !== 0 || !(Number(this.limit_peer) > 0) ||
-            this.obligation || this.isMPToken() || this.isLiquidityPoolToken() || this.isExternalAsset()) {
-            return false;
-        }
-        if (Number(this.limit) > 0) return true;
-        const nonDefaultQuality = [this.quality_in, this.quality_out].some(
-            (quality) => !!quality && quality !== 1_000_000_000,
-        );
-        if (this.freeze || nonDefaultQuality) return true;
-
-        // No Ripple defaults to the opposite of the owning account's DefaultRipple flag.
+    hasAmbiguousPeer(): boolean {
+        if (Number(this.balance) !== 0 || !(Number(this.limit_peer) > 0)) return false;
+        if (this.obligation || this.isMPToken() || this.isLiquidityPoolToken() || this.isExternalAsset()) return false;
         const details = this.owners?.[0];
-        return !!details?.flagsString && !!this.no_ripple === !!details.flags.defaultRipple;
+        return ambiguousPeer(this, details?.flagsString ? !!details.flags.defaultRipple : undefined);
     }
 
     getFormattedIssuer(owner?: string, maxLength = 11, labeledAddressLength = maxLength): string {

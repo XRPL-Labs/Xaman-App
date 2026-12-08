@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "ഈ ടോക്കൺ ഇതിനകം നിലവിലുണ്ട്. നിങ്ങൾക്ക് ഇതേ ടോക്കൺ വീണ്ടും ചേർക്കാൻ കഴിയില്ല.",
     "issuerAddressCopiedToClipboard": "ഇഷ്യൂവർ വിലാസം ക്ലിപ്പ്ബോർഡിലേക്ക് പകർത്തി",
     "holderAddressCopiedToClipboard": "ഹോൾഡർ വിലാസം ക്ലിപ്പ്ബോർഡിലേക്ക് പകർത്തി",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "ഹോൾഡർ: %{holder}",
     "counterpartyLabel": "എതിർകക്ഷി: %{counterparty}",
     "youFrozeThisTrustLine": "നിങ്ങൾ ഈ TrustLine മരവിപ്പിച്ചു",

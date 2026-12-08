@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Овај токен већ постоји. Не можете додати исти токен поново.",
     "issuerAddressCopiedToClipboard": "Issuer address copied to the clipboard",
     "holderAddressCopiedToClipboard": "Адреса власника је копирана у привремену меморију",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Власник: %{holder}",
     "counterpartyLabel": "Druga strana: %{counterparty}",
     "youFrozeThisTrustLine": "Ви сте замрзли овај TrustLine",

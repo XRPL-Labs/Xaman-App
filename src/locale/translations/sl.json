@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Ta žeton že obstaja. Istega žetona ne morete več dodati.",
     "issuerAddressCopiedToClipboard": "Issuer address copied to the clipboard",
     "holderAddressCopiedToClipboard": "Naslov imetnika je bil kopiran v odložišče",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Imetnik: %{holder}",
     "counterpartyLabel": "Nasprotna stranka: %{counterparty}",
     "youFrozeThisTrustLine": "Ta TrustLine ste zamrznili vi",

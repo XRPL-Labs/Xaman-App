@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Dit token bestaat al. U kunt hetzelfde token niet opnieuw toevoegen.",
     "issuerAddressCopiedToClipboard": "Uitgever adres gekopieerd naar het klembord",
     "holderAddressCopiedToClipboard": "Adres van houder gekopieerd naar het klembord",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Houder: %{holder}",
     "counterpartyLabel": "Tegenpartij: %{counterparty}",
     "youFrozeThisTrustLine": "U heeft deze TrustLine bevroren",

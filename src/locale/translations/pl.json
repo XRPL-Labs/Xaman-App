@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Ten Token już istnieje. Nie można ponownie dodać tego samego Tokena.",
     "issuerAddressCopiedToClipboard": "Adres emitenta skopiowany do schowka",
     "holderAddressCopiedToClipboard": "Adres posiadacza skopiowany do schowka",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Posiadacz: %{holder}",
     "counterpartyLabel": "Kontrahent: %{counterparty}",
     "youFrozeThisTrustLine": "Ten TrustLine został zamrożony przez Ciebie",

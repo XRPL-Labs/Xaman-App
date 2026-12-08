@@ -22,7 +22,7 @@ const MODAL: OverlayKey[] = [
     'ChangeLog', 'SwitchAssetCategory', 'NetworkRailsSync', 'CriticalProcessing', 'Vault',
     'SwitchAccount', 'AddToken', 'ShareAccount', 'RequestDecline', 'EnterDestinationTag', 'ExplainBalance',
     'ParticipantMenu', 'SelectAccount', 'SelectCurrency', 'SelectFee', 'HomeActions', 'SwitchNetwork', 'XAppInfo',
-    'AssetListFilter',
+    'AssetListFilter', 'TokenHolders',
 ];
 // it hides itself on Android and stays open while the review of its transaction (a modal under it) is in use
 const NOT_MODAL: OverlayKey[] = ['TokenSettings'];

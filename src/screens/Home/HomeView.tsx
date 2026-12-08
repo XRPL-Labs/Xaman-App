@@ -446,7 +446,7 @@ class HomeView extends Component<Props, State> {
             hapticFeedback,
         } = this.state;
 
-        if ((account?.details || []).length === 0 || account.getStateVersion() === 0) {
+        if (!account?.hasLedgerDetails()) {
             // No account information loaded/cached yet, so not saying "not activated"
             return (
                 <View style={[AppStyles.flex1, glassTabBarClearance]}>

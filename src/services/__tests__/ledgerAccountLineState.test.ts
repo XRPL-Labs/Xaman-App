@@ -110,3 +110,47 @@ describe('LedgerService.getFilteredAccountLine: as before, the line or undefined
         expect(await LedgerService.getFilteredAccountLine('ISS', PEER('H2'))).toBeUndefined();
     });
 });
+
+describe('the Home holder index and the stored trust lines', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('visits peer-owned lines without storing them, with the same page requests as before', async () => {
+        const rpc = jest.spyOn(NetworkService, 'send');
+        rpc.mockResolvedValueOnce({ account_objects: [snapshot('C2-unfrozen').node], marker: 'next', ledger_index: 42 })
+            .mockResolvedValueOnce({ account_objects: [snapshot('A1-frozen').node], ledger_index: 43 });
+        const visit = jest.fn();
+        const done = jest.fn();
+        const stored = await LedgerService.getFilteredAccountLines('ISS', visit, done);
+        expect(visit.mock.calls.map(([line]) => line.account)).toEqual(['H2', 'H1']);
+        expect(stored.map(line => line.account)).toEqual(['H1']);
+        // each page asks the last validated ledger, as the release does (no ledger pinned to the first page)
+        expect(rpc.mock.calls.map(([request]) => request)).toEqual([
+            { command: 'account_objects', account: 'ISS', ledger_index: 'validated', limit: 200, type: 'state' },
+            {
+                command: 'account_objects', account: 'ISS', ledger_index: 'validated', limit: 200, type: 'state',
+                marker: 'next',
+            },
+        ]);
+        expect(done).toHaveBeenCalledTimes(1);
+    });
+
+    it('without a visitor: only the lines with the own reserve, last page first, as before', async () => {
+        const rpc = jest.spyOn(NetworkService, 'send');
+        rpc.mockResolvedValueOnce({ account_objects: [snapshot('A1-frozen').node], marker: 'next' })
+            .mockResolvedValueOnce({ account_objects: [snapshot('C2-unfrozen').node, snapshot('A1-frozen').node] });
+        const stored = await LedgerService.getFilteredAccountLines('ISS');
+        // page 2 (H1) then page 1 (H1); the line to H2 has no reserve of the account
+        expect(stored.map(line => line.account)).toEqual(['H1', 'H1']);
+        expect(rpc).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not publish a partial holder count after a failed page', async () => {
+        const rpc = jest.spyOn(NetworkService, 'send');
+        rpc.mockResolvedValueOnce({ account_objects: [snapshot('A1-frozen').node], marker: 'next' })
+            .mockResolvedValueOnce({ error: 'lgrNotFound' });
+        const done = jest.fn();
+        const stored = await LedgerService.getFilteredAccountLines('ISS', jest.fn(), done);
+        expect(stored.map(line => line.account)).toEqual(['H1']);
+        expect(done).not.toHaveBeenCalled();
+    });
+});

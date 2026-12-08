@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "This token already exists. You cannot add the same token again.",
     "issuerAddressCopiedToClipboard": "Issuer address copied to the clipboard",
     "holderAddressCopiedToClipboard": "Адресът на притежателя е копиран в клипборда",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Притежател: %{holder}",
     "counterpartyLabel": "Насрещна страна: %{counterparty}",
     "youFrozeThisTrustLine": "Вие замразихте тази TrustLine",

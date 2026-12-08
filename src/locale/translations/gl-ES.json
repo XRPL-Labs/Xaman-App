@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Este token xa existe. Non pode engadir o mesmo token de novo.",
     "issuerAddressCopiedToClipboard": "Enderezo do emisor copiado ó portapapeis",
     "holderAddressCopiedToClipboard": "Enderezo do titular copiado ó portapapeis",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Titular: %{holder}",
     "counterpartyLabel": "Contraparte: %{counterparty}",
     "youFrozeThisTrustLine": "Conxelou esta Liña de Confianza",

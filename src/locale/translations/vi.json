@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Token này đã tồn tại. Bạn không thể thêm cùng một token lần nữa.",
     "issuerAddressCopiedToClipboard": "Đã sao chép địa chỉ nhà phát hành vào bộ nhớ tạm",
     "holderAddressCopiedToClipboard": "Đã sao chép địa chỉ người nắm giữ vào bộ nhớ tạm",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Người nắm giữ: %{holder}",
     "counterpartyLabel": "Đối tác: %{counterparty}",
     "youFrozeThisTrustLine": "Bạn đã đóng băng TrustLine này",

@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Αυτό το token υπάρχει ήδη. Δεν μπορείτε να προσθέσετε το ίδιο token ξανά.",
     "issuerAddressCopiedToClipboard": "Issuer address copied to the clipboard",
     "holderAddressCopiedToClipboard": "Η διεύθυνση του κατόχου αντιγράφηκε στο πρόχειρο",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Κάτοχος: %{holder}",
     "counterpartyLabel": "Αντισυμβαλλομενος: %{counterparty}",
     "youFrozeThisTrustLine": "Παγώσατε αυτή την TrustLine",

@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Bu Token zaten var. Aynı Token'ı yeniden ekleyemezsiniz.",
     "issuerAddressCopiedToClipboard": "Issuer address copied to the clipboard",
     "holderAddressCopiedToClipboard": "Sahip adresi panoya kopyalandı",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Sahip: %{holder}",
     "counterpartyLabel": "Karsi Taraf: %{counterparty}",
     "youFrozeThisTrustLine": "Bu TrustLine'ı siz dondurdunuz",

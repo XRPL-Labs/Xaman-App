@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Tämä token on jo olemassa. Et voi lisätä samaa tokenia uudelleen.",
     "issuerAddressCopiedToClipboard": "Myöntäjän osoite kopioitu leikepöydälle",
     "holderAddressCopiedToClipboard": "Haltijan osoite kopioitu leikepöydälle",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Haltija: %{holder}",
     "counterpartyLabel": "Vastapuoli: %{counterparty}",
     "youFrozeThisTrustLine": "Jäädytit tämän TrustLinen",

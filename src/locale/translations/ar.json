@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "هذا الرمز موجود بالفعل. لا يمكنك إضافة نفس الرمز مرة أخرى.",
     "issuerAddressCopiedToClipboard": "تم نسخ عنوان المُصدر إلى الحافظة",
     "holderAddressCopiedToClipboard": "تم نسخ عنوان الحائز إلى الحافظة",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "الحائز: %{holder}",
     "counterpartyLabel": "الطرف المقابل: %{counterparty}",
     "youFrozeThisTrustLine": "لقد جمّدت TrustLine هذا",

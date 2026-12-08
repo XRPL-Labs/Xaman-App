@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "ეს ჟეტონი უკვე არსებობს. თქვენ აღარ შეგიძლიათ დაამატოთ იგივე ჟეტონი",
     "issuerAddressCopiedToClipboard": "გამომცემლის მისამართი დაკოპირდა ბუფერში",
     "holderAddressCopiedToClipboard": "მფლობელის მისამართი დაკოპირდა ბუფერში",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "მფლობელი: %{holder}",
     "counterpartyLabel": "კონტრაგენტი: %{counterparty}",
     "youFrozeThisTrustLine": "თქვენ გაყინეთ ეს TrustLine",

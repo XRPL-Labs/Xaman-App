@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Ce jeton existe déjà. Vous ne pouvez pas ajouter le même jeton.",
     "issuerAddressCopiedToClipboard": "Adresse de l'émetteur copiée dans le presse-papiers",
     "holderAddressCopiedToClipboard": "Adresse du détenteur copiée dans le presse-papiers",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Détenteur : %{holder}",
     "counterpartyLabel": "Contrepartie : %{counterparty}",
     "youFrozeThisTrustLine": "Vous avez gelé cette TrustLine",

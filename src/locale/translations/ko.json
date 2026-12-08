@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "This token already exists. You cannot add the same token again.",
     "issuerAddressCopiedToClipboard": "Issuer address copied to the clipboard",
     "holderAddressCopiedToClipboard": "보유자 주소가 클립보드에 복사되었습니다",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "보유자: %{holder}",
     "counterpartyLabel": "거래 상대방: %{counterparty}",
     "youFrozeThisTrustLine": "귀하가 이 TrustLine을 동결했습니다",

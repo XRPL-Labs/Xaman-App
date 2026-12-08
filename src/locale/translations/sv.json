@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Elementet finns redan. Du kan inte lägga till samma token igen.",
     "issuerAddressCopiedToClipboard": "Utfärdaradress kopierad till urklipp",
     "holderAddressCopiedToClipboard": "Innehavarens adress kopierad till urklipp",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Innehavare: %{holder}",
     "counterpartyLabel": "Motpart: %{counterparty}",
     "youFrozeThisTrustLine": "Du har fryst den här TrustLine",

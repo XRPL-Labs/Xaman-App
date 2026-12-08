@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "یہ ٹوکن پہلے سے موجود ہے۔ آپ ایک ہی ٹوکن دوبارہ شامل نہیں کر سکتے۔",
     "issuerAddressCopiedToClipboard": "جاری کنندہ ایڈریس کلپ بورڈ پر کاپی ہو گیا",
     "holderAddressCopiedToClipboard": "ہولڈر کا پتہ کلپ بورڈ پر کاپی ہو گیا",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "ہولڈر: %{holder}",
     "counterpartyLabel": "فریق مقابل: %{counterparty}",
     "youFrozeThisTrustLine": "آپ نے یہ TrustLine منجمد کیا ہے",

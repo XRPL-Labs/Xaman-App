@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Token ini sudah ada. Anda tidak dapat menambahkan token yang sama lagi.",
     "issuerAddressCopiedToClipboard": "Alamat penerbit disalin ke clipboard",
     "holderAddressCopiedToClipboard": "Alamat pemegang disalin ke papan klip",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Pemegang: %{holder}",
     "counterpartyLabel": "Pihak Lawan: %{counterparty}",
     "youFrozeThisTrustLine": "Anda membekukan TrustLine ini",

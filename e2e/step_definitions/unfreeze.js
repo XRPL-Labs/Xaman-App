@@ -80,6 +80,13 @@ const until = async (check, limitMs, what) => {
 };
 
 const openSheet = async (peer) => {
+    // The issuer in the app (issue 726): the lines to its holders are not in the main token list, they are in the
+    // list of holders behind the "Holders" button on the row of the issued total.
+    if (peer !== 'issuer') {
+        const button = `holders-button-${CURRENCY}`;
+        await until(() => has(button, 2000), 90000, 'the "Holders" button on the issued total');
+        await tap(button);
+    }
     await until(() => has(rowOf(peer), 2000), 90000, `the token row of the line to the ${peer}`);
     await tap(rowOf(peer));
     await until(() => has(SHEET), 15000, 'the token sheet');
@@ -308,9 +315,29 @@ Then('I open the token sheet of its line to the {string} until it has "Unfreeze"
         }
     });
 
-Given('the line to the {string} should leave the token list', { timeout: 3 * 60 * 1000 }, async (peer) => {
+// Since issue 726 the main token list of an issuer has no row of a holder (with fewer than 100 holders they are
+// in the list behind "Holders"). The checks: the row is not on Home, and the line in the list of holders opens a
+// sheet without the freeze of the account and without "Unfreeze". The list of holders comes from the account sync
+// after the unfreeze: open it again until it has the line as the ledger has it now.
+Given('the line to the {string} should leave the token list', { timeout: 5 * 60 * 1000 }, async (peer) => {
+    assert.notStrictEqual(peer, 'issuer', 'the line of a holder only');
     await until(async () => !(await has(rowOf(peer), 800)), 120000, `the row of the line to the ${peer} to go away`);
     takeNamedScreenshot('unfreeze-token-list-after-the-line-left');
+    const deadline = Date.now() + 120000;
+    for (;;) {
+        await openSheet(peer);
+        const frozen = await has(FROZEN_BOX, 1500);
+        const unfreeze = await has(UNFREEZE, 1500);
+        if (!frozen && !unfreeze) {
+            takeNamedScreenshot('unfreeze-holder-list-line-after-the-unfreeze');
+            await closeSheet();
+            return;
+        }
+        assert(Date.now() < deadline,
+            `the sheet of the line to the ${peer} in the list of holders still has the freeze or "Unfreeze"`);
+        await closeSheet();
+        await sleep(4000);
+    }
 });
 
 /* The ledger ==================================================================== */

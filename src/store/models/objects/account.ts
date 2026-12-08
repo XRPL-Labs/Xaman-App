@@ -134,6 +134,10 @@ class Account extends Realm.Object<Account> {
         return StringIdentifier(state);
     }
 
+    hasLedgerDetails(): boolean {
+        return !!this.getDetails();
+    }
+
     /**
      * Gets the details of the account based on the selected network.
      * @private

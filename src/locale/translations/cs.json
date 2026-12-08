@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Trustline již existuje",
     "issuerAddressCopiedToClipboard": "Adresa vydavatele zkopírována do schránky",
     "holderAddressCopiedToClipboard": "Adresa držitele zkopírována do schránky",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Držitel: %{holder}",
     "counterpartyLabel": "Protistrana: %{counterparty}",
     "youFrozeThisTrustLine": "Tuto TrustLine jste zmrazili",

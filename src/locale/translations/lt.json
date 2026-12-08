@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Šis žetonas jau egzistuoja. Negalite pridėti to paties žetono dar kartą.",
     "issuerAddressCopiedToClipboard": "Emitento adresas nukopijuotas į iškarpinę",
     "holderAddressCopiedToClipboard": "Turėtojo adresas nukopijuotas į iškarpinę",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Turėtojas: %{holder}",
     "counterpartyLabel": "Kita salis: %{counterparty}",
     "youFrozeThisTrustLine": "Jūs užšaldėte šį TrustLine",

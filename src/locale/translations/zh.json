@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "此代币已存在。您无法再次添加相同的代币。",
     "issuerAddressCopiedToClipboard": "发行人地址已复制到剪贴板",
     "holderAddressCopiedToClipboard": "持有者地址已复制到剪贴板",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "持有者：%{holder}",
     "counterpartyLabel": "交易对手：%{counterparty}",
     "youFrozeThisTrustLine": "您已冻结此信任线",

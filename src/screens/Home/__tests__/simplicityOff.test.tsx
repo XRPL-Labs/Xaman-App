@@ -14,7 +14,7 @@ import HomeView from '../HomeView';
 import styles from '../styles';
 
 const mockNetwork = { key: 'TESTNET', defaultNode: { endpoint: 'wss://node.example' } };
-const mockAccount = { address: 'rAccount', details: [{}], balance: 25, getStateVersion: () => 1 };
+const mockAccount = { address: 'rAccount', details: [{}], balance: 25, hasLedgerDetails: () => true };
 
 jest.mock('@store/repositories', () => ({
     CoreRepository: {

@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "This token already exists. You cannot add the same token again.",
     "issuerAddressCopiedToClipboard": "Issuer address copied to the clipboard",
     "holderAddressCopiedToClipboard": "Anwani ya mshikaji imenakiliwa kwenye ubao wa kunakili",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Mshikaji: %{holder}",
     "counterpartyLabel": "Mshirika: %{counterparty}",
     "youFrozeThisTrustLine": "Umegandisha TrustLine hii",

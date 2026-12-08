@@ -90,6 +90,13 @@ const lineOf = (address, peer, currency = CURRENCY) =>
         return (lines.lines || []).find((entry) => entry.currency === currency);
     });
 
+const holderCount = issuer => withLedger(async request => {
+    const { lines, marker } = await request({ command: 'account_lines', account: issuer.address,
+        ledger_index: 'validated', limit: 400 });
+    if (marker) throw new Error('Unexpected paginated test fixture');
+    return lines.filter(line => line.currency === CURRENCY).length;
+});
+
 const prepareZeroBalanceLine = async ({ issuer, holder }, currency, ownLimit) => {
     await send(holder, {
         TransactionType: 'TrustSet',
@@ -101,10 +108,32 @@ const prepareZeroBalanceLine = async ({ issuer, holder }, currency, ownLimit) =>
     });
 };
 
+// Each holder funds its own side of the trust line. Most lines use no issuer reserve, which is
+// the case that cannot be counted from the cached Home rows alone.
+const addTokenHolders = async (issuer, count) => {
+    const holders = [];
+    for (let i = 0; i < count; i++) {
+        const holder = newAccount();
+        await activateAccount(holder.address);
+        await send(holder, { TransactionType: 'TrustSet', LimitAmount: limit(issuer, 10000) });
+        holders.push(holder);
+    }
+    return holders;
+};
+
+const freezeHolder = (issuer, holder) => send(issuer, {
+    TransactionType: 'TrustSet', LimitAmount: limit(holder, 0), Flags: 0x00100000,
+});
+
+const issueToHolder = (issuer, holder, amount) => send(issuer, {
+    TransactionType: 'Payment', Destination: holder.address, Amount: limit(issuer, amount),
+});
+
 module.exports = {
     CURRENCY,
     ISSUED,
     prepareTokenLineAccounts,
+    addTokenHolders, freezeHolder, issueToHolder, holderCount,
     prepareZeroBalanceLine,
     lineOf,
 };

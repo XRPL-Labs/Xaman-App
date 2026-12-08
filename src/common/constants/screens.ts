@@ -64,6 +64,7 @@ const screens = {
         ParticipantMenu: 'overlay.ParticipantMenu',
         ConfirmDestinationTag: 'overlay.ConfirmDestinationTag',
         SelectAccount: 'overlay.SelectAccount',
+        TokenHolders: 'overlay.TokenHolders',
         SelectCurrency: 'overlay.SelectCurrency',
         SelectFee: 'overlay.SelectFee',
         HomeActions: 'overlay.HomeActions',

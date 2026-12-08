@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "See token on juba olemas. Sa ei saa sama tokenit uuesti lisada.",
     "issuerAddressCopiedToClipboard": "Väljaandja aadress kopeeritud lõikepuhvrisse",
     "holderAddressCopiedToClipboard": "Hoidja aadress kopeeriti lõikepuhvrisse",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Hoidja: %{holder}",
     "counterpartyLabel": "Vastaspool: %{counterparty}",
     "youFrozeThisTrustLine": "Sa külmutasid selle TrustLine'i",

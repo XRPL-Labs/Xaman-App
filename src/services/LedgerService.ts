@@ -713,38 +713,36 @@ class LedgerService extends EventEmitter {
      */
     getFilteredAccountLines = async (
         account: string,
-        marker?: string,
-        combined = [] as AccountLinesTrustline[],
+        visit?: (line: AccountLinesTrustline) => void,
+        onComplete?: () => void,
     ): Promise<AccountLinesTrustline[]> => {
-        return this.getAccountObjects(account, { marker, type: 'state' }).then((resp) => {
+        let marker: string | undefined;
+        const seen = new Set<string>();
+        const pages: AccountLinesTrustline[][] = [];
+        do {
+            // the same request as before for each page (the last validated ledger)
+            const resp = await this.getAccountObjects(account, { marker, type: 'state' });
             if ('error' in resp) {
                 this.logger.error('Unable to get account objects state', resp.error);
-                return combined;
+                break;
             }
-
-            const { account_objects, marker: _marker } = resp as {
-                account_objects: RippleState[];
-                marker: string;
-            };
-
-            // filter lines that are not in default state
-            const notInDefaultState = account_objects.filter((node) => {
-                return (
-                    node.Flags &
-                    LedgerEntryFlags[LedgerEntryTypes.RippleState]![
-                        node.HighLimit.issuer === account ? 'lsfHighReserve' : 'lsfLowReserve'
-                    ]
-                );
-            });
-
-            // convert RippleState entry to Ledger trustline format
-            const accountLinesFormatted = notInDefaultState.map((node) => RippleStateToTrustLine(node, account));
-
-            if (_marker && _marker !== marker) {
-                return this.getFilteredAccountLines(account, _marker, accountLinesFormatted.concat(combined));
+            const page: AccountLinesTrustline[] = [];
+            for (const node of resp.account_objects as RippleState[]) {
+                const flag = node.HighLimit.issuer === account ? 'lsfHighReserve' : 'lsfLowReserve';
+                const ownReserve = node.Flags & LedgerEntryFlags[LedgerEntryTypes.RippleState]![flag];
+                if (!visit && !ownReserve) continue;
+                const line = RippleStateToTrustLine(node, account);
+                visit?.(line);
+                if (ownReserve) page.push(line);
             }
-            return accountLinesFormatted.concat(combined);
-        });
+            pages.push(page);
+            marker = resp.marker;
+            if (!marker) onComplete?.();
+            else if (seen.has(marker)) break;
+            else seen.add(marker);
+        } while (marker);
+        // Keep the original order of the stored rows (last page first).
+        return pages.reverse().flat();
     };
 
     /**

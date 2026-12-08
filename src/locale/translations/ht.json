@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Jeton sa a deja egziste. Ou pa ka ajoute menm jeton an ankò.",
     "issuerAddressCopiedToClipboard": "Adrès emetè kopye nan pòt-papye",
     "holderAddressCopiedToClipboard": "Adrès detantè kopye nan pòt-papye",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Detantè: %{holder}",
     "counterpartyLabel": "Pati Opoze: %{counterparty}",
     "youFrozeThisTrustLine": "Ou te jele TrustLine sa a",

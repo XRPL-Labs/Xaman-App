@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "This token already exists. You cannot add the same token again.",
     "issuerAddressCopiedToClipboard": "Issuer address copied to the clipboard",
     "holderAddressCopiedToClipboard": "持有者地址已複製到剪貼簿",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "持有者：%{holder}",
     "counterpartyLabel": "交易對手：%{counterparty}",
     "youFrozeThisTrustLine": "您已凍結此 TrustLine",

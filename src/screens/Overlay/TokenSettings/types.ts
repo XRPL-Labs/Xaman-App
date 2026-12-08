@@ -4,6 +4,8 @@ import { AccountModel, TrustLineModel } from '@store/models';
 export interface Props {
     account: AccountModel;
     token: TrustLineModel;
+    holderCount?: number;
+    displayOnly?: boolean;
 }
 
 export interface State {

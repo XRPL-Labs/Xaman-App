@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Этот токен уже существует. Нельзя повторно добавить один и тот же токен.",
     "issuerAddressCopiedToClipboard": "Адрес эмитента скопирован в буфер обмена",
     "holderAddressCopiedToClipboard": "Адрес держателя скопирован в буфер обмена",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Держатель: %{holder}",
     "counterpartyLabel": "Контрагент: %{counterparty}",
     "youFrozeThisTrustLine": "Вы заморозили эту линию доверия",

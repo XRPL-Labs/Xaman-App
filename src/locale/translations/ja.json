@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "このトークンはすでに存在しています。同じトークンを追加することはできません。",
     "issuerAddressCopiedToClipboard": "発行者アドレスをクリップボードへコピーしました",
     "holderAddressCopiedToClipboard": "保有者アドレスをクリップボードにコピーしました",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "保有者：%{holder}",
     "counterpartyLabel": "取引相手：%{counterparty}",
     "youFrozeThisTrustLine": "このトラストラインはあなたが凍結しました",

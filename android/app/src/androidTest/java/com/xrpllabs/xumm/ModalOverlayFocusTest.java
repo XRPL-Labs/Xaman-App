@@ -79,6 +79,7 @@ public class ModalOverlayFocusTest {
             {"overlay.SwitchNetwork", SHEET},
             {"overlay.XAppInfo", SHEET},
             {"overlay.AssetListFilter", SHEET},
+            {"overlay.TokenHolders", SHEET},
             // modal overlays: end
         });
     }

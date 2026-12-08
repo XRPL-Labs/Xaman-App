@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Umiral na ang token na ito. Hindi mo na maidaragdag muli ang parehong token.",
     "issuerAddressCopiedToClipboard": "Issuer address copied to the clipboard",
     "holderAddressCopiedToClipboard": "Nakopya sa clipboard ang address ng tagahawak",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Tagahawak: %{holder}",
     "counterpartyLabel": "Katapat na Partido: %{counterparty}",
     "youFrozeThisTrustLine": "Ni-freeze mo ang TrustLine na ito",

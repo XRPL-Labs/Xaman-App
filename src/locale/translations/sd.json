@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "TrustLine اڳ ۾ موجود آھي",
     "issuerAddressCopiedToClipboard": "جاري ڪندڙ پتو ڪلپ بورڊ ۾ ڪاپي ڪيو ويو",
     "holderAddressCopiedToClipboard": "هولڊر جو پتو ڪلپ بورڊ ۾ ڪاپي ٿي ويو",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "هولڊر: %{holder}",
     "counterpartyLabel": "مقابل پارٽي: %{counterparty}",
     "youFrozeThisTrustLine": "توهان هي TrustLine منجمد ڪئي آهي",

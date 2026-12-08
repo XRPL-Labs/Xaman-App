@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Este token ya existe. No puede volver a añadir el mismo token.",
     "issuerAddressCopiedToClipboard": "Dirección del emisor copiada al portapapeles",
     "holderAddressCopiedToClipboard": "Dirección del tenedor copiada al portapapeles",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Tenedor: %{holder}",
     "counterpartyLabel": "Contraparte: %{counterparty}",
     "youFrozeThisTrustLine": "Congelaste este TrustLine",

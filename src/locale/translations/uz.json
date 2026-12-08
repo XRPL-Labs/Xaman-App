@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Bu token allaqachon mavjud. Siz bir xil tokenni qayta qo'sha olmaysiz",
     "issuerAddressCopiedToClipboard": "Emitent manzili buferga ko'chirildi",
     "holderAddressCopiedToClipboard": "Ega manzili buferga ko'chirildi",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Ega: %{holder}",
     "counterpartyLabel": "Kontragent: %{counterparty}",
     "youFrozeThisTrustLine": "Bu TrustLine siz tomoningizdan muzlatilgan",

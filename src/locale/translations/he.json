@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "טוקן זה כבר קיים. אתה לא יכול להוסיף את אותו טוקן שוב.",
     "issuerAddressCopiedToClipboard": "כתובת מנפיק הועתקה ללוח",
     "holderAddressCopiedToClipboard": "כתובת המחזיק הועתקה ללוח",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "מחזיק: %{holder}",
     "counterpartyLabel": "צד נגדי: %{counterparty}",
     "youFrozeThisTrustLine": "הקפאת את TrustLine זה",

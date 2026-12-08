@@ -1373,6 +1373,8 @@
     "trustLineIsAlreadyExist": "Acest token există deja. Nu puteți adăuga același token din nou.",
     "issuerAddressCopiedToClipboard": "Adresa emitentului a fost copiată în clipboard",
     "holderAddressCopiedToClipboard": "Adresa deținătorului a fost copiată în clipboard",
+    "holders": "Holders",
+    "holderListLimit": "This token has %{count} holders. The app lists holders only when there are fewer than 100.",
     "holderLabel": "Deținător: %{holder}",
     "counterpartyLabel": "Contrapartida: %{counterparty}",
     "youFrozeThisTrustLine": "Ați înghețat acest TrustLine",
