@@ -30,6 +30,9 @@ import {
     issuerDefaultRippleWarning,
     canRemoveTrustLine,
     canUnfreezeTrustLine,
+    peerFrozeTrustLine,
+    trustLineSide,
+    TrustLineSide,
     trustLineRemoveTransaction,
     trustLineUnfreezeTransaction,
     unfreezeDialogFacts,
@@ -88,6 +91,8 @@ class TokenSettingsOverlay extends Component<Props, State> {
     private animatedColor: Animated.Value;
     private animatedOpacity: Animated.Value;
     private mounted: boolean;
+    /** the side of the account and the freeze of the other account, of the line of the last "Unfreeze" */
+    private unfreezeResultFacts?: { side: TrustLineSide; peerFroze: boolean };
 
     static options() {
         return {
@@ -112,6 +117,8 @@ class TokenSettingsOverlay extends Component<Props, State> {
             // from the stored row until the ledger gives the line (no jump of the sheet for a frozen line);
             // the row of an issued total and an MPT are not one trust line
             canUnfreeze: !props.token.obligation && !props.token.isMPToken() && !!props.token.freeze,
+            // the other account of the line froze it too (issue 718): from the stored row until the ledger answers
+            peerFroze: !props.token.obligation && !props.token.isMPToken() && !!props.token.freeze_peer,
             isUnfreezing: false,
             issuerTransferFee: undefined,
         };
@@ -258,6 +265,7 @@ class TokenSettingsOverlay extends Component<Props, State> {
                                     canRemove: canRemoveTrustLine(line),
                                     // only the account that set a freeze can lift it
                                     canUnfreeze: canUnfreezeTrustLine(line),
+                                    peerFroze: peerFrozeTrustLine(line),
                                 },
                                 resolve,
                             );
@@ -572,16 +580,70 @@ class TokenSettingsOverlay extends Component<Props, State> {
             latestLine: line,
             canRemove: canRemoveTrustLine(line),
             canUnfreeze: canUnfreezeTrustLine(line),
+            peerFroze: peerFrozeTrustLine(line),
         });
 
-        // the freeze is gone since the sheet opened
+        // the freeze is gone since the sheet opened. When the other account froze the line too, the line is not
+        // "not frozen": the text says that the own freeze is gone and that the other one stays (issue 718).
         if (!canUnfreezeTrustLine(line)) {
             this.setState({ isUnfreezing: false });
-            Toast(Localize.t('asset.trustLineIsNotFrozen'));
+            Toast(
+                peerFrozeTrustLine(line)
+                    ? this.peerFreezeStaysText(trustLineSide(line))
+                    : Localize.t('asset.trustLineIsNotFrozen'),
+            );
             return undefined;
         }
 
         return line;
+    };
+
+    /**
+     * The side of the account on this line: from the line as the ledger gave it last, else from the stored row.
+     */
+    accountSide = (): TrustLineSide => {
+        const { token } = this.props;
+        const { latestLine } = this.state;
+
+        if (latestLine) {
+            return trustLineSide(latestLine);
+        }
+        return token.isIssuerSide() ? 'issuer' : 'holder';
+    };
+
+    /**
+     * The own freeze of the account is gone (it lifted it), and the other account of the line froze it too (issue
+     * 718): that freeze stays, and only that account can lift it. For a holder the other account is the issuer of
+     * the token; for the issuing side it is the holder ("the other account", as in the dialog of that side).
+     */
+    peerFreezeStaysText = (side: TrustLineSide): string => {
+        const { token } = this.props;
+
+        return side === 'issuer'
+            ? Localize.t('asset.successUnfrozenOtherAccountFreezeStays')
+            : Localize.t('asset.successUnfrozenIssuerFreezeStays', {
+                currency: NormalizeCurrencyCode(token.currency.currencyCode),
+            });
+    };
+
+    /**
+     * The text of the sheet for a line that the account froze. When the other account froze it too, one text
+     * names the two freezes and who lifts each one (issue 718): "Unfreeze" lifts only the own freeze.
+     */
+    ownFreezeLabel = (peerFroze: boolean): string => {
+        const { token } = this.props;
+
+        if (!peerFroze) {
+            return Localize.t('asset.youFrozeThisTrustLine');
+        }
+
+        const unfreeze = Localize.t('asset.unfreeze');
+        return this.accountSide() === 'issuer'
+            ? Localize.t('asset.youAndOtherAccountFrozeThisTrustLine', { unfreeze })
+            : Localize.t('asset.youAndIssuerFrozeThisTrustLine', {
+                currency: NormalizeCurrencyCode(token.currency.currencyCode),
+                unfreeze,
+            });
     };
 
     /**
@@ -659,6 +721,16 @@ class TokenSettingsOverlay extends Component<Props, State> {
                         : 'asset.unfreezeExplanationDeepFreezeHolder',
                     { currency },
                 ),
+            );
+        }
+
+        // The other account froze the line too (issue 718): this transaction lifts only the own freeze. The freeze of
+        // the other account stays, and only that account can lift it.
+        if (peerFrozeTrustLine(line)) {
+            explanation.push(
+                facts.side === 'issuer'
+                    ? Localize.t('asset.unfreezeExplanationOtherAccountFreeze')
+                    : Localize.t('asset.unfreezeExplanationIssuerFreeze', { currency }),
             );
         }
 
@@ -740,6 +812,9 @@ class TokenSettingsOverlay extends Component<Props, State> {
             const trustSet = new TrustSet(unfreezeTransaction);
             const payload = Payload.build(trustSet.JsonForSigning);
 
+            // what the text after the result says: from the line that this transaction was made from
+            this.unfreezeResultFacts = { side: facts.side, peerFroze: peerFrozeTrustLine(line) };
+
             this.setState(
                 {
                     isReviewScreenVisible: true,
@@ -807,8 +882,15 @@ class TokenSettingsOverlay extends Component<Props, State> {
             return;
         }
 
+        // The own freeze is lifted. When the other account froze the line too, the line is still frozen: the text
+        // says that the freeze of the other account stays (issue 718), not that the line is no longer frozen.
+        const resultFacts = this.unfreezeResultFacts;
         InteractionManager.runAfterInteractions(() => {
-            Toast(Localize.t('asset.successUnfrozen'));
+            Toast(
+                resultFacts?.peerFroze
+                    ? this.peerFreezeStaysText(resultFacts.side)
+                    : Localize.t('asset.successUnfrozen'),
+            );
         });
 
         // The line can leave the list of the account with this result (the own side is in the default state
@@ -1439,6 +1521,7 @@ class TokenSettingsOverlay extends Component<Props, State> {
             isLoading,
             canRemove,
             canUnfreeze,
+            peerFroze,
             isUnfreezing,
             hasXAppIdentifier,
             issuerTransferFee,
@@ -1686,7 +1769,7 @@ class TokenSettingsOverlay extends Component<Props, State> {
                                         testID="token-frozen-by-account"
                                         actionButtonTestID="token-unfreeze-button"
                                         type="info"
-                                        label={Localize.t('asset.youFrozeThisTrustLine')}
+                                        label={this.ownFreezeLabel(peerFroze)}
                                         actionButtonLabel={Localize.t('asset.unfreeze')}
                                         actionButtonIcon="IconInfo"
                                         isActionButtonLoading={isUnfreezing}

@@ -537,7 +537,7 @@ class ReviewTransactionModal extends Component<Props, State> {
                                 },
                                 {
                                     text: Localize.t('global.doIt'),
-                                    onPress: this.prepareAndSignTransaction,
+                                    onPress: this.paymentFreezeWarningThenSign,
                                     type: 'dismiss',
                                     light: true,
                                 },
@@ -566,7 +566,7 @@ class ReviewTransactionModal extends Component<Props, State> {
                                 },
                                 {
                                     text: Localize.t('global.continue'),
-                                    onPress: this.prepareAndSignTransaction,
+                                    onPress: this.paymentFreezeWarningThenSign,
                                     type: 'dismiss',
                                     light: true,
                                 },
@@ -596,7 +596,7 @@ class ReviewTransactionModal extends Component<Props, State> {
                         },
                         {
                             text: Localize.t('global.continue'),
-                            onPress: this.prepareAndSignTransaction,
+                            onPress: this.paymentFreezeWarningThenSign,
                             type: 'dismiss',
                             light: true,
                         },
@@ -605,49 +605,8 @@ class ReviewTransactionModal extends Component<Props, State> {
                 return;
             }
 
-            // A Payment that delivers a token of an issuer with a Global Freeze, paid with another asset (issue
-            // 718): the ledger most likely refuses it, and the fee is then gone. Not certain: a warning, the user
-            // can go on. Last of the warnings, so that it never hides one of the warnings above.
-            if (
-                transaction.Type === TransactionTypes.Payment &&
-                !payload.isMultiSign() &&
-                payload.shouldSubmit()
-            ) {
-                const freezeWarning = await PaymentFreezeWarning(transaction).catch((): undefined => undefined);
-
-                if (!this.mounted) {
-                    return;
-                }
-
-                if (freezeWarning) {
-                    Navigator.showAlertModal({
-                        testID: 'payment-global-freeze-warning',
-                        type: 'warning',
-                        title: Localize.t('global.warning'),
-                        text: freezeWarning,
-                        buttons: [
-                            {
-                                testID: 'back-button',
-                                text: Localize.t('global.back'),
-                                light: false,
-                            },
-                            {
-                                testID: 'continue-button',
-                                text: Localize.t('global.continue'),
-                                onPress: this.prepareAndSignTransaction,
-                                type: 'dismiss',
-                                light: true,
-                            },
-                        ],
-                    });
-
-                    // do not continue
-                    return;
-                }
-            }
-
-            // if everything is fine prepare the transaction for signing
-            await this.prepareAndSignTransaction();
+            // The warning of a Global Freeze (issue 718), the last of the warnings, then the signature
+            await this.paymentFreezeWarningThenSign();
         } finally {
             if (this.mounted) {
                 this.setState({
@@ -655,6 +614,66 @@ class ReviewTransactionModal extends Component<Props, State> {
                 });
             }
         }
+    };
+
+    /**
+     * The last step before the signature of a Payment (issue 718): the warning when the Amount is a token of an
+     * issuer with a Global Freeze and the payment pays with another asset. The ledger most likely refuses such a
+     * payment, and the fee is then gone. Not certain: a warning with Back / Continue, the user can go on.
+     *
+     * The Continue of each warning that can show for a Payment before this one comes here too, so that warning
+     * never hides this one. For any other transaction (and a request that is not submitted, a multi sign request)
+     * it goes on to the signature at once, as before.
+     */
+    paymentFreezeWarningThenSign = async () => {
+        const { payload } = this.props;
+        const { transaction } = this.state;
+
+        if (!this.mounted) {
+            return;
+        }
+
+        if (transaction?.Type === TransactionTypes.Payment && !payload.isMultiSign() && payload.shouldSubmit()) {
+            // busy while the app asks the node (also after the Continue of a warning before this one)
+            this.setState({ isLoading: true });
+
+            const freezeWarning = await PaymentFreezeWarning(transaction).catch((): undefined => undefined);
+
+            if (!this.mounted) {
+                return;
+            }
+
+            if (freezeWarning) {
+                this.setState({ isLoading: false });
+
+                Navigator.showAlertModal({
+                    testID: 'payment-global-freeze-warning',
+                    type: 'warning',
+                    title: Localize.t('global.warning'),
+                    text: freezeWarning,
+                    buttons: [
+                        {
+                            testID: 'back-button',
+                            text: Localize.t('global.back'),
+                            light: false,
+                        },
+                        {
+                            testID: 'continue-button',
+                            text: Localize.t('global.continue'),
+                            onPress: this.prepareAndSignTransaction,
+                            type: 'dismiss',
+                            light: true,
+                        },
+                    ],
+                });
+
+                // do not continue
+                return;
+            }
+        }
+
+        // if everything is fine prepare the transaction for signing
+        await this.prepareAndSignTransaction();
     };
 
     setError = (error: Error) => {

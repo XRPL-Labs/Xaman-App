@@ -6,7 +6,12 @@ import { LedgerEntryTypes } from '@common/libs/ledger/types/enums';
 import { ErrorMessages } from '@common/constants';
 import { AmountType } from '@common/libs/ledger/parser/types';
 import { NormalizeAmount, NormalizeCurrencyCode } from '@common/utils/monetary';
-import { isFrozenForPayment, spendableLineBalance } from '@common/utils/trustLineSide';
+import {
+    isFrozenForPayment,
+    receiveFreezeCauses,
+    sendFreezeCauses,
+    spendableLineBalance,
+} from '@common/utils/trustLineSide';
 
 import Localize from '@locale';
 
@@ -124,52 +129,53 @@ const PaymentValidation: ValidationType<Payment> = (tx: Payment): Promise<void> 
                     currency: tx.Amount.currency,
                 });
 
-                // A deep freeze on the line of the destination: it cannot receive the token from other accounts.
-                // The text says who set it, because only that account can lift it: the issuer, or the
-                // destination itself.
-                // A payment of the account to itself (an exchange), with a freeze that the account set on its own
-                // line and no deep freeze of the issuer: the recipient is the account itself, so the text says
-                // "you", and where the account lifts the freeze.
-                const ownFreeze = destinationLine?.freeze || destinationLine?.deep_freeze;
-                if (tx.Account === tx.Destination && ownFreeze && !destinationLine?.deep_freeze_peer) {
-                    reject(
-                        new Error(
-                            Localize.t('send.ownTrustLineIsFrozenPaymentToYourself', {
-                                currency: NormalizeCurrencyCode(tx.Amount.currency),
-                                unfreeze: Localize.t('asset.unfreeze'),
-                            }),
-                        ),
-                    );
-                    return;
-                }
+                // A freeze on the line of the destination that stops what comes in from other accounts: a deep
+                // freeze of the issuer, or a freeze (or deep freeze) that the destination set on its own side
+                // (`receiveFreezeCauses`). The text says who set it, because only that account can lift it: the
+                // issuer, or the destination itself. When both sides froze the line, one text names the two
+                // freezes and who lifts each one (issue 718).
+                const receive = receiveFreezeCauses(destinationLine);
 
-                const deepFrozen = destinationLine?.deep_freeze_peer || destinationLine?.deep_freeze;
-                if (tx.Account !== tx.Amount.issuer && deepFrozen) {
+                // A payment of the account to itself (an exchange), with a freeze that the account set on its own
+                // line: the recipient is the account itself, so the text says "you", and where the account lifts
+                // the freeze.
+                if (tx.Account === tx.Destination && receive.own) {
                     reject(
                         new Error(
                             Localize.t(
-                                destinationLine?.deep_freeze_peer
-                                    ? 'send.recipientTrustLineIsDeepFrozenByIssuer'
-                                    : 'send.recipientTrustLineIsDeepFrozenByRecipient',
-                                { currency: NormalizeCurrencyCode(tx.Amount.currency) },
+                                receive.issuer
+                                    ? 'send.ownTrustLineIsFrozenByIssuerAndYouPaymentToYourself'
+                                    : 'send.ownTrustLineIsFrozenPaymentToYourself',
+                                {
+                                    currency: NormalizeCurrencyCode(tx.Amount.currency),
+                                    unfreeze: Localize.t('asset.unfreeze'),
+                                },
                             ),
                         ),
                     );
                     return;
                 }
 
-                // An ordinary freeze that the destination set on its OWN side of the line (issue 718): the ledger
+                // A deep freeze of the issuer, or a freeze of the destination on its OWN side of the line: the ledger
                 // does not let the token come in from the issuer to the destination in a payment of another
-                // account (the step "issuer -> destination" checks the freeze of the receiving side). An
-                // ordinary freeze of the issuer on the line of the destination still lets it receive.
-                if (tx.Account !== tx.Amount.issuer && destinationLine?.freeze) {
-                    reject(
-                        new Error(
-                            Localize.t('send.recipientTrustLineIsFrozenByRecipient', {
-                                currency: NormalizeCurrencyCode(tx.Amount.currency),
-                            }),
-                        ),
-                    );
+                // account (the step "issuer -> destination" checks it). An ordinary freeze of the issuer on the
+                // line of the destination still lets it receive.
+                if (tx.Account !== tx.Amount.issuer && (receive.issuer || receive.own)) {
+                    let key:
+                        | 'send.recipientTrustLineIsFrozenByIssuerAndRecipient'
+                        | 'send.recipientTrustLineIsDeepFrozenByIssuer'
+                        | 'send.recipientTrustLineIsDeepFrozenByRecipient'
+                        | 'send.recipientTrustLineIsFrozenByRecipient';
+                    if (receive.issuer && receive.own) {
+                        key = 'send.recipientTrustLineIsFrozenByIssuerAndRecipient';
+                    } else if (receive.issuer) {
+                        key = 'send.recipientTrustLineIsDeepFrozenByIssuer';
+                    } else if (destinationLine?.deep_freeze) {
+                        key = 'send.recipientTrustLineIsDeepFrozenByRecipient';
+                    } else {
+                        key = 'send.recipientTrustLineIsFrozenByRecipient';
+                    }
+                    reject(new Error(Localize.t(key, { currency: NormalizeCurrencyCode(tx.Amount.currency) })));
                     return;
                 }
 
@@ -247,11 +253,18 @@ const PaymentValidation: ValidationType<Payment> = (tx: Payment): Promise<void> 
                     // Freeze of all of its tokens), or the account itself (its own deep freeze).
                     const exchangesToIssuer =
                         tx.Destination === IOUAmount.issuer && isExchange(IOUAmount, tx.Amount);
-                    const exchangeRefusal = (
+                    const freezeRefusal = (
                         key:
                             | 'send.globalFreezeOnlyBackWithoutExchange'
+                            | 'send.globalFreezeAndDeepFrozenByYouOnlyBackWithoutExchange'
                             | 'send.frozenByIssuerOnlyBackWithoutExchange'
-                            | 'send.deepFrozenByYouOnlyBackWithoutExchange',
+                            | 'send.frozenByIssuerAndYouOnlyBackWithoutExchange'
+                            | 'send.deepFrozenByYouOnlyBackWithoutExchange'
+                            | 'send.issuerHasGlobalFreeze'
+                            | 'send.issuerHasGlobalFreezeAndDeepFrozenByYou'
+                            | 'send.trustLineIsFrozenByIssuer'
+                            | 'send.trustLineIsFrozenByIssuerAndYou'
+                            | 'send.trustLineIsDeepFrozenByYou',
                     ) =>
                         new Error(
                             Localize.t(key, {
@@ -259,6 +272,11 @@ const PaymentValidation: ValidationType<Payment> = (tx: Payment): Promise<void> 
                                 unfreeze: Localize.t('asset.unfreeze'),
                             }),
                         );
+
+                    // The freezes of the line of the account that stop this payment. Both sides of the line can
+                    // have one: then one text names the two freezes and who lifts each one (issue 718). An
+                    // ordinary freeze of the account itself does not stop what goes out: no text names it here.
+                    const send = sendFreezeCauses(sourceLine);
 
                     if (
                         IOUAmount.issuer &&
@@ -273,15 +291,24 @@ const PaymentValidation: ValidationType<Payment> = (tx: Payment): Promise<void> 
                             issuer && !('error' in issuer) ? Number(issuer.account_data?.Flags) : NaN;
                         const { lsfGlobalFreeze } = LedgerEntryFlags[LedgerEntryTypes.AccountRoot];
                         if (!Number.isNaN(issuerFlags) && issuerFlags & lsfGlobalFreeze) {
-                            reject(
-                                exchangesToIssuer
-                                    ? exchangeRefusal('send.globalFreezeOnlyBackWithoutExchange')
-                                    : new Error(
-                                        Localize.t('send.issuerHasGlobalFreeze', {
-                                            currency: NormalizeCurrencyCode(IOUAmount.currency),
-                                        }),
+                            // with an own deep freeze too, the text names that one as well: the account lifts it
+                            if (exchangesToIssuer) {
+                                reject(
+                                    freezeRefusal(
+                                        send.own
+                                            ? 'send.globalFreezeAndDeepFrozenByYouOnlyBackWithoutExchange'
+                                            : 'send.globalFreezeOnlyBackWithoutExchange',
                                     ),
-                            );
+                                );
+                            } else {
+                                reject(
+                                    freezeRefusal(
+                                        send.own
+                                            ? 'send.issuerHasGlobalFreezeAndDeepFrozenByYou'
+                                            : 'send.issuerHasGlobalFreeze',
+                                    ),
+                                );
+                            }
                             return;
                         }
                     }
@@ -292,34 +319,28 @@ const PaymentValidation: ValidationType<Payment> = (tx: Payment): Promise<void> 
                         return;
                     }
 
-                    // check if asset is frozen (a payment to the issuer itself is still possible). A freeze of
-                    // the issuer comes first: the account cannot lift that one. With only a deep freeze of its
-                    // own, the text says so, and where the account lifts it.
+                    // check if asset is frozen (a payment to the issuer itself is still possible). The text names
+                    // each freeze that stops it: of the issuer (the account cannot lift that one), of the account
+                    // itself (with where the account lifts it), or both.
                     if (exchangesToIssuer && isFrozenForPayment(sourceLine)) {
-                        reject(
-                            exchangeRefusal(
-                                sourceLine.freeze_peer || sourceLine.deep_freeze_peer
-                                    ? 'send.frozenByIssuerOnlyBackWithoutExchange'
-                                    : 'send.deepFrozenByYouOnlyBackWithoutExchange',
-                            ),
-                        );
+                        if (send.issuer && send.own) {
+                            reject(freezeRefusal('send.frozenByIssuerAndYouOnlyBackWithoutExchange'));
+                        } else if (send.issuer) {
+                            reject(freezeRefusal('send.frozenByIssuerOnlyBackWithoutExchange'));
+                        } else {
+                            reject(freezeRefusal('send.deepFrozenByYouOnlyBackWithoutExchange'));
+                        }
                         return;
                     }
 
                     if (isFrozenForPayment(sourceLine, IOUAmount.issuer, tx.Destination)) {
-                        const byIssuer = sourceLine.freeze_peer || sourceLine.deep_freeze_peer;
-                        reject(
-                            new Error(
-                                byIssuer
-                                    ? Localize.t('send.trustLineIsFrozenByIssuer', {
-                                        currency: NormalizeCurrencyCode(sourceLine.currency),
-                                    })
-                                    : Localize.t('send.trustLineIsDeepFrozenByYou', {
-                                        currency: NormalizeCurrencyCode(sourceLine.currency),
-                                        unfreeze: Localize.t('asset.unfreeze'),
-                                    }),
-                            ),
-                        );
+                        if (send.issuer && send.own) {
+                            reject(freezeRefusal('send.trustLineIsFrozenByIssuerAndYou'));
+                        } else if (send.issuer) {
+                            reject(freezeRefusal('send.trustLineIsFrozenByIssuer'));
+                        } else {
+                            reject(freezeRefusal('send.trustLineIsDeepFrozenByYou'));
+                        }
                         return;
                     }
 

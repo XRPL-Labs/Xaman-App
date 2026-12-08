@@ -704,3 +704,118 @@ describe('after the review screen', () => {
         expect(frozenBox(sheet)).toHaveLength(1);
     });
 });
+
+/* Both sides froze the line (issue 718) ==================================================================== */
+// One text names the two freezes and who lifts each one: "Unfreeze" lifts only the own freeze; the freeze of the
+// other account stays, and only that account can lift it. For a holder the other account is the issuer of the
+// token; for the issuing side it is a holder ("the other account", as in the dialog of that side).
+describe('a line that both sides froze', () => {
+    const HOLDER_ROW = { balance: '10', limit: '1000', limit_peer: '0', isIssuerSide: () => false };
+    const BOTH_HOLDER = text('asset.youAndIssuerFrozeThisTrustLine', { currency: 'FRZ', unfreeze: 'asset.unfreeze' });
+    const BOTH_ISSUER = text('asset.youAndOtherAccountFrozeThisTrustLine', { unfreeze: 'asset.unfreeze' });
+    const ISSUER_FREEZE = text('asset.unfreezeExplanationIssuerFreeze', { currency: 'FRZ' });
+    const OTHER_FREEZE = 'asset.unfreezeExplanationOtherAccountFreeze';
+    const STAYS_HOLDER = text('asset.successUnfrozenIssuerFreezeStays', { currency: 'FRZ' });
+    const STAYS_ISSUER = 'asset.successUnfrozenOtherAccountFreezeStays';
+
+    it('a holder: the sheet names its own freeze and that of the issuer, from the stored row already', async () => {
+        const { sheet, firstRender } = await openSheet({
+            token: { ...HOLDER_ROW, freeze_peer: true },
+            line: holderLine({ freeze_peer: true }),
+        });
+        expect(byTestId(firstRender, 'token-frozen-by-account')[0].props.label).toBe(BOTH_HOLDER);
+        const [box] = frozenBox(sheet);
+        expect(box.props).toMatchObject({ label: BOTH_HOLDER, actionButtonLabel: 'asset.unfreeze' });
+    });
+
+    it('a holder: a deep freeze of the issuer is a freeze of the issuer too', async () => {
+        const { sheet } = await openSheet({
+            token: HOLDER_ROW,
+            line: holderLine({ freeze_peer: true, deep_freeze_peer: true }),
+        });
+        expect(frozenBox(sheet)[0].props.label).toBe(BOTH_HOLDER);
+    });
+
+    it('the issuing side: the freeze of the holder is the freeze of "the other account"', async () => {
+        const { sheet } = await openSheet({ token: { freeze_peer: true }, line: ledgerLine({ freeze_peer: true }) });
+        expect(frozenBox(sheet)[0].props.label).toBe(BOTH_ISSUER);
+    });
+
+    it('goes with the ledger: the other account lifted its freeze since the last list update', async () => {
+        const { sheet } = await openSheet({ token: { ...HOLDER_ROW, freeze_peer: true }, line: holderLine() });
+        expect(frozenBox(sheet)[0].props.label).toBe('asset.youFrozeThisTrustLine');
+    });
+
+    it('only the other account froze the line: no box, as before', async () => {
+        const { sheet } = await openSheet({
+            token: { ...HOLDER_ROW, freeze: false, freeze_peer: true },
+            line: holderLine({ freeze: false, freeze_peer: true }),
+        });
+        expect(frozenBox(sheet)).toHaveLength(0);
+    });
+
+    it('the dialog of a holder says that the freeze of the issuer stays, also with an own deep freeze', async () => {
+        const plain = await openSheet({ token: HOLDER_ROW, line: holderLine({ freeze_peer: true }) });
+        await press(plain.sheet);
+        expect(dialog().text.split('\n\n')).toEqual([HOLDER_SIDE, ISSUER_FREEZE]);
+
+        const deep = await openSheet({ token: HOLDER_ROW, line: holderLine({ freeze_peer: true, deep_freeze: true }) });
+        await press(deep.sheet);
+        expect(dialog().text.split('\n\n')).toEqual([
+            HOLDER_SIDE,
+            text('asset.unfreezeExplanationDeepFreezeHolder', { currency: 'FRZ' }),
+            ISSUER_FREEZE,
+        ]);
+    });
+
+    it('the dialog of the issuing side says that the freeze of the other account stays', async () => {
+        const { sheet } = await openSheet({
+            line: ledgerLine({ freeze_peer: true }),
+            accountFlags: { noFreeze: true },
+        });
+        await press(sheet);
+        expect(dialog().text.split('\n\n')).toEqual([ISSUER_SIDE, OTHER_FREEZE, 'asset.unfreezeExplanationNoFreeze']);
+    });
+
+    it('the transaction is the same as for a line that only the account froze: only the own freeze', async () => {
+        const { sheet } = await openSheet({ token: HOLDER_ROW, line: holderLine({ freeze_peer: true }) });
+        await press(sheet);
+        dialogButton('token-unfreeze-proceed-button').onPress();
+        await flush();
+        expect((Payload.build as jest.Mock).mock.calls[0][0]).toEqual({
+            TransactionType: 'TrustSet',
+            Account: ACCOUNT,
+            LimitAmount: { currency: 'FRZ', issuer: PEER, value: '1000' },
+            Flags: tfClearFreeze,
+        });
+    });
+
+    it.each([
+        ['a holder', HOLDER_ROW, holderLine({ freeze_peer: true }), STAYS_HOLDER],
+        ['the issuing side', {}, ledgerLine({ freeze_peer: true }), STAYS_ISSUER],
+    ])('%s: after a validated result, the text says that the other freeze stays', async (
+        _name,
+        token,
+        line,
+        stays,
+    ) => {
+        const { sheet } = await openSheet({ token, line });
+        await press(sheet);
+        dialogButton('token-unfreeze-proceed-button').onPress();
+        await flush();
+        sheet.onUnfreezeResolve({ TransactionResult: { success: true } });
+        await flush();
+        expect(Toast).toHaveBeenCalledWith(stays);
+        expect(Toast).not.toHaveBeenCalledWith('asset.successUnfrozen');
+    });
+
+    it('the own freeze went since the sheet opened, the freeze of the issuer is there: not "not frozen"', async () => {
+        const { sheet } = await openSheet({ token: HOLDER_ROW, line: holderLine({ freeze_peer: true }) });
+        ledgerHas(holderLine({ freeze: false, freeze_peer: true }));
+        await press(sheet);
+        expect(Navigator.showAlertModal).not.toHaveBeenCalled();
+        expect(Toast).toHaveBeenCalledWith(STAYS_HOLDER);
+        expect(Toast).not.toHaveBeenCalledWith('asset.trustLineIsNotFrozen');
+        expect(frozenBox(sheet)).toHaveLength(0);
+    });
+});

@@ -252,17 +252,36 @@ Given('the dialog should explain the unfreeze, the deep freeze and No Freeze, fo
         );
     });
 
+// When the issuer froze the line of the holder too, the dialog of the holder has one more paragraph: the
+// transaction lifts only the own freeze, and the freeze of the issuer stays (issue 718). The line of this
+// feature has that freeze of the issuer; the step reads it from the ledger.
+const issuerFreezeParagraph = async (peer) => {
+    const line = await lineOf(accountSteps.address, accountOf(peer).address);
+    assert(line, `no line of the account in the app to the ${peer} on the ledger`);
+    return line.freeze_peer || line.deep_freeze_peer
+        ? [english.asset.unfreezeExplanationIssuerFreeze.replace('%{currency}', CURRENCY)]
+        : [];
+};
+
 // the side of a holder: what its own freeze does is not what the freeze of an issuer does
 Given('the dialog should explain the unfreeze of a holder, for its line to the {string}', { timeout: 60 * 1000 },
     async (peer) => {
-        await dialogShouldExplain(peer, [], 'unfreeze-dialog-holder', english.asset.unfreezeExplanationHolder);
+        await dialogShouldExplain(
+            peer,
+            await issuerFreezeParagraph(peer),
+            'unfreeze-dialog-holder',
+            english.asset.unfreezeExplanationHolder,
+        );
     });
 
 Given('the dialog should explain the unfreeze and the deep freeze of a holder, for its line to the {string}',
     { timeout: 60 * 1000 }, async (peer) => {
         await dialogShouldExplain(
             peer,
-            [english.asset.unfreezeExplanationDeepFreezeHolder.replace('%{currency}', CURRENCY)],
+            [
+                english.asset.unfreezeExplanationDeepFreezeHolder.replace('%{currency}', CURRENCY),
+                ...(await issuerFreezeParagraph(peer)),
+            ],
             'unfreeze-dialog-holder-deep-freeze',
             english.asset.unfreezeExplanationHolder,
         );

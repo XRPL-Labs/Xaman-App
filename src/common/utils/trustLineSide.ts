@@ -133,6 +133,61 @@ const isFrozenForPayment = (
 };
 
 /**
+ * Which freezes of a line stop a payment, and who set them (issue 718). Both sides of a line can have a freeze
+ * at the same time. The ledger stops a payment while ONE of them is there, and each one is lifted only by the
+ * account that set it, so a text about such a payment names each freeze that applies, not only the first one.
+ *
+ *  issuer  a freeze that the other account of the line (the issuer of what the account holds) set: only that
+ *          account can lift it
+ *  own     a freeze that the account itself set: it lifts it with "Unfreeze"
+ */
+export type FreezeCauses = { issuer: boolean; own: boolean };
+
+/**
+ * The freezes of a line that stop a payment OUT of the line to another account than the issuer: a freeze or a
+ * deep freeze of the issuer, and a deep freeze of the account itself. An ordinary freeze of the account itself
+ * stops what comes IN, not what goes out (freezeEffectCases.json).
+ *
+ * @param line the line as the account sees it
+ */
+const sendFreezeCauses = (line?: {
+    freeze_peer?: boolean;
+    deep_freeze?: boolean;
+    deep_freeze_peer?: boolean;
+}): FreezeCauses => {
+    return {
+        issuer: !!line?.freeze_peer || !!line?.deep_freeze_peer,
+        own: !!line?.deep_freeze,
+    };
+};
+
+/**
+ * The freezes of a line that stop a payment INTO the line from another account than the issuer: a deep freeze of
+ * the issuer, and a freeze (or deep freeze) of the account itself. An ordinary freeze of the issuer stops what
+ * goes out, not what comes in.
+ *
+ * @param line the line as the account that receives sees it
+ */
+const receiveFreezeCauses = (line?: {
+    freeze?: boolean;
+    deep_freeze?: boolean;
+    deep_freeze_peer?: boolean;
+}): FreezeCauses => {
+    return {
+        issuer: !!line?.deep_freeze_peer,
+        own: !!line?.freeze || !!line?.deep_freeze,
+    };
+};
+
+/**
+ * Did the other account of the line set a freeze (or a deep freeze) on the line too (issue 718)? "Unfreeze"
+ * lifts only the freeze of the account itself: the freeze of the other account stays.
+ */
+const peerFrozeTrustLine = (line?: { freeze_peer?: boolean; deep_freeze_peer?: boolean }): boolean => {
+    return !!line?.freeze_peer || !!line?.deep_freeze_peer;
+};
+
+/**
  * "Remove" puts the own side of a line back in the default state, with one TrustSet (limit 0). Is it right to
  * offer it for this line, as the ledger has it now?
  *  - Only without a balance (as before: below 0.0001 for a holder, where the rest goes back to the issuer
@@ -455,6 +510,9 @@ export {
     issuerRepairReserve,
     issuerDefaultRippleWarning,
     isFrozenForPayment,
+    sendFreezeCauses,
+    receiveFreezeCauses,
+    peerFrozeTrustLine,
     canRemoveTrustLine,
     trustLineRemoveFlags,
     trustLineRemoveTransaction,

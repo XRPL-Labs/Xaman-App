@@ -22,6 +22,8 @@ export interface State {
     canRemove: boolean;
     /** the account itself froze this line: the sheet says so and offers "Unfreeze" */
     canUnfreeze: boolean;
+    /** the other account of the line froze it too (issue 718): "Unfreeze" lifts only the own freeze */
+    peerFroze: boolean;
     isUnfreezing: boolean;
     issuerTransferFee?: number;
     /** issue 725: the ledger said that this line of the issuer does not block transfers (any more) */
