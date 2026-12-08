@@ -137,7 +137,10 @@ class BackendService {
             );
 
             for (const currency of issuedCurrencies) {
-                const currencyDetails = issuerDetails?.currencies[currency.currencyCode];
+                // only the entry of this code AND this issuer: one party can have more than one issuing
+                // account, and the list has one entry per code
+                const listed = issuerDetails?.currencies[currency.currencyCode];
+                const currencyDetails = listed?.issuer === issuer ? listed : undefined;
 
                 const updatedDetails = {
                     name: currencyDetails?.name ?? '',

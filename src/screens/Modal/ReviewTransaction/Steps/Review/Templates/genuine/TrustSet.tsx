@@ -8,6 +8,7 @@ import { TrustLineModel } from '@store/models';
 import { TrustSet } from '@common/libs/ledger/transactions';
 
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
+import { isSameCurrencyCode } from '@common/utils/currencyCode';
 import { isIssuerRippleFixShape } from '@common/utils/trustLineSide';
 
 import { AmountText, InfoMessage } from '@components/General';
@@ -17,6 +18,8 @@ import Localize from '@locale';
 
 import { AppStyles } from '@theme';
 import styles from '../styles';
+
+import TokenDetails from './TokenDetails';
 
 import { TemplateProps } from '../types';
 /* types ==================================================================== */
@@ -69,7 +72,8 @@ class TrustSetTemplate extends Component<Props, State> {
         // check if trustLine is setting to the default state
         const line = source.lines?.find(
             (token: TrustLineModel) =>
-                token.currency.issuer === transaction.Issuer && token.currency.currencyCode === transaction.Currency,
+                token.currency.issuer === transaction.Issuer &&
+                isSameCurrencyCode(token.currency.currencyCode, transaction.Currency),
         );
 
         if (!line) {
@@ -111,7 +115,7 @@ class TrustSetTemplate extends Component<Props, State> {
     };
 
     render() {
-        const { transaction, payload } = this.props;
+        const { transaction, payload, source } = this.props;
         const { isLoadingIssuerFee, issuerFee, isSetDefaultState } = this.state;
 
         const issuerLineRepair = this.isIssuerLineRepair();
@@ -146,6 +150,13 @@ class TrustSetTemplate extends Component<Props, State> {
                         />
                     </View>
                 )}
+                <Text style={styles.label}>{Localize.t('global.asset')}</Text>
+                {/* the token first, then who issues it. In the repair of an issuer the account itself issues it */}
+                <TokenDetails
+                    issuer={issuerLineRepair ? source.address : transaction.Issuer}
+                    currency={transaction.Currency}
+                />
+
                 <View style={styles.label}>
                     <Text
                         testID={issuerLineRepair ? 'issuer-repair-holder-label' : undefined}
@@ -158,11 +169,6 @@ class TrustSetTemplate extends Component<Props, State> {
                     address={transaction.Issuer}
                     containerStyle={[styles.contentBox, styles.addressContainer]}
                 />
-
-                <Text style={styles.label}>{Localize.t('global.asset')}</Text>
-                <View style={styles.contentBox}>
-                    <Text style={styles.value}>{NormalizeCurrencyCode(transaction.Currency)}</Text>
-                </View>
 
                 <Text style={styles.label}>{Localize.t('global.issuerFee')}</Text>
                 <View style={styles.contentBox}>

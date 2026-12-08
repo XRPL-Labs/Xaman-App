@@ -151,6 +151,7 @@ Feature: Tokens: a trust line from the side of the holder and from the side of t
         Then I tap 'token-configuration-info-button'
         Then I tap 'token-configuration-fix-button'
         Given I should have 'review-transaction-modal'
+        Then I bring 'issuer-repair-holder-label' on screen in the review
         Given I should have 'issuer-repair-holder-label'
         Then I bring the slide button of the payment review on screen
         Then I slide right 'accept-button'

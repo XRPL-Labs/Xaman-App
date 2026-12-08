@@ -39,6 +39,12 @@ import { FallbackTemplate } from '../../fallback';
 
 jest.mock('@services/NetworkService');
 jest.mock('@services/LedgerService');
+// the token block of the TrustSet review asks the token list and the store: no real request in these tests
+jest.mock('@services/BackendService', () => ({
+    __esModule: true,
+    default: { getCuratedIOUs: jest.fn(() => Promise.resolve({ details: {} })) },
+}));
+jest.mock('@store/repositories/currency', () => ({ __esModule: true, default: { findOne: jest.fn() } }));
 
 const Issuer = 'rhpHaFggC92ELty3n3yDEtuFgWxXWkUFET';
 const Holder = 'rUwaiErsYE5kibUUtaPczXZVVd73VNy4R9';

@@ -237,6 +237,27 @@ const styles = StyleService.create({
         fontWeight: 'bold',
         color: '$textPrimary',
     },
+    // the token of a review: icon, code and name. In line with the account block under it.
+    tokenDetails: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 7,
+        marginBottom: AppSizes.paddingSml,
+    },
+    tokenDetailsText: {
+        flex: 1,
+        paddingLeft: 10,
+    },
+    tokenDetailsCode: {
+        fontFamily: AppFonts.base.familyBold,
+        fontSize: AppFonts.base.size,
+        color: '$textPrimary',
+    },
+    tokenDetailsName: {
+        fontFamily: AppFonts.subtext.family,
+        fontSize: AppFonts.small.size,
+        color: '$grey',
+    },
     logo: {
         width: AppSizes.screen.width * 0.2,
         height: AppSizes.screen.height * 0.1,

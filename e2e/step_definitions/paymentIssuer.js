@@ -311,6 +311,19 @@ Then('I bring the slide button of the payment review on screen', { timeout: 2 * 
     await sleep(600);
 });
 
+// A row of the review that can be below the first screen (the token block of a TrustSet is above the
+// account row). After this step the row is on screen, so that "I should have" sees it on each platform.
+Then('I bring {string} on screen in the review', { timeout: 2 * 60 * 1000 }, async (testId) => {
+    if (isAndroid()) {
+        for (let i = 0; i < 6 && !(await has(testId)); i += 1) {
+            await scrollReviewDown();
+        }
+        return;
+    }
+    await bringIntoView(testId);
+    await sleep(600);
+});
+
 /* The other transaction types (issue 638) ==================================================================== */
 // One request for each type, with the token of the named issuer. The same accounts as the Payment scenarios.
 const OTHER_REQUESTS = {
