@@ -49,7 +49,8 @@ if (await AgeRange.isAvailable()) {
 nothing and uses no network. `true` does not say that a request will give a range. Never rejects.
 
 `requestAgeRange(options?)` — asks the store. The OS can show its own sheet; the app shows nothing itself.
-Call it from a screen that is in front. Never rejects: each outcome is a result.
+Call it from a screen that is in front: when the app is not in front (the app state is not `active`), the result
+is `error` / `NO_SCREEN` and the store is not asked, on iOS and on Android. Never rejects: each outcome is a result.
 
 | Option | Use |
 | --- | --- |
@@ -58,7 +59,7 @@ Call it from a screen that is in front. Never rejects: each outcome is a result.
 | `status` | Fields | Meaning |
 | --- | --- | --- |
 | `shared` | `lowerBound?`, `upperBound?`, `source`, `sourceDetail?` | The store gave a range. No `upperBound`: the highest range (for example 18 and older). No `lowerBound`: under the lowest asked age |
-| `declined` | | The user, or the parent or guardian, did not share the range |
+| `declined` | | The store gave no range: the user, or the parent or guardian, did not share it. Android: also when Google Play gives no range without a question (seen on a phone with Google Play and no licence tester account: the answer came after 37 ms, with no sheet). So `declined` is not always "the user said no" |
 | `notAvailable` | `reason` | There is no answer, and a second try does not change that soon |
 | `error` | `code`, `message?` | The request failed. `message` is for a log line, not for the user |
 
@@ -80,7 +81,7 @@ Call it from a screen that is in front. Never rejects: each outcome is a result.
 | --- | --- |
 | `INVALID_OPTIONS` | The JS or native bridge rejected the options before asking the store |
 | `IN_PROGRESS` | A request is open already |
-| `NO_SCREEN` | No screen of the app is in front to show the sheet on |
+| `NO_SCREEN` | No screen of the app is in front to show the sheet on. The JS layer checks the app state before it asks (both platforms); the native part of iOS also checks for a screen to show the sheet on, that of Android checks that the app has a screen |
 | `NETWORK` | No network, or the store did not answer |
 | `FAILED` | All other failures |
 

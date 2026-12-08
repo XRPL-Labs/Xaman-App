@@ -1593,6 +1593,56 @@ describe('the NfcTransport test page', () => {
             );
         });
 
+        it('a READ with no session: the page closed before the status answered: no session, no command', async () => {
+            const statusNow = mock.native.getStatus.getMockImplementation()!;
+            let release = () => {};
+            mock.native.getStatus.mockImplementationOnce(
+                (...args: any[]) =>
+                    new Promise((resolve) => {
+                        release = () => resolve((statusNow as any)(...args));
+                    }),
+            );
+            await tap('read-button');
+            await act(async () => {
+                tree.unmount();
+                await flush();
+            });
+            await act(async () => {
+                release();
+                await flush();
+            });
+            // issue 745: the page started a session after it closed, and it stayed open until the wait ended
+            expect(mock.native.startSession).not.toHaveBeenCalled();
+            expect(mock.native.transceive).not.toHaveBeenCalled();
+            expect(mock.native.endSession).not.toHaveBeenCalled();
+        });
+
+        it('a READ with no session: the page closed during its start: no command, and the session ends', async () => {
+            const startNow = mock.native.startSession.getMockImplementation()!;
+            let release = () => {};
+            mock.native.startSession.mockImplementationOnce(
+                (...args: any[]) =>
+                    new Promise((resolve) => {
+                        release = () => resolve(startNow(...args));
+                    }),
+            );
+            await tap('read-button');
+            expect(mock.native.startSession).toHaveBeenCalledTimes(1);
+            await act(async () => {
+                tree.unmount();
+                await flush();
+            });
+            await act(async () => {
+                release();
+                await flush();
+            });
+            expect(mock.native.transceive).not.toHaveBeenCalled();
+            expect(mock.native.transceiveSync).not.toHaveBeenCalled();
+            // an end after the answer of the start
+            const ends = mock.native.endSession.mock.invocationCallOrder;
+            expect(ends[ends.length - 1]).toBeGreaterThan(mock.native.startSession.mock.invocationCallOrder[0]);
+        });
+
         it('sends no second end for a start that failed after the page closed', async () => {
             let fail = () => {};
             mock.native.startSession.mockImplementationOnce(

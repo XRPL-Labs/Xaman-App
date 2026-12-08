@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-import { NativeModules } from 'react-native';
+import { AppState, NativeModules } from 'react-native';
 
 import {
     AgeRange,
@@ -35,6 +35,8 @@ describe('AgeRange', () => {
         jest.clearAllMocks();
         native.isAvailable.mockResolvedValue(true);
         native.requestAgeRange.mockResolvedValue({ status: 'shared', lowerBound: 18, source: 'self' });
+        // the app is in front
+        (AppState as any).currentState = 'active';
     });
 
     afterAll(() => {
@@ -298,6 +300,38 @@ describe('AgeRange', () => {
                 status: AgeRangeStatus.NOT_AVAILABLE,
                 reason: AgeRangeNotAvailableReasons.NOT_SUPPORTED,
             });
+        });
+
+        it('gives NO_SCREEN and asks nothing when the app is not in front, on both platforms (issue 731)', async () => {
+            // iOS checks this in its native part too; Android only checks that the app has a screen
+            for (const state of ['background', 'inactive', 'unknown', 'extension', undefined, null]) {
+                (AppState as any).currentState = state;
+                // eslint-disable-next-line no-await-in-loop
+                await expect(AgeRange.requestAgeRange()).resolves.toEqual({
+                    status: AgeRangeStatus.ERROR,
+                    code: AgeRangeErrors.NO_SCREEN,
+                    message: 'No screen of the app is in front',
+                });
+            }
+            expect(native.requestAgeRange).not.toHaveBeenCalled();
+
+            (AppState as any).currentState = 'active';
+            await expect(AgeRange.requestAgeRange()).resolves.toMatchObject({ status: AgeRangeStatus.SHARED });
+            expect(native.requestAgeRange).toHaveBeenCalledTimes(1);
+        });
+
+        it('not in front: options that are not valid and a binary without the module keep their answer', async () => {
+            (AppState as any).currentState = 'background';
+            await expect(AgeRange.requestAgeRange({ ageGates: [] })).resolves.toMatchObject({
+                status: AgeRangeStatus.ERROR,
+                code: AgeRangeErrors.INVALID_OPTIONS,
+            });
+            NativeModules.AgeRangeModule = undefined;
+            await expect(AgeRange.requestAgeRange()).resolves.toEqual({
+                status: AgeRangeStatus.NOT_AVAILABLE,
+                reason: AgeRangeNotAvailableReasons.NOT_SUPPORTED,
+            });
+            expect(native.requestAgeRange).not.toHaveBeenCalled();
         });
 
         it('gives an error result for each native error code and never rejects', async () => {

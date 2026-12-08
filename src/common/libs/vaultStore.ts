@@ -7,7 +7,8 @@
  * another device. The wipe of the app (clearStorage / wipeLocalDatastore) removes all of them.
  *
  * Nothing in the app imports this file yet, but the test page of the developer panel (issue 745): it works on
- * one test item of its own with a fixed name.
+ * test data of its own with fixed names only: one test entry of the store and two test hardware-bound keys
+ * (FeatureTests/VaultStore/constants.ts).
  *
  * A failed call rejects with a VaultStoreError: `code` is a stable value, `native` holds the facts of the
  * native error. The mapping from native facts to `code` values is `toVaultStoreErrorCode` below, in JS.

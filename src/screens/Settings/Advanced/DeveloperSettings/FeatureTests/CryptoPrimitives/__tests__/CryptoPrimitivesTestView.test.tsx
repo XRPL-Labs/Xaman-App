@@ -17,10 +17,11 @@ import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
 
 import { AppScreens } from '@common/constants';
 import { Clipboard } from '@common/helpers/clipboard';
+import { Prompt } from '@common/helpers/interface';
 
 import { FEATURE_TEST_PAGES } from '../../pages';
 import { GROUPS, canonical, getVectors } from '../knownAnswers';
-import { TIMING_CHOICES } from '../timing';
+import { LARGE_CHOICES, STANDARD_CHOICES, TIMING_CHOICES } from '../timing';
 import { TEXTS, TIMING_LENGTH, TIMING_PASSWORD, TIMING_SALT } from '../texts';
 import CryptoPrimitivesTestView from '..';
 
@@ -35,6 +36,7 @@ jest.mock('@theme', () => ({
 }));
 jest.mock('@common/helpers/navigator', () => ({ Navigator: { push: jest.fn(), pop: jest.fn() } }));
 jest.mock('@common/helpers/clipboard', () => ({ Clipboard: { setString: jest.fn() } }));
+jest.mock('@common/helpers/interface', () => ({ Prompt: jest.fn() }));
 jest.mock('@components/General', () => ({ Header: 'Header', Button: 'Button' }));
 jest.mock('@components/General/Icon', () => ({ Icon: 'Icon' }));
 jest.mock('@components/General/TouchableDebounce', () => {
@@ -267,7 +269,8 @@ describe('the CryptoPrimitives test page', () => {
 
     beforeEach(() => {
         consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
-        (Clipboard.setString as jest.Mock).mockClear();
+        (Clipboard.setString as jest.Mock).mockReset();
+        (Prompt as jest.Mock).mockReset();
     });
 
     afterEach(() => {
@@ -306,8 +309,9 @@ describe('the CryptoPrimitives test page', () => {
         expect(text(`${ID}-how-to-1`)).toContain('#621');
         expect(text(`${ID}-how-to-1`)).toContain('Run timing');
         expect(text(`${ID}-how-to-1`)).toContain('Copy results');
+        expect(text(`${ID}-how-to-1`)).toContain(TEXTS.runLargeTiming);
 
-        ['capabilities', 'vectors', 'timing', 'copy'].forEach((name) => {
+        ['capabilities', 'vectors', 'timing', 'timing-large', 'copy'].forEach((name) => {
             expect(typeof control(`${ID}-${name}-button`).props.onPress).toBe('function');
         });
         // every Button has a test id
@@ -317,7 +321,11 @@ describe('the CryptoPrimitives test page', () => {
         expect(text(`${ID}-vectors-count`)).toBe(`${VECTORS.length}`);
         expect(text(`${ID}-vectors-status`)).toBe(TEXTS.vectorsNone);
         expect(text(`${ID}-timing-status`)).toBe(TEXTS.timingNone);
-        TIMING_CHOICES.forEach((choice) => expect(text(`${ID}-timing-${choice.id}`)).toBe(TEXTS.timingRowNotRun));
+        TIMING_CHOICES.forEach((choice) =>
+            expect(text(`${ID}-timing-${choice.id}`)).toBe(
+                choice.large ? TEXTS.timingRowLarge : TEXTS.timingRowNotRun,
+            ),
+        );
     });
 
     describe('import and mount', () => {
@@ -361,6 +369,11 @@ describe('the CryptoPrimitives test page', () => {
             expect(failure.error.code).toBe('NOT_SUPPORTED');
 
             await press(`${ID}-timing-button`);
+            await press(`${ID}-timing-large-button`);
+            act(() => {
+                (Prompt as jest.Mock).mock.calls[0][2][1].onPress();
+            });
+            await flush();
             TIMING_CHOICES.forEach((choice) =>
                 expect(text(`${ID}-timing-${choice.id}`)).toMatch(/^failed: NOT_SUPPORTED \(\d+ ms\)$/),
             );
@@ -523,7 +536,10 @@ describe('the CryptoPrimitives test page', () => {
             expect(text(`${ID}-vectors-status`)).toMatch(/^Running… \d+ of \d+$/);
             expect(control(`${ID}-vectors-button`).props.isDisabled).toBe(true);
             expect(control(`${ID}-timing-button`).props.isDisabled).toBe(true);
+            expect(control(`${ID}-timing-large-button`).props.isDisabled).toBe(true);
             await press(`${ID}-timing-button`);
+            await press(`${ID}-timing-large-button`);
+            expect(Prompt).not.toHaveBeenCalled();
             expect(native!.argon2id).not.toHaveBeenCalled();
             expect(native!.digest).toHaveBeenCalledTimes(1);
 
@@ -538,12 +554,12 @@ describe('the CryptoPrimitives test page', () => {
     });
 
     describe('timing', () => {
-        it('runs each choice once with the fixed test input, and shows the time of each', async () => {
+        it('"Run timing": each choice up to 46 MiB once with the fixed test input, and the time of each', async () => {
             await mount(makeNative());
             await press(`${ID}-timing-button`);
 
-            const argon2 = TIMING_CHOICES.filter((choice) => choice.fn === 'argon2id');
-            const scrypt = TIMING_CHOICES.filter((choice) => choice.fn === 'scrypt');
+            const argon2 = STANDARD_CHOICES.filter((choice) => choice.fn === 'argon2id');
+            const scrypt = STANDARD_CHOICES.filter((choice) => choice.fn === 'scrypt');
             expect(native!.argon2id.mock.calls).toEqual(
                 argon2.map((choice) => [
                     { password: TIMING_PASSWORD, salt: TIMING_SALT, length: TIMING_LENGTH, ...choice.cost },
@@ -554,23 +570,138 @@ describe('the CryptoPrimitives test page', () => {
                     { password: TIMING_PASSWORD, salt: TIMING_SALT, length: TIMING_LENGTH, ...choice.cost },
                 ]),
             );
-            expect(argon2.map((choice) => choice.cost)).toEqual([
-                { memoryKiB: 19456, iterations: 2, parallelism: 1 },
-                { memoryKiB: 47104, iterations: 1, parallelism: 1 },
-                { memoryKiB: 65536, iterations: 3, parallelism: 4 },
+            // the choices of the page: the same as before; the 64 MiB ones are marked
+            const all = (fn: string) => TIMING_CHOICES.filter((choice) => choice.fn === fn);
+            expect(all('argon2id').map((choice) => [choice.cost, choice.large === true])).toEqual([
+                [{ memoryKiB: 19456, iterations: 2, parallelism: 1 }, false],
+                [{ memoryKiB: 47104, iterations: 1, parallelism: 1 }, false],
+                [{ memoryKiB: 65536, iterations: 3, parallelism: 4 }, true],
             ]);
-            expect(scrypt.map((choice) => choice.cost.N)).toEqual([16384, 32768, 65536]);
+            expect(all('scrypt').map((choice) => [(choice.cost as any).N, choice.large === true])).toEqual([
+                [16384, false],
+                [32768, false],
+                [65536, true],
+            ]);
+            // no question for "Run timing", and no 64 MiB call
+            expect(Prompt).not.toHaveBeenCalled();
 
-            TIMING_CHOICES.forEach((choice) => expect(text(`${ID}-timing-${choice.id}`)).toMatch(/^\d+ ms$/));
+            STANDARD_CHOICES.forEach((choice) => expect(text(`${ID}-timing-${choice.id}`)).toMatch(/^\d+ ms$/));
+            LARGE_CHOICES.forEach((choice) => expect(text(`${ID}-timing-${choice.id}`)).toBe(TEXTS.timingRowLarge));
             expect(text(`${ID}-timing-status`)).toBe(TEXTS.timingDone);
             const runs = JSON.parse(text(`${ID}-timing-box-result`));
-            expect(runs.map((run: any) => run.id)).toEqual(TIMING_CHOICES.map((choice) => choice.id));
+            expect(runs.map((run: any) => run.id)).toEqual(STANDARD_CHOICES.map((choice) => choice.id));
             runs.forEach((run: any) => {
                 expect(typeof run.milliseconds).toBe('number');
                 expect(run.result).toBe('ab'.repeat(32));
             });
             // test data only
             expect(Buffer.from(TIMING_PASSWORD, 'hex').toString()).toBe('feature test password (test data)');
+        });
+
+        it('marks exactly the choices of 64 MiB of memory or more as their own run', () => {
+            const MiB = 1024 * 1024;
+            const memory = (choice: (typeof TIMING_CHOICES)[number]) => {
+                if (choice.fn === 'argon2id') return choice.cost.memoryKiB * 1024;
+                const { N, r, p } = choice.cost;
+                return 128 * r * N + 128 * r * p + 256 * r;
+            };
+            TIMING_CHOICES.forEach((choice) =>
+                expect([choice.id, choice.large === true]).toEqual([choice.id, memory(choice) >= 64 * MiB]),
+            );
+            expect(LARGE_CHOICES.length).toBe(2);
+            expect([...STANDARD_CHOICES, ...LARGE_CHOICES].map((choice) => choice.id).sort()).toEqual(
+                TIMING_CHOICES.map((choice) => choice.id).sort(),
+            );
+        });
+
+        it('the 64 MiB rows: the question first; "Cancel" runs nothing', async () => {
+            await mount(makeNative());
+            await press(`${ID}-timing-large-button`);
+
+            expect(Prompt).toHaveBeenCalledTimes(1);
+            const [title, message, buttons] = (Prompt as jest.Mock).mock.calls[0];
+            expect(title).toBe(TEXTS.largeQuestionTitle);
+            expect(message).toBe(TEXTS.largeQuestion);
+            expect(message).toContain('64 MiB');
+            expect(message).toContain('can stop');
+            expect(buttons.map((button: any) => button.text)).toEqual([TEXTS.largeCancel, TEXTS.largeContinue]);
+            // the question alone calls nothing
+            expect(native!.argon2id).not.toHaveBeenCalled();
+            expect(native!.scrypt).not.toHaveBeenCalled();
+
+            // "Cancel": no handler, nothing runs
+            expect(buttons[0].onPress).toBeUndefined();
+            await flush();
+            expect(native!.argon2id).not.toHaveBeenCalled();
+            expect(text(`${ID}-timing-status`)).toBe(TEXTS.timingNone);
+        });
+
+        it('the 64 MiB rows: "Continue" runs only them, and the rows of "Run timing" stay', async () => {
+            await mount(makeNative());
+            await press(`${ID}-timing-button`);
+            const before = JSON.parse(text(`${ID}-timing-box-result`));
+            native!.argon2id.mockClear();
+            native!.scrypt.mockClear();
+
+            await press(`${ID}-timing-large-button`);
+            const continueButton = (Prompt as jest.Mock).mock.calls[0][2][1];
+            act(() => {
+                continueButton.onPress();
+            });
+            await flush();
+
+            const params = (choice: (typeof TIMING_CHOICES)[number]) => [
+                { password: TIMING_PASSWORD, salt: TIMING_SALT, length: TIMING_LENGTH, ...choice.cost },
+            ];
+            expect(native!.argon2id.mock.calls).toEqual(
+                LARGE_CHOICES.filter((choice) => choice.fn === 'argon2id').map(params),
+            );
+            expect(native!.scrypt.mock.calls).toEqual(
+                LARGE_CHOICES.filter((choice) => choice.fn === 'scrypt').map(params),
+            );
+            TIMING_CHOICES.forEach((choice) => expect(text(`${ID}-timing-${choice.id}`)).toMatch(/^\d+ ms$/));
+            expect(text(`${ID}-timing-status`)).toBe(TEXTS.timingDone);
+            const runs = JSON.parse(text(`${ID}-timing-box-result`));
+            // every row, in the order of the rows; the runs of "Run timing" unchanged
+            expect(runs.map((run: any) => run.id)).toEqual(TIMING_CHOICES.map((choice) => choice.id));
+            expect(runs.filter((run: any) => !LARGE_CHOICES.some((choice) => choice.id === run.id))).toEqual(before);
+        });
+
+        it('the 64 MiB rows: a 64 MiB call that fails shows its raw error (a phone with a small heap)', async () => {
+            await mount(makeNative());
+            native!.scrypt.mockImplementation(() =>
+                Promise.reject(
+                    nativeError('OPERATION_FAILED', 'scrypt: not enough memory', {
+                        platform: 'android',
+                        exceptionClass: 'java.lang.OutOfMemoryError',
+                    }),
+                ),
+            );
+            await press(`${ID}-timing-large-button`);
+            act(() => {
+                (Prompt as jest.Mock).mock.calls[0][2][1].onPress();
+            });
+            await flush();
+
+            const scrypt = LARGE_CHOICES.find((choice) => choice.fn === 'scrypt')!;
+            expect(text(`${ID}-timing-${scrypt.id}`)).toMatch(/^failed: OPERATION_FAILED \(\d+ ms\)$/);
+            const run = JSON.parse(text(`${ID}-timing-box-result`)).find((item: any) => item.id === scrypt.id);
+            expect(run.error).toMatchObject({ code: 'OPERATION_FAILED', message: 'scrypt: not enough memory' });
+        });
+
+        it('the 64 MiB rows: a "Continue" after the page closed starts nothing', async () => {
+            await mount(makeNative());
+            await press(`${ID}-timing-large-button`);
+            const continueButton = (Prompt as jest.Mock).mock.calls[0][2][1];
+
+            act(() => tree!.unmount());
+            tree = undefined;
+            continueButton.onPress();
+            await new Promise((done) => {
+                setImmediate(done);
+            });
+            expect(native!.argon2id).not.toHaveBeenCalled();
+            expect(native!.scrypt).not.toHaveBeenCalled();
         });
 
         it('stays inside the limits of the module', () => {
@@ -617,10 +748,29 @@ describe('the CryptoPrimitives test page', () => {
             expect(report).toContain('System: android 12 (API 31)');
             expect(report).toContain(`Known answers: ${TEXTS.vectorsAllPassed(VECTORS.length)}`);
             expect(report).toContain('  digest: ');
-            TIMING_CHOICES.forEach((choice) =>
+            STANDARD_CHOICES.forEach((choice) =>
                 expect(report).toMatch(new RegExp(`  ${choice.label.replace(/[\^$]/g, '\\$&')}: \\d+ ms`)),
             );
+            LARGE_CHOICES.forEach((choice) => expect(report).toContain(`  ${choice.label}: ${TEXTS.timingRowLarge}`));
             expect(text(`${ID}-copy-status`)).toBe(TEXTS.copied);
+        });
+
+        it('shows the error of a clipboard that fails, and does not throw', async () => {
+            await mount(makeNative());
+            await press(`${ID}-timing-button`);
+            (Clipboard.setString as jest.Mock).mockImplementation(() => {
+                throw new TypeError('ClipboardModule is not in this build');
+            });
+
+            expect(() =>
+                act(() => {
+                    control(`${ID}-copy-button`).props.onPress();
+                }),
+            ).not.toThrow();
+            await flush();
+            expect(Clipboard.setString).toHaveBeenCalledTimes(1);
+            expect(text(`${ID}-copy-status`)).toMatch(/^The copy failed: /);
+            expect(text(`${ID}-copy-status`)).toContain('ClipboardModule is not in this build');
         });
 
         it('copies the first failing case, and says when there is nothing to copy', async () => {
@@ -650,6 +800,8 @@ describe('the CryptoPrimitives test page', () => {
             );
             await press(`${ID}-vectors-button`);
             const before = nativeCalls(native!);
+            // React 18 gives no warning for a state that is set after the page is gone: watch the page itself
+            const setState = jest.spyOn(tree!.root.instance, 'setState');
 
             act(() => tree!.unmount());
             tree = undefined;
@@ -661,7 +813,7 @@ describe('the CryptoPrimitives test page', () => {
                 });
             }
             expect(nativeCalls(native!)).toBe(before);
-            // the check after each test: no console.error (no state after unmount)
+            expect(setState).not.toHaveBeenCalled();
         });
 
         it('stops a timing run after its current call', async () => {
@@ -675,6 +827,7 @@ describe('the CryptoPrimitives test page', () => {
             );
             await press(`${ID}-timing-button`);
             const before = nativeCalls(native!);
+            const setState = jest.spyOn(tree!.root.instance, 'setState');
 
             act(() => tree!.unmount());
             tree = undefined;
@@ -683,6 +836,7 @@ describe('the CryptoPrimitives test page', () => {
                 setImmediate(done);
             });
             expect(nativeCalls(native!)).toBe(before);
+            expect(setState).not.toHaveBeenCalled();
         });
     });
 
@@ -778,6 +932,7 @@ describe('the CryptoPrimitives test page', () => {
                     'react-native',
                     '@common/constants',
                     '@common/helpers/clipboard',
+                    '@common/helpers/interface',
                     '@common/libs/cryptoPrimitives',
                     '@components/General',
                     '@screens/Settings/SettingsSection',

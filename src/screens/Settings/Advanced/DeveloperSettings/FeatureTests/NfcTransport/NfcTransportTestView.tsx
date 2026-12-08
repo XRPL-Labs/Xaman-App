@@ -520,6 +520,8 @@ class NfcTransportTestView extends Component<Props, State> {
      * - No session: the action gets a session of its own. It starts one, waits for a tag, does its work and
      *   ends the session. iOS needs this: its system sheet is over the page while a session is open, so no
      *   button of the page can be used then.
+     * - The page closed while the status or the start was on its way: no new session, no wait and no command
+     *   (issue 745: a session that the page started after it closed stayed open until the wait for a tag ended).
      */
     private withTag = async <T,>(
         needsNdef: boolean,
@@ -527,6 +529,7 @@ class NfcTransportTestView extends Component<Props, State> {
         wait: (timeoutMs: number) => Promise<NfcTagInfo> = (timeoutMs) => NfcTransport.waitForTag({ timeoutMs }),
     ): Promise<T> => {
         const status: NfcStatus = await NfcTransport.getStatus();
+        if (!this.mounted) throw STOPPED;
         if (status.sessionActive) {
             return work(status.tag);
         }
@@ -538,6 +541,8 @@ class NfcTransportTestView extends Component<Props, State> {
         this.sessionId = session.sessionId;
         this.addLine({ answer: 'startSession (for this action)', ...session, ndef: options.ndef, timeoutMs });
         try {
+            // the page closed during the start: no wait for a tag; the session ends below
+            if (!this.mounted) throw STOPPED;
             const tag = await wait(WAIT_FOR_TAG_MS);
             this.setBox('tag', { result: tag });
             return await work(tag);

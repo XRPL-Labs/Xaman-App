@@ -538,8 +538,9 @@ class RecipientStep extends Component<Props, State> {
                                                 // dismiss the modal
                                                 Navigator.dismissModal();
                                                 requestAnimationFrame(() => {
-                                                    // (this alert)
-                                                    Navigator.dismissOverlay(AppScreens.Overlay.Alert);
+                                                    // No close of the alert overlay here: the alert closed itself
+                                                    // before it called this handler, so a close by its name would
+                                                    // close another alert that shows now (issue 719).
                                                     setTimeout(() => {
                                                         Navigator.showModal<XAppBrowserModalProps>(
                                                             AppScreens.Modal.XAppBrowser,

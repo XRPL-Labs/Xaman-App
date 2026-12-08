@@ -901,6 +901,8 @@ describe('the VaultStore test page', () => {
             native!.storeGetItem.mockImplementation(() => read.promise);
 
             await press(`${ID}-storeThenBiometric-button`);
+            // React 18 gives no warning for a state that is set after the page is gone: watch the page itself
+            const setState = jest.spyOn(tree!.root.instance, 'setState');
             act(() => tree!.unmount());
             tree = undefined;
             await later(SECOND_CALL_AFTER_MS * 2);
@@ -908,7 +910,8 @@ describe('the VaultStore test page', () => {
             await flush();
 
             expect(Biometric.authenticate).not.toHaveBeenCalled();
-            // the check after each test: no state after unmount (no console.error)
+            // no state after the page closed (the guard of runGroup)
+            expect(setState).not.toHaveBeenCalled();
         });
     });
 
@@ -1103,6 +1106,8 @@ describe('the VaultStore test page', () => {
 
             const calls = () => ALLOWED.map((name) => native![name].mock.calls.length);
             const before = calls();
+            // React 18 gives no warning for a state that is set after the page is gone: watch the page itself
+            const setState = jest.spyOn(tree!.root.instance, 'setState');
             act(() => tree!.unmount());
             tree = undefined;
             expect(calls()).toEqual(before);
@@ -1110,7 +1115,27 @@ describe('the VaultStore test page', () => {
             await act(async () => resolve(TEST_ENTRY_VALUE));
             for (let i = 0; i < 10; i++) await Promise.resolve();
             expect(calls()).toEqual(before);
-            // the check after each test: no console.error (no state after unmount)
+            // no state after the page closed (the guard of run): the read answered, and the page set nothing
+            expect(setState).not.toHaveBeenCalled();
+        });
+
+        it('a group that answers after the page closed sets no state (read 3 times at once)', async () => {
+            await mount(makeNative());
+            let answer: (value: string) => void = () => {};
+            const read = new Promise((done) => {
+                answer = done;
+            });
+            native!.storeGetItem.mockImplementation(() => read);
+
+            await press(`${ID}-readAtOnce-button`);
+            expect(native!.storeGetItem).toHaveBeenCalledTimes(3);
+            const setState = jest.spyOn(tree!.root.instance, 'setState');
+            act(() => tree!.unmount());
+            tree = undefined;
+            await act(async () => answer(TEST_ENTRY_VALUE));
+            await flush();
+
+            expect(setState).not.toHaveBeenCalled();
         });
     });
 

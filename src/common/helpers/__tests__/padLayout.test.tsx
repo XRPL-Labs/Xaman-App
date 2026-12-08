@@ -150,10 +150,11 @@ describe('an iPad with a window of its own (iPadOS 27)', () => {
         });
     });
 
-    it('no window size at all: the size of the native side, kept for the whole run (issue 716)', () => {
+    it('no window size at all: the size of the native side, not higher than 744 : 375, kept for the run (716)', () => {
         apply({ ...PRO, window: { width: 0, height: 0 } });
         const atStart = GetPadLayout();
-        expect(atStart).toEqual({ width: 430, height: 932 });
+        // 430 x 932 of the native side: 430 x 853, the layout of every window of that width
+        expect(atStart).toEqual({ width: 430, height: 853 });
         // the sizes of the app are made from the first answer: a window that comes later changes nothing
         const later = { width: 410, height: 1180, scale: 2, fontScale: 1 };
         jest.spyOn(Dimensions, 'get').mockImplementation(() => later as any);
@@ -325,12 +326,61 @@ describe('the layout for a window (issue 706)', () => {
         }
     });
 
-    it('no window size: the size of the native side', () => {
+    it('no window size: the size of the native side, not higher than 744 : 375 (issue 716)', () => {
         [{}, { width: 0, height: 0 }, { width: 516 }, { width: NaN, height: 1376 }, { width: -5, height: 10 }].forEach(
             (window) => {
-                expect(padLayoutFor(BASE, window as any)).toEqual(BASE);
+                expect(padLayoutFor(BASE, window as any)).toEqual({ width: 430, height: 853 });
+                // the same as the layout of a window of that width that is high enough
+                expect(padLayoutFor(BASE, window as any)).toEqual(padLayoutFor(BASE, { width: 430, height: 932 }));
+                // a native size that is not higher than 744 : 375 stays as it is: never more than the native size
+                expect(padLayoutFor({ width: 375, height: 667 }, window as any)).toEqual({ width: 375, height: 667 });
+                expect(padLayoutFor({ width: 320, height: 568 }, window as any)).toEqual({ width: 320, height: 568 });
+                expect(padLayoutFor({ width: 375, height: 744 }, window as any)).toEqual({ width: 375, height: 744 });
             },
         );
+    });
+
+    it('every window size gives the same layout as before the limit of the no-window case (issue 716)', () => {
+        // padLayoutFor of PR 788, copied: only its no-window branch differs from the code now
+        const SHAPE_MIN = 667 / 375;
+        const SHAPE_MAX = 744 / 375;
+        const before = (base: { width: number; height: number }, window: { width?: number; height?: number }) => {
+            const ok = (value: unknown) =>
+                typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+            const windowWidth = ok(window?.width);
+            const windowHeight = ok(window?.height);
+            if (windowWidth <= 0 || windowHeight <= 0) {
+                return { width: base.width, height: base.height };
+            }
+            const width = Math.round(Math.min(Math.max(windowWidth, Math.min(375, base.width)), base.width));
+            const shape = Math.min(Math.max(windowHeight / windowWidth, SHAPE_MIN), SHAPE_MAX);
+            return { width, height: Math.floor(width * shape + 0.001) };
+        };
+
+        const bases = [BASE, { width: 375, height: 667 }, { width: 320, height: 568 }, { width: 414, height: 896 }];
+        const sizes: number[] = [];
+        for (let size = 1; size <= 2800; size += 3) sizes.push(size);
+        // the sizes of the cases above, sizes that are no whole number, and the edges of the shapes
+        sizes.push(...CASES.flatMap(([, window]) => window), 372.5, 743.9, 744.1, 852.7, 853.3, 0.5, 1e6);
+        let compared = 0;
+        bases.forEach((base) =>
+            sizes.forEach((width) =>
+                sizes.forEach((height) => {
+                    const window = { width, height };
+                    const now = padLayoutFor(base, window);
+                    const old = before(base, window);
+                    if (now.width !== old.width || now.height !== old.height) {
+                        // (one expect per difference only: the loop is large)
+                        expect([base, window, now]).toEqual([base, window, old]);
+                    }
+                    compared += 1;
+                }),
+            ),
+        );
+        expect(compared).toBeGreaterThan(3000000);
+        // and the one state that changed: no window size
+        expect(before(BASE, {})).toEqual({ width: 430, height: 932 });
+        expect(padLayoutFor(BASE, {})).toEqual({ width: 430, height: 853 });
     });
 
     it('a native size that is narrower than an iPhone SE is the width', () => {
@@ -342,28 +392,36 @@ describe('the layout for a window (issue 706)', () => {
 });
 
 describe('the place of the box of a screen in the window', () => {
-    const LAYOUT = { width: 430, height: 860 };
+    // the layout of the iPads that are not the mini (744 : 375)
+    const LAYOUT = { width: 430, height: 853 };
 
     it('a window of the size of the layout: the box is the window', () => {
-        expect(padBoxFor({ width: 430, height: 860 }, LAYOUT)).toEqual({
+        expect(padBoxFor({ width: 430, height: 853 }, LAYOUT)).toEqual({
             left: 0,
             top: 0,
             width: 430,
-            height: 860,
+            height: 853,
             scale: 1,
             below: 0,
         });
     });
 
-    it('a window of the same shape and another size (an iPad in landscape): the box fills it', () => {
+    it('a window of the same shape and another size: the box fills it', () => {
+        const box = padBoxFor({ width: 860, height: 1706 }, LAYOUT);
+        expect(box.scale).toBe(2);
+        expect([box.width, box.height, box.below]).toEqual([430, 853, 0]);
+        // the box keeps its own size for the layout; its middle is the middle of the window
+        expect(box.left + box.width / 2).toBe(860 / 2);
+        expect(box.top + box.height / 2).toBe(1706 / 2);
+        const small = padBoxFor({ width: 215, height: 426.5 }, LAYOUT);
+        expect([small.scale, small.height, small.below]).toEqual([0.5, 853, 0]);
+    });
+
+    it('an iPad Pro 12.9 in landscape (2 : 1): the box fills it, 7 points higher than the layout', () => {
         const box = padBoxFor({ width: 512, height: 1024 }, LAYOUT);
         expect(box.scale).toBeCloseTo(512 / 430, 9);
-        expect([box.width, box.height, box.below]).toEqual([430, 860, 0]);
-        // the box keeps its own size for the layout; its middle is the middle of the window
-        expect(box.left + box.width / 2).toBe(512 / 2);
-        expect(box.top + box.height / 2).toBe(1024 / 2);
-        const small = padBoxFor({ width: 215, height: 430 }, LAYOUT);
-        expect([small.scale, small.height, small.below]).toEqual([0.5, 860, 0]);
+        expect([box.left, box.top, box.width, box.height, box.below]).toEqual([41, 82, 430, 860, 7]);
+        expect(box.height * box.scale).toBeCloseTo(1024, 6);
     });
 
     it('a higher window (the same iPad in portrait): the box is as high as the window, the layout stays', () => {
@@ -373,7 +431,7 @@ describe('the place of the box of a screen in the window', () => {
         expect(box.height).toBeCloseTo((1366 * 430) / 512, 9);
         expect(box.height * box.scale).toBeCloseTo(1366, 6);
         // what the box has more than the layout: a panel from the end of the screen moves down by it
-        expect(box.below).toBeCloseTo((1366 * 430) / 512 - 860, 9);
+        expect(box.below).toBeCloseTo((1366 * 430) / 512 - 853, 9);
         expect(box.top + box.height / 2).toBeCloseTo(1366 / 2, 9);
     });
 
@@ -387,14 +445,14 @@ describe('the place of the box of a screen in the window', () => {
 
     it('a height that is less than a point more than the layout is the height of the layout', () => {
         // 372 x 1133 with a layout 375 x 1142 would be 0.1 pt more
-        const box = padBoxFor({ width: 430, height: 860.5 }, LAYOUT);
-        expect([box.height, box.below]).toEqual([860, 0]);
+        const box = padBoxFor({ width: 430, height: 853.5 }, LAYOUT);
+        expect([box.height, box.below]).toEqual([853, 0]);
     });
 
     it('a lower window: the whole layout, made smaller around the middle of the window', () => {
         const box = padBoxFor({ width: 375, height: 486 }, LAYOUT);
-        expect(box.scale).toBeCloseTo(486 / 860, 9);
-        expect([box.width, box.height, box.below]).toEqual([430, 860, 0]);
+        expect(box.scale).toBeCloseTo(486 / 853, 9);
+        expect([box.width, box.height, box.below]).toEqual([430, 853, 0]);
         expect(box.left + box.width / 2).toBe(375 / 2);
         expect(box.top + box.height / 2).toBe(486 / 2);
         // what is drawn fits in the window
@@ -403,7 +461,7 @@ describe('the place of the box of a screen in the window', () => {
     });
 
     it('no window size known yet: the box at the size of the layout', () => {
-        const whole = { left: 0, top: 0, width: 430, height: 860, scale: 1, below: 0 };
+        const whole = { left: 0, top: 0, width: 430, height: 853, scale: 1, below: 0 };
         expect(padBoxFor({ width: 0 }, LAYOUT)).toEqual(whole);
         expect(padBoxFor({ width: 512, height: 1366 }, {})).toEqual({
             left: 0,
@@ -432,7 +490,8 @@ describe('a screen on the iPad: in the box, and it follows the window while the 
         }
     }
 
-    const LAYOUT = { width: 430, height: 860 };
+    // the layout of the iPads that are not the mini (744 : 375)
+    const LAYOUT = { width: 430, height: 853 };
     const NO_INSETS = { left: 0, right: 0 };
 
     const boxOf = (tree: renderer.ReactTestRenderer) => {
@@ -470,7 +529,7 @@ describe('a screen on the iPad: in the box, and it follows the window while the 
         expect(box.top).toBeCloseTo((1376 - height) / 2, 9);
         expect(box.transform).toEqual([{ scale: 516 / 430 }]);
         // the screen knows what it has more than the layout
-        expect(box.text).toBe(`a ${height - 860}`);
+        expect(box.text).toBe(`a ${height - 853}`);
     });
 
     it('follows the window: a turn of the iPad, a new size; the screen is not made again', () => {
@@ -479,14 +538,14 @@ describe('a screen on the iPad: in the box, and it follows the window while the 
         const screen = tree.root.findByType(Screen).instance;
 
         // exactly the layout
-        tell(tree, 430, 860);
-        expect(boxOf(tree)).toMatchObject({ left: 0, top: 0, width: 430, height: 860, text: 'a 0' });
+        tell(tree, 430, 853);
+        expect(boxOf(tree)).toMatchObject({ left: 0, top: 0, width: 430, height: 853, text: 'a 0' });
         expect(boxOf(tree).transform).toBeUndefined();
 
-        // landscape on an iPad Pro: the shape of the layout (the window has its top inset on the sides there; the
-        // box does not move for it)
+        // landscape on an iPad Pro 12.9: 2 : 1, 7 points higher than the layout (the window has its top inset on
+        // the sides there; the box does not move for it)
         tell(tree, 512, 1024, 47, 47);
-        expect(boxOf(tree)).toMatchObject({ left: 41, top: 82, width: 430, height: 860, text: 'a 0' });
+        expect(boxOf(tree)).toMatchObject({ left: 41, top: 82, width: 430, height: 860, text: 'a 7' });
         expect(boxOf(tree).transform).toEqual([{ scale: 512 / 430 }]);
 
         // the iPad turns to portrait: the same box, higher
@@ -495,17 +554,17 @@ describe('a screen on the iPad: in the box, and it follows the window while the 
         expect(portrait.transform).toEqual([{ scale: 512 / 430 }]);
         expect([portrait.left, portrait.width]).toEqual([41, 430]);
         expect(portrait.height).toBeCloseTo((1366 * 430) / 512, 9);
-        expect(portrait.text).toBe(`a ${(1366 * 430) / 512 - 860}`);
+        expect(portrait.text).toBe(`a ${(1366 * 430) / 512 - 853}`);
 
         // and back
         tell(tree, 512, 1024);
-        expect(boxOf(tree)).toMatchObject({ left: 41, top: 82, width: 430, height: 860, text: 'a 0' });
+        expect(boxOf(tree)).toMatchObject({ left: 41, top: 82, width: 430, height: 860, text: 'a 7' });
 
         // the smallest window: the whole layout, smaller
         tell(tree, 375, 486);
         const small = boxOf(tree);
-        expect(small.transform).toEqual([{ scale: 486 / 860 }]);
-        expect([small.width, small.height, small.text]).toEqual([430, 860, 'a 0']);
+        expect(small.transform).toEqual([{ scale: 486 / 853 }]);
+        expect([small.width, small.height, small.text]).toEqual([430, 853, 'a 0']);
 
         expect(tree.root.findByType(Screen).instance).toBe(screen);
     });

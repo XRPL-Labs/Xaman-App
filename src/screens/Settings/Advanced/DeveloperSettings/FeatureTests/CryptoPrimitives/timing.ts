@@ -5,6 +5,10 @@
  * Fixed choices and a fixed test password and salt (texts.ts): test data only. Each choice is inside the limits of
  * the module (`getCapabilities().limits`: Argon2id 64 MiB, scrypt 65 MiB of memory). All calls go through the JS
  * layer of the module. Nothing runs at import.
+ *
+ * The 64 MiB choices are `large`: they do not run with "Run timing", only with their own button after a question.
+ * On Android the buffers are Java arrays in the heap of the app (docs/crypto-module.md, "Android heap"): on a phone
+ * with a small heap limit such a call can fail, and an app that is short of memory can stop.
  */
 import CryptoPrimitives from '@common/libs/cryptoPrimitives';
 
@@ -16,6 +20,8 @@ export interface Argon2idChoice {
     fn: 'argon2id';
     label: string;
     cost: { memoryKiB: number; iterations: number; parallelism: number };
+    /** 64 MiB of memory in one call: runs only after the question (see the top of this file) */
+    large?: boolean;
 }
 
 export interface ScryptChoice {
@@ -23,6 +29,8 @@ export interface ScryptChoice {
     fn: 'scrypt';
     label: string;
     cost: { N: number; r: number; p: number };
+    /** 64 MiB of memory in one call: runs only after the question (see the top of this file) */
+    large?: boolean;
 }
 
 export type TimingChoice = Argon2idChoice | ScryptChoice;
@@ -60,12 +68,18 @@ export const TIMING_CHOICES: TimingChoice[] = [
         fn: 'argon2id',
         label: 'Argon2id 64 MiB, 3 passes, 4 lanes',
         cost: { memoryKiB: 65536, iterations: 3, parallelism: 4 },
+        large: true,
     },
     // scrypt with r = 8, p = 1: 16, 32 and 64 MiB (N = 2^17 is above the memory limit of the module)
     { id: 'scrypt-n14', fn: 'scrypt', label: 'scrypt N=2^14, r=8, p=1', cost: { N: 16384, r: 8, p: 1 } },
     { id: 'scrypt-n15', fn: 'scrypt', label: 'scrypt N=2^15, r=8, p=1', cost: { N: 32768, r: 8, p: 1 } },
-    { id: 'scrypt-n16', fn: 'scrypt', label: 'scrypt N=2^16, r=8, p=1', cost: { N: 65536, r: 8, p: 1 } },
+    { id: 'scrypt-n16', fn: 'scrypt', label: 'scrypt N=2^16, r=8, p=1', cost: { N: 65536, r: 8, p: 1 }, large: true },
 ];
+
+/** the choices of "Run timing": all but the 64 MiB ones */
+export const STANDARD_CHOICES: TimingChoice[] = TIMING_CHOICES.filter((choice) => !choice.large);
+/** the 64 MiB choices: only with their own button, after the question */
+export const LARGE_CHOICES: TimingChoice[] = TIMING_CHOICES.filter((choice) => choice.large === true);
 
 /** the parameters of the call of a choice */
 export const timingParams = (choice: TimingChoice): Record<string, unknown> => ({

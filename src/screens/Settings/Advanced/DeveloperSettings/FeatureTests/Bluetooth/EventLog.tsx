@@ -82,10 +82,15 @@ class EventLog extends Component<Props, State> {
         this.setState({ text: this.entries.join('\n') });
     };
 
-    // The clipboard call gives no answer: the box says what was sent, not that it arrived.
+    // The clipboard call gives no answer: the box says what was sent, not that it arrived. A clipboard module that
+    // is missing or that throws must not stop the app: the box shows the error.
     private copy = () => {
-        Clipboard.setString(this.entries.join('\n'));
-        this.setState({ copied: `${this.entries.length} log entries sent to the clipboard` });
+        try {
+            Clipboard.setString(this.entries.join('\n'));
+            this.setState({ copied: `${this.entries.length} log entries sent to the clipboard` });
+        } catch (error: unknown) {
+            this.setState({ copied: `Copy failed: ${formatRaw(error === undefined ? 'undefined' : error)}` });
+        }
     };
 
     private clear = () => {

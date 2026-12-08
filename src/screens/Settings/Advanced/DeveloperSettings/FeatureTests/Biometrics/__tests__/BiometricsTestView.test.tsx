@@ -141,7 +141,12 @@ describe('the Biometrics test page', () => {
         expect(has(`${ID}-how-to`)).toBe(true);
         expect(TEXTS.howToTitle).toContain('#727');
         expect(TEXTS.howTo.join(' ')).toContain('Copy results');
-        expect(text(`${ID}-note`)).toContain('This page changes nothing');
+        expect(text(`${ID}-note`)).toContain('This page changes nothing in the app');
+        // "changes nothing" is for the app only: the refused tries count for the lock-out of the system (issue 745)
+        expect(text(`${ID}-note`)).toContain('The phone itself counts each refused finger or face');
+        expect(text(`${ID}-note`)).toContain('lock-out of the system');
+        expect(TEXTS.howTo.join(' ')).toContain('Stop after 2 or 3 refused tries');
+        expect(PROMPT_REASON).not.toContain('changes nothing');
         expect(text(`${ID}-reason`)).toBe(PROMPT_REASON);
         expect(text(`${ID}-module`)).toBe(TEXTS.inThisBuild);
         expect(text(`${ID}-system`)).toMatch(/^(ios|android) /);

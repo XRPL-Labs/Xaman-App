@@ -8,8 +8,10 @@
  *   caller gave (`dismiss(button.onPress)`). No other code can call `dismiss`: nothing has a reference to
  *   the alert (it is shown through `Navigator.showAlertModal`, which gives none);
  * - `Navigator.dismissOverlay(AppScreens.Overlay.Alert)` (the close of the overlay by its name, not the
- *   `dismiss` of the alert): the alert itself, and one screen in the handler of its own alert button, which
- *   runs after the alert is closed (see the test of the order in dismissOnce.test.tsx).
+ *   `dismiss` of the alert): the alert itself only. The send step to a recipient also called it, in the handler
+ *   of its own alert button; that handler runs after the alert is closed (see the test of the order in
+ *   dismissOnce.test.tsx), so the call closed nothing, or another alert that showed at that moment. It is gone
+ *   since 2026-12-08 (issue 719).
  */
 // (the babel set-up of the app gives an empty module for `fs`)
 const fs = jest.requireActual('fs');
@@ -65,10 +67,9 @@ describe('the callers of the dismiss of the alert overlay', () => {
         ]);
     });
 
-    it('the close of the overlay by its name has two callers', () => {
+    it('the close of the overlay by its name has one caller: the alert itself', () => {
         expect(filesWith(/dismissOverlay\(\s*AppScreens\.Overlay\.Alert\s*\)/)).toEqual([
             'screens/Overlay/Alert/AlertOverlay.tsx',
-            'screens/Send/Steps/Recipient/RecipientStep.tsx',
         ]);
     });
 });

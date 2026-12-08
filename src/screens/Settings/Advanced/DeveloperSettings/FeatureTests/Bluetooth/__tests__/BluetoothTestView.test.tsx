@@ -905,6 +905,19 @@ describe('the Bluetooth test page', () => {
             expect(exists(id('log-empty'))).toBe(true);
         });
 
+        it('shows the error of a clipboard that fails, and does not throw', async () => {
+            await mount();
+            await press('add-service');
+            (Clipboard.setString as jest.Mock).mockImplementationOnce(() => {
+                throw new TypeError('ClipboardModule is not in this build');
+            });
+
+            await press('copy-log');
+            expect(Clipboard.setString).toHaveBeenCalledTimes(1);
+            expect(text(id('copyLog-box-result'))).toMatch(/^Copy failed: /);
+            expect(text(id('copyLog-box-result'))).toContain('ClipboardModule is not in this build');
+        });
+
         it('cuts a long entry, with its full length noted', async () => {
             await mount();
             await press('add-service');

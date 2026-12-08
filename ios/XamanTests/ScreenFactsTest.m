@@ -1365,11 +1365,9 @@ static RCTBridge *HostBridge(UIView *view) {
   if (window == nil) {
     XCTSkip(@"the host app has no window");
   }
+  // The size of the app's own window. The test asserts no rule of the system about that size (issue 716: for
+  // example "smaller than the screen"): the system decides the size of the window.
   XCTAssertTrue(CGSizeEqualToSize(padWindow, window.bounds.size), @"%@", NSStringFromCGSize(padWindow));
-  // a window of its own on an iPad: never wider than half of the screen for an iPhone app
-  CGFloat longSide = MAX(screen.width, screen.height);
-  XCTAssertLessThan(padWindow.width, longSide);
-  XCTAssertFalse(CGSizeEqualToSize(padWindow, screen), @"%@", NSStringFromCGSize(padWindow));
 }
 
 // The app asks for no window size of its own: with nothing from JS, the limits of the scene are those of the system.

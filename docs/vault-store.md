@@ -8,8 +8,8 @@ JS, with one API on iOS and Android.
 - Android: `android/app/src/main/java/libs/security/vault/store/` (`VaultStoreCore`, `VaultStoreAndroid`,
   `HardwareKeys`, `DeviceAuthentication`, `VaultStoreBridge`) and the methods at the end of `VaultManagerModule.java`
 
-Nothing in the app uses these functions yet, but the test page of the developer panel (issue 745, one test item
-with a fixed name): they are there so that a feature can be built in JS and can change
+Nothing in the app uses these functions yet, but the test page of the developer panel (issue 745: one test entry
+and two test hardware-bound keys, each with a fixed name): they are there so that a feature can be built in JS and can change
 with an OTA update. The vault functions, the vault items and their format are not changed. The changes to the
 existing code are: the wipe functions also remove the store (see "Wipe"), and on Android the biometric module of the
 app starts no prompt while the store has one and never resolves for a device credential (see "How the

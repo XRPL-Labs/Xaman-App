@@ -31,7 +31,7 @@ like, and what to copy into the issue. Each one has a button that copies its res
 |---|---|---|---|
 | #727: the fingerprint prompt refuses a finger that the phone accepts (Huawei); the biometrics check on a second Android phone | Biometrics | "Check sensor", "Authenticate", "Copy results" | `isSensorAvailable` and `authenticate` of the biometric module (never `refreshAuthenticationKey`); the error that the app gets comes from `src/common/libs/biometric.ts` |
 | #721: which system events move the counter; the sleep case on a real phone | Front record | "Read now", then the system event; "Copy log" | `GetFrontRecord`, `GetBootId`, `GetElapsedRealtime` of `src/common/helpers/device.ts`, and the events of the app state; not the lock service |
-| #615: the crypto vectors on a vendor build; #621: the Argon2id times | Crypto primitives | "Run vectors", "Run timing", "Copy results" | `src/common/libs/cryptoPrimitives.ts` with a small set of the public vectors (`scripts/crypto-vectors/`) and fixed test inputs |
+| #615: the crypto vectors on a vendor build; #621: the Argon2id times | Crypto primitives | "Run vectors", "Run timing", "Run the 64 MiB rows" (after a question), "Copy results" | `src/common/libs/cryptoPrimitives.ts` with a small set of the public vectors (`scripts/crypto-vectors/`) and fixed test inputs |
 | #716: a real iPad, Split View, an external display | Screen facts | "Read snapshot", the window change; "Copy log", "Copy latest snapshot" | `getSnapshot`, `getStats`, `getLayoutRules` and the change event of `src/common/libs/screenFacts.ts`; never `setLayoutRules` |
 
 Why each one changes nothing:
@@ -41,7 +41,11 @@ Why each one changes nothing:
   the raw error. Android: both calls only read the state of the sensor and of the key of the module. iOS:
   `isSensorAvailable` makes the key of the module when it is missing (as each start of the app does), and
   `authenticate` signs random bytes with that key. No call deletes or replaces a key, and the page reads or
-  changes no setting.
+  changes no setting. This is true for the app only: the phone counts each refused finger or face, and after some
+  refused tries it blocks biometrics for a time (the lock-out of the system). The page says so.
+- **Crypto primitives, the 64 MiB rows:** on Android the memory of such a call is in the heap of the app, so on a
+  phone with a small heap limit the call can fail and an app that is short of memory can stop. These rows run only
+  with their own button, after a question; "Run timing" runs the rows up to 46 MiB.
 - **Front record:** the three native calls only read (Android `FrontRecord.read()`, `BootIdentity.read()`,
   `SystemClock`; iOS atomic loads and clocks). The page listens to the app state with a listener of its own.
 - **Crypto primitives** and **Screen facts:** see the note at the top of each page.

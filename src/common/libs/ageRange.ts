@@ -11,7 +11,7 @@
  * the first call and not at import. The answer is not stored and not sent anywhere; the caller gets it and that
  * is all.
  */
-import { NativeModules } from 'react-native';
+import { AppState, NativeModules } from 'react-native';
 
 /* Const ==================================================================== */
 // The app is for adults, so the one question is "18 or older".
@@ -27,7 +27,8 @@ export const AGE_RANGE_MIN_GATE_DISTANCE = 2;
 export enum AgeRangeStatus {
     // the store gave a range
     SHARED = 'shared',
-    // the user, or the parent or guardian, did not share the range
+    // the store gave no range: the user, or the parent or guardian, did not share it. Android: also when Google
+    // Play gave no range without a question to the user (seen on a phone, issue 731): not always "the user said no"
     DECLINED = 'declined',
     // there is no answer and a second try will not change that soon: see the reason
     NOT_AVAILABLE = 'notAvailable',
@@ -268,7 +269,10 @@ export const AgeRange = {
 
     /**
      * Ask the store for the age range of the user. The OS can show its sheet ("share your age range with this
-     * app?"); the app shows nothing itself. Call it from a screen that is in front.
+     * app?"); the app shows nothing itself. Call it from a screen that is in front: when the app is not in front
+     * (the app state is not "active"), the answer is error NO_SCREEN and the store is not asked. iOS checks the
+     * same in its native part; Android only checks that the app has a screen, so this check makes NO_SCREEN the
+     * same on both platforms (issue 731).
      * Never rejects: a failure is a result with status "error".
      */
     requestAgeRange: async (options?: AgeRangeOptions): Promise<AgeRangeResult> => {
@@ -283,6 +287,9 @@ export const AgeRange = {
             const nativeModule = getNativeModule();
             if (typeof nativeModule?.requestAgeRange !== 'function') {
                 return notAvailable(AgeRangeNotAvailableReasons.NOT_SUPPORTED);
+            }
+            if (AppState.currentState !== 'active') {
+                return failed(AgeRangeErrors.NO_SCREEN, 'No screen of the app is in front');
             }
             return resultFromNative(await nativeModule.requestAgeRange({ ageGates }));
         } catch (error: any) {

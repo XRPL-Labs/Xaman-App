@@ -11,7 +11,7 @@ import fs from 'fs';
 import path from 'path';
 
 import React from 'react';
-import { Alert, NativeModules, Platform } from 'react-native';
+import { Alert, AppState, NativeModules, Platform } from 'react-native';
 import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
 
 import { AppScreens } from '@common/constants';
@@ -131,6 +131,8 @@ describe('the AgeRange test page', () => {
             .mockResolvedValue({ status: 'shared', lowerBound: 18, source: 'self', sourceDetail: 'selfDeclared' });
         setPlatform('ios', '27.2');
         alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+        // the app is in front (the JS layer asks only then: issue 731)
+        (AppState as any).currentState = 'active';
     });
 
     afterEach(() => {

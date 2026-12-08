@@ -16,8 +16,8 @@ type Phone = {
     insets: Insets;
     // the screen of the device, when it is not the size of the window
     screen?: { width: number; height: number };
-    // iPad: what the native side tells about it
-    pad?: { isPadDevice?: unknown; padLayout?: unknown };
+    // iPad: what the native side tells about it (padWindow: the app's own window, issue 716)
+    pad?: { isPadDevice?: unknown; padLayout?: unknown; padWindow?: unknown };
     android?: { supportsAndroidWindowLayout?: unknown; androidFoldLayout?: unknown; androidWindowLayout?: unknown };
 };
 

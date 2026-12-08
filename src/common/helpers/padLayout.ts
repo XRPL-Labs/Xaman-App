@@ -43,6 +43,8 @@ const PAD_WIDTH_MIN = 375;
  * the app fills the window in portrait and in landscape, at the start and after a turn of the iPad, with the
  * sizes of one phone. A window that is lower than the layout (wider in shape than an iPhone SE) has the app in
  * its middle, over its whole height.
+ * No window size: the size the native side tells, but not higher than 744 : 375 either (issue 716: 430 x 932 gives
+ * 430 x 853, the layout of every window of that width), and never more than that size.
  * base: what the native side tells (the largest phone layout). window: the window at this moment.
  * @returns {width, height}
  */
@@ -53,7 +55,7 @@ const padLayoutFor = (
     const windowWidth = positive(window?.width);
     const windowHeight = positive(window?.height);
     if (windowWidth <= 0 || windowHeight <= 0) {
-        return { width: base.width, height: base.height };
+        return { width: base.width, height: Math.min(base.height, Math.floor(base.width * PAD_SHAPE_MAX + 0.001)) };
     }
     const width = Math.round(Math.min(Math.max(windowWidth, Math.min(PAD_WIDTH_MIN, base.width)), base.width));
     const shape = Math.min(Math.max(windowHeight / windowWidth, PAD_SHAPE_MIN), PAD_SHAPE_MAX);
@@ -100,8 +102,9 @@ const GetPadLayout = (): { width: number; height: number } | undefined => {
         return undefined;
     }
     if (!layoutOfThisStart) {
-        // Kept from the first ask, also when no window size is known (then the size of the native side): the sizes
-        // of the app are made from the first answer, so every later ask must give the same (issue 716).
+        // Kept from the first ask, also when no window size is known (then the size of the native side, not higher
+        // than 744 : 375): the sizes of the app are made from the first answer, so every later ask must give the
+        // same (issue 716).
         layoutOfThisStart = padLayoutFor({ width, height }, windowOfThisStart());
     }
     return layoutOfThisStart;
