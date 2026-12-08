@@ -48,6 +48,9 @@ export interface AccountAdvisoryResolveType {
     blackHoleHookControlled?: boolean;
 }
 
+/* Constants  ==================================================================== */
+export const TOKEN_DETAILS_MAX_AGE_HOURS = 1;
+
 /* Service  ==================================================================== */
 class ResolverService {
     private static AccountNameCacheSize = 300;
@@ -111,8 +114,11 @@ class ResolverService {
     };
 
     private onCurrencyUpsert = async (currency: CurrencyModel) => {
-        // 24 hours considered outdated
-        const isCurrencyOutdated = moment(currency.updatedAt).isBefore(moment().subtract(6, 'hours'));
+        // The details of a token (name, icon) that the app has for longer than this are read again. One hour:
+        // a change in the token list shows in the app the same day, without a long wait.
+        const isCurrencyOutdated = moment(currency.updatedAt).isBefore(
+            moment().subtract(TOKEN_DETAILS_MAX_AGE_HOURS, 'hours'),
+        );
 
         // if currency is outdated then start syncing
         if (isCurrencyOutdated) {
