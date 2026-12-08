@@ -6,10 +6,14 @@ import { first, filter } from 'lodash';
 import React, { Component } from 'react';
 import { Alert, Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
+import { Payload } from '@common/libs/payload';
+import { TransactionTypes } from '@common/libs/ledger/types/enums';
+import LedgerService from '@services/LedgerService';
 import AccountService from '@services/AccountService';
 import LoggerService from '@services/LoggerService';
 import NetworkService from '@services/NetworkService';
 import NavigationService from '@services/NavigationService';
+import { issuerDefaultRippleWarning } from '@common/utils/trustLineSide';
 import PushNotificationsService from '@services/PushNotificationsService';
 
 import { ActionSheet, Prompt } from '@common/helpers/interface';
@@ -53,6 +57,8 @@ export interface State {
     pushAvailable: boolean;
     pushEnabled: boolean;
     accountCanSign: boolean;
+    // issue 725: the AccountSet of DefaultRipple is being read / built
+    enablingDefaultRipple?: boolean;
 }
 
 const CardDetails = ({ cardId, onIdentify }: { cardId: string; onIdentify: () => void }) => {
@@ -118,6 +124,8 @@ class AccountSettingsView extends Component<Props, State> {
     static screenName = AppScreens.Account.Edit.Settings;
     private backupAlive = true;
     private backupMenuOpen = false;
+    // issue 725: one AccountSet of DefaultRipple at a time (a second tap while the first one reads the ledger)
+    private enablingDefaultRipple = false;
 
     static options() {
         return {
@@ -539,8 +547,48 @@ class AccountSettingsView extends Component<Props, State> {
         return false;
     };
 
+    /**
+     * Issue 725: the AccountSet that sets DefaultRipple, into the review screen. The flag is read from the ledger
+     * first: when it is on already, the stored account details are updated (the section goes) and nothing is signed.
+     */
+    enableDefaultRipple = async () => {
+        const { account, accountCanSign } = this.state;
+        const network = NetworkService.getNetwork();
+        if (!accountCanSign || !network || this.enablingDefaultRipple) return;
+        this.enablingDefaultRipple = true;
+        this.setState({ enablingDefaultRipple: true });
+        try {
+            const info = await LedgerService.getAccountInfo(account.address);
+            const currentNetwork = NetworkService.getNetwork()?.id?.toString();
+            if (!this.backupAlive || !account.isValid() || currentNetwork !== network.id.toString()) return;
+            if (!info || 'error' in info || !info.account_flags) throw new Error('Ledger state unavailable');
+            if (info.account_flags.defaultRipple) {
+                await AccountService.updateAccountInfo(account.address);
+                return;
+            }
+            const payload = Payload.build({
+                TransactionType: TransactionTypes.AccountSet,
+                Account: account.address,
+                SetFlag: 8, // asfDefaultRipple
+            });
+            // display only: the review explains what DefaultRipple does (not signed)
+            payload.issuerRepair = 'defaultRipple';
+            Navigator.showModal(AppScreens.Modal.ReviewTransaction, { payload });
+        } catch {
+            if (this.backupAlive) {
+                Alert.alert(Localize.t('global.error'),
+                    Localize.t('global.unableToConnectToXRPLNodePleaseCheckYourConnection'));
+            }
+        } finally {
+            this.enablingDefaultRipple = false;
+            if (this.backupAlive) this.setState({ enablingDefaultRipple: false });
+        }
+    };
+
     render() {
-        const { account, fetchingPushState, pushAvailable, pushEnabled, accountCanSign } = this.state;
+        const {
+            account, fetchingPushState, pushAvailable, pushEnabled, accountCanSign, enablingDefaultRipple,
+        } = this.state;
         if (!account?.isValid()) return null;
         // The cards in the app that have this card as their back-up card. The regular key of an account is not a
         // field of the database (it comes from the details of the account on the network that is in use), so every
@@ -571,6 +619,26 @@ class AccountSettingsView extends Component<Props, State> {
                             {account.address}
                         </Text>
                     </View>
+                    {/* issue 725: an issuer without DefaultRipple */}
+                    {issuerDefaultRippleWarning(
+                        account.flags?.defaultRipple,
+                        account.lines,
+                    ) && (
+                        <SettingsSection
+                            title={Localize.t('account.transfersBetweenHolders')}
+                            footer={Localize.t('asset.issuerDefaultRippleOff')}
+                        >
+                            {accountCanSign && (
+                                <SettingsRow
+                                    testID="enable-default-ripple"
+                                    label={Localize.t('account.turnOnDefaultRipple')}
+                                    onPress={this.enableDefaultRipple}
+                                >
+                                    {enablingDefaultRipple && <LoadingIndicator />}
+                                </SettingsRow>
+                            )}
+                        </SettingsSection>
+                    )}
                     <SettingsSection title={Localize.t('global.general')}>
                         <SettingsRow
                             testID="account-label-button"

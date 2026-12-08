@@ -57,6 +57,19 @@ describe('LedgerService.getFilteredAccountLineState', () => {
         expect(await LedgerService.getFilteredAccountLineState('H2', PEER('ISS'))).toMatchObject({ state: 'line' });
     });
 
+    it('issue 725: with requireOwnReserve false, also the line whose own side is in the default state', async () => {
+        // an issuer without DefaultRipple has No Ripple on its side of each line as the default state: the Fix of
+        // the issuer must read that line too
+        send.mockResolvedValue({ node: snapshot('C2-unfrozen').node });
+
+        expect(await LedgerService.getFilteredAccountLineState('ISS', PEER('H2'), false)).toMatchObject({
+            state: 'line',
+            line: { account: 'H2' },
+        });
+        // without the argument: as before
+        expect(await LedgerService.getFilteredAccountLineState('ISS', PEER('H2'))).toEqual({ state: 'none' });
+    });
+
     it('the node found no such entry: "none"', async () => {
         // the answer of the two test networks for two accounts without a line
         send.mockResolvedValue({ error: 'entryNotFound', status: 'error' });

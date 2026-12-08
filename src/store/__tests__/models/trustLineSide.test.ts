@@ -46,12 +46,14 @@ const line = (fields: Partial<TrustLineModel>, currencyFields: Partial<CurrencyM
 };
 
 describe('a line where the account is the issuer', () => {
-    it('is the issuing side with a balance below zero: no warning, and the other account is named as a holder', () => {
+    // issue 725: the warning of an issuer
+    it('is the issuing side with a balance below zero: the other account is named as a holder', () => {
         // the line of issue 702: balance -1234.56, limit 0, limit of the holder 10000, No Ripple on the own side
         const row = line({ balance: '-1234.56', limit: '0', limit_peer: '10000', no_ripple: true });
 
         expect(row.isIssuerSide()).toBe(true);
-        expect(row.getConfigurationWarning()).toBeUndefined();
+        // No Ripple on the own side of a line with an issued balance: holders can not pay each other
+        expect(row.getConfigurationWarning()).toBe('issuerRipple');
         expect(row.getFormattedIssuer(undefined, 19)).toBe(`Holder: ${Truncate(HOLDER, 19)}`);
         // the list row gives the address 12 characters: with "Holder: " as long as an issuer address there (20)
         expect(row.getFormattedIssuer(undefined, 12)).toHaveLength(20);
@@ -61,6 +63,7 @@ describe('a line where the account is the issuer', () => {
         const row = line({ balance: '0', limit: '0', limit_peer: '10000', no_ripple: true });
 
         expect(row.isIssuerSide()).toBe(true);
+        // nothing issued on this line: no warning (anyone can make a line to an account)
         expect(row.getConfigurationWarning()).toBeUndefined();
     });
 

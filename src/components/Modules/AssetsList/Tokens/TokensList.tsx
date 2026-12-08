@@ -12,7 +12,7 @@ import { Navigator } from '@common/helpers/navigator';
 import { CoreRepository, CurrencyRepository, TrustLineRepository } from '@store/repositories';
 import { AccountModel, NetworkModel, TrustLineModel } from '@store/models';
 
-import { SortableFlatList } from '@components/General';
+import { InfoMessage, SortableFlatList, TouchableDebounce } from '@components/General';
 import { ReorderableList } from '@components/General/ReorderableList';
 
 import { AddTokenOverlayProps } from '@screens/Overlay/AddToken';
@@ -26,8 +26,10 @@ import { ListEmpty } from '@components/Modules/AssetsList/Tokens/ListEmpty';
 import { FiltersType } from '@components/Modules/AssetsList/Tokens/ListFilter';
 import {
     AppSizes,
-    // AppStyles,
+    AppStyles,
 } from '@theme/index';
+import Localize from '@locale';
+import { issuerDefaultRippleWarning } from '@common/utils/trustLineSide';
 import NetworkService from '@services/NetworkService';
 import { ASSETS_CATEGORY } from '@screens/Overlay/SwitchAssetCategory/types';
 
@@ -455,6 +457,7 @@ class TokensList extends Component<Props, State> {
                 AppScreens.Overlay.TokenSettings,
                 {
                     token, account, displayOnly: isDisplayRow(token),
+                    holderLinesBlock: groups?.get(token.currency.currencyCode)?.hasBlockedLine,
                     holderCount: token.obligation ? groups?.get(token.currency.currencyCode)?.count : undefined,
                 },
                 {
@@ -465,6 +468,12 @@ class TokensList extends Component<Props, State> {
                 },
             );
         }
+    };
+
+    /** The account settings, where an issuer turns on DefaultRipple (issue 725). */
+    onIssuerSettingsPress = () => {
+        const { account } = this.props;
+        Navigator.push(AppScreens.Account.Edit.Settings, { account });
     };
 
     onHoldersPress = (token: TrustLineModel) => {
@@ -692,6 +701,28 @@ class TokensList extends Component<Props, State> {
 
         return (
             <View key={`tokenlist-${!!accWorthEnabled}`} testID="token-list-container" style={style}>
+                {/* issue 725: an issuer without DefaultRipple; never for an account that only holds. One short line: a
+                    tap opens the account settings, where the full text and the switch are. */}
+                {!reorderEnabled &&
+                    issuerDefaultRippleWarning(
+                        account.flags?.defaultRipple,
+                        account.lines,
+                    ) && (
+                    <TouchableDebounce
+                        testID="issuer-settings-button"
+                        accessibilityRole="button"
+                        onPress={this.onIssuerSettingsPress}
+                    >
+                        <InfoMessage
+                            testID="issuer-default-ripple-warning"
+                            type="warning"
+                            flat
+                            icon="IconInfo"
+                            labelStyle={AppStyles.colorPrimary}
+                            label={Localize.t('asset.issuerDefaultRippleOffShort')}
+                        />
+                    </TouchableDebounce>
+                )}
                 {!headerHidden && (
                     <ListHeader
                         reorderEnabled={reorderEnabled}

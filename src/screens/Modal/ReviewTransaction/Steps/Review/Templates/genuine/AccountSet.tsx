@@ -63,7 +63,7 @@ class AccountSetTemplate extends Component<Props, State> {
     };
 
     render() {
-        const { transaction } = this.props;
+        const { transaction, payload } = this.props;
 
         // this is a no-op transaction
         if (transaction.isNoOperation()) {
@@ -72,6 +72,16 @@ class AccountSetTemplate extends Component<Props, State> {
 
         return (
             <>
+                {/* issue 725: the app made this AccountSet for a token issuer; what it does and why */}
+                {payload?.issuerRepair === 'defaultRipple' && transaction.SetFlag === 'asfDefaultRipple' && (
+                    <View style={styles.signersContainer}>
+                        <InfoMessage
+                            testID="issuer-default-ripple-explanation"
+                            type="info"
+                            label={Localize.t('account.defaultRippleReview')}
+                        />
+                    </View>
+                )}
                 {!isUndefined(transaction.Domain) && (
                     <>
                         <Text style={styles.label}>{Localize.t('global.domain')}</Text>

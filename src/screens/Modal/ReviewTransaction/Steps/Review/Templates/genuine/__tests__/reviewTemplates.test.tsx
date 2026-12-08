@@ -4,6 +4,7 @@ import { InteractionManager, Text } from 'react-native';
 import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
 import { binary, XrplDefinitions } from 'xrpl-accountlib';
 
+import LedgerService from '@services/LedgerService';
 import NetworkService from '@services/NetworkService';
 import ResolverService from '@services/ResolverService';
 import DataStorage from '@store/storage';
@@ -26,6 +27,8 @@ import { AmountText, JsonTree } from '@components/General';
 import { AccountElement, CurrencyElement, FeePicker } from '@components/Modules';
 import UniversalTransactionWarning from '@components/Modules/TransactionData/UniversalTransactionWarning';
 
+import TrustSetTemplate from '../TrustSet';
+import AccountSetTemplate from '../AccountSet';
 import AMMClawbackTemplate from '../AMMClawback';
 import ClawbackTemplate from '../Clawback';
 import EscrowCreateTemplate from '../EscrowCreate';
@@ -111,6 +114,122 @@ const texts = (tree: ReactTestRenderer): string[] =>
 
 describe('Review templates', () => {
     let storage: DataStorage;
+
+    // issue 725: the Fix of an issuer (payload.issuerRepair = 'line', display only) is not a "Remove"; it names
+    // the other account of the line as the holder and explains what the TrustSet does
+    it.each([true, false])('keeps issuer line repair distinct from Remove (repair=%s)', async issuerLineRepair => {
+        const originalRate = LedgerService.getAccountTransferRate;
+        const rate = jest.fn().mockResolvedValue(1);
+        LedgerService.getAccountTransferRate = rate;
+        const transaction = { Issuer: Holder, Currency: 'ABC', Limit: 0, Flags: { tfClearNoRipple: true },
+            JsonRaw: { Flags: 0x00040000 } };
+        const source = { address: Issuer, flags: { defaultRipple: true },
+            lines: [{ currency: { issuer: Holder, currencyCode: 'ABC' } }] };
+        const props = { source, transaction, payload: { issuerRepair: issuerLineRepair ? 'line' : undefined } } as any;
+        let tree!: ReactTestRenderer;
+        try {
+            await act(async () => { tree = renderer.create(React.createElement(TrustSetTemplate, props)); });
+            expect(rate).toHaveBeenCalledWith(issuerLineRepair ? Issuer : Holder);
+            expect(tree.root.findAllByType(AccountElement)[0].props.address).toBe(Holder);
+            expect(tree.root.findAllByType(AmountText).map(node => node.props.value))
+                .toEqual(issuerLineRepair ? [0] : []);
+            expect(tree.root.findAllByProps({ testID: 'issuer-repair-holder-label' }).length > 0)
+                .toBe(issuerLineRepair);
+            const explanation = tree.root.findAll((node) => node.props?.testID === 'issuer-repair-explanation');
+            expect(explanation.length > 0).toBe(issuerLineRepair);
+            if (issuerLineRepair) {
+                expect(explanation[0].props.label).toContain('No Ripple');
+            }
+        } finally {
+            act(() => tree?.unmount());
+            LedgerService.getAccountTransferRate = originalRate;
+        }
+    });
+
+    // issue 725: the review of the Fix of an issuer, from the TrustSet and the notes of the dialog (display only)
+    const renderRepair = async (raw: object, payload: object) => {
+        const originalRate = LedgerService.getAccountTransferRate;
+        LedgerService.getAccountTransferRate = jest.fn().mockResolvedValue(0);
+        const transaction = { Issuer: Holder, Currency: 'ABC', Limit: 0, Flags: {}, JsonRaw: raw };
+        const source = { address: Issuer, flags: { defaultRipple: false }, lines: [] };
+        let tree!: ReactTestRenderer;
+        await act(async () => {
+            tree = renderer.create(React.createElement(TrustSetTemplate, { source, transaction, payload } as any));
+        });
+        LedgerService.getAccountTransferRate = originalRate;
+        const byId = (testID: string) => tree.root.findAll((node) => node.props?.testID === testID);
+        return { tree, byId };
+    };
+
+    it.each([
+        ['another flag too (tfSetFreeze)', { Flags: 0x00140000 }],
+        ['a quality field', { Flags: 0x00040000, QualityIn: 990000000 }],
+        ['tfSetNoRipple', { Flags: 0x00020000 }],
+    ])('the mark of the app alone is not enough: no explanation for a TrustSet with %s', async (_name, raw) => {
+        const { tree, byId } = await renderRepair(raw, { issuerRepair: 'line' });
+        try {
+            expect(byId('issuer-repair-explanation')).toHaveLength(0);
+            expect(byId('issuer-repair-holder-label')).toHaveLength(0);
+        } finally {
+            act(() => tree.unmount());
+        }
+    });
+
+    it('tells what the dialog told: the short caution always; the strong caution, reserve and balance', async () => {
+        const plain = await renderRepair({ Flags: 0x00040000 }, {
+            issuerRepair: 'line', issuerRepairNotes: { exposedLines: false, reserveTooLow: false },
+        });
+        try {
+            expect(plain.byId('issuer-repair-exposed-lines')).toHaveLength(0);
+            const { label } = plain.byId('issuer-repair-explanation')[0].props;
+            expect(label).toContain('your other lines of ABC');
+            expect(label).not.toContain('owner reserve');
+        } finally {
+            act(() => plain.tree.unmount());
+        }
+
+        const told = await renderRepair({ Flags: 0x00040000 }, {
+            issuerRepair: 'line',
+            issuerRepairNotes: { exposedLines: true, reserve: '0.2 XAH', reserveTooLow: true },
+        });
+        try {
+            const [strong] = told.byId('issuer-repair-exposed-lines');
+            expect(strong.props.type).toBe('warning');
+            expect(strong.props.label).toContain('ABC of another issuer');
+            const { label } = told.byId('issuer-repair-explanation')[0].props;
+            expect(label).toContain('your other lines of ABC');
+            expect(label).toContain('0.2 XAH');
+            expect(label).toContain('the fee is lost');
+        } finally {
+            act(() => told.tree.unmount());
+        }
+    });
+
+    // issue 725: the AccountSet of the account settings of an issuer explains what DefaultRipple does
+    it.each([
+        ['defaultRipple', 'asfDefaultRipple', true],
+        [undefined, 'asfDefaultRipple', false],
+        ['defaultRipple', 'asfRequireAuth', false],
+    ])('explains DefaultRipple only for the app-made AccountSet (%s, %s)', (issuerRepair, SetFlag, shown) => {
+        const transaction = { SetFlag, isNoOperation: () => false } as any;
+        let tree!: ReactTestRenderer;
+        act(() => {
+            tree = renderer.create(
+                React.createElement(AccountSetTemplate, { transaction, payload: { issuerRepair } } as any),
+            );
+        });
+        try {
+            const explanation = tree.root.findAll(
+                (node) => node.props?.testID === 'issuer-default-ripple-explanation',
+            );
+            expect(explanation.length > 0).toBe(shown);
+            if (shown) {
+                expect(explanation[0].props.label).toContain('Default Ripple');
+            }
+        } finally {
+            act(() => tree.unmount());
+        }
+    });
 
     beforeAll(async () => {
         // the Batch template looks its inner accounts up in the store

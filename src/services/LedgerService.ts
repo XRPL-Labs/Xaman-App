@@ -650,8 +650,12 @@ class LedgerService extends EventEmitter {
      *   none      the ledger has no line of the account here: no entry, or the side of the account is in the
      *             default state (such a line is not a line of the account; it has no own freeze either)
      *   unknown   no answer of the node, or an error: nothing is known about the line
+     *
+     * requireOwnReserve false: "line" also when the side of the account is in the default state (issue 725)
      */
-    getFilteredAccountLineState = async (account: string, peer: IssuedCurrency): Promise<AccountLineState> => {
+    getFilteredAccountLineState = async (
+        account: string, peer: IssuedCurrency, requireOwnReserve = true,
+    ): Promise<AccountLineState> => {
         if (!peer?.currency || (peer?.currency || '').length === 48) {
             // MPT
             return { state: 'none' };
@@ -674,8 +678,9 @@ class LedgerService extends EventEmitter {
                     return { state: 'unknown' };
                 }
 
-                // the side of the account is in the default state
-                if (
+                // the side of the account is in the default state (not checked with requireOwnReserve false: the
+                // Fix of an issuer reads such a line too, issue 725)
+                if (requireOwnReserve &&
                     !(
                         node.Flags &
                         LedgerEntryFlags[LedgerEntryTypes.RippleState]![

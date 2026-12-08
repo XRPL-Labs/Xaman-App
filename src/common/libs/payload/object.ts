@@ -49,6 +49,19 @@ export class Payload {
     generated!: boolean;
     /** Display-only permissions for a revoke opened from a Delegate object. Not signed. */
     revokedPermissions?: unknown[];
+    /**
+     * Display only (issue 725): the app made this transaction as a repair for a token issuer. line = a TrustSet that
+     * clears No Ripple on the issuer side of a line to a holder; defaultRipple = an AccountSet that sets
+     * DefaultRipple. The review explains it. Not signed.
+     */
+    issuerRepair?: 'line' | 'defaultRipple';
+    /**
+     * Display only (issue 725), with issuerRepair 'line': what the dialog of the Fix told, so the review tells the
+     * same. exposedLines = the account has another line with the same currency code that holds or accepts a token
+     * of another account; reserve = the owner reserve that the Fix adds (amount + asset); reserveTooLow = the
+     * ledger will refuse the Fix for the reserve.
+     */
+    issuerRepairNotes?: { exposedLines: boolean; reserve?: string; reserveTooLow?: boolean };
     risk!: { __warn_user: boolean } & { [key: string]: number | boolean };
 
     /**

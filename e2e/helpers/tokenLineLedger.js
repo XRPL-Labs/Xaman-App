@@ -22,7 +22,7 @@ const HOLDER_TRANSFER_RATE = 1020000000;
 const withLedger = (work) => testNetwork.withLedger('the Xahau Testnet node', NODE, work);
 
 /** Sign with the key of the account, send, and wait for the validated result. */
-const send = async (account, fields) => {
+const send = async (account, fields, accepted = ['tesSUCCESS']) => {
     const signed = AccountLib.sign(
         {
             Account: account.address,
@@ -34,7 +34,7 @@ const send = async (account, fields) => {
         AccountLib.derive.familySeed(account.seed),
     );
     const result = await submitAndWait(signed.signedTransaction);
-    if (result.validated !== 'tesSUCCESS') {
+    if (!accepted.includes(result.validated)) {
         throw new Error(
             `${fields.TransactionType} of ${account.address} failed: ` +
                 `${result.validated || result.preliminary || 'not validated'}`,
@@ -132,6 +132,15 @@ const issueToHolder = (issuer, holder, amount) => send(issuer, {
 module.exports = {
     CURRENCY,
     ISSUED,
+    disableDefaultRipple: issuer => send(issuer, { TransactionType: 'AccountSet', ClearFlag: asfDefaultRipple }),
+    blockTransfers: (issuer, holder) => send(issuer, {
+        TransactionType: 'TrustSet', LimitAmount: limit(holder, 0), Flags: tfSetNoRipple,
+    }),
+    holderPayment: (issuer, from, to, accepted) => send(from, {
+        TransactionType: 'Payment', Destination: to.address, Amount: limit(issuer, 1),
+        // The issuer charges 1%. Keep this cap identical in the blocked and repaired payments.
+        SendMax: limit(issuer, '1.01'),
+    }, accepted),
     prepareTokenLineAccounts,
     addTokenHolders, freezeHolder, issueToHolder, holderCount,
     prepareZeroBalanceLine,

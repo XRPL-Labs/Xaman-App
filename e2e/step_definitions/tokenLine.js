@@ -12,7 +12,7 @@ const {
 const { takeNamedScreenshot } = require('../helpers/artifacts');
 const {
     CURRENCY, ISSUED, prepareTokenLineAccounts, prepareZeroBalanceLine, lineOf,
-    addTokenHolders, freezeHolder, issueToHolder, holderCount,
+    addTokenHolders, freezeHolder, issueToHolder, holderCount, disableDefaultRipple, blockTransfers, holderPayment,
 } = require('../helpers/tokenLineLedger');
 
 // the account steps keep the account they work with on their module object (address, seed)
@@ -270,3 +270,31 @@ Then('the total opens its three holders and the frozen holder opens the existing
         await until(() => has(button), 15000, 'issuer Home');
         takeNamedScreenshot('issuer-home-three-holders');
     });
+
+Then('the issuer turns off Default Ripple for this test', { timeout: 90000 }, async () => {
+    await disableDefaultRipple(accounts().issuer);
+});
+
+Then('I open the issuer settings from the one-holder warning', { timeout: 120000 }, async () => {
+    assert.strictEqual(await holderCount(accounts().issuer), 1);
+    await until(() => has('issuer-settings-button'), 90000, 'issuer warning on Home');
+    takeNamedScreenshot('default-ripple-one-holder');
+    await tap('issuer-settings-button');
+    await until(() => has('enable-default-ripple'), 15000, 'Default Ripple in account settings');
+    takeNamedScreenshot('account-settings-enable-default-ripple');
+});
+
+Then('a payment between holders fails while both lines block transfers', { timeout: 120000 }, async () => {
+    const { issuer, holder } = accounts();
+    const [destination] = state.extraHolders;
+    await blockTransfers(issuer, destination);
+    await holderPayment(issuer, holder, destination, ['tecPATH_DRY', 'tecPATH_PARTIAL']);
+});
+
+Then('the same payment between holders succeeds', { timeout: 90000 }, async () => {
+    const { issuer, holder } = accounts();
+    const line = await lineOf(issuer.address, holder.address);
+    assert.strictEqual(!!line.no_ripple, false);
+    assert.strictEqual(line.limit, '0');
+    await holderPayment(issuer, holder, state.extraHolders[0], ['tesSUCCESS']);
+});

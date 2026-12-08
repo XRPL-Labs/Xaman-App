@@ -4,6 +4,8 @@ import { AccountModel, TrustLineModel } from '@store/models';
 export interface Props {
     account: AccountModel;
     token: TrustLineModel;
+    /** issue 725: a line of the holders of this issued total blocks transfers on the issuer side */
+    holderLinesBlock?: boolean;
     holderCount?: number;
     displayOnly?: boolean;
 }
@@ -22,4 +24,6 @@ export interface State {
     canUnfreeze: boolean;
     isUnfreezing: boolean;
     issuerTransferFee?: number;
+    /** issue 725: the ledger said that this line of the issuer does not block transfers (any more) */
+    issuerLineRepaired?: boolean;
 }
