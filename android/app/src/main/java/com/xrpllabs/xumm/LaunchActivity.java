@@ -26,6 +26,7 @@ import libs.security.authentication.Biometric.BiometricModule;
 
 import java.util.Locale;
 
+import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -315,6 +316,24 @@ public class LaunchActivity extends NavigationActivity {
         }
     }
 
+    /**
+     * The window behind the start layout shows the pattern of that layout, drawn the same way: it covers the
+     * window and keeps its shape. The theme has the plain colour only (a bitmap in a theme drawable can only
+     * be stretched, which squeezed the pattern on a tall phone). After the window has its content, so that
+     * each Android version takes this drawable and not the one of the theme.
+     */
+    private void applyStartWindowBackground(Window window) {
+        try {
+            Drawable pattern = ContextCompat.getDrawable(this, R.drawable.splash_screen_patterns);
+            if (pattern != null) {
+                window.setBackgroundDrawable(new CoverDrawable(
+                        pattern, ContextCompat.getColor(this, R.color.splash_screen_background)));
+            }
+        } catch (RuntimeException e) {
+            // the plain colour of the theme stays: a picture is no reason to stop a start
+        }
+    }
+
     private void setSplashLayout() {
         Window window = getWindow();
         // Draw behind system bars. Do not margin the content view: that letterbox
@@ -332,6 +351,7 @@ public class LaunchActivity extends NavigationActivity {
 
         seedInsetsFromResources();
         setContentView(R.layout.activity_splash);
+        applyStartWindowBackground(window);
         ViewGroup content = findViewById(android.R.id.content);
         splashView = findViewById(R.id.splash_root);
         if (splashView != null) {
