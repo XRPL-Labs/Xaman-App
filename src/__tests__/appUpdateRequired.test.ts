@@ -194,6 +194,53 @@ describe('App start, datastore of a newer version of the app', () => {
         expect(reported.message).toMatch('schema version 24');
     });
 
+    it('a passcode scheme that this code can not use (issue 621): the same screen, no lock screen', async () => {
+        const { PasscodeSchemeNotSupportedError } = require('@common/libs/passcodeScheme');
+        mockInitialize.mockRejectedValue(new PasscodeSchemeNotSupportedError('unknown scheme'));
+
+        Application.run();
+        launch();
+        await flush();
+
+        // the update-needed screen, with no schema versions (the datastore is of this version)
+        expect(Navigator.startUpdateRequired).toHaveBeenCalledTimes(1);
+        expect(Navigator.startUpdateRequired).toHaveBeenCalledWith({});
+
+        // no alert (the decryption alert has "Wipe Xaman"), nothing wiped
+        expect(alertSpy).not.toHaveBeenCalled();
+        expect(mockWipe).not.toHaveBeenCalled();
+        expect(Vault.wipeLocalDatastore).not.toHaveBeenCalled();
+        expect(Vault.clearStorage).not.toHaveBeenCalled();
+
+        // the rest of the start-up did not run: no service, no lock screen, no first screen
+        expect(mockedServices.AuthenticationService.initialize).not.toHaveBeenCalled();
+        expect(mockedServices.AuthenticationService.checkLockScreen).not.toHaveBeenCalled();
+        expect(mockedServices.UpdateService.onAppStarted).not.toHaveBeenCalled();
+        expect(Navigator.startDefault).not.toHaveBeenCalled();
+        expect(Navigator.startOnboarding).not.toHaveBeenCalled();
+        expect(Application.initialized).toBe(false);
+
+        expect(mockedServices.LoggerService.logError).toHaveBeenCalledTimes(1);
+        expect(mockedServices.LoggerService.logError.mock.calls[0][0]).toBe('PASSCODE_SCHEME_NOT_SUPPORTED');
+    });
+
+    it('a passcode scheme that this code can not use, and the screen can not be shown: the plain alert', async () => {
+        const { PasscodeSchemeNotSupportedError } = require('@common/libs/passcodeScheme');
+        mockInitialize.mockRejectedValue(new PasscodeSchemeNotSupportedError('unknown scheme'));
+        (Navigator.startUpdateRequired as jest.Mock).mockRejectedValueOnce(new Error('no root'));
+
+        Application.run();
+        launch();
+        await flush();
+
+        expect(alertSpy).toHaveBeenCalledTimes(1);
+        const [title, , buttons] = alertSpy.mock.calls[0];
+        expect(title).toBe('Update needed');
+        expect(buttons.map((button: any) => button.text)).toEqual(['Quit']);
+        expect(mockedServices.UpdateService.fetchRequiredUpdate).toHaveBeenCalledWith({ restart: false });
+        expect(mockWipe).not.toHaveBeenCalled();
+    });
+
     it('a second launch event (the Android activity was made again) shows the same screen again', async () => {
         mockInitialize.mockRejectedValue(new DatastoreNewerThanCodeError(24, 23));
 

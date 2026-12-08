@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "এখনও কোনো আপডেট পাওয়া যায়নি। পরে আবার চেষ্টা করুন, অথবা Xaman-এর সর্বশেষ সংস্করণ ইনস্টল করুন।",
     "updateNeededCheckFailed": "Xaman আপডেট খুঁজতে পারেনি। আপনার ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
     "updateNeededInstallNewest": "চালিয়ে যেতে Xaman-এর সর্বশেষ সংস্করণ ইনস্টল করুন।",
-    "updateNeededCloseAndOpen": "আপডেটটি এই ডিভাইসে আছে। Xaman বন্ধ করে আবার খুলুন।"
+    "updateNeededCloseAndOpen": "আপডেটটি এই ডিভাইসে আছে। Xaman বন্ধ করে আবার খুলুন।",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "অর্থ প্রদান এবং\r\nপেমেন্ট অনুরোধ\r\nএক্সআরপি লেজারে",

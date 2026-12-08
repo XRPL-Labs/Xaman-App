@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Ажурирање још није доступно. Покушајте поново касније или инсталирајте најновију верзију апликације Xaman.",
     "updateNeededCheckFailed": "Xaman није могао да потражи ажурирање. Проверите интернет везу и покушајте поново.",
     "updateNeededInstallNewest": "Да бисте наставили, инсталирајте најновију верзију апликације Xaman.",
-    "updateNeededCloseAndOpen": "Ажурирање је на овом уређају. Затворите Xaman и поново га отворите."
+    "updateNeededCloseAndOpen": "Ажурирање је на овом уређају. Затворите Xaman и поново га отворите.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Уплате и захтеви за плаћање на XRP главној књизи",

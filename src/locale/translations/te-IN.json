@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "ఇంకా అప్‌డేట్ ఏదీ అందుబాటులో లేదు. తర్వాత మళ్ళీ ప్రయత్నించండి, లేదా Xaman యొక్క తాజా వెర్షన్‌ను ఇన్‌స్టాల్ చేయండి.",
     "updateNeededCheckFailed": "Xaman అప్‌డేట్ కోసం వెతకలేకపోయింది. మీ ఇంటర్నెట్ కనెక్షన్‌ను తనిఖీ చేసి మళ్ళీ ప్రయత్నించండి.",
     "updateNeededInstallNewest": "కొనసాగించడానికి Xaman యొక్క తాజా వెర్షన్‌ను ఇన్‌స్టాల్ చేయండి.",
-    "updateNeededCloseAndOpen": "అప్‌డేట్ ఈ పరికరంలో ఉంది. Xaman ను మూసివేసి మళ్ళీ తెరవండి."
+    "updateNeededCloseAndOpen": "అప్‌డేట్ ఈ పరికరంలో ఉంది. Xaman ను మూసివేసి మళ్ళీ తెరవండి.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "లెడ్జర్‌లో చెల్లింపులు మరియు చెల్లింపు అభ్యర్థనలు",

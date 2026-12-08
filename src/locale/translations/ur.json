@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "ابھی تک کوئی اپ ڈیٹ دستیاب نہیں ہے۔ بعد میں دوبارہ کوشش کریں، یا Xaman کا تازہ ترین ورژن انسٹال کریں۔",
     "updateNeededCheckFailed": "Xaman اپ ڈیٹ تلاش نہیں کر سکا۔ اپنا انٹرنیٹ کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
     "updateNeededInstallNewest": "جاری رکھنے کے لیے Xaman کا تازہ ترین ورژن انسٹال کریں۔",
-    "updateNeededCloseAndOpen": "اپ ڈیٹ اس ڈیوائس پر موجود ہے۔ Xaman بند کریں اور دوبارہ کھولیں۔"
+    "updateNeededCloseAndOpen": "اپ ڈیٹ اس ڈیوائس پر موجود ہے۔ Xaman بند کریں اور دوبارہ کھولیں۔",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "ادائیگی اور\r\nادائیگی کی درخواستیں\r\nXRP لیجر پر",

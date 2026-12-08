@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Daar is nog geen opdatering beskikbaar nie. Probeer later weer, of installeer die nuutste weergawe van Xaman.",
     "updateNeededCheckFailed": "Xaman kon nie na die opdatering soek nie. Gaan jou internetverbinding na en probeer weer.",
     "updateNeededInstallNewest": "Installeer die nuutste weergawe van Xaman om voort te gaan.",
-    "updateNeededCloseAndOpen": "Die opdatering is op hierdie toestel. Maak Xaman toe en maak dit weer oop."
+    "updateNeededCloseAndOpen": "Die opdatering is op hierdie toestel. Maak Xaman toe en maak dit weer oop.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Betalings en\r\nbetalingsversoeke\r\nop die XRP Grootboek",

@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Poko gen mizajou ki disponib. Eseye ankò pita, oswa enstale dènye vèsyon Xaman an.",
     "updateNeededCheckFailed": "Xaman pa t ka chèche mizajou a. Tcheke koneksyon entènèt ou epi eseye ankò.",
     "updateNeededInstallNewest": "Enstale dènye vèsyon Xaman an pou kontinye.",
-    "updateNeededCloseAndOpen": "Mizajou a sou aparèy sa a. Fèmen Xaman epi louvri l ankò."
+    "updateNeededCloseAndOpen": "Mizajou a sou aparèy sa a. Fèmen Xaman epi louvri l ankò.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Peman ak\r\ndemann peman\r\nsou Ledger XRP la",

@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "ਅਜੇ ਕੋਈ ਅੱਪਡੇਟ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਬਾਅਦ ਵਿੱਚ ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ, ਜਾਂ Xaman ਦਾ ਨਵੀਨਤਮ ਸੰਸਕਰਣ ਇੰਸਟਾਲ ਕਰੋ।",
     "updateNeededCheckFailed": "Xaman ਅੱਪਡੇਟ ਨਹੀਂ ਲੱਭ ਸਕਿਆ। ਆਪਣਾ ਇੰਟਰਨੈੱਟ ਕਨੈਕਸ਼ਨ ਜਾਂਚੋ ਅਤੇ ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
     "updateNeededInstallNewest": "ਜਾਰੀ ਰੱਖਣ ਲਈ Xaman ਦਾ ਨਵੀਨਤਮ ਸੰਸਕਰਣ ਇੰਸਟਾਲ ਕਰੋ।",
-    "updateNeededCloseAndOpen": "ਅੱਪਡੇਟ ਇਸ ਡਿਵਾਈਸ ’ਤੇ ਹੈ। Xaman ਬੰਦ ਕਰੋ ਅਤੇ ਦੁਬਾਰਾ ਖੋਲ੍ਹੋ।"
+    "updateNeededCloseAndOpen": "ਅੱਪਡੇਟ ਇਸ ਡਿਵਾਈਸ ’ਤੇ ਹੈ। Xaman ਬੰਦ ਕਰੋ ਅਤੇ ਦੁਬਾਰਾ ਖੋਲ੍ਹੋ।",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "ਭੁਗਤਾਨ ਅਤੇ\r\nਭੁਗਤਾਨ ਲਈ ਬੇਨਤੀ\r\nਐਕਸਆਰਪੀ ਲੇਜ਼ਰ ਤੇ",

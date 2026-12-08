@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "아직 사용할 수 있는 업데이트가 없습니다. 나중에 다시 시도하거나 Xaman 최신 버전을 설치하세요.",
     "updateNeededCheckFailed": "Xaman이 업데이트를 확인하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.",
     "updateNeededInstallNewest": "계속하려면 Xaman 최신 버전을 설치하세요.",
-    "updateNeededCloseAndOpen": "업데이트가 이 기기에 있습니다. Xaman을 닫았다가 다시 여세요."
+    "updateNeededCloseAndOpen": "업데이트가 이 기기에 있습니다. Xaman을 닫았다가 다시 여세요.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "XRP 원장에서 지불 및 지불 요청",

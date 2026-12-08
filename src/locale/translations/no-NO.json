@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Ingen oppdatering er tilgjengelig ennå. Prøv igjen senere, eller installer den nyeste versjonen av Xaman.",
     "updateNeededCheckFailed": "Xaman kunne ikke se etter oppdateringen. Sjekk internettforbindelsen din og prøv igjen.",
     "updateNeededInstallNewest": "Installer den nyeste versjonen av Xaman for å fortsette.",
-    "updateNeededCloseAndOpen": "Oppdateringen er på denne enheten. Lukk Xaman og åpne den igjen."
+    "updateNeededCloseAndOpen": "Oppdateringen er på denne enheten. Lukk Xaman og åpne den igjen.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Betalinger og\r\nbetalingsforespørsler\r\npå XRP ledger",

@@ -3,9 +3,19 @@ import Realm from 'realm';
 
 import { Platform } from 'react-native';
 
+import LoggerService from '@services/LoggerService';
+
 import { AppConfig } from '@common/constants';
 import { GetDeviceUniqueId } from '@common/helpers/device';
 import { SHA512, HMAC256 } from '@common/libs/crypto';
+import {
+    PasscodeHash,
+    PasscodeSchemeNotSupportedError,
+    createPasscodeScheme2,
+    passcodeScheme2Reason,
+    hashPasscodeScheme2,
+    parsePasscodeScheme,
+} from '@common/libs/passcodeScheme';
 import { UUIDEncoding } from '@common/utils/string';
 
 import CoreModel from '@store/models/objects/core';
@@ -154,7 +164,8 @@ class CoreRepository extends BaseRepository<CoreModel> {
     };
 
     /**
-     * Hash the passcode
+     * Hash the passcode with scheme 1 (see @common/libs/passcodeScheme). The value of every passcode of before
+     * scheme 2: this function must keep giving the same bytes.
      * @param passcode - The passcode to hash.
      * @returns {Promise<string>} - A promise that resolves to the hashed passcode.
      */
@@ -188,15 +199,65 @@ class CoreRepository extends BaseRepository<CoreModel> {
         }
     };
 
-    /** Persist an already hashed passcode as the rekey transaction's commit record. */
-    savePasscodeHash = (passcode: string): void => {
+    /**
+     * The hash of a typed passcode, made with the scheme of the STORED passcode (its marker): the value to compare
+     * with the stored hash, and the key of the passcode-level vaults.
+     *
+     * No marker: scheme 1 (hashPasscode, which gives an empty text when it fails). Scheme 2: the stored salt and the
+     * stored cost values, never those of the code; it throws PasscodeCheckFailedError when the hash can not be made.
+     * A marker that this code does not know throws PasscodeSchemeNotSupportedError: the caller must not treat that
+     * as a wrong passcode.
+     * @param passcode - The typed passcode.
+     * @param marker - The stored marker (settings field passcodeScheme).
+     */
+    hashPasscodeWithScheme = async (passcode: string, marker: unknown): Promise<string> => {
+        const stored = parsePasscodeScheme(marker);
+
+        if (stored.scheme === 1) {
+            return this.hashPasscode(passcode);
+        }
+        if (stored.scheme !== 2) {
+            throw new PasscodeSchemeNotSupportedError('unknown scheme');
+        }
+        return hashPasscodeScheme2(passcode, stored);
+    };
+
+    /**
+     * The hash of a NEW passcode (first set-up, passcode change), with the marker of its scheme.
+     *
+     * Scheme 2 (Argon2id with a new random salt). When that is not possible on this device (the native function is
+     * not there, or it fails), the passcode gets scheme 1, as before: the stored value must be one that this device
+     * makes again at the next unlock.
+     * @param passcode - The new passcode.
+     * @returns the hash and its marker; an empty hash when no hash could be made.
+     */
+    createPasscodeHash = async (passcode: string): Promise<PasscodeHash> => {
+        try {
+            return await createPasscodeScheme2(passcode);
+        } catch (error) {
+            // Scheme 1 below. The reason is a fixed word (no value of the passcode, the salt or the hash).
+            LoggerService.createLogger('CoreRepository').warn(
+                `New passcode: scheme 1, scheme 2 was not possible (${passcodeScheme2Reason(error)})`,
+            );
+        }
+        return { hash: await this.hashPasscode(passcode), scheme: undefined };
+    };
+
+    /**
+     * Persist an already hashed passcode as the rekey transaction's commit record.
+     * The hash and the marker of its scheme go in one write: a stored hash never has the marker of another hash.
+     * No marker: a scheme 1 hash, the field is made empty.
+     */
+    savePasscodeHash = (passcode: string, scheme?: string): void => {
         if (!passcode) throw new Error('Empty passcode hash');
         const settings = this.getSettings();
+        const passcodeScheme = scheme || null;
         // Do not defer this commit: recovery uses the persisted hash to choose its target.
         this.realm.write(() => {
             settings.passcode = passcode;
+            settings.passcodeScheme = passcodeScheme;
         });
-        this.emit('updateSettings', settings, { passcode });
+        this.emit('updateSettings', settings, { passcode, passcodeScheme });
     };
 
     /**
@@ -206,15 +267,16 @@ class CoreRepository extends BaseRepository<CoreModel> {
      */
     setPasscode = async (passcode: string): Promise<string> => {
         try {
-            const hashedPasscode = await this.hashPasscode(passcode);
+            // a new passcode: scheme 2, or scheme 1 when this device can not do scheme 2
+            const { hash: hashedPasscode, scheme } = await this.createPasscodeHash(passcode);
 
             // unable to hash the passcode
             if (!hashedPasscode) {
                 return '';
             }
 
-            // save in the store
-            this.saveSettings({ passcode: hashedPasscode });
+            // save in the store: the hash and the marker of its scheme in one write
+            this.saveSettings({ passcode: hashedPasscode, passcodeScheme: scheme || null });
 
             return hashedPasscode;
         } catch (e) {

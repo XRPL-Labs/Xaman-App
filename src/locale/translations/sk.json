@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Zatiaľ nie je k dispozícii žiadna aktualizácia. Skúste to neskôr alebo nainštalujte najnovšiu verziu aplikácie Xaman.",
     "updateNeededCheckFailed": "Xaman nemohol vyhľadať aktualizáciu. Skontrolujte pripojenie na internet a skúste to znova.",
     "updateNeededInstallNewest": "Ak chcete pokračovať, nainštalujte najnovšiu verziu aplikácie Xaman.",
-    "updateNeededCloseAndOpen": "Aktualizácia je v tomto zariadení. Zatvorte Xaman a znova ho otvorte."
+    "updateNeededCloseAndOpen": "Aktualizácia je v tomto zariadení. Zatvorte Xaman a znova ho otvorte.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Platby a žiadosti o platby v účtovnej knihe XRP",

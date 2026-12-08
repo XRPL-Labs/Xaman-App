@@ -7,8 +7,8 @@
  * ML-DSA engine of the app (mldsaPublicKey, mldsaSign, mldsaVerify: FIPS 204, sets 44 / 65 / 87, every OS version).
  * The same calls give the same results on iOS and Android; `getCapabilities()` tells what a device can do.
  *
- * Nothing in the app imports this file yet, but the test page of the developer panel (issue 745): public test
- * vectors only. Transaction signing stays in JS.
+ * In the app: the hash of a new passcode (Argon2id and its random salt, see passcodeScheme.ts) and the test page
+ * of the developer panel (issue 745: public test vectors only). Transaction signing stays in JS.
  *
  * Binary values go in and come out as strings: lower case hex by default, base64 with `encoding: 'base64'`.
  * A failed call rejects with a CryptoPrimitiveError: `code` is a stable value, `native` holds the facts of the

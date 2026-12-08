@@ -516,8 +516,9 @@ describe('CryptoPrimitives', () => {
         expect(source).not.toContain('cryptoPrimitives');
     });
 
-    it('is not imported by the app, but by its test page (the native primitives are not in use yet)', () => {
-        // Delete this test with the first feature that uses the primitives.
+    it('is imported by the passcode hash and the test pages only (one known user in the app)', () => {
+        // The one feature that uses the primitives: the hash of a new passcode (issue 621, passcodeScheme.ts:
+        // Argon2id and its random salt). A new user must be added here on purpose.
         const root = path.join(__dirname, '..', '..', '..');
         // Two folders may use them: the test pages of the developer panel (issue 745: the post-quantum engine;
         // issues 615 and 621: the known answers and the times of the primitives). The pages work on public test
@@ -538,7 +539,7 @@ describe('CryptoPrimitives', () => {
             }
         };
         walk(root);
-        expect(users).toEqual([]);
+        expect(users).toEqual([path.join('common', 'libs', 'passcodeScheme.ts')]);
         // the folders of the test pages are there (a wrong path would make the line above pass for nothing)
         testPages.forEach((testPage) => expect(fs.existsSync(testPage)).toBe(true));
         expect(fs.readFileSync(path.join(root, '..', 'index.js'), 'utf8')).not.toContain('cryptoPrimitives');

@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Обновление пока недоступно. Повторите попытку позже или установите последнюю версию Xaman.",
     "updateNeededCheckFailed": "Xaman не удалось найти обновление. Проверьте подключение к интернету и повторите попытку.",
     "updateNeededInstallNewest": "Чтобы продолжить, установите последнюю версию Xaman.",
-    "updateNeededCloseAndOpen": "Обновление уже на этом устройстве. Закройте Xaman и откройте его снова."
+    "updateNeededCloseAndOpen": "Обновление уже на этом устройстве. Закройте Xaman и откройте его снова.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Платежи и платежные запросы в учетной книге XRP ",

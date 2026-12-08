@@ -22,6 +22,7 @@ import { AppService, AuthenticationService, StyleService } from '@services';
 import { AppStateStatus } from '@services/AppService';
 
 import { BiometricErrors } from '@common/libs/biometric';
+import { isPasscodeCheckBusyError } from '@common/libs/passcodeScheme';
 
 import { Navigator } from '@common/helpers/navigator';
 import { PromptNow, VibrateHapticFeedback } from '@common/helpers/interface';
@@ -162,6 +163,9 @@ class LockOverlay extends Component<Props, State> {
         AuthenticationService.authenticatePasscode(passcode)
             .then(this.onUnlock)
             .catch((e) => {
+                // a check runs already: its answer comes, this entry is dropped
+                if (isPasscodeCheckBusyError(e)) return;
+
                 // wrong passcode entered
                 if (coreSettings.hapticFeedback) {
                     VibrateHapticFeedback('notificationError');

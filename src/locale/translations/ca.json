@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Encara no hi ha cap actualització disponible. Torna-ho a provar més tard o instal·la la versió més nova de Xaman.",
     "updateNeededCheckFailed": "Xaman no ha pogut cercar l’actualització. Comprova la connexió a Internet i torna-ho a provar.",
     "updateNeededInstallNewest": "Instal·la la versió més nova de Xaman per continuar.",
-    "updateNeededCloseAndOpen": "L’actualització és en aquest dispositiu. Tanca Xaman i torna’l a obrir."
+    "updateNeededCloseAndOpen": "L’actualització és en aquest dispositiu. Tanca Xaman i torna’l a obrir.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Pagaments i sol·licituds de pagament a l'XRPL",

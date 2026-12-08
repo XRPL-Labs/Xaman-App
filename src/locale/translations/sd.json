@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "اڃا ڪا اپڊيٽ موجود ناهي. بعد ۾ ٻيهر ڪوشش ڪريو، يا Xaman جو تازو ورزن انسٽال ڪريو.",
     "updateNeededCheckFailed": "Xaman اپڊيٽ ڳولي نه سگهيو. پنهنجو انٽرنيٽ ڪنيڪشن چيڪ ڪريو ۽ ٻيهر ڪوشش ڪريو.",
     "updateNeededInstallNewest": "جاري رکڻ لاءِ Xaman جو تازو ورزن انسٽال ڪريو.",
-    "updateNeededCloseAndOpen": "اپڊيٽ هن ڊوائيس تي آهي. Xaman بند ڪريو ۽ ٻيهر کوليو."
+    "updateNeededCloseAndOpen": "اپڊيٽ هن ڊوائيس تي آهي. Xaman بند ڪريو ۽ ٻيهر کوليو.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "ادائگي ۽\r\nادائيگي جون درخواستون\r\nايڪس آر پي ليجر تي",

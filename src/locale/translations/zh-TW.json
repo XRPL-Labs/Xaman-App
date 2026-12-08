@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "目前尚無可用的更新。請稍後再試一次，或安裝最新版本的 Xaman。",
     "updateNeededCheckFailed": "Xaman 無法尋找更新。請檢查您的網路連線後再試一次。",
     "updateNeededInstallNewest": "請安裝最新版本的 Xaman 以繼續。",
-    "updateNeededCloseAndOpen": "更新已在此裝置上。請關閉 Xaman 後再重新開啟。"
+    "updateNeededCloseAndOpen": "更新已在此裝置上。請關閉 Xaman 後再重新開啟。",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "帳本上的\r\n付款與\r\n付款請求",

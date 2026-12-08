@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Er is nog geen update beschikbaar. Probeer het later opnieuw, of installeer de nieuwste versie van Xaman.",
     "updateNeededCheckFailed": "Xaman kon niet naar de update zoeken. Controleer uw internetverbinding en probeer het opnieuw.",
     "updateNeededInstallNewest": "Installeer de nieuwste versie van Xaman om verder te gaan.",
-    "updateNeededCloseAndOpen": "De update staat op dit apparaat. Sluit Xaman en open de app opnieuw."
+    "updateNeededCloseAndOpen": "De update staat op dit apparaat. Sluit Xaman en open de app opnieuw.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Betalingen en\r\nbetaalverzoeken\r\nop de ledger",

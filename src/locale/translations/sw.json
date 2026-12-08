@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Bado hakuna sasisho linalopatikana. Jaribu tena baadaye, au sakinisha toleo jipya zaidi la Xaman.",
     "updateNeededCheckFailed": "Xaman haikuweza kutafuta sasisho. Angalia muunganisho wako wa intaneti na ujaribu tena.",
     "updateNeededInstallNewest": "Sakinisha toleo jipya zaidi la Xaman ili kuendelea.",
-    "updateNeededCloseAndOpen": "Sasisho liko kwenye kifaa hiki. Funga Xaman kisha uifungue tena."
+    "updateNeededCloseAndOpen": "Sasisho liko kwenye kifaa hiki. Funga Xaman kisha uifungue tena.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Malipo na\r\\maombi ya malipo\r\nkwenye ledger",

@@ -10,10 +10,44 @@ limits, the same results and the same error values on iOS and Android.
   `Uov.java`, `Mldsa.java`, the methods in `CryptoModule.java`) and `android/app/src/main/cpp/`
   (`libxamancrypto.so`: the UOV engine and the ML-DSA engine, the same C sources as on iOS)
 
-The app uses one of these functions: `randomBytesSync` gives the bytes of `crypto.getRandomValues` ("Random
-bytes"). Nothing in the app uses the other functions yet: they are there so that a feature can be built in JS and
+The app uses three of these functions: `randomBytesSync` gives the bytes of `crypto.getRandomValues` ("Random
+bytes"), and `argon2id` with a salt of `randomBytes` makes the hash of a new passcode ("The passcode hash").
+Nothing in the app uses the other functions yet: they are there so that a feature can be built in JS and
 can change with an OTA update. Transaction signing stays in JS. The functions that the app used before (`sha1`,
 `sha256`, `sha512`, `hmac256`, `randomKey`, `randomKeySync`) and the vault cipher code are not changed.
+
+## The passcode hash
+
+The hash of the app passcode is compared at every unlock, and it is the key of the passcode-level account vaults.
+The code is `src/common/libs/passcodeScheme.ts` (the schemes), `CoreRepository` (`hashPasscode`,
+`hashPasscodeWithScheme`, `createPasscodeHash`, `savePasscodeHash`) and
+`AuthenticationService.authenticatePasscode`.
+
+| Scheme | Hash | Marker (settings field `passcodeScheme`, datastore schema 24) |
+|---|---|---|
+| 1 | `HMAC-SHA256(SHA-512(passcode), device id)` | none (the field is empty) |
+| 2 | `Argon2id(passcode, random salt of 16 bytes, cost)`, 32 bytes | JSON: `scheme`, `salt`, `memoryKiB`, `iterations`, `parallelism`, `length` |
+
+- A new passcode (first set-up, "Change passcode") gets scheme 2. A passcode of before scheme 2 stays scheme 1: an
+  unlock does not move it. When Argon2id is not there or fails, a new passcode gets scheme 1.
+- The cost of a new scheme 2 hash is the constant `PASSCODE_ARGON2ID_COST` in `passcodeScheme.ts`. A check uses
+  the cost values of the stored marker, so a change of the constant is for later passcodes only.
+- A marker that the code can not read (a later scheme, an unknown field), or scheme 2 on a native build without
+  Argon2id, is never "wrong passcode": the app stops on the update-needed screen at its start
+  (`Storage.checkPasscodeScheme`), and the passcode entry refuses without a failed attempt. A new scheme or a
+  new field of the marker must ship with a new datastore schema version: older code then stops at the datastore
+  check (see ota-updates.md) before it can compare a passcode.
+- One passcode check runs at a time. The attempt counter, the time locks and the wipe rule are the same for both
+  schemes.
+- A passcode change writes the new hash and its marker in one datastore write, as the commit of the change
+  journal (`src/common/libs/passcodeChange.ts`). The journal holds vault keys only.
+- One passcode change runs at a time in one app process (each change has its own random salt, so two at once
+  would not agree). A journal whose two keys are both not the committed hash is removed at the start only when
+  every vault that it names opens with the committed hash; if not, the start stops as before.
+- A stored marker with values outside the limits of the native Argon2id (`PASSCODE_ARGON2ID_NATIVE_LIMITS`, the
+  values of "Limits" below) is a scheme that the build can not use: the update-needed screen at the start.
+- When a new passcode gets scheme 1 because scheme 2 was not possible, the log has one line with a reason word
+  (`no function`, `no salt`, `no values`, `no hash`, `no passcode`).
 
 ## Rules
 

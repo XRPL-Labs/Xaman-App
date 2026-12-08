@@ -10,8 +10,10 @@ type Journal = { version: 1; oldKey: string; newKey: string; names: string[] };
 type Dependencies = {
     vault: Pick<typeof Vault, 'exist' | 'open' | 'create' | 'purge' | 'reKeyBatch' | 'getStorageEncryptionKey'>;
     readHash: () => string;
-    writeHash: (hash: string) => void;
-    hash: (passcode: string) => Promise<string>;
+    // the hash and the marker of its scheme (no marker: scheme 1) are committed in one write
+    writeHash: (hash: string, scheme?: string) => void;
+    // the hash of the NEW passcode: a text (a hash without a marker), or the hash with the marker of its scheme
+    hash: (passcode: string) => Promise<string | { hash: string; scheme?: string }>;
     names: () => string[];
 };
 
@@ -32,7 +34,17 @@ export const createPasscodeChange = ({ vault, readHash, writeHash, hash, names }
 
     const restore = async (journal: Journal) => {
         const target = readHash();
-        if (target !== journal.oldKey && target !== journal.newKey) throw new Error('Passcode recovery hash mismatch');
+        if (target !== journal.oldKey && target !== journal.newKey) {
+            // The committed hash is not one of the two keys of this journal: the journal is not of the change
+            // that made the committed hash. It is safe to drop only with a complete proof that nothing of it is
+            // half done: every vault that it names opens with the committed hash. Without that proof: stop.
+            if (!target) throw new Error('Passcode recovery hash mismatch');
+            for (const name of journal.names) {
+                if (!(await vault.open(name, target))) throw new Error('Passcode recovery hash mismatch');
+            }
+            await cleanup(journal);
+            return;
+        }
         for (const name of journal.names) {
             if (await vault.open(name, target)) continue;
             let clear: string | undefined;
@@ -76,10 +88,20 @@ export const createPasscodeChange = ({ vault, readHash, writeHash, hash, names }
         await restore(journal);
     };
 
-    const change = async (passcode: string) => {
+    // The change that runs. One at a time: two changes that run together would each start from the same committed
+    // hash and make their own new hash (a random salt each), and the second journal would not fit the commit of
+    // the first one.
+    let running: { passcode: string; done: Promise<void> } | undefined;
+
+    const runChange = async (passcode: string) => {
         await recover();
+        const made = await hash(passcode);
+        // Read the committed hash after the last wait before the journal is made up: the journal always starts
+        // from the hash that is committed now.
         const oldKey = readHash();
-        const newKey = await hash(passcode);
+        // The journal holds the two vault keys only. The marker of the new hash is not in it: recovery never makes
+        // a hash, it reads the committed one from the settings, where the hash and its marker change together.
+        const { hash: newKey, scheme } = typeof made === 'string' ? { hash: made, scheme: undefined } : made;
         if (!oldKey || !newKey) throw new Error('Unable to store the passcode');
         if (oldKey === newKey) return;
         const journal: Journal = { version: 1, oldKey, newKey, names: [...new Set(names())] };
@@ -88,7 +110,7 @@ export const createPasscodeChange = ({ vault, readHash, writeHash, hash, names }
         // Native create verifies its write. No account/settings mutation precedes it.
         try {
             await vault.reKeyBatch(journal.names, oldKey, newKey);
-            writeHash(newKey);
+            writeHash(newKey, scheme);
             if (readHash() !== newKey) throw new Error('Passcode commit did not persist');
         } catch (error) {
             // Failure to restore leaves the durable journal for the next launch/retry.
@@ -100,16 +122,38 @@ export const createPasscodeChange = ({ vault, readHash, writeHash, hash, names }
         // A cleanup failure after commit is recoverable and must not report the new passcode as rejected.
         await cleanup(journal).catch(() => undefined);
     };
+
+    const change = (passcode: string): Promise<void> => {
+        if (running) {
+            // the same request again (a second "finish" of the same entry): the answer of the change that runs
+            if (running.passcode === passcode) return running.done;
+            // another passcode: refused before any vault call
+            return Promise.reject(new Error('A passcode change runs already'));
+        }
+        const current = {
+            passcode,
+            done: runChange(passcode).finally(() => {
+                if (running === current) running = undefined;
+            }),
+        };
+        running = current;
+        return current.done;
+    };
+
     return { change, recover };
 };
 
-const passcodeChange = createPasscodeChange({
+// The parts of the app that the passcode change works with. (Exported for the tests: one app process has one
+// passcode change, a test that ends and starts the "app" makes a new one with these same parts.)
+export const passcodeChangeDependencies: Dependencies = {
     vault: Vault,
     readHash: () => CoreRepository.getSettings().passcode || '',
-    writeHash: (hash) => CoreRepository.savePasscodeHash(hash),
-    hash: (passcode) => CoreRepository.hashPasscode(passcode),
+    writeHash: (hash, scheme) => CoreRepository.savePasscodeHash(hash, scheme),
+    // a changed passcode is a new passcode: scheme 2 with a new salt (scheme 1 when the device can not do scheme 2)
+    hash: (passcode) => CoreRepository.createPasscodeHash(passcode),
     names: () =>
         AccountRepository.findBy('encryptionLevel', EncryptionLevels.Passcode).map((account) => account.publicKey),
-});
+};
+const passcodeChange = createPasscodeChange(passcodeChangeDependencies);
 export const changePasscode = passcodeChange.change;
 export const recoverPasscodeChange = passcodeChange.recover;

@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "இன்னும் புதுப்பிப்பு எதுவும் கிடைக்கவில்லை. பின்னர் மீண்டும் முயற்சி செய்யவும், அல்லது Xaman இன் சமீபத்திய பதிப்பை நிறுவவும்.",
     "updateNeededCheckFailed": "Xaman ஆல் புதுப்பிப்பைத் தேட முடியவில்லை. உங்கள் இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சி செய்யவும்.",
     "updateNeededInstallNewest": "தொடர, Xaman இன் சமீபத்திய பதிப்பை நிறுவவும்.",
-    "updateNeededCloseAndOpen": "புதுப்பிப்பு இந்தச் சாதனத்தில் உள்ளது. Xaman ஐ மூடி மீண்டும் திறக்கவும்."
+    "updateNeededCloseAndOpen": "புதுப்பிப்பு இந்தச் சாதனத்தில் உள்ளது. Xaman ஐ மூடி மீண்டும் திறக்கவும்.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "கொடுப்பனவுகள் மற்றும்\r\nகட்டண கோரிக்கைகள்\r\nXRP லெட்ஜரில்",

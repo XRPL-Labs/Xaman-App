@@ -10,6 +10,7 @@ import { CoreRepository } from '@store/repositories';
 import { CoreModel } from '@store/models';
 
 import { changePasscode } from '@common/libs/passcodeChange';
+import { isPasscodeCheckBusyError } from '@common/libs/passcodeScheme';
 import { Navigator } from '@common/helpers/navigator';
 import { Prompt, Toast } from '@common/helpers/interface';
 import { AndroidWindowSurroundContext } from '@common/helpers/androidWindowContext';
@@ -58,6 +59,9 @@ class ChangePasscodeView extends Component<Props, State> {
             bottomTabs: { visible: false },
         };
     }
+
+    // a passcode change was started from this screen and has no answer yet
+    private changeRuns = false;
 
     constructor(props: Props) {
         super(props);
@@ -130,6 +134,8 @@ class ChangePasscodeView extends Component<Props, State> {
     };
 
     onChangePasscodeError = () => {
+        // the change ended without a new passcode: the user can try again
+        this.changeRuns = false;
         Alert.alert(Localize.t('global.error'), Localize.t('global.unexpectedErrorOccurred'));
     };
 
@@ -153,6 +159,9 @@ class ChangePasscodeView extends Component<Props, State> {
                 this.changeStep(Steps.ENTER_NEW_PASSCODE);
             })
             .catch((e) => {
+                // a check runs already: its answer comes, this entry is dropped
+                if (isPasscodeCheckBusyError(e)) return;
+
                 this.cleanPinInput();
                 Alert.alert(Localize.t('global.error'), e.toString(), [{ text: 'OK', onPress: this.focusPinInput }], {
                     cancelable: false,
@@ -208,8 +217,21 @@ class ChangePasscodeView extends Component<Props, State> {
             return;
         }
 
+        // The pad keeps its digits while the change runs, so the same entry can finish a second time (delete one
+        // digit, type it again): one change only. After a change that worked this screen closes.
+        if (this.changeRuns) {
+            return;
+        }
+        this.changeRuns = true;
+
         // change passcode if everything looks good
-        await this.changePasscode();
+        try {
+            await this.changePasscode();
+        } catch (error) {
+            // the overlay with the change could not be started: nothing runs
+            this.changeRuns = false;
+            throw error;
+        }
     };
 
     onPasscodeEntered = (passcode: string) => {

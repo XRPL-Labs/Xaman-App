@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Aktualizacja nie jest jeszcze dostępna. Spróbuj ponownie później lub zainstaluj najnowszą wersję aplikacji Xaman.",
     "updateNeededCheckFailed": "Xaman nie mógł wyszukać aktualizacji. Sprawdź połączenie z internetem i spróbuj ponownie.",
     "updateNeededInstallNewest": "Zainstaluj najnowszą wersję aplikacji Xaman, aby kontynuować.",
-    "updateNeededCloseAndOpen": "Aktualizacja jest na tym urządzeniu. Zamknij aplikację Xaman i otwórz ją ponownie."
+    "updateNeededCloseAndOpen": "Aktualizacja jest na tym urządzeniu. Zamknij aplikację Xaman i otwórz ją ponownie.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Płatności i wezwania do zapłaty w sieci XRPL.",

@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Belum ada pembaruan yang tersedia. Coba lagi nanti, atau instal versi terbaru Xaman.",
     "updateNeededCheckFailed": "Xaman tidak dapat mencari pembaruan. Periksa koneksi internet Anda dan coba lagi.",
     "updateNeededInstallNewest": "Instal versi terbaru Xaman untuk melanjutkan.",
-    "updateNeededCloseAndOpen": "Pembaruan ada di perangkat ini. Tutup Xaman lalu buka lagi."
+    "updateNeededCloseAndOpen": "Pembaruan ada di perangkat ini. Tutup Xaman lalu buka lagi.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Pembayaran dan permintaan pembayaran pada XRP Ledger",

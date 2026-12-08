@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Chưa có bản cập nhật nào. Hãy thử lại sau hoặc cài đặt phiên bản Xaman mới nhất.",
     "updateNeededCheckFailed": "Xaman không thể tìm bản cập nhật. Hãy kiểm tra kết nối internet và thử lại.",
     "updateNeededInstallNewest": "Hãy cài đặt phiên bản Xaman mới nhất để tiếp tục.",
-    "updateNeededCloseAndOpen": "Bản cập nhật đã có trên thiết bị này. Hãy đóng Xaman rồi mở lại."
+    "updateNeededCloseAndOpen": "Bản cập nhật đã có trên thiết bị này. Hãy đóng Xaman rồi mở lại.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Thanh toán và\r\nyêu cầu thanh toán\r\ntrên Sổ cái XRP",

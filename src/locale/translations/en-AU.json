@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "No update is available yet. Try again later, or install the newest version of Xaman.",
     "updateNeededCheckFailed": "Xaman could not look for the update. Check your internet connection and try again.",
     "updateNeededInstallNewest": "Install the newest version of Xaman to continue.",
-    "updateNeededCloseAndOpen": "The update is on this device. Close Xaman and open it again."
+    "updateNeededCloseAndOpen": "The update is on this device. Close Xaman and open it again.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Payments and\r\npayment requests\r\non the ledger",

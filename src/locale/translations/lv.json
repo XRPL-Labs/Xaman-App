@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Atjauninājums vēl nav pieejams. Mēģiniet vēlāk vai instalējiet jaunāko Xaman versiju.",
     "updateNeededCheckFailed": "Xaman nevarēja meklēt atjauninājumu. Pārbaudiet interneta savienojumu un mēģiniet vēlreiz.",
     "updateNeededInstallNewest": "Lai turpinātu, instalējiet jaunāko Xaman versiju.",
-    "updateNeededCloseAndOpen": "Atjauninājums ir šajā ierīcē. Aizveriet Xaman un atveriet to vēlreiz."
+    "updateNeededCloseAndOpen": "Atjauninājums ir šajā ierīcē. Aizveriet Xaman un atveriet to vēlreiz.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Maksājumu un maksājumu pieprasījumi par XRP virsgrāmatu",

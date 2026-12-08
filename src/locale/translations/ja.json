@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "利用できるアップデートはまだありません。後でもう一度お試しいただくか、Xaman の最新バージョンをインストールしてください。",
     "updateNeededCheckFailed": "アップデートを確認できませんでした。インターネット接続を確認して、もう一度お試しください。",
     "updateNeededInstallNewest": "続行するには、Xaman の最新バージョンをインストールしてください。",
-    "updateNeededCloseAndOpen": "アップデートはこのデバイスにあります。Xaman を閉じて、もう一度開いてください。"
+    "updateNeededCloseAndOpen": "アップデートはこのデバイスにあります。Xaman を閉じて、もう一度開いてください。",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "XRPレジャーでの\r\n支払いと\r\n支払いリクエスト",

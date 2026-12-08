@@ -32,6 +32,7 @@ import { AppScreens } from '@common/constants';
 import { AuthenticationService } from '@services';
 
 import { BiometricErrors } from '@common/libs/biometric';
+import { isPasscodeCheckBusyError } from '@common/libs/passcodeScheme';
 // components
 import { Button, SecurePinInput, BlurView } from '@components/General';
 
@@ -254,6 +255,9 @@ class AuthenticateOverlay extends Component<Props, State> {
         AuthenticationService.authenticatePasscode(passcode)
             .then(this.onSuccessAuthentication)
             .catch((e) => {
+                // a check runs already: its answer comes, this entry is dropped
+                if (isPasscodeCheckBusyError(e)) return;
+
                 // wrong passcode entered
                 if (coreSettings.hapticFeedback) {
                     VibrateHapticFeedback('notificationError');

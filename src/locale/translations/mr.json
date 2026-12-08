@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "अद्याप कोणतेही अपडेट उपलब्ध नाही. नंतर पुन्हा प्रयत्न करा, किंवा Xaman ची नवीनतम आवृत्ती इंस्टॉल करा.",
     "updateNeededCheckFailed": "Xaman अपडेट शोधू शकले नाही. तुमचे इंटरनेट कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.",
     "updateNeededInstallNewest": "पुढे जाण्यासाठी Xaman ची नवीनतम आवृत्ती इंस्टॉल करा.",
-    "updateNeededCloseAndOpen": "अपडेट या डिव्हाइसवर आहे. Xaman बंद करा आणि पुन्हा उघडा."
+    "updateNeededCloseAndOpen": "अपडेट या डिव्हाइसवर आहे. Xaman बंद करा आणि पुन्हा उघडा.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "देयके आणि\r\nदेयक विनंत्या\r\nएक्सआरपी लेजर वर",

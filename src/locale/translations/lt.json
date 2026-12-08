@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Atnaujinimo dar nėra. Bandykite vėliau arba įdiekite naujausią „Xaman“ versiją.",
     "updateNeededCheckFailed": "„Xaman“ nepavyko ieškoti atnaujinimo. Patikrinkite interneto ryšį ir bandykite dar kartą.",
     "updateNeededInstallNewest": "Norėdami tęsti, įdiekite naujausią „Xaman“ versiją.",
-    "updateNeededCloseAndOpen": "Atnaujinimas yra šiame įrenginyje. Uždarykite „Xaman“ ir atidarykite iš naujo."
+    "updateNeededCloseAndOpen": "Atnaujinimas yra šiame įrenginyje. Uždarykite „Xaman“ ir atidarykite iš naujo.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Mokėjimai ir\r\nmokėjimo prašymai\r\nXRP knygoje",

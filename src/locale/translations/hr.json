@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Ažuriranje još nije dostupno. Pokušajte ponovno kasnije ili instalirajte najnoviju verziju aplikacije Xaman.",
     "updateNeededCheckFailed": "Xaman nije mogao potražiti ažuriranje. Provjerite internetsku vezu i pokušajte ponovno.",
     "updateNeededInstallNewest": "Za nastavak instalirajte najnoviju verziju aplikacije Xaman.",
-    "updateNeededCloseAndOpen": "Ažuriranje je na ovom uređaju. Zatvorite Xaman i ponovno ga otvorite."
+    "updateNeededCloseAndOpen": "Ažuriranje je na ovom uređaju. Zatvorite Xaman i ponovno ga otvorite.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Plaćanja i zahtjevi za plaćanjem na XRPL",

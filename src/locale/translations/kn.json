@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "ಇನ್ನೂ ಯಾವುದೇ ನವೀಕರಣ ಲಭ್ಯವಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ Xaman ನ ಇತ್ತೀಚಿನ ಆವೃತ್ತಿಯನ್ನು ಸ್ಥಾಪಿಸಿ.",
     "updateNeededCheckFailed": "Xaman ಗೆ ನವೀಕರಣವನ್ನು ಹುಡುಕಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
     "updateNeededInstallNewest": "ಮುಂದುವರಿಯಲು Xaman ನ ಇತ್ತೀಚಿನ ಆವೃತ್ತಿಯನ್ನು ಸ್ಥಾಪಿಸಿ.",
-    "updateNeededCloseAndOpen": "ನವೀಕರಣ ಈ ಸಾಧನದಲ್ಲಿದೆ. Xaman ಅನ್ನು ಮುಚ್ಚಿ ಮತ್ತು ಮತ್ತೆ ತೆರೆಯಿರಿ."
+    "updateNeededCloseAndOpen": "ನವೀಕರಣ ಈ ಸಾಧನದಲ್ಲಿದೆ. Xaman ಅನ್ನು ಮುಚ್ಚಿ ಮತ್ತು ಮತ್ತೆ ತೆರೆಯಿರಿ.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "ಪಾವತಿಗಳು ಮತ್ತು\r\nಪಾವತಿ ವಿನಂತಿಗಳು\r\nXRP ಲೆಡ್ಜರ್‌ನಲ್ಲಿ",

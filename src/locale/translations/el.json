@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Δεν υπάρχει ακόμη διαθέσιμη ενημέρωση. Δοκιμάστε ξανά αργότερα ή εγκαταστήστε την πιο πρόσφατη έκδοση του Xaman.",
     "updateNeededCheckFailed": "Το Xaman δεν μπόρεσε να αναζητήσει την ενημέρωση. Ελέγξτε τη σύνδεσή σας στο διαδίκτυο και δοκιμάστε πάλι.",
     "updateNeededInstallNewest": "Εγκαταστήστε την πιο πρόσφατη έκδοση του Xaman για να συνεχίσετε.",
-    "updateNeededCloseAndOpen": "Η ενημέρωση βρίσκεται σε αυτή τη συσκευή. Κλείστε το Xaman και ανοίξτε το ξανά."
+    "updateNeededCloseAndOpen": "Η ενημέρωση βρίσκεται σε αυτή τη συσκευή. Κλείστε το Xaman και ανοίξτε το ξανά.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Αποστολές και αιτήσεις συναλλαγών στο σύστημα του XRP",

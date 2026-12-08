@@ -21,6 +21,7 @@ import * as v20 from './v20';
 import * as v21 from './v21';
 import * as v22 from './v22';
 import * as v23 from './v23';
+import * as v24 from './v24';
 
 const schemas = [
     v1,
@@ -46,6 +47,7 @@ const schemas = [
     v21,
     v22,
     v23,
+    v24,
 ];
 
 export default schemas;

@@ -21,6 +21,7 @@ import AndroidPaneCard from '@components/General/AndroidPaneCard/AndroidPaneCard
 import { AndroidPinEntrySlot } from '@components/General/SecurePinInput/AndroidPinEntry';
 
 import { BiometricErrors } from '@common/libs/biometric';
+import { isPasscodeCheckBusyError } from '@common/libs/passcodeScheme';
 
 // import { BiometryType } from '@store/types';
 
@@ -257,6 +258,9 @@ class PasscodeMethod extends Component<InternalProps, State> {
         AuthenticationService.authenticatePasscode(passcode)
             .then(this.onSuccessPasscodeAuthenticate)
             .catch((e) => {
+                // a check runs already: its answer comes, this entry is dropped
+                if (isPasscodeCheckBusyError(e)) return;
+
                 if (this.securePinInputRef.current) {
                     this.securePinInputRef.current.clearInput();
                 }

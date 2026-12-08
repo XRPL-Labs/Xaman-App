@@ -164,7 +164,8 @@ describe('secp256k1', () => {
             const other = node.createECDH('secp256k1');
             other.generateKeys();
 
-            const pair = oneTimeKeyPair(own.getPrivateKey());
+            // Node gives a private key with a zero first byte as 31 bytes (1 in 256): always pass 32 bytes.
+            const pair = oneTimeKeyPair(Buffer.from(own.getPrivateKey('hex').padStart(64, '0'), 'hex'));
             expect(hex(pair.publicKey)).toBe(own.getPublicKey().toString('hex'));
             expect(hex(pair.sharedSecret(other.getPublicKey()))).toBe(
                 own.computeSecret(other.getPublicKey()).toString('hex'),

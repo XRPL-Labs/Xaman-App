@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Zatím není k dispozici žádná aktualizace. Zkuste to později nebo nainstalujte nejnovější verzi aplikace Xaman.",
     "updateNeededCheckFailed": "Xaman nemohl vyhledat aktualizaci. Zkontrolujte připojení k internetu a zkuste to znovu.",
     "updateNeededInstallNewest": "Chcete-li pokračovat, nainstalujte nejnovější verzi aplikace Xaman.",
-    "updateNeededCloseAndOpen": "Aktualizace je v tomto zařízení. Zavřete Xaman a znovu jej otevřete."
+    "updateNeededCloseAndOpen": "Aktualizace je v tomto zařízení. Zavřete Xaman a znovu jej otevřete.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Platby a požadavky na platbu v síti XRP",

@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "განახლება ჯერ არ არის ხელმისაწვდომი. სცადეთ მოგვიანებით ან დააინსტალირეთ Xaman-ის უახლესი ვერსია.",
     "updateNeededCheckFailed": "Xaman-მა განახლება ვერ მოიძია. შეამოწმეთ ინტერნეტკავშირი და კიდევ სცადეთ.",
     "updateNeededInstallNewest": "გასაგრძელებლად დააინსტალირეთ Xaman-ის უახლესი ვერსია.",
-    "updateNeededCloseAndOpen": "განახლება ამ მოწყობილობაზეა. დახურეთ Xaman და ხელახლა გახსენით."
+    "updateNeededCloseAndOpen": "განახლება ამ მოწყობილობაზეა. დახურეთ Xaman და ხელახლა გახსენით.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "გადახდები და\r\nგადახდის მოთხოვნები\r\nXRP ლეჯერზე",

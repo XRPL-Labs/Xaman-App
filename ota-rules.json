@@ -36,6 +36,9 @@
         "src/common/libs/vault.ts",
         "src/common/libs/crypto.ts",
         "src/common/libs/passcodeChange.ts",
+        "src/common/libs/passcodeScheme.ts",
+        "src/common/libs/cryptoPrimitives.ts",
+        "src/store/repositories/core.ts",
         "src/common/libs/biometric.ts",
         "src/common/libs/degenSecrets.ts",
         "src/common/utils/degenSecret.ts"

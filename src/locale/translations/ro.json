@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Nu este disponibilă încă nicio actualizare. Încercați din nou mai târziu sau instalați cea mai nouă versiune Xaman.",
     "updateNeededCheckFailed": "Xaman nu a putut căuta actualizarea. Verificați conexiunea la internet și încercați din nou.",
     "updateNeededInstallNewest": "Instalați cea mai nouă versiune Xaman pentru a continua.",
-    "updateNeededCloseAndOpen": "Actualizarea este pe acest dispozitiv. Închideți Xaman și deschideți-l din nou."
+    "updateNeededCloseAndOpen": "Actualizarea este pe acest dispozitiv. Închideți Xaman și deschideți-l din nou.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Plăți și cereri\r\nde plată\r\nîn registru",

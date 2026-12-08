@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "अभी तक कोई अपडेट उपलब्ध नहीं है। बाद में पुनः प्रयास करें, या Xaman का नवीनतम संस्करण इंस्टॉल करें।",
     "updateNeededCheckFailed": "Xaman अपडेट नहीं खोज सका। अपना इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें।",
     "updateNeededInstallNewest": "जारी रखने के लिए Xaman का नवीनतम संस्करण इंस्टॉल करें।",
-    "updateNeededCloseAndOpen": "अपडेट इस डिवाइस पर है। Xaman बंद करें और फिर से खोलें।"
+    "updateNeededCloseAndOpen": "अपडेट इस डिवाइस पर है। Xaman बंद करें और फिर से खोलें।",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "खाता बही पर\nभुगतान और\nभुगतान अनुरोध",

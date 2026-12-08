@@ -32,6 +32,7 @@ import { SetFlagSecure, ExitApp, GetAppVersionCode, GetAppBuildNumber, IsDebugBu
 import Vault from '@common/libs/vault';
 import { getKeychainGroupInfo } from '@common/libs/vaultInfo';
 import CrashReporter from '@common/libs/crash';
+import { PasscodeSchemeNotSupportedError, isPasscodeSchemeNotSupportedError } from '@common/libs/passcodeScheme';
 
 // Storage
 import { CoreRepository } from '@store/repositories';
@@ -134,6 +135,13 @@ class Application {
             return;
         }
 
+        // The stored passcode is of a scheme that this code can not use (a newer version of the app made it): the
+        // same screen. No lock screen comes, so no attempt is counted and nothing can be wiped.
+        if (isPasscodeSchemeNotSupportedError(exception)) {
+            this.showUpdateRequired(exception);
+            return;
+        }
+
         // normalize error message
         const message = services.LoggerService.normalizeError(exception);
 
@@ -177,9 +185,16 @@ class Application {
      * The datastore is closed here: only the device locale and the theme of the system are used, and the
      * one screen is registered by itself (the other screens and the services need the datastore).
      */
-    showUpdateRequired = (exception: DatastoreNewerThanCodeError) => {
+    showUpdateRequired = (exception: DatastoreNewerThanCodeError | PasscodeSchemeNotSupportedError) => {
         CrashReporter.breadcrumb('boot update required');
-        services.LoggerService.logError('DATASTORE_NEWER_THAN_CODE', exception);
+        // a passcode scheme that this code does not know has no schema versions to show or to send
+        const versions = isDatastoreNewerThanCodeError(exception)
+            ? { fileSchemaVersion: exception.fileSchemaVersion, codeSchemaVersion: exception.codeSchemaVersion }
+            : {};
+        services.LoggerService.logError(
+            isDatastoreNewerThanCodeError(exception) ? 'DATASTORE_NEWER_THAN_CODE' : 'PASSCODE_SCHEME_NOT_SUPPORTED',
+            exception,
+        );
 
         const show = async () => {
             // the language and number format of the device (the saved choice is in the datastore)
@@ -196,10 +211,7 @@ class Application {
 
             // The screen marks the launch as healthy for the over-the-air watchdog when it is drawn, and it
             // asks for the update. Rejects when the screen can not be made the root.
-            await Navigator.startUpdateRequired({
-                fileSchemaVersion: exception.fileSchemaVersion,
-                codeSchemaVersion: exception.codeSchemaVersion,
-            });
+            await Navigator.startUpdateRequired(versions);
         };
 
         show().catch((error) => {
@@ -216,11 +228,7 @@ class Application {
             // button of the alert gives. No restart from here: on Android a restart leaves this alert on the
             // screen, over the app that works again, with a button that does nothing any more.
             try {
-                services.UpdateService.fetchRequiredUpdate({
-                    fileSchemaVersion: exception.fileSchemaVersion,
-                    codeSchemaVersion: exception.codeSchemaVersion,
-                    restart: false,
-                }).catch(() => undefined);
+                services.UpdateService.fetchRequiredUpdate({ ...versions, restart: false }).catch(() => undefined);
             } catch {
                 // the alert comes in any case
             }

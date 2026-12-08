@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Henüz kullanılabilir bir güncelleme yok. Daha sonra yeniden deneyin veya Xaman’ın en yeni sürümünü yükleyin.",
     "updateNeededCheckFailed": "Xaman güncellemeyi arayamadı. İnternet bağlantınızı kontrol edin ve yeniden deneyin.",
     "updateNeededInstallNewest": "Devam etmek için Xaman’ın en yeni sürümünü yükleyin.",
-    "updateNeededCloseAndOpen": "Güncelleme bu cihazda. Xaman’ı kapatıp yeniden açın."
+    "updateNeededCloseAndOpen": "Güncelleme bu cihazda. Xaman’ı kapatıp yeniden açın.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "XRP defterinde ödemeler ve ödeme istekleri",

@@ -1,4 +1,4 @@
-import { schemas } from './v23';
+import { schemas } from './v24';
 
 export const {
     CoreSchema,

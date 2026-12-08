@@ -17,6 +17,11 @@ import CrashReporter from '@common/libs/crash';
 
 import { Biometric, BiometricErrors } from '@common/libs/biometric';
 import Vault from '@common/libs/vault';
+import {
+    PasscodeCheckBusyError,
+    isPasscodeCheckFailedError,
+    isPasscodeSchemeNotSupportedError,
+} from '@common/libs/passcodeScheme';
 
 import DataStorage from '@store/storage';
 import { BiometryType } from '@store/types';
@@ -61,6 +66,9 @@ const FRONT_RECORD_NO_ANSWER = 'the native record of the leaves gave no answer i
 // store of it before the app unlocks, and the read of it at a start. A call that never answers
 // must not keep the user out, and must not keep the lock check open.
 const NATIVE_ANSWER_LIMIT_MS = 2500;
+// One passcode check runs at a time (authenticatePasscode). The longest time that a check without an answer
+// keeps the next one out (ms): far above the time of one passcode hash on a slow phone.
+export const PASSCODE_CHECK_LIMIT_MS = 30000;
 // The native side handles a leave late when the device goes to sleep first. Its record counts only
 // when the device was not asleep in between: the time asleep may differ by this much (ms; the two
 // clocks behind it are read one after the other).
@@ -102,6 +110,8 @@ class AuthenticationService extends EventEmitter {
     private postSuccess: Array<() => void>;
     private logger: LoggerInstance;
     private lockScreenTask?: Promise<void>;
+    // the passcode check that runs (authenticatePasscode): a second one does not start
+    private passcodeCheck?: { startedAt: number };
     // The leave that is open: the app left the front and no lock check passed at a return since,
     // and no authentication came. It is never replaced by a later leave: a return that was not
     // seen keeps it open, and the next check measures from it. Only in memory: a new process has
@@ -898,10 +908,32 @@ class AuthenticationService extends EventEmitter {
     };
     /**
      * Authenticate with passcode
+     *
+     * One check at a time: the hash of a scheme 2 passcode takes a part of a second (and memory), and each check
+     * reads and writes the attempt counter. A call while a check runs is refused with PasscodeCheckBusyError
+     * (isPasscodeCheckBusyError): the screens drop it without a message, the answer of the running check comes.
      * @param  {string} passcode clear passcode
      * @returns string hashed passcode
      */
     authenticatePasscode = async (passcode: string): Promise<string> => {
+        const running = this.passcodeCheck;
+        // A check that has no answer after PASSCODE_CHECK_LIMIT_MS (a native call that never answers) must not
+        // keep the passcode entry dead until the app starts again: then a new check may start.
+        if (running && Math.abs(Date.now() - running.startedAt) < PASSCODE_CHECK_LIMIT_MS) {
+            throw new PasscodeCheckBusyError();
+        }
+        const check = { startedAt: Date.now() };
+        this.passcodeCheck = check;
+        try {
+            return await this.checkPasscode(passcode);
+        } finally {
+            if (this.passcodeCheck === check) {
+                this.passcodeCheck = undefined;
+            }
+        }
+    };
+
+    private checkPasscode = async (passcode: string): Promise<string> => {
         const coreSettings = CoreRepository.getSettings();
         const realTime = await GetElapsedRealtime();
         const blockTime = await this.getInputBlockTime(coreSettings, realTime);
@@ -909,7 +941,27 @@ class AuthenticationService extends EventEmitter {
             throw new Error(Localize.t('global.tooManyAttempts', { after: blockTime }));
         }
 
-        const hashedPasscode = await CoreRepository.hashPasscode(passcode);
+        // The hash is made with the scheme of the stored passcode (its marker; no marker: scheme 1). The attempt
+        // counter, the time locks and the wipe rule below are the same for every scheme.
+        let hashedPasscode: string;
+        try {
+            hashedPasscode = await CoreRepository.hashPasscodeWithScheme(passcode, coreSettings.passcodeScheme);
+        } catch (error) {
+            // The stored passcode is of a scheme that this code can not use: nothing is known about the typed
+            // passcode. Not a wrong passcode: no failed attempt, no wipe. (The start of the app stops on the
+            // update-needed screen in this state, see Storage.initialize: this is the second guard.)
+            if (isPasscodeSchemeNotSupportedError(error)) {
+                throw new Error(
+                    `${Localize.t('global.updateNeededExplain')} ${Localize.t('global.updateNeededInstallNewest')}`,
+                );
+            }
+            // The hash could not be made: again nothing is known about the typed passcode, no failed attempt.
+            if (isPasscodeCheckFailedError(error)) {
+                throw new Error(Localize.t('global.passcodeCheckFailed'));
+            }
+            throw error;
+        }
+
         if (hashedPasscode === coreSettings.passcode) {
             await this.onSuccessAuthentication(realTime);
             return hashedPasscode;

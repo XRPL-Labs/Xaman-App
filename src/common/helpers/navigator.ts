@@ -436,7 +436,7 @@ const Navigator = {
      * (see app.tsx, showUpdateRequired): nothing here may read it.
      * Rejects when the screen can not be made the root, so that the caller can say it in another way.
      */
-    startUpdateRequired(passProps: { fileSchemaVersion: number; codeSchemaVersion: number }): Promise<void> {
+    startUpdateRequired(passProps: { fileSchemaVersion?: number; codeSchemaVersion?: number }): Promise<void> {
         const defaultOptions = getDefaultOptions();
         Navigation.setDefaultOptions(defaultOptions);
 

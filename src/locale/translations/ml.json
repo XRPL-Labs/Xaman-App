@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "ഇതുവരെ അപ്ഡേറ്റ് ലഭ്യമല്ല. പിന്നീട് വീണ്ടും ശ്രമിക്കുക, അല്ലെങ്കിൽ Xaman-ന്റെ ഏറ്റവും പുതിയ പതിപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക.",
     "updateNeededCheckFailed": "Xaman-ന് അപ്ഡേറ്റ് തിരയാൻ കഴിഞ്ഞില്ല. നിങ്ങളുടെ ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.",
     "updateNeededInstallNewest": "തുടരാൻ Xaman-ന്റെ ഏറ്റവും പുതിയ പതിപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക.",
-    "updateNeededCloseAndOpen": "അപ്ഡേറ്റ് ഈ ഉപകരണത്തിലുണ്ട്. Xaman അടച്ച് വീണ്ടും തുറക്കുക."
+    "updateNeededCloseAndOpen": "അപ്ഡേറ്റ് ഈ ഉപകരണത്തിലുണ്ട്. Xaman അടച്ച് വീണ്ടും തുറക്കുക.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "പേയ്‌മെന്റുകളും\r\nപേയ്‌മെന്റ് അഭ്യർത്ഥനകൾ\r\nഎക്സ്ആർപി ലെഡ്ജറിൽ",

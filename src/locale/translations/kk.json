@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Әзірге қолжетімді жаңарту жоқ. Кейінірек қайта көріңіз немесе Xaman қолданбасының ең жаңа нұсқасын орнатыңыз.",
     "updateNeededCheckFailed": "Xaman жаңартуды іздей алмады. Интернет байланысын тексеріп, қайта көріңіз.",
     "updateNeededInstallNewest": "Жалғастыру үшін Xaman қолданбасының ең жаңа нұсқасын орнатыңыз.",
-    "updateNeededCloseAndOpen": "Жаңарту осы құрылғыда. Xaman қолданбасын жауып, қайта ашыңыз."
+    "updateNeededCloseAndOpen": "Жаңарту осы құрылғыда. Xaman қолданбасын жауып, қайта ашыңыз.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Төлемдер және\r\nтөлем сұраулары\r\nXRP тізілімінде",

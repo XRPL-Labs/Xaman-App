@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Non è ancora disponibile alcun aggiornamento. Riprova più tardi oppure installa la versione più recente di Xaman.",
     "updateNeededCheckFailed": "Xaman non ha potuto cercare l’aggiornamento. Controlla la connessione a Internet e riprova.",
     "updateNeededInstallNewest": "Installa la versione più recente di Xaman per continuare.",
-    "updateNeededCloseAndOpen": "L’aggiornamento è su questo dispositivo. Chiudi Xaman e riaprilo."
+    "updateNeededCloseAndOpen": "L’aggiornamento è su questo dispositivo. Chiudi Xaman e riaprilo.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Pagamenti e richieste di pagamento sul registro XRP",

@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Még nincs elérhető frissítés. Próbálja újra később, vagy telepítse a Xaman legújabb verzióját.",
     "updateNeededCheckFailed": "A Xaman nem tudta megkeresni a frissítést. Ellenőrizze az internetkapcsolatot, és próbálja újra.",
     "updateNeededInstallNewest": "A folytatáshoz telepítse a Xaman legújabb verzióját.",
-    "updateNeededCloseAndOpen": "A frissítés ezen az eszközön van. Zárja be a Xamant, majd nyissa meg újra."
+    "updateNeededCloseAndOpen": "A frissítés ezen az eszközön van. Zárja be a Xamant, majd nyissa meg újra.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Fizetések és\r\nfizetési kérések\r\na főkönyvön",

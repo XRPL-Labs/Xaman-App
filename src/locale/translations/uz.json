@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Hozircha yangilanish mavjud emas. Keyinroq qayta urinib ko‘ring yoki Xaman ilovasining eng yangi versiyasini o‘rnating.",
     "updateNeededCheckFailed": "Xaman yangilanishni qidira olmadi. Internet aloqangizni tekshiring va qayta urinib ko‘ring.",
     "updateNeededInstallNewest": "Davom etish uchun Xaman ilovasining eng yangi versiyasini o‘rnating.",
-    "updateNeededCloseAndOpen": "Yangilanish ushbu qurilmada. Xaman ilovasini yoping va qayta oching."
+    "updateNeededCloseAndOpen": "Yangilanish ushbu qurilmada. Xaman ilovasini yoping va qayta oching.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "To'lovlar va\r\nto'lov talablari\r\nXRP Ledger da",

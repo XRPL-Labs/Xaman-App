@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "Wala pang available na update. Subukang muli mamaya, o i-install ang pinakabagong bersyon ng Xaman.",
     "updateNeededCheckFailed": "Hindi mahanap ng Xaman ang update. Suriin ang iyong koneksyon sa internet at subukang muli.",
     "updateNeededInstallNewest": "I-install ang pinakabagong bersyon ng Xaman para magpatuloy.",
-    "updateNeededCloseAndOpen": "Nasa device na ito ang update. Isara ang Xaman at buksan itong muli."
+    "updateNeededCloseAndOpen": "Nasa device na ito ang update. Isara ang Xaman at buksan itong muli.",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "Mga Pagbabayad at\r\nmga kahilingan sa pagbabayad\r\nsa XRP Ledger",

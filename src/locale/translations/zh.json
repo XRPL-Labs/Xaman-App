@@ -467,7 +467,8 @@
     "updateNeededNotAvailable": "暂时没有可用的更新。请稍后重试，或安装最新版本的 Xaman。",
     "updateNeededCheckFailed": "Xaman 无法查找更新。请检查您的网络连接后重试。",
     "updateNeededInstallNewest": "请安装最新版本的 Xaman 以继续。",
-    "updateNeededCloseAndOpen": "更新已在此设备上。请关闭 Xaman 后重新打开。"
+    "updateNeededCloseAndOpen": "更新已在此设备上。请关闭 Xaman 后重新打开。",
+    "passcodeCheckFailed": "Xaman could not check your passcode because of a technical problem on this device. This is not counted as a wrong attempt. Try again."
   },
   "onboarding": {
     "slideOne_title": "XRP分布式账本上的付款和付款请求",

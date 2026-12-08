@@ -13,6 +13,7 @@ import LoggerService, { LoggerInstance } from '@services/LoggerService';
 import Vault from '@common/libs/vault';
 import { recoverPasscodeChange } from '@common/libs/passcodeChange';
 import { migrateDegenSecrets } from '@common/libs/degenSecrets';
+import { PasscodeSchemeNotSupportedError, passcodeSchemeProblem } from '@common/libs/passcodeScheme';
 
 import { AppConfig } from '@common/constants';
 
@@ -75,6 +76,10 @@ export default class Storage {
                 // Finish/roll back a rekey before authentication or signing can start.
                 await recoverPasscodeChange();
 
+                // The stored passcode must be of a scheme that this code can use, before a lock screen can ask
+                // for it (throws PasscodeSchemeNotSupportedError: the update-needed screen).
+                this.checkPasscodeScheme();
+
                 // Move degen secret numbers kept in plaintext by older versions into the vault (never throws).
                 await migrateDegenSecrets();
 
@@ -83,6 +88,30 @@ export default class Storage {
                 reject(e);
             }
         });
+    };
+
+    /**
+     * The scheme of the stored passcode hash (see @common/libs/passcodeScheme). No marker is scheme 1, the
+     * passcodes of before scheme 2: nothing to check. A marker that this code does not know, or scheme 2 on a
+     * native build without its function, must never reach a lock screen: a correct passcode would be refused as a
+     * wrong one, counted, and after too many attempts the app could wipe itself. The app stops here, as for a
+     * datastore of a newer version: the datastore is closed again and nothing in it is changed.
+     */
+    checkPasscodeScheme = (): void => {
+        let marker: unknown;
+        try {
+            marker = (this.dataStore?.objects('Core') as any)?.[0]?.passcodeScheme;
+        } catch {
+            // no settings to read: the check at the passcode entry (AuthenticationService) is the second guard
+            return;
+        }
+
+        const problem = passcodeSchemeProblem(marker);
+        if (problem) {
+            this.logger.error(`The stored passcode can not be used by this code: ${problem}`);
+            this.close();
+            throw new PasscodeSchemeNotSupportedError(problem);
+        }
     };
 
     /**
