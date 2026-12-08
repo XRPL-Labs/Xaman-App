@@ -330,22 +330,24 @@ describe('iPad (issues 553 and 706): one phone layout, the same in portrait and 
 
     it('has the sizes of a phone of the layout size, to the last number', () => {
         const pad = sizesFor(PRO);
-        // a phone 430 wide and 2 : 1: 430 x 860
-        const phone: Phone = { name: 'phone', os: 'ios', width: 430, height: 860, insets: { top: 47, bottom: 34 } };
+        // a phone 430 wide and 744 : 375 (issue 716): 430 x 853
+        const phone: Phone = { name: 'phone', os: 'ios', width: 430, height: 853, insets: { top: 47, bottom: 34 } };
         const expected: any = numbersOf(sizesBefore(phone));
         expected['screen.screenHeight'] = 1376;
         expect(withoutNew(numbersOf(pad))).toEqual(expected);
-        expect(pad.padLayout).toEqual({ width: 430, height: 860 });
+        expect(pad.padLayout).toEqual({ width: 430, height: 853 });
         expect([pad.leftInset, pad.rightInset, pad.sideInsets]).toEqual([0, 0, 0]);
     });
 
     // [window at the start] -> [layout]: the windows of the iPadOS 27.2 simulators
     const LANDSCAPE: Insets = { top: 20, bottom: 20, left: 47, right: 47 };
     const STARTS: [string, { width: number; height: number; insets: Insets }, [number, number]][] = [
-        ['first window, landscape', { width: 516, height: 1032, insets: LANDSCAPE }, [430, 860]],
-        ['the size of an iPhone Pro Max', { width: 430, height: 932, insets: PRO.insets }, [430, 860]],
-        ['iPad (A16), first window', { width: 410, height: 1180, insets: PRO.insets }, [410, 820]],
-        ['iPad (A16), first window, landscape', { width: 410, height: 820, insets: LANDSCAPE }, [410, 820]],
+        ['first window, landscape', { width: 516, height: 1032, insets: LANDSCAPE }, [430, 853]],
+        ['the size of an iPhone Pro Max', { width: 430, height: 932, insets: PRO.insets }, [430, 853]],
+        ['iPad (A16), first window', { width: 410, height: 1180, insets: PRO.insets }, [410, 813]],
+        ['iPad (A16), first window, landscape', { width: 410, height: 820, insets: LANDSCAPE }, [410, 813]],
+        ['iPad mini, first window', { width: 372, height: 1133, insets: PRO.insets }, [375, 744]],
+        ['iPad mini, first window, landscape', { width: 375, height: 744, insets: LANDSCAPE }, [375, 744]],
         ['the smallest window', { width: 375, height: 486, insets: PRO.insets }, [375, 667]],
         ['the whole screen', { width: 1032, height: 1376, insets: PRO.insets }, [430, 764]],
         ['the whole screen, landscape', { width: 1376, height: 1032, insets: LANDSCAPE }, [430, 764]],
@@ -381,6 +383,53 @@ describe('iPad (issues 553 and 706): one phone layout, the same in portrait and 
             expect(withoutNew(numbersOf(now))).toEqual(numbersOf(sizesBefore(phone)));
             expect(now.padLayout).toBeUndefined();
         });
+    });
+
+    it('a phone: the window of the native side (issue 716) changes no number, whatever it is', () => {
+        // an iPhone gets {0, 0}; Android gets no value. Also a size there changes nothing: only an iPad reads it.
+        [{ width: 0, height: 0 }, { width: 516, height: 1376 }].forEach((padWindow) => {
+            PHONES.forEach((phone) => {
+                const now = sizesFor({
+                    ...phone,
+                    pad: { isPadDevice: false, padLayout: { width: 0, height: 0 }, padWindow },
+                });
+                expect(withoutNew(numbersOf(now))).toEqual(numbersOf(sizesBefore(phone)));
+                expect(now.padLayout).toBeUndefined();
+            });
+            // iPhone Duo: closed, open, open and turned a quarter (issue 544): every number as without the value
+            const duo = { name: 'iPhone Duo', os: 'ios' as const, insets: { top: 20, bottom: 34, left: 0, right: 84 } };
+            [
+                { ...duo, width: 466, height: 678 },
+                { ...duo, width: 951, height: 669, screen: { width: 466, height: 678 } },
+                {
+                    ...duo,
+                    width: 669,
+                    height: 951,
+                    screen: { width: 466, height: 678 },
+                    insets: { top: 20, bottom: 34 },
+                },
+            ].forEach((state) => {
+                const now = sizesFor({ ...state, pad: { isPadDevice: false, padLayout: { width: 0, height: 0 } } });
+                const withValue = sizesFor({
+                    ...state,
+                    pad: { isPadDevice: false, padLayout: { width: 0, height: 0 }, padWindow },
+                });
+                expect(numbersOf(withValue)).toEqual(numbersOf(now));
+                expect(withValue.padLayout).toBeUndefined();
+            });
+        });
+    });
+
+    it('an iPad with a window of its own: the window of the native side, not the screen React Native gives', () => {
+        // React Native gives the screen as the window (no key window yet); the native side gives the window
+        const start = { ...PRO, width: 1032, height: 1376 };
+        expect(sizesFor(start).padLayout).toEqual({ width: 430, height: 764 });
+        const now = sizesFor({ ...start, pad: { ...PRO.pad, padWindow: { width: 516, height: 1376 } } });
+        expect(now.padLayout).toEqual({ width: 430, height: 853 });
+        const phone: Phone = { name: 'phone', os: 'ios', width: 430, height: 853, insets: { top: 47, bottom: 34 } };
+        const expected: any = numbersOf(sizesBefore(phone));
+        expected['screen.screenHeight'] = 1376;
+        expect(withoutNew(numbersOf(now))).toEqual(expected);
     });
 });
 

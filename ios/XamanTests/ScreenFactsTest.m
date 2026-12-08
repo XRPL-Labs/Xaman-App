@@ -1288,6 +1288,11 @@ static RCTBridge *HostBridge(UIView *view) {
     XCTSkip(@"the host app has no window with a root view controller in a scene");
   }
   CGRect before = window.frame;
+  // The window of the host app gets its own frame back after this test, also when an assertion fails or a call
+  // raises (issue 716): the tests after this one run in that window.
+  [self addTeardownBlock:^{
+    window.frame = before;
+  }];
   // the size the scene would tell in the fault: the two sides the other way round
   CGRect other = CGRectMake(before.origin.x, before.origin.y, before.size.height, before.size.width);
   window.frame = other;
@@ -1299,14 +1304,72 @@ static RCTBridge *HostBridge(UIView *view) {
 }
 
 // An iPad with a window of its own: the largest phone layout, on every iPad. Any other device: no layout size.
+// The expected values are written out (issue 716: the test before this one made its expectation with the rule of
+// the code itself, so a wrong rule passed). Screens in points, as UIScreen gives them.
 - (void)testPadLayoutSizeIsTheLargestPhoneLayout {
+  CGSize large = CGSizeMake(430, 932);
+  NSArray *cases = @[
+    // name, is an iPad, screen, layout size
+    @[ @"iPhone 17 Pro", @NO, [NSValue valueWithCGSize:CGSizeMake(402, 874)], [NSValue valueWithCGSize:CGSizeZero] ],
+    @[ @"iPhone 17 Pro Max", @NO, [NSValue valueWithCGSize:CGSizeMake(440, 956)], [NSValue valueWithCGSize:CGSizeZero] ],
+    @[ @"iPhone SE", @NO, [NSValue valueWithCGSize:CGSizeMake(375, 667)], [NSValue valueWithCGSize:CGSizeZero] ],
+    // a screen of iPad size on a device that is no iPad (an iPhone never gets a layout size)
+    @[ @"no iPad, large screen", @NO, [NSValue valueWithCGSize:CGSizeMake(1024, 1366)], [NSValue valueWithCGSize:CGSizeZero] ],
+    @[ @"iPad Pro 12.9", @YES, [NSValue valueWithCGSize:CGSizeMake(1024, 1366)], [NSValue valueWithCGSize:large] ],
+    @[ @"iPad Pro 12.9, landscape", @YES, [NSValue valueWithCGSize:CGSizeMake(1366, 1024)], [NSValue valueWithCGSize:large] ],
+    @[ @"iPad Pro 13", @YES, [NSValue valueWithCGSize:CGSizeMake(1032, 1376)], [NSValue valueWithCGSize:large] ],
+    @[ @"iPad (A16)", @YES, [NSValue valueWithCGSize:CGSizeMake(820, 1180)], [NSValue valueWithCGSize:large] ],
+    @[ @"iPad mini", @YES, [NSValue valueWithCGSize:CGSizeMake(744, 1133)], [NSValue valueWithCGSize:large] ],
+    // an iPad whose system gives the app the screen of a phone (iPadOS 26, iPadOS 27 "Full Screen Apps")
+    @[ @"iPad, phone screen 390 x 844", @YES, [NSValue valueWithCGSize:CGSizeMake(390, 844)], [NSValue valueWithCGSize:CGSizeZero] ],
+    @[ @"iPad, phone screen 375 x 667", @YES, [NSValue valueWithCGSize:CGSizeMake(375, 667)], [NSValue valueWithCGSize:CGSizeZero] ],
+    @[ @"iPad, phone screen in landscape", @YES, [NSValue valueWithCGSize:CGSizeMake(844, 390)], [NSValue valueWithCGSize:CGSizeZero] ],
+    // the threshold: a short side of 600 is an iPad screen, less is a phone screen
+    @[ @"short side 600", @YES, [NSValue valueWithCGSize:CGSizeMake(600, 900)], [NSValue valueWithCGSize:large] ],
+    @[ @"short side 599.5", @YES, [NSValue valueWithCGSize:CGSizeMake(599.5, 900)], [NSValue valueWithCGSize:CGSizeZero] ],
+    @[ @"no screen", @YES, [NSValue valueWithCGSize:CGSizeZero], [NSValue valueWithCGSize:CGSizeZero] ],
+  ];
+  for (NSArray *item in cases) {
+    CGSize size = [DeviceUtilsModule padLayoutSizeForPad:[item[1] boolValue] screen:[item[2] CGSizeValue]];
+    XCTAssertTrue(CGSizeEqualToSize(size, [item[3] CGSizeValue]), @"%@: %@", item[0], NSStringFromCGSize(size));
+  }
+
+  // this device: the rule above with its own values
   CGSize size = [DeviceUtilsModule padLayoutSize];
   CGSize screen = UIScreen.mainScreen.bounds.size;
-  if ([DeviceUtilsModule isPadDevice] && MIN(screen.width, screen.height) >= 600.0) {
-    XCTAssertTrue(CGSizeEqualToSize(size, CGSizeMake(430, 932)), @"%@", NSStringFromCGSize(size));
-  } else {
+  NSLog(@"[issue716] model %@, isPadDevice %d, screen %@, padLayoutSize %@", UIDevice.currentDevice.model,
+        [DeviceUtilsModule isPadDevice], NSStringFromCGSize(screen), NSStringFromCGSize(size));
+  CGSize expected = [DeviceUtilsModule padLayoutSizeForPad:[DeviceUtilsModule isPadDevice] screen:screen];
+  XCTAssertTrue(CGSizeEqualToSize(size, expected), @"%@", NSStringFromCGSize(size));
+  // an iPhone: never a layout size
+  if (![UIDevice.currentDevice.model hasPrefix:@"iPad"]) {
     XCTAssertTrue(CGSizeEqualToSize(size, CGSizeZero), @"%@", NSStringFromCGSize(size));
   }
+}
+
+// The window for the layout of a start (issue 716): the app's own window, not the screen. React Native gives the
+// size of the screen as the window while the window of the app is not the key window yet.
+- (void)testPadWindowIsTheWindowOfTheApp {
+  CGSize padWindow = [DeviceUtilsModule padWindowSize];
+  NSDictionary *constant = [[DeviceUtilsModule new] constantsToExport][@"padWindow"];
+  XCTAssertEqualObjects(constant, (@{ @"width" : @(padWindow.width), @"height" : @(padWindow.height) }));
+  UIWindow *window = UIApplication.sharedApplication.delegate.window;
+  CGSize screen = UIScreen.mainScreen.bounds.size;
+  NSLog(@"[issue716] screen %@, window of the app %@, padWindow %@", NSStringFromCGSize(screen),
+        NSStringFromCGSize(window.bounds.size), NSStringFromCGSize(padWindow));
+  if ([DeviceUtilsModule padLayoutSize].width <= 0.0) {
+    // every iPhone, and an iPad that gives the app the screen of a phone: nothing
+    XCTAssertTrue(CGSizeEqualToSize(padWindow, CGSizeZero), @"%@", NSStringFromCGSize(padWindow));
+    return;
+  }
+  if (window == nil) {
+    XCTSkip(@"the host app has no window");
+  }
+  XCTAssertTrue(CGSizeEqualToSize(padWindow, window.bounds.size), @"%@", NSStringFromCGSize(padWindow));
+  // a window of its own on an iPad: never wider than half of the screen for an iPhone app
+  CGFloat longSide = MAX(screen.width, screen.height);
+  XCTAssertLessThan(padWindow.width, longSide);
+  XCTAssertFalse(CGSizeEqualToSize(padWindow, screen), @"%@", NSStringFromCGSize(padWindow));
 }
 
 // The app asks for no window size of its own: with nothing from JS, the limits of the scene are those of the system.

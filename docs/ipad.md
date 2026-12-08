@@ -78,7 +78,8 @@ that changes. So the app has **one phone layout**, and it is the same in portrai
 | | Rule | Why |
 |---|---|---|
 | Width | The width of the window, from 375 (iPhone SE) to 430 (iPhone Pro Max) | Every width is one the app has on a phone |
-| Height | The width × the shape of the window (height ÷ width), from the shape of an iPhone SE (375 × 667) to **2 : 1** | 2 : 1 is about the shape of the phones the app is made for, and it is the shape of the window of an iPad in landscape (512 × 1024, 410 × 820). So portrait and landscape give the same layout: a turn of the iPad changes no size of the app |
+| Height | The width × the shape of the window (height ÷ width), from the shape of an iPhone SE (375 × 667) to **744 : 375** (1.984 : 1) | 744 : 375 is about the shape of the phones the app is made for, and it is the shape of the lowest window of an iPad in landscape (the iPad mini, 375 × 744; the others are 2 : 1, 512 × 1024 and 410 × 820). So portrait and landscape give the same layout, and it fills the window in landscape: a turn of the iPad changes no size of the app. Until issue #716 this was 2 : 1, and the iPad mini got a layout 6 points higher than its landscape window |
+| Window | The app's own window at the start, as the native side tells it (`padWindow`); without it, the window of React Native | React Native gives the size of the whole screen as the window while the window of the app is not the key window yet. A layout made from that is made for the screen (1024 × 1366: 430 × 764), not for the window (512 × 1366: 430 × 853). Issue #716 |
 
 `AppSizes` is made for that size, with the insets of a phone (the same in portrait and in landscape).
 
@@ -97,13 +98,13 @@ The screen wrapper (`withSideSafeArea`, the same one as for the iPhone Duo) puts
 
 | Window | Layout | Box of a screen | Shown |
 |---|---|---|---|
-| 512 × 1366 (iPad Pro 12.9, first window, portrait) | 430 × 860 | 430 × 1147 | 1.19 times as large: fills the window |
-| 512 × 1024 (the same iPad in landscape) | 430 × 860 | 430 × 860 | 1.19 times as large: fills the window |
-| 410 × 1180 (iPad A16, first window, portrait) | 410 × 820 | 410 × 1180 | As it is: fills the window |
-| 410 × 820 (the same iPad in landscape) | 410 × 820 | 410 × 820 | As it is: fills the window |
-| 372 × 1133 (iPad mini, first window, portrait) | 375 × 750 | 375 × 1142 | 0.99 times as large: fills the window |
-| 375 × 744 (the same iPad in landscape) | 375 × 744 | 375 × 744 | As it is: fills the window |
-| 375 × 1366 (iPad Pro 12.9, the narrowest window) | 375 × 750 | 375 × 1366 | As it is: fills the window |
+| 512 × 1366 (iPad Pro 12.9, first window, portrait) | 430 × 853 | 430 × 1147 | 1.19 times as large: fills the window |
+| 512 × 1024 (the same iPad in landscape) | 430 × 853 | 430 × 860 | 1.19 times as large: fills the window |
+| 410 × 1180 (iPad A16, first window, portrait) | 410 × 813 | 410 × 1180 | As it is: fills the window |
+| 410 × 820 (the same iPad in landscape) | 410 × 813 | 410 × 820 | As it is: fills the window |
+| 372 × 1133 (iPad mini, first window, portrait) | 375 × 744 | 375 × 1142 | 0.99 times as large: fills the window |
+| 375 × 744 (the same iPad in landscape) | 375 × 744 | 375 × 744 | As it is: fills the window (with 2 : 1, before issue #716: 375 × 750, 0.992 times as large, a free strip of 1.5 pt on each side) |
+| 375 × 1366 (iPad Pro 12.9, the narrowest window) | 375 × 744 | 375 × 1366 | As it is: fills the window |
 | 375 × 486 (the smallest window) | 375 × 667 | 375 × 667 | 0.73 times as large, in the middle, over the whole height |
 | 512 × 486 (a low window of the first width) | 430 × 764 | 430 × 764 | 0.64 times as large, in the middle, over the whole height |
 
@@ -139,7 +140,7 @@ wider than half of the screen for an iPhone app), and the app fits in it.
 | File | Part |
 |---|---|
 | `ios/Xaman/AppDelegate.m` | `windowTakesSceneBounds:newInScene:` (issue #706). All orientations on an iPad with a window of its own, portrait everywhere else |
-| `ios/Xaman/Libs/Utils/DeviceUtils.m` | `isPadDevice` (the model, not the interface idiom: that is "phone" for an iPhone app; never a Mac), `padLayoutSize` (430 × 932 on an iPad with a window of its own, 0 everywhere else), the constants `isPadDevice` and `padLayout` for JavaScript |
+| `ios/Xaman/Libs/Utils/DeviceUtils.m` | `isPadDevice` (the model, not the interface idiom: that is "phone" for an iPhone app; never a Mac), `padLayoutSize` (430 × 932 on an iPad with a window of its own, 0 everywhere else; the rule itself is `padLayoutSizeForPad:screen:`), `padWindowSize` (the app's own window there, 0 everywhere else), the constants `isPadDevice`, `padLayout` and `padWindow` for JavaScript |
 | `ios/Xaman/SceneDelegate.m` | `keepPadWindowSize`: no window size of the app itself; only the values that JavaScript can give (`docs/screen-facts.md`) |
 | `src/common/helpers/padLayout.ts` | `IsPadDevice`, `padLayoutFor` (the layout for a window), `GetPadLayout` (the layout of this start, made one time) |
 | `src/common/helpers/device.ts` | `GetLayoutInsets` gives the insets of the layout on an iPad; an iPad is never taken for a fold phone |

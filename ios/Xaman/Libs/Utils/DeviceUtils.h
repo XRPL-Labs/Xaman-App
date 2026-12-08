@@ -15,6 +15,11 @@
 // The size the app is laid out for on an iPad: one phone size that fits on the screen of the device in portrait and
 // in landscape. {0, 0} on an iPhone, and on an iPad whose system gives the app the screen of a phone.
 + (CGSize)padLayoutSize;
+// The rule behind padLayoutSize, for given values (also for a test): an iPad (isPad) with this screen in points.
++ (CGSize)padLayoutSizeForPad:(BOOL)isPad screen:(CGSize)screen;
+// The size of the app's own window, for the layout of a start (issue 716): {0, 0} where padLayoutSize is {0, 0}
+// (every iPhone), and while the app has no window with a size.
++ (CGSize)padWindowSize;
 
 // The time since the start of the device in whole seconds. It counts while the device sleeps, and the
 // clock setting of the device does not change it. nil when the system gives no value.

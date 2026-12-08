@@ -63,6 +63,7 @@ RCT_EXPORT_MODULE();
     @"verticalBarEdge": @([self getVerticalBarEdge]),
     @"isPadDevice": @([DeviceUtilsModule isPadDevice]),
     @"padLayout": [self getPadLayout],
+    @"padWindow": [self getPadWindow],
     @"tabBarMetrics": [self getTabBarMetrics],
   };
 }
@@ -91,10 +92,18 @@ static const CGFloat XamanPadShortSideMin = 600.0;
 
 + (CGSize)padLayoutSize
 {
+  // An iPhone stops here, before the screen is read: the same steps as before issue 716.
   if (![DeviceUtilsModule isPadDevice]) {
     return CGSizeZero;
   }
-  CGSize screen = UIScreen.mainScreen.bounds.size;
+  return [DeviceUtilsModule padLayoutSizeForPad:YES screen:UIScreen.mainScreen.bounds.size];
+}
+
++ (CGSize)padLayoutSizeForPad:(BOOL)isPad screen:(CGSize)screen
+{
+  if (!isPad) {
+    return CGSizeZero;
+  }
   CGFloat shortSide = MIN(screen.width, screen.height);
   // JS can give the threshold and the size (ScreenFactsModule.setLayoutRules, docs/screen-facts.md). Until it does,
   // the values are those of this file.
@@ -116,6 +125,37 @@ static const CGFloat XamanPadShortSideMin = 600.0;
 - (NSDictionary *) getPadLayout
 {
   CGSize size = [DeviceUtilsModule padLayoutSize];
+  return @{ @"width": @(size.width), @"height": @(size.height) };
+}
+
+// The window of the app on an iPad with a layout size (issue 716). JavaScript makes the layout of a start from the
+// window (src/common/helpers/padLayout.ts). React Native gives the size of the whole screen as the window while the
+// window of the app is not the key window yet (RCTGetDimensions); this is the app's own window, key or not: the
+// window of the app delegate (set in AppDelegate.m before React Native starts), else the size of its scene.
++ (CGSize)padWindowSize
+{
+  if ([DeviceUtilsModule padLayoutSize].width <= 0.0) {
+    return CGSizeZero;
+  }
+  UIWindow *window = nil;
+  id<UIApplicationDelegate> delegate = UIApplication.sharedApplication.delegate;
+  if ([delegate respondsToSelector:@selector(window)]) {
+    window = delegate.window;
+  }
+  CGSize size = window.bounds.size;
+  if (!(size.width > 0.0 && size.height > 0.0) && window.windowScene != nil) {
+    size = window.windowScene.coordinateSpace.bounds.size;
+  }
+  if (!(size.width > 0.0 && size.height > 0.0)) {
+    return CGSizeZero;
+  }
+  return size;
+}
+
+// {width: 0, height: 0} on every iPhone, and when the app has no window with a size yet.
+- (NSDictionary *) getPadWindow
+{
+  CGSize size = [DeviceUtilsModule padWindowSize];
   return @{ @"width": @(size.width), @"height": @(size.height) };
 }
 

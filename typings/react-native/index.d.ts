@@ -230,6 +230,8 @@ export interface DeviceUtilsModuleInterface extends NativeModule {
     isPadDevice?: boolean;
     // iPad: the size the app is laid out for; width and height 0 when it has none (every phone)
     padLayout?: { width: number; height: number };
+    // iPad: the size of the app's own window when JS starts (issue 716); width and height 0 on every phone
+    padWindow?: { width: number; height: number };
 
     // New Android native builds resize the same mounted screen when its window changes.
     supportsAndroidWindowLayout?: boolean;

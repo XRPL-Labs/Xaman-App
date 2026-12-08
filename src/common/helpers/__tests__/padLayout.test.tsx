@@ -2,7 +2,7 @@
  * The app on an iPad (issues 553 and 706).
  *
  * The app is an iPhone app. iPadOS 27 runs it in a window that the user can resize and that changes when the iPad
- * turns. The app keeps one phone layout there (not higher than 2 : 1, so the same in portrait and in landscape),
+ * turns. The app keeps one phone layout there (not higher than 744 : 375, so the same in portrait and in landscape),
  * shows it as large as the window is wide, and gives each screen the height of the window. Every phone must get
  * exactly what it got before: no layout size, the insets of the native side, the screen as it is.
  */
@@ -20,12 +20,22 @@ type Device = {
     platform?: string;
     isPad?: unknown;
     pad?: unknown;
+    // the app's own window, as the native side tells it (issue 716)
+    padWindow?: unknown;
     insets?: any;
     window?: { width: number; height: number };
     screen?: { width: number; height: number };
 };
 
-const apply = ({ platform = 'ios', isPad, pad, insets = { top: 47, bottom: 34 }, window, screen }: Device) => {
+const apply = ({
+    platform = 'ios',
+    isPad,
+    pad,
+    padWindow,
+    insets = { top: 47, bottom: 34 },
+    window,
+    screen,
+}: Device) => {
     // the app makes its layout one time per start: each case here is a start
     ForgetPadLayout();
     Object.defineProperty(Platform, 'OS', { configurable: true, get: () => platform });
@@ -42,6 +52,11 @@ const apply = ({ platform = 'ios', isPad, pad, insets = { top: 47, bottom: 34 },
     } else {
         native.padLayout = pad;
     }
+    if (padWindow === undefined) {
+        delete native.padWindow;
+    } else {
+        native.padWindow = padWindow;
+    }
     const win = window || { width: 390, height: 844 };
     jest.spyOn(Dimensions, 'get').mockImplementation(
         (dim: string) => ({ ...(dim === 'screen' && screen ? screen : win), scale: 2, fontScale: 1 }) as any,
@@ -53,6 +68,7 @@ afterEach(() => {
     Object.defineProperty(Platform, 'OS', { configurable: true, get: () => originalOS });
     delete NativeModules.DeviceUtilsModule.isPadDevice;
     delete NativeModules.DeviceUtilsModule.padLayout;
+    delete NativeModules.DeviceUtilsModule.padWindow;
     jest.restoreAllMocks();
 });
 
@@ -112,9 +128,9 @@ describe('an iPad whose system gives the app the screen of a phone (older iPadOS
 describe('an iPad with a window of its own (iPadOS 27)', () => {
     const PRO = { isPad: true, pad: { width: 430, height: 932 }, screen: { width: 1032, height: 1376 } };
 
-    it('has a layout of the width of a phone, not higher than 2 : 1', () => {
+    it('has a layout of the width of a phone, not higher than 744 : 375', () => {
         apply({ ...PRO, window: { width: 516, height: 1376 } });
-        expect(GetPadLayout()).toEqual({ width: 430, height: 860 });
+        expect(GetPadLayout()).toEqual({ width: 430, height: 853 });
         // the tab icons are made for the width of the layout, not for that of the window
         expect(GetUsableWindowWidth()).toBe(430);
     });
@@ -134,12 +150,69 @@ describe('an iPad with a window of its own (iPadOS 27)', () => {
         });
     });
 
-    it('no window size yet: the size of the native side, and the layout is made at the next ask', () => {
+    it('no window size at all: the size of the native side, kept for the whole run (issue 716)', () => {
         apply({ ...PRO, window: { width: 0, height: 0 } });
-        expect(GetPadLayout()).toEqual({ width: 430, height: 932 });
+        const atStart = GetPadLayout();
+        expect(atStart).toEqual({ width: 430, height: 932 });
+        // the sizes of the app are made from the first answer: a window that comes later changes nothing
         const later = { width: 410, height: 1180, scale: 2, fontScale: 1 };
         jest.spyOn(Dimensions, 'get').mockImplementation(() => later as any);
-        expect(GetPadLayout()).toEqual({ width: 410, height: 820 });
+        NativeModules.DeviceUtilsModule.padWindow = { width: 410, height: 1180 };
+        expect(GetPadLayout()).toBe(atStart);
+        expect(GetUsableWindowWidth()).toBe(430);
+    });
+
+    it('the window of the native side, not the screen React Native gives before the window is key (issue 716)', () => {
+        // React Native: no key window yet, so the "window" is the screen of the iPad
+        apply({ ...PRO, padWindow: { width: 516, height: 1376 }, window: { width: 1032, height: 1376 } });
+        expect(GetPadLayout()).toEqual({ width: 430, height: 853 });
+        // without the size of the native side the layout was made for the screen: lower than the window needs
+        apply({ ...PRO, window: { width: 1032, height: 1376 } });
+        expect(GetPadLayout()).toEqual({ width: 430, height: 764 });
+        // the iPad (A16) in landscape, the same
+        apply({ ...PRO, padWindow: { width: 410, height: 820 }, window: { width: 1180, height: 820 } });
+        expect(GetPadLayout()).toEqual({ width: 410, height: 813 });
+    });
+
+    it('no usable window from the native side (older native part, no window yet): the window of React Native', () => {
+        [undefined, null, {}, { width: 0, height: 0 }, { width: 516 }, { width: NaN, height: 1376 }, 'x'].forEach(
+            (padWindow) => {
+                apply({ ...PRO, padWindow, window: { width: 410, height: 1180 } });
+                expect(GetPadLayout()).toEqual({ width: 410, height: 813 });
+            },
+        );
+    });
+
+    it('a phone never reads the window of the native side', () => {
+        apply({ isPad: false, pad: { width: 0, height: 0 }, padWindow: { width: 516, height: 1376 } });
+        expect(GetPadLayout()).toBeUndefined();
+        expect(GetUsableWindowWidth()).toBe(390);
+    });
+
+    it('only an iPad with a layout size reads it: no iPhone, no Android, no iPad with a phone screen', () => {
+        [
+            { platform: 'ios', isPad: false, pad: { width: 0, height: 0 } },
+            // a native part that sends a layout size without the iPad mark: still no iPad
+            { platform: 'ios', isPad: false, pad: { width: 430, height: 932 } },
+            { platform: 'android', isPad: undefined, pad: undefined },
+            { platform: 'android', isPad: true, pad: { width: 430, height: 932 } },
+            // iPadOS 27 "Full Screen Apps", older iPadOS
+            { platform: 'ios', isPad: true, pad: { width: 0, height: 0 } },
+        ].forEach((device) => {
+            apply({ ...device, window: { width: 390, height: 844 } });
+            const read = jest.fn(() => ({ width: 516, height: 1376 }));
+            Object.defineProperty(NativeModules.DeviceUtilsModule, 'padWindow', { configurable: true, get: read });
+            expect(GetPadLayout()).toBeUndefined();
+            expect(GetUsableWindowWidth()).toBe(390);
+            expect(read).not.toHaveBeenCalled();
+            delete NativeModules.DeviceUtilsModule.padWindow;
+        });
+        // the iPad with a window of its own does read it (so the spy above can see a read)
+        apply({ ...PRO, window: { width: 1032, height: 1376 } });
+        const read = jest.fn(() => ({ width: 516, height: 1376 }));
+        Object.defineProperty(NativeModules.DeviceUtilsModule, 'padWindow', { configurable: true, get: read });
+        expect(GetPadLayout()).toEqual({ width: 430, height: 853 });
+        expect(read).toHaveBeenCalled();
     });
 
     it('is never taken for a fold phone, however wide its window is', () => {
@@ -169,17 +242,17 @@ describe('the layout for a window (issue 706)', () => {
     const BASE = { width: 430, height: 932 };
     // [window] -> [layout]. The windows are those of the iPadOS 27.2 simulators.
     const CASES: [string, [number, number], [number, number]][] = [
-        ['iPad Pro 13, first window', [516, 1376], [430, 860]],
-        ['iPad Pro 13, first window, landscape', [516, 1032], [430, 860]],
-        ['iPad Pro 12.9, first window', [512, 1366], [430, 860]],
-        ['iPad Pro 12.9, first window, landscape', [512, 1024], [430, 860]],
-        ['iPad (A16), first window', [410, 1180], [410, 820]],
-        ['iPad (A16), first window, landscape', [410, 820], [410, 820]],
-        ['iPad mini, first window', [372, 1133], [375, 750]],
+        ['iPad Pro 13, first window', [516, 1376], [430, 853]],
+        ['iPad Pro 13, first window, landscape', [516, 1032], [430, 853]],
+        ['iPad Pro 12.9, first window', [512, 1366], [430, 853]],
+        ['iPad Pro 12.9, first window, landscape', [512, 1024], [430, 853]],
+        ['iPad (A16), first window', [410, 1180], [410, 813]],
+        ['iPad (A16), first window, landscape', [410, 820], [410, 813]],
+        ['iPad mini, first window', [372, 1133], [375, 744]],
         ['iPad mini, first window, landscape', [375, 744], [375, 744]],
-        ['iPad Pro 12.9, the narrowest window', [375, 1366], [375, 750]],
+        ['iPad Pro 12.9, the narrowest window', [375, 1366], [375, 744]],
         ['iPad Pro 12.9, a low window of the first width', [512, 486], [430, 764]],
-        ['the size of an iPhone Pro Max', [430, 932], [430, 860]],
+        ['the size of an iPhone Pro Max', [430, 932], [430, 853]],
         ['the size of an iPhone SE', [375, 667], [375, 667]],
         ['the smallest window of iPadOS', [375, 486], [375, 667]],
         ['as large as the screen of an iPad Pro 12.9 (iPadOS 27.2 gives no such window)', [1024, 1366], [430, 764]],
@@ -190,11 +263,11 @@ describe('the layout for a window (issue 706)', () => {
     it.each(CASES)('%s', (_name, [windowWidth, windowHeight], [width, height]) => {
         const layout = padLayoutFor(BASE, { width: windowWidth, height: windowHeight });
         expect(layout).toEqual({ width, height });
-        // a width the app has on a phone, a shape from that of the iPhone SE to 2 : 1
+        // a width the app has on a phone, a shape from that of the iPhone SE to that of the iPad mini in landscape
         expect(layout.width).toBeGreaterThanOrEqual(375);
         expect(layout.width).toBeLessThanOrEqual(430);
         expect(layout.height / layout.width).toBeGreaterThanOrEqual(667 / 375 - 0.01);
-        expect(layout.height / layout.width).toBeLessThanOrEqual(2);
+        expect(layout.height / layout.width).toBeLessThanOrEqual(744 / 375);
     });
 
     it('is the same in portrait and in landscape: a turn of the iPad changes no size of the app', () => {
@@ -203,10 +276,30 @@ describe('the layout for a window (issue 706)', () => {
             [[516, 1376], [516, 1032]],
             [[512, 1366], [512, 1024]],
             [[410, 1180], [410, 820]],
+            [[372, 1133], [375, 744]],
         ].forEach(([portrait, landscape]) => {
             expect(padLayoutFor(BASE, { width: portrait[0], height: portrait[1] })).toEqual(
                 padLayoutFor(BASE, { width: landscape[0], height: landscape[1] }),
             );
+        });
+    });
+
+    it('a start in portrait, then landscape: the layout fills the window in landscape, not smaller (issue 716)', () => {
+        // [portrait window at the start, landscape window after the turn] of one iPad
+        [
+            [[516, 1376], [516, 1032]],
+            [[512, 1366], [512, 1024]],
+            [[410, 1180], [410, 820]],
+            // iPad mini: with 2 : 1 the layout was 375 x 750, shown 0.992 times as large in 375 x 744
+            [[372, 1133], [375, 744]],
+        ].forEach(([portrait, landscape]) => {
+            const layout = padLayoutFor(BASE, { width: portrait[0], height: portrait[1] });
+            const box = padBoxFor({ width: landscape[0], height: landscape[1] }, layout);
+            expect(box.width * box.scale).toBeCloseTo(landscape[0], 6);
+            expect(box.height * box.scale).toBeCloseTo(landscape[1], 6);
+            // the left edge of what is drawn (the scale is around the middle of the box): the edge of the window
+            expect(box.left + (box.width * (1 - box.scale)) / 2).toBeCloseTo(0, 6);
+            expect(box.scale).toBeGreaterThanOrEqual(1);
         });
     });
 
@@ -243,7 +336,7 @@ describe('the layout for a window (issue 706)', () => {
     it('a native size that is narrower than an iPhone SE is the width', () => {
         expect(padLayoutFor({ width: 320, height: 568 }, { width: 516, height: 1376 })).toEqual({
             width: 320,
-            height: 640,
+            height: 634,
         });
     });
 });
