@@ -153,6 +153,8 @@ describe('NavigationService', () => {
                     },
                     overlay: {
                         handleKeyboardEvents: true,
+                        // Android: a modal sheet keeps the screen reader and the key focus (issue 729)
+                        isolateAccessibilityFocus: true,
                     },
                 },
             },
@@ -284,6 +286,8 @@ describe('NavigationService', () => {
                     },
                     overlay: {
                         handleKeyboardEvents: true,
+                        // Android: a modal sheet keeps the screen reader and the key focus (issue 729)
+                        isolateAccessibilityFocus: true,
                     },
                 },
             },

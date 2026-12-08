@@ -26,6 +26,7 @@ import { HideLaunchSplash } from '@common/helpers/device';
 import CrashReporter from '@common/libs/crash';
 
 import { AppScreens } from '@common/constants';
+import { overlayFocusOptions } from '@common/helpers/overlayFocus';
 
 import Locale from '@locale';
 
@@ -165,6 +166,8 @@ class NavigationService extends EventEmitter {
                             },
                             overlay: {
                                 handleKeyboardEvents: true,
+                                // Android: the screen reader and the key focus stay in the sheet (overlayFocus.ts)
+                                ...overlayFocusOptions(AppScreens.Overlay.SwitchAccount),
                             },
                         },
                     },
@@ -220,6 +223,8 @@ class NavigationService extends EventEmitter {
                         },
                         overlay: {
                             handleKeyboardEvents: true,
+                            // Android: the screen reader and the key focus stay in the sheet (overlayFocus.ts)
+                            ...overlayFocusOptions(AppScreens.Overlay.HomeActions),
                         },
                     },
                 },

@@ -1222,7 +1222,7 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
 diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/overlay/OverlayManager.kt b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/overlay/OverlayManager.kt
 --- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/overlay/OverlayManager.kt
 +++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/overlay/OverlayManager.kt
-@@ -1,15 +1,57 @@
+@@ -1,15 +1,61 @@
  package com.reactnativenavigation.viewcontrollers.overlay
  
  import android.content.res.Configuration
@@ -1232,6 +1232,7 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
  import android.view.ViewGroup
 +import android.view.ViewTreeObserver
 +import android.widget.ImageView
++import java.lang.ref.WeakReference
 +import java.util.Collections
 +import java.util.WeakHashMap
 +import androidx.coordinatorlayout.widget.CoordinatorLayout
@@ -1268,9 +1269,12 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
 +    private val leftVisible = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
 +    private val accessibilityModalViews = mutableSetOf<View>()
 +    private val focusModalViews = mutableSetOf<View>()
-+    // what is under a modal overlay, each view with its values from before
-+    private class FocusState(val importance: Int, val descendants: Int?)
++    // what is under a modal overlay, each view with its values from before (and the view in it that had
++    // the key focus: it gets the focus again when the view is free again)
++    private class FocusState(val importance: Int, val descendants: Int?, val focused: WeakReference<View>?)
 +    private val blockedFocus = mutableMapOf<View, FocusState>()
++    // views that had the key focus in a view that is free again: the focus goes back to one of them
++    private val focusToGiveBack = mutableListOf<WeakReference<View>>()
 +    private val previousVisibility = LinkedHashMap<View, Int>()
 +    private var picture: ImageView? = null
 +    private var pictureWidth = 0
@@ -1280,7 +1284,7 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
      fun show(overlaysContainer: ViewGroup, overlay: ViewController<*>, listener: CommandListener) {
          overlaysContainer.visibility = View.VISIBLE
          overlayRegistry[overlay.id] = overlay
-@@ -21,6 +63,226 @@
+@@ -21,6 +67,260 @@
              overlay.view,
              CoordinatorLayoutUtils.matchParentWithBehaviour(BehaviourDelegate(overlay))
          )
@@ -1312,6 +1316,7 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
 +        if (now.isEmpty()) {
 +            removePicture()
 +            if (focusModalViews.isEmpty()) removeGuard() else addGuard(overlaysContainer)
++            giveBackFocus(overlaysContainer)
 +            return
 +        }
 +        val fresh = now.filter { it !in previousVisibility }
@@ -1323,6 +1328,25 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
 +        }
 +        placePicture(overlaysContainer)
 +        addGuard(overlaysContainer)
++        giveBackFocus(overlaysContainer)
++    }
++
++    /**
++     * The key focus goes back to the view that had it before an overlay blocked it (a hardware
++     * keyboard): without this it is nowhere when the overlay goes, and the next key
++     * starts again at the first view of the screen. Only out of touch mode (a touch gives no key
++     * focus to show; in touch mode nothing changes), only when no view has the key focus now, and
++     * only to a view that is still on the screen and can take it.
++     */
++    private fun giveBackFocus(overlaysContainer: ViewGroup) {
++        if (focusToGiveBack.isEmpty()) return
++        // the newest first: the view that was free last is the top one
++        val candidates = focusToGiveBack.mapNotNull { it.get() }.asReversed()
++        focusToGiveBack.clear()
++        if (overlaysContainer.isInTouchMode || overlaysContainer.rootView.findFocus() != null) return
++        for (view in candidates) {
++            if (view.isAttachedToWindow && view.isShown && view.requestFocus()) return
++        }
 +    }
 +
 +    fun isAccessibilityModalShown() = accessibilityModalViews.any { it.parent != null }
@@ -1367,19 +1391,31 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
 +            if (view in targets) continue
 +            view.importantForAccessibility = previous.importance
 +            if (view is ViewGroup && previous.descendants != null) view.descendantFocusability = previous.descendants
++            previous.focused?.let { focusToGiveBack.add(it) }
 +            iterator.remove()
 +        }
 +        targets.forEach { view ->
 +            if (view !in blockedFocus) {
-+                blockedFocus[view] = FocusState(view.importantForAccessibility, (view as? ViewGroup)?.descendantFocusability)
++                val focused = view.findFocus()
++                blockedFocus[view] = FocusState(
++                    view.importantForAccessibility,
++                    (view as? ViewGroup)?.descendantFocusability,
++                    focused?.let { WeakReference(it) }
++                )
 +                view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
 +                if (view is ViewGroup) view.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-+                view.findFocus()?.clearFocus()
++                // The key focus (hardware keyboard) does not stay under the overlay. In touch mode the
++                // focus stays under an overlay with isolateAccessibilityFocus: a text field under an
++                // alert keeps its keyboard, as before the option (under a modal overlay: see hide).
++                if (!view.isInTouchMode) focused?.clearFocus()
 +            }
 +        }
 +    }
 +
 +    private fun hide(view: View) {
++        // under a modal overlay (the lock screen) no view keeps the focus, also in touch mode: no key
++        // and no text input reaches a screen under it
++        view.findFocus()?.clearFocus()
 +        if (view.visibility == View.VISIBLE) {
 +            hiddenByModal.add(view)
 +            view.visibility = View.INVISIBLE
@@ -1403,6 +1439,8 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
 +        val listener = ViewTreeObserver.OnPreDrawListener {
 +            var draw = true
 +            updateFocus(overlaysContainer)
++            // a view is free here only when it left the screen, not at a dismiss: no focus to give back
++            focusToGiveBack.clear()
 +            viewsUnderModal(overlaysContainer).forEach { view ->
 +                val was = previousVisibility[view]
 +                if (was == null) {
@@ -1507,7 +1545,7 @@ diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/
      }
  
      fun onConfigurationChanged(configuration: Configuration?) {
-@@ -61,6 +323,7 @@
+@@ -61,6 +361,7 @@
      private fun destroyOverlay(overlaysContainer: ViewGroup, overlay: ViewController<*>) {
          overlay.destroy()
          if (isEmpty) overlaysContainer.visibility = View.GONE

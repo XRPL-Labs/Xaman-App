@@ -15,6 +15,7 @@ import { AppScreens } from '@common/constants';
 import Localize from '@locale';
 
 import { cancelWaitingShow, isUserInApp, showWhenUserInApp } from './lockGate';
+import { overlayFocusOptions } from './overlayFocus';
 import NavigationService, { ComponentTypes, RootType } from '@services/NavigationService';
 import StyleService from '@services/StyleService';
 
@@ -561,6 +562,9 @@ const Navigator = {
                         {
                             overlay: {
                                 handleKeyboardEvents: true,
+                                // Android: a modal overlay keeps the screen reader and the key focus (the list
+                                // and the reasons per overlay: overlayFocus.ts)
+                                ...overlayFocusOptions(overlay),
                             },
                             layout: {
                                 backgroundColor: 'transparent',
@@ -789,6 +793,9 @@ const Navigator = {
      * @return {Promsie<string | boolean>}
      */
     showAlertModal(props: AlertOverlayProps, now: boolean = false): Promise<string | boolean> {
+        // Android: while the alert shows, a screen reader and the key focus reach only the alert, not the
+        // controls of the screen behind it (that screen stays visible): rule `isolate` in overlayFocus.ts, which
+        // showOverlay applies. The alert keeps its own Back handler.
         return Navigator.showOverlay<AlertOverlayProps>(AppScreens.Overlay.Alert, props, {}, now);
     },
 

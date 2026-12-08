@@ -69,6 +69,8 @@ describe('Navigator helper', () => {
                     },
                     overlay: {
                         handleKeyboardEvents: true,
+                        // Android: the alert is modal, it keeps the screen reader and the key focus (issue 729)
+                        isolateAccessibilityFocus: true,
                     },
                     layout: {
                         backgroundColor: 'transparent',

@@ -349,7 +349,8 @@ export function SignMixin<TBase extends Constructor>(Base: TBase) {
                         return;
                     }
 
-                    // show vault overlay and handle the reset of signing
+                    // show vault overlay and handle the reset of signing (Android: it keeps the screen reader and
+                    // the key focus, rule `isolate` in overlayFocus.ts, which Navigator.showOverlay applies)
                     Navigator.showOverlay<VaultOverlayProps>(AppScreens.Overlay.Vault, {
                         account,
                         multiSign,
@@ -404,7 +405,7 @@ export function SignMixin<TBase extends Constructor>(Base: TBase) {
                             resolve(this.SignedBlob);
                         },
                         onDismissed: reject,
-                    }, { overlay: { isolateAccessibilityFocus: true } });
+                    });
                 } catch (e) {
                     reject(e);
                 }
