@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Invalid QR code (for Xaman), try a new one or try again",
     "invalidClipboardDateTryNewOneOrTryAgain": "Invalid clipboard data (for Xaman). Try a new one or try again.",
     "importFromClipboard": "Import from Clipboard",
+    "clipboardHasNothingToImport": "沒有可匯入的內容：剪貼簿是空的，或 Xaman 無法讀取。",
     "flashlightOff": "閃光燈已關",
     "flashlightOn": "閃光燈已開"
   },

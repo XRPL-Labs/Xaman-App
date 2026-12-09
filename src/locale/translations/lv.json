@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Nederīgs QR kods (priekš Xaman aplikācijas), mēģiniet jaunu vai mēģiniet vēlreiz",
     "invalidClipboardDateTryNewOneOrTryAgain": "Nederīgi starpliktuves dati (priekš Xaman aplikācijas). Mēģiniet jaunu vai mēģiniet vēlreiz.",
     "importFromClipboard": "Migrēt no Starpliktuves",
+    "clipboardHasNothingToImport": "Nav ko importēt: starpliktuve ir tukša vai Xaman nevar to nolasīt.",
     "flashlightOff": "Zibspuldze izslēgta",
     "flashlightOn": "Zibspuldze ieslēgta"
   },

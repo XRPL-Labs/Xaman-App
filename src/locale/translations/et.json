@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Vigane QR-kood (Xaman-i jaoks), proovi uut või proovi uuesti",
     "invalidClipboardDateTryNewOneOrTryAgain": "Vigased lõikepuhvri andmed (Xaman-i jaoks), proovi uut või proovi uuesti",
     "importFromClipboard": "Impordi lõikepuhvrist",
+    "clipboardHasNothingToImport": "Pole midagi importida: lõikepuhver on tühi või Xaman ei saa seda lugeda.",
     "flashlightOff": "Välk väljas",
     "flashlightOn": "Välk sees"
   },

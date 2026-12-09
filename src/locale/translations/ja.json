@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "無効なQRコードです。新しいQRコードを試すか、もう一度やり直してください",
     "invalidClipboardDateTryNewOneOrTryAgain": "無効なクリップボードデータ（Xamanの場合）です。新しいものを試すか、もう一度やり直してください。",
     "importFromClipboard": "クリップボードからインポート",
+    "clipboardHasNothingToImport": "インポートできるものがありません。クリップボードが空か、Xamanが読み取れません。",
     "flashlightOff": "フラッシュオフ",
     "flashlightOn": "フラッシュオン"
   },

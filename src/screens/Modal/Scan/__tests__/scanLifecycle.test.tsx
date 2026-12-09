@@ -6,11 +6,13 @@ import TestRenderer, { act, ReactTestRenderer } from 'react-test-renderer';
 import { CoreRepository } from '@store/repositories';
 import { Clipboard } from '@common/helpers/clipboard';
 import { Navigator } from '@common/helpers/navigator';
+import { Toast } from '@common/helpers/interface';
 import { AppScreens } from '@common/constants';
 import { Payload, PayloadOrigin } from '@common/libs/payload';
 import BackendService from '@services/BackendService';
 import AuthenticationService, { LockStatus } from '@services/AuthenticationService';
 import Localize from '@locale';
+import { StringType } from 'xumm-string-decode';
 
 import CameraScanner from '../CameraScanner';
 import ScanModal from '../ScanModal';
@@ -21,6 +23,9 @@ jest.mock('../CameraScanner', () => {
 });
 jest.mock('@components/General', () => ({
     Button: 'Button', Spacer: 'Spacer', Icon: 'Icon', LoadingIndicator: 'LoadingIndicator',
+}));
+jest.mock('@common/helpers/interface', () => ({
+    ...jest.requireActual('@common/helpers/interface'), Toast: jest.fn(),
 }));
 jest.mock('@services/NetworkService');
 jest.mock('@services/LedgerService');
@@ -173,6 +178,141 @@ it('keeps a failed clipboard read retryable without consuming or routing content
     await act(async () => { await modal.checkClipboardContent(); });
     expect(handle).toHaveBeenCalledTimes(1);
     expect(handle).toHaveBeenCalledWith('retry-public-content', true);
+});
+
+it.each([
+    ['an empty clipboard', () => Promise.resolve('')],
+    ['a clipboard with only white space', () => Promise.resolve(' \n\t ')],
+    ['a clipboard that gives no text', () => Promise.resolve(undefined)],
+    ['a clipboard that can not be read', () => Promise.reject(new Error('clipboard unavailable'))],
+])('tells the user that there is nothing to import for %s, and reads on', async (_name, reply) => {
+    mount(); appear();
+    jest.spyOn(Clipboard, 'getString')
+        .mockImplementationOnce(reply as any).mockResolvedValueOnce('next-public-content');
+    await act(async () => { await modal.checkClipboardContent(); });
+    expect(Toast).toHaveBeenCalledTimes(1);
+    expect(Toast).toHaveBeenCalledWith(Localize.t('scan.clipboardHasNothingToImport'));
+    expect(handle).not.toHaveBeenCalled();
+    expect(Alert.alert).not.toHaveBeenCalled();
+    // the scanner was not stopped: the next tap is read
+    await act(async () => { await modal.checkClipboardContent(); });
+    expect(handle).toHaveBeenCalledTimes(1);
+    expect(handle).toHaveBeenCalledWith('next-public-content', true);
+    expect(Toast).toHaveBeenCalledTimes(1);
+});
+
+it.each(['close', 'lock', 'background'])(
+    'shows no message for an empty clipboard reply that comes after %s', async (transition) => {
+        mount(); appear();
+        const pending = deferred();
+        jest.spyOn(Clipboard, 'getString').mockReturnValueOnce(pending.promise);
+        const reading = modal.checkClipboardContent();
+        act(() => {
+            if (transition === 'close') modal.onClose();
+            if (transition === 'lock') { locked = true; modal.onAuthenticationChange(LockStatus.LOCKED); }
+            if (transition === 'background') setAppState('background');
+        });
+        await act(async () => { pending.resolve(''); await reading; });
+        expect(Toast).not.toHaveBeenCalled();
+        expect(handle).not.toHaveBeenCalled();
+    },
+);
+
+describe('a clipboard reply that comes while the system asks about the paste (the app is inactive)', () => {
+    let onChange: ((state: string) => void) | undefined;
+    let removeListener: jest.Mock;
+    // no `act` here: nothing renders, and `act` with a pending timer waits for it
+    const ticks = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+    const start = async (reply: string) => {
+        // the wait has a timer of 2 s: it must not run by itself in a test
+        jest.useFakeTimers({ doNotFake: ['setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask'] });
+        mount(); appear();
+        onChange = undefined;
+        removeListener = jest.fn();
+        jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: string, listener: any) => {
+            onChange = listener;
+            return { remove: removeListener };
+        }) as any);
+        jest.spyOn(Clipboard, 'getString').mockResolvedValueOnce(reply);
+        setAppState('inactive');
+        const reading = modal.checkClipboardContent();
+        await ticks();
+        // nothing yet: the app is not active, the scanner waits
+        expect(onChange).toBeDefined();
+        expect(handle).not.toHaveBeenCalled();
+        expect(Toast).not.toHaveBeenCalled();
+        // in an object: an async function that returns the promise itself would wait for it
+        return { reading };
+    };
+    const become = async (state: string, reading: Promise<void>) => {
+        setAppState(state);
+        onChange!(state);
+        await reading;
+    };
+
+    it('is read when the app is active again', async () => {
+        const { reading } = await start('pasted-public-content');
+        await become('active', reading);
+        expect(handle).toHaveBeenCalledTimes(1);
+        expect(handle).toHaveBeenCalledWith('pasted-public-content', true);
+        expect(removeListener).toHaveBeenCalledTimes(1);
+        expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('gives the message for a refused paste when the app is active again', async () => {
+        const { reading } = await start('');
+        await become('active', reading);
+        expect(Toast).toHaveBeenCalledTimes(1);
+        expect(Toast).toHaveBeenCalledWith(Localize.t('scan.clipboardHasNothingToImport'));
+        expect(handle).not.toHaveBeenCalled();
+    });
+
+    it('is dropped when the app goes to the background', async () => {
+        const { reading } = await start('pasted-public-content');
+        await become('background', reading);
+        expect(handle).not.toHaveBeenCalled();
+        expect(Toast).not.toHaveBeenCalled();
+        expect(removeListener).toHaveBeenCalledTimes(1);
+    });
+
+    it('is dropped when the app locks before it is active again', async () => {
+        const { reading } = await start('pasted-public-content');
+        locked = true;
+        modal.onAuthenticationChange(LockStatus.LOCKED);
+        await become('active', reading);
+        expect(handle).not.toHaveBeenCalled();
+        expect(Toast).not.toHaveBeenCalled();
+    });
+
+    it('is dropped when the app stays inactive', async () => {
+        const { reading } = await start('pasted-public-content');
+        jest.advanceTimersByTime(1900);
+        await ticks();
+        expect(removeListener).not.toHaveBeenCalled();
+        jest.advanceTimersByTime(200);
+        await reading;
+        expect(handle).not.toHaveBeenCalled();
+        expect(Toast).not.toHaveBeenCalled();
+        expect(removeListener).toHaveBeenCalledTimes(1);
+    });
+});
+
+it('answers a clipboard tap with a type that the caller does not take, and stays quiet for the camera', () => {
+    jest.useFakeTimers();
+    const onRead = jest.fn();
+    act(() => {
+        tree = TestRenderer.create(
+            <ScanModal onClose={closeCallback} onRead={onRead} blackList={[StringType.Invalid]} />,
+        );
+    });
+    modal = tree!.root.findByType(ScanModal).instance;
+    appear();
+    act(() => modal.handle('not-for-this-screen', true));
+    expect(Toast).toHaveBeenCalledTimes(1);
+    expect(Toast).toHaveBeenCalledWith(Localize.t('scan.theClipboardDataIsNotWhatWeExpect'));
+    act(() => modal.handle('not-for-this-screen'));
+    expect(Toast).toHaveBeenCalledTimes(1);
+    expect(onRead).not.toHaveBeenCalled();
 });
 
 it('rejects camera callbacks after unmount', () => {

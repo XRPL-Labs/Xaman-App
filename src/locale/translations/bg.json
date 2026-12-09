@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Невалиден QR код (за Xaman), опитайте нов или опитайте отново",
     "invalidClipboardDateTryNewOneOrTryAgain": "Невалидни данни за клипборда (за Xaman), опитайте нов или опитайте отново",
     "importFromClipboard": "Импортиране от Клипборда",
+    "clipboardHasNothingToImport": "Няма нищо за импортиране: клипбордът е празен или Xaman не може да го прочете.",
     "flashlightOff": "Светкавица изключена",
     "flashlightOn": "Светкавица включена"
   },

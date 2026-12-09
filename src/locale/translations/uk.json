@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Недійсний QR-код (для Xaman). Спробуйте новий або повторіть ще раз",
     "invalidClipboardDateTryNewOneOrTryAgain": "Недійсні дані буфера обміну (для Xaman), спробуйте нові або повторіть спробу",
     "importFromClipboard": "Імпорт з буфера обміну",
+    "clipboardHasNothingToImport": "Немає чого імпортувати: буфер обміну порожній або Xaman не може його прочитати.",
     "flashlightOff": "Спалах вимкнено",
     "flashlightOn": "Спалах увімкнено"
   },

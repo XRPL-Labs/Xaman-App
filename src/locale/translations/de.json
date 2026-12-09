@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Ungültiger QR-Code (für Xaman), versuchen Sie es erneut oder probieren Sie einen neuen",
     "invalidClipboardDateTryNewOneOrTryAgain": "Ungültige Zwischenablagedaten (für Xaman), versuchen Sie es mit einer neuen oder versuchen Sie es erneut",
     "importFromClipboard": "Aus Zwischenablage einfügen",
+    "clipboardHasNothingToImport": "Nichts zu importieren: Die Zwischenablage ist leer oder Xaman kann sie nicht lesen.",
     "flashlightOff": "Blitz aus",
     "flashlightOn": "Blitz an"
   },

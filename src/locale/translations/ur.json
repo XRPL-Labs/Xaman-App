@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "غلط QR کوڈ (Xaman کیلئے) ، کوئی نیا آزمائیں یا دوبارہ کوشش کریں",
     "invalidClipboardDateTryNewOneOrTryAgain": "غلط کلپ بورڈ ڈیٹا (Xaman کیلئے) ایک نیا آزمائیں یا دوبارہ کوشش کریں۔",
     "importFromClipboard": "کلپ بورڈ سے درآمد کریں",
+    "clipboardHasNothingToImport": "درآمد کرنے کے لیے کچھ نہیں ہے: کلپ بورڈ خالی ہے یا Xaman اسے پڑھ نہیں سکتا۔",
     "flashlightOff": "فلیش بند",
     "flashlightOn": "فلیش آن"
   },

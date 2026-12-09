@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Kode QR tidak valid (untuk Xaman), coba yang baru atau coba lagi",
     "invalidClipboardDateTryNewOneOrTryAgain": "Data papan klip tidak valid (untuk Xaman). Coba yang baru atau coba lagi.",
     "importFromClipboard": "Impor dari Clipboard",
+    "clipboardHasNothingToImport": "Tidak ada yang dapat diimpor: clipboard kosong atau Xaman tidak dapat membacanya.",
     "flashlightOff": "Flash mati",
     "flashlightOn": "Flash nyala"
   },

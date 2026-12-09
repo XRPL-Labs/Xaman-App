@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "చెల్లని QR కోడ్ (Xaman కోసం), క్రొత్తదాన్ని ప్రయత్నించండి లేదా మళ్లీ ప్రయత్నించండి",
     "invalidClipboardDateTryNewOneOrTryAgain": "క్లిప్‌బోర్డ్ డేటా చెల్లదు (Xaman కోసం), క్రొత్తదాన్ని ప్రయత్నించండి లేదా మళ్లీ ప్రయత్నించండి",
     "importFromClipboard": "క్లిప్‌బోర్డ్ నుండి దిగుమతి చేయండి",
+    "clipboardHasNothingToImport": "దిగుమతి చేయడానికి ఏమీ లేదు: క్లిప్‌బోర్డ్ ఖాళీగా ఉంది లేదా Xaman దాన్ని చదవలేకపోతోంది.",
     "flashlightOff": "ఫ్లాష్ ఆఫ్",
     "flashlightOn": "ఫ్లాష్ ఆన్"
   },

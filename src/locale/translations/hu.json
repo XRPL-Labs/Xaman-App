@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Érvénytelen QR kód (Xaman számára), próbáljon újat vagy próbálja újra",
     "invalidClipboardDateTryNewOneOrTryAgain": "Invalid clipboard data (for Xaman). Try a new one or try again.",
     "importFromClipboard": "Importálás vágólapról",
+    "clipboardHasNothingToImport": "Nincs mit importálni: a vágólap üres, vagy a Xaman nem tudja olvasni.",
     "flashlightOff": "Vaku ki",
     "flashlightOn": "Vaku be"
   },

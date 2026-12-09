@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Mã QR không hợp lệ (đối với Xaman), hãy thử một mã mới hoặc thử lại",
     "invalidClipboardDateTryNewOneOrTryAgain": "Dữ liệu khay nhớ tạm không hợp lệ (đối với Xaman). Hãy thử một cái mới hoặc thử lại.",
     "importFromClipboard": "Nhập từ bộ nhớ tạm",
+    "clipboardHasNothingToImport": "Không có gì để nhập: bộ nhớ tạm trống hoặc Xaman không thể đọc được.",
     "flashlightOff": "Đèn flash tắt",
     "flashlightOn": "Đèn flash bật"
   },

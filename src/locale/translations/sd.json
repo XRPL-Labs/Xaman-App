@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "غلط QR ڪوڊ (Xaman لاءِ) ، نئون آزمايو يا ٻيهر ڪوشش ڪريو",
     "invalidClipboardDateTryNewOneOrTryAgain": "غلط ڪلپ بورڊ ڊيٽا (Xaman لاءِ) هڪ نئون يا ٻيهر ڪوشش ڪريو.",
     "importFromClipboard": "ڪلپ بورڊ مان درآمد ڪريو",
+    "clipboardHasNothingToImport": "درآمد ڪرڻ لاءِ ڪجهه به ناهي: ڪلپ بورڊ خالي آهي يا Xaman ان کي پڙهي نٿو سگهي.",
     "flashlightOff": "فليش بند",
     "flashlightOn": "فليش کليل"
   },

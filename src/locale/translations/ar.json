@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "رمز QR غير صالح (لـ Xaman) ، جرب رمزًا جديدًا أو حاول مرة أخرى",
     "invalidClipboardDateTryNewOneOrTryAgain": "بيانات الحافظة غير صالحة (لـ Xaman). جرب واحدة جديدة أو حاول مرة أخرى.",
     "importFromClipboard": "الاستيراد من الحافظة",
+    "clipboardHasNothingToImport": "لا يوجد شيء للاستيراد: الحافظة فارغة أو يتعذر على Xaman قراءتها.",
     "flashlightOff": "الفلاش مطفأ",
     "flashlightOn": "الفلاش مضاء"
   },

@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "അസാധുവായ QR കോഡ് (Xaman- നായി), പുതിയത് പരീക്ഷിക്കുക അല്ലെങ്കിൽ വീണ്ടും ശ്രമിക്കുക",
     "invalidClipboardDateTryNewOneOrTryAgain": "ക്ലിപ്പ്ബോർഡ് ഡാറ്റ അസാധുവാണ് (Xaman നായി), പുതിയത് പരീക്ഷിക്കുക അല്ലെങ്കിൽ വീണ്ടും ശ്രമിക്കുക",
     "importFromClipboard": "ക്ലിപ്പ്ബോർഡിൽ നിന്ന് ഇറക്കുമതി ചെയ്യുക",
+    "clipboardHasNothingToImport": "ഇറക്കുമതി ചെയ്യാൻ ഒന്നുമില്ല: ക്ലിപ്പ്ബോർഡ് ശൂന്യമാണ് അല്ലെങ്കിൽ Xaman-ന് അത് വായിക്കാൻ കഴിയുന്നില്ല.",
     "flashlightOff": "ഫ്ലാഷ് ഓഫ്",
     "flashlightOn": "ഫ്ലാഷ് ഓൺ"
   },

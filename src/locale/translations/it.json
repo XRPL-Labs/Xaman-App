@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Codice QR non valido (per Xaman), provane uno nuovo o riprova",
     "invalidClipboardDateTryNewOneOrTryAgain": "Dati degli appunti non validi (per Xaman), provane uno nuovo o riprova",
     "importFromClipboard": "Importa dagli Appunti",
+    "clipboardHasNothingToImport": "Niente da importare: gli Appunti sono vuoti o Xaman non può leggerli.",
     "flashlightOff": "Flash spento",
     "flashlightOn": "Flash acceso"
   },

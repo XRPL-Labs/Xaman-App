@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Invalid QR code (for Xaman), try a new one or try again",
     "invalidClipboardDateTryNewOneOrTryAgain": "Invalid clipboard data (for Xaman). Try a new one or try again.",
     "importFromClipboard": "Leta from Clipboard",
+    "clipboardHasNothingToImport": "Hakuna cha kuleta: ubao wa kunakili ni mtupu au Xaman haiwezi kuusoma.",
     "flashlightOff": "Mwako umezimwa",
     "flashlightOn": "Mwako umewashwa"
   },

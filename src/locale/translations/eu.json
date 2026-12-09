@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Baliogabea QR kodea (rentzat Xaman), saiatu beste bat edo saiatu berriro",
     "invalidClipboardDateTryNewOneOrTryAgain": "Arbeleko datu baliogabeak (Xaman-entzat), saiatu berri bat edo saiatu berriro",
     "importFromClipboard": "Inportatu arbeletik",
+    "clipboardHasNothingToImport": "Ez dago inportatzeko ezer: arbela hutsik dago edo Xamanek ezin du irakurri.",
     "flashlightOff": "Flasha itzalita",
     "flashlightOn": "Flasha piztuta"
   },

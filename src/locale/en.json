@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Invalid QR code (for Xaman), try a new one or try again",
     "invalidClipboardDateTryNewOneOrTryAgain": "Invalid clipboard data (for Xaman). Try a new one or try again.",
     "importFromClipboard": "Import from Clipboard",
+    "clipboardHasNothingToImport": "Nothing to import: the clipboard is empty or Xaman cannot read it.",
     "flashlightOff": "Flashlight",
     "flashlightOn": "Flashlight on"
   },

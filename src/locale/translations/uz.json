@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "QR kod yaroqsiz (Xaman uchun), yangisini sinab ko'ring yoki qaytadan urining",
     "invalidClipboardDateTryNewOneOrTryAgain": "Bufer ma'lumotlari yaroqsiz (Xaman uchun). Yangisini sinab ko'ring yoki qaytadan urining.",
     "importFromClipboard": "Buferdan import qilish",
+    "clipboardHasNothingToImport": "Import qilinadigan narsa yo'q: bufer bo'sh yoki Xaman uni o'qiy olmaydi.",
     "flashlightOff": "Chaqmoq o‘chiq",
     "flashlightOn": "Chaqmoq yoniq"
   },

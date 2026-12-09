@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Nieprawidłowy kod QR (dla Xaman), wypróbuj nowy lub spróbuj ponownie",
     "invalidClipboardDateTryNewOneOrTryAgain": "Nieprawidłowe dane schowka (dla Xaman), spróbuj nowego lub spróbuj ponownie",
     "importFromClipboard": "Importuj ze schowka",
+    "clipboardHasNothingToImport": "Nie ma nic do zaimportowania: schowek jest pusty lub Xaman nie może go odczytać.",
     "flashlightOff": "Lampa błyskowa wyłączona",
     "flashlightOn": "Lampa błyskowa włączona"
   },

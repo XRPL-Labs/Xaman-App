@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Ugyldig QR kode (for Xaman), prøv en ny eller prøv igjen",
     "invalidClipboardDateTryNewOneOrTryAgain": "Ugyldige utklippstavle-data (for Xaman), prøv en ny en eller prøv igjen",
     "importFromClipboard": "Importer fra utklippstavla",
+    "clipboardHasNothingToImport": "Ingenting å importere: utklippstavla er tom, eller Xaman kan ikke lese den.",
     "flashlightOff": "Blits av",
     "flashlightOn": "Blits på"
   },

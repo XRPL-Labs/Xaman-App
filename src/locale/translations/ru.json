@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Недействительный QR-код (для Xaman), попробуйте новый или повторите попытку еще раз",
     "invalidClipboardDateTryNewOneOrTryAgain": "Недействительные данные буфера обмена (для Xaman), попробуйте новые или повторите попытку ",
     "importFromClipboard": "Импортировать из буфера обмена",
+    "clipboardHasNothingToImport": "Нечего импортировать: буфер обмена пуст или Xaman не может его прочитать.",
     "flashlightOff": "Вспышка выключена",
     "flashlightOn": "Вспышка включена"
   },

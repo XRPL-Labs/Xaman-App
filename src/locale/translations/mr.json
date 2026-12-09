@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "अवैध क्यूआर कोड (Xaman साठी), एक नवीन वापरून पहा किंवा पुन्हा प्रयत्न करा",
     "invalidClipboardDateTryNewOneOrTryAgain": "अवैध क्लिपबोर्ड डेटा (Xaman साठी). नवीन वापरून पहा किंवा पुन्हा प्रयत्न करा.",
     "importFromClipboard": "क्लिपबोर्डवरून आयात करा",
+    "clipboardHasNothingToImport": "आयात करण्यासाठी काहीही नाही: क्लिपबोर्ड रिकामा आहे किंवा Xaman तो वाचू शकत नाही.",
     "flashlightOff": "फ्लॅश बंद",
     "flashlightOn": "फ्लॅश सुरू"
   },

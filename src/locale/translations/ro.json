@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Cod QR invalid (pentru Xaman), încercaţi unul nou sau încercaţi din nou.",
     "invalidClipboardDateTryNewOneOrTryAgain": "Datele din clipboard sunt invalide (pentru Xaman), încercaţi altele sau încercaţi din nou.",
     "importFromClipboard": "Import din clipboard",
+    "clipboardHasNothingToImport": "Nimic de importat: clipboardul este gol sau Xaman nu îl poate citi.",
     "flashlightOff": "Bliț oprit",
     "flashlightOn": "Bliț pornit"
   },

@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Neplatný QR kód (pro Xaman), zkuste nový nebo zopakujte pokus",
     "invalidClipboardDateTryNewOneOrTryAgain": "Neplatná data schránky (pro Xaman), zkuste zadat nová, nebo zopakujte operaci",
     "importFromClipboard": "Importovat ze schránky",
+    "clipboardHasNothingToImport": "Není co importovat: schránka je prázdná nebo ji Xaman nemůže přečíst.",
     "flashlightOff": "Blesk vypnutý",
     "flashlightOn": "Blesk zapnutý"
   },

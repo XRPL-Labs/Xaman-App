@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "தவறான QR குறியீடு (Xaman க்கு), புதியதை முயற்சிக்கவும் அல்லது மீண்டும் முயற்சிக்கவும்",
     "invalidClipboardDateTryNewOneOrTryAgain": "தவறான கிளிப்போர்டு தரவு (Xaman க்கு), புதியதை முயற்சிக்கவும் அல்லது மீண்டும் முயற்சிக்கவும்",
     "importFromClipboard": "கிளிப்போர்டிலிருந்து இறக்குமதி செய்க",
+    "clipboardHasNothingToImport": "இறக்குமதி செய்ய எதுவும் இல்லை: கிளிப்போர்டு காலியாக உள்ளது அல்லது Xaman அதைப் படிக்க முடியவில்லை.",
     "flashlightOff": "ஃபிளாஷ் ஆஃப்",
     "flashlightOn": "ஃபிளாஷ் ஆன்"
   },

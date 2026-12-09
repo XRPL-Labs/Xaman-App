@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "QR коды дұрыс емес (Xaman үшін), жаңасын қолданып көріңіз немесе қайталап көріңіз",
     "invalidClipboardDateTryNewOneOrTryAgain": "Алмасу буферінің жарамсыз деректері (Xaman үшін). Жаңа көріңіз немесе қайталап көріңіз.",
     "importFromClipboard": "Алмасу буферінен импорттау",
+    "clipboardHasNothingToImport": "Импорттайтын ештеңе жоқ: алмасу буфері бос немесе Xaman оны оқи алмайды.",
     "flashlightOff": "Жарқыл өшірулі",
     "flashlightOn": "Жарқыл қосулы"
   },

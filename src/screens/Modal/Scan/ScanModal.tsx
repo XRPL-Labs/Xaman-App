@@ -28,7 +28,7 @@ import { AccountRepository, CoreRepository, NetworkRepository } from '@store/rep
 
 import { AppScreens } from '@common/constants';
 
-import { VibrateHapticFeedback, Prompt } from '@common/helpers/interface';
+import { VibrateHapticFeedback, Prompt, Toast } from '@common/helpers/interface';
 import { Announce } from '@common/helpers/accessibility';
 import { AppScreenKeys, Navigator } from '@common/helpers/navigator';
 import { Clipboard } from '@common/helpers/clipboard';
@@ -723,7 +723,10 @@ class ScanModal extends Component<Props, State> {
                 Navigator.dismissModal();
                 onRead(content);
             } else {
-                // if detected in black list just return and enable reading after 1 sec
+                // a type that the caller does not take. The camera reads on without a word (the code
+                // stays in view); a tap on the clipboard button gets an answer.
+                if (clipboard) Toast(Localize.t('scan.theClipboardDataIsNotWhatWeExpect'));
+                // enable reading after 1 sec
                 this.shouldReadTimeout = setTimeout(() => {
                     this.setShouldRead(true);
                 }, 1000);
@@ -837,27 +840,63 @@ class ScanModal extends Component<Props, State> {
         }
     };
 
+    /**
+     * iOS asks "Allow Paste" in a system dialog. The app is 'inactive' while that dialog is open, and
+     * the reply of the clipboard can reach us before the app is active again: without this wait the
+     * reply was dropped and the tap got no answer at all. The wait is short, and only for 'inactive':
+     * a reply for an app that went to the background is still of no use.
+     */
+    waitUntilAppIsActive = (timeoutMs = 2000) =>
+        new Promise<void>((resolve) => {
+            if (AppState.currentState !== 'inactive') {
+                resolve();
+                return;
+            }
+            let done = false;
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            let subscription: { remove: () => void } | undefined;
+            const finish = () => {
+                if (done) return;
+                done = true;
+                if (timer) clearTimeout(timer);
+                if (subscription) subscription.remove();
+                resolve();
+            };
+            subscription = AppState.addEventListener('change', (state) => {
+                if (state !== 'inactive') finish();
+            });
+            timer = setTimeout(finish, timeoutMs);
+        });
+
     checkClipboardContent = async () => {
         if (!this.canUseCamera() || !this.shouldRead) return;
         const generation = this.readGeneration;
-        let clipboardContent: string;
+        let clipboardContent = '';
         try {
             clipboardContent = await Clipboard.getString();
         } catch {
+            // no access to the clipboard: the same answer as for an empty one, below
+        }
+
+        // the system question about the paste can still be on its way out (iOS)
+        await this.waitUntilAppIsActive();
+
+        // the reply came too late (the scanner closed, the app locked, another read started)
+        if (!this.canUseCamera() || !this.shouldRead ||
+            generation !== this.readGeneration || AppState.currentState !== 'active') return;
+
+        // nothing to import: tell the user, a tap on the button must not end without an answer.
+        // The scanner reads on: the user can copy something and tap again.
+        if (typeof clipboardContent !== 'string' || !clipboardContent.trim()) {
+            Toast(Localize.t('scan.clipboardHasNothingToImport'));
             return;
         }
 
-        if (clipboardContent) {
-            // return if we don't need to read again
-            if (!this.canUseCamera() || !this.shouldRead ||
-                generation !== this.readGeneration || AppState.currentState !== 'active') return;
+        // should not read anymore until we decide about detect value
+        this.setShouldRead(false);
 
-            // should not read anymore until we decide about detect value
-            this.setShouldRead(false);
-
-            // handle the content
-            this.handle(clipboardContent, true);
-        }
+        // handle the content
+        this.handle(clipboardContent, true);
     };
 
     onHasTorchChange = (hasTorch: boolean) => {

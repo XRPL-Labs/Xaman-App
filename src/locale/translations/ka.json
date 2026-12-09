@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "არასწორი QR კოდი (Xaman აპლიკაციისთვის), სცადეთ ახლიდან",
     "invalidClipboardDateTryNewOneOrTryAgain": "არასწორი დაკოპირებული მონაცემი (Xaman აპლიკაციისათვის). სცადეთ ახალი ან ხელახლა. ",
     "importFromClipboard": "დაკოპირებული მისამართის ჩასმა",
+    "clipboardHasNothingToImport": "იმპორტისთვის არაფერია: გაცვლის ბუფერი ცარიელია ან Xaman ვერ კითხულობს მას.",
     "flashlightOff": "ფლეში გამორთულია",
     "flashlightOn": "ფლეში ჩართულია"
   },

@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Ongeldige QR-code (voor Xaman), probeer een nieuwe of probeer opnieuw",
     "invalidClipboardDateTryNewOneOrTryAgain": "Ongeldige klembord gegevens (voor Xaman). Probeer een nieuwe of probeer opnieuw.",
     "importFromClipboard": "Importeren uit klembord",
+    "clipboardHasNothingToImport": "Niets om te importeren: het klembord is leeg of Xaman kan het niet lezen.",
     "flashlightOff": "Flitser uit",
     "flashlightOn": "Flitser aan"
   },

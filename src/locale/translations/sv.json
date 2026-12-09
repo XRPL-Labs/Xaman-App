@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Ogiltig QR-kod (för Xaman), försök med ett nytt försök eller försök igen",
     "invalidClipboardDateTryNewOneOrTryAgain": "Ogiltiga data från Urklipp (för Xaman), försök med ett nytt försök eller försök igen",
     "importFromClipboard": "Importera från Urklipp",
+    "clipboardHasNothingToImport": "Inget att importera: Urklipp är tomt eller så kan Xaman inte läsa det.",
     "flashlightOff": "Blixt av",
     "flashlightOn": "Blixt på"
   },

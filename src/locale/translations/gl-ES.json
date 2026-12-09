@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Código QR non válido (para Xaman), probe un novo ou inténteo outra vez",
     "invalidClipboardDateTryNewOneOrTryAgain": "Datos do portapapeis non válidos (para Xaman), probe un novo ou inténteo outra vez",
     "importFromClipboard": "Importar do Portapapeis",
+    "clipboardHasNothingToImport": "Non hai nada que importar: o portapapeis está baleiro ou Xaman non pode lelo.",
     "flashlightOff": "Flash apagado",
     "flashlightOn": "Flash aceso"
   },

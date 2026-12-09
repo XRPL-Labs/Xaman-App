@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Neteisingas QR kodas (Xaman), bandykite naują arba bandykite dar kartą",
     "invalidClipboardDateTryNewOneOrTryAgain": "Neteisingi iškarpinės duomenys (Xaman). Bandykite naują arba bandykite dar kartą.",
     "importFromClipboard": "Importuoti iš iškarpinės",
+    "clipboardHasNothingToImport": "Nėra ką importuoti: iškarpinė tuščia arba Xaman negali jos nuskaityti.",
     "flashlightOff": "Blykstė išjungta",
     "flashlightOn": "Blykstė įjungta"
   },

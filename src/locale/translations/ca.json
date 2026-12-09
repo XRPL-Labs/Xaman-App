@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Codi QR invàlid (per a Xaman). Prova'n un de nou o torna-ho a intentar",
     "invalidClipboardDateTryNewOneOrTryAgain": "Les dades del porta-retalls no són vàlides (per a Xaman).  Prova'n unes altres de noves o torna-ho a intentar.",
     "importFromClipboard": "Importa des del porta-retalls",
+    "clipboardHasNothingToImport": "No hi ha res per importar: el porta-retalls és buit o Xaman no el pot llegir.",
     "flashlightOff": "Flaix apagat",
     "flashlightOn": "Flaix encès"
   },

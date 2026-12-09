@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Código QR inválido (para Xaman). Escanea uno nuevo o vuelve a intentarlo.",
     "invalidClipboardDateTryNewOneOrTryAgain": "Datos de la área de transferencia no válidos (para Xaman), pruebe con un nuevo ou vuelva a intentarlo",
     "importFromClipboard": "Importar desde el portapapeles ",
+    "clipboardHasNothingToImport": "No hay nada que importar: el portapapeles está vacío o Xaman no puede leerlo.",
     "flashlightOff": "Flash apagado",
     "flashlightOn": "Flash encendido"
   },

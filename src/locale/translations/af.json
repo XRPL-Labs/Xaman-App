@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Ongeldige QR-kode (vir Xaman), probeer 'n nuwe of probeer weer",
     "invalidClipboardDateTryNewOneOrTryAgain": "Ongeldige knipborddata (vir Xaman), probeer 'n nuwe of probeer weer",
     "importFromClipboard": "Invoer vanaf knipbord",
+    "clipboardHasNothingToImport": "Niks om in te voer nie: die knipbord is leeg of Xaman kan dit nie lees nie.",
     "flashlightOff": "Flits af",
     "flashlightOn": "Flits aan"
   },

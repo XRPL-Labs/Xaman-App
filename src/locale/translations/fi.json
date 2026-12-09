@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Virheellinen QR-koodi (Xaman), yritä toista koodia tai yritä uudelleen",
     "invalidClipboardDateTryNewOneOrTryAgain": "Virheelliset leikepöydän tiedot (Xaman: lle). Kokeile uutta tai yritä uudelleen.",
     "importFromClipboard": "Tuo leikepöydältä",
+    "clipboardHasNothingToImport": "Ei tuotavaa: leikepöytä on tyhjä tai Xaman ei voi lukea sitä.",
     "flashlightOff": "Salama pois",
     "flashlightOn": "Salama päällä"
   },

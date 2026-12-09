@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Μη έγκυρος κωδικός QR (για Xaman), δοκιμάστε ένα νέο κωδικό ή προσπαθήστε ξανά",
     "invalidClipboardDateTryNewOneOrTryAgain": "Μη έγκυρα δεδομένα πρόχειρου (για Xaman), δοκιμάστε ένα νέο ή προσπαθήστε ξανά",
     "importFromClipboard": "Εισαγωγή από το πρόχειρο",
+    "clipboardHasNothingToImport": "Δεν υπάρχει τίποτα για εισαγωγή: το πρόχειρο είναι κενό ή το Xaman δεν μπορεί να το διαβάσει.",
     "flashlightOff": "Φλας κλειστό",
     "flashlightOn": "Φλας ανοιχτό"
   },

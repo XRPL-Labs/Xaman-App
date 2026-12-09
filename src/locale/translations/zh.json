@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "无效的二维码，尝试新的或再试一次",
     "invalidClipboardDateTryNewOneOrTryAgain": "剪贴板数据无效（对于 Xaman）。尝试新的或再试一次。",
     "importFromClipboard": "从剪贴板导入",
+    "clipboardHasNothingToImport": "没有可导入的内容：剪贴板为空，或 Xaman 无法读取。",
     "flashlightOff": "闪光灯已关",
     "flashlightOn": "闪光灯已开"
   },

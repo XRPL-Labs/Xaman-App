@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "(Xaman জন্য) অবৈধ QR কোড, একটি নতুন এক চেষ্টা করুন বা আবার চেষ্টা",
     "invalidClipboardDateTryNewOneOrTryAgain": "অবৈধ ক্লিপবোর্ড তথ্য (Xaman জন্য) নতুন একটি চেষ্টা করুন বা আবার চেষ্টা",
     "importFromClipboard": "ক্লিপবোর্ড থেকে আমদানি করুন",
+    "clipboardHasNothingToImport": "আমদানি করার মতো কিছু নেই: ক্লিপবোর্ড খালি অথবা Xaman এটি পড়তে পারছে না।",
     "flashlightOff": "ফ্ল্যাশ বন্ধ",
     "flashlightOn": "ফ্ল্যাশ চালু"
   },

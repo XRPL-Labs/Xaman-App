@@ -1452,6 +1452,7 @@
     "invalidQRTryNewOneOrTryAgain": "Nevažeći QR kod (za Xaman), pokušajte s drugim ili pokušajte ponovno",
     "invalidClipboardDateTryNewOneOrTryAgain": "Nevažeći podaci iz međuspremnika (za Xaman), pokušajte s drugim ili pokušajte ponovno",
     "importFromClipboard": "Uvoz iz međuspremnika",
+    "clipboardHasNothingToImport": "Nema ničega za uvoz: međuspremnik je prazan ili ga Xaman ne može pročitati.",
     "flashlightOff": "Bljeskalica isključena",
     "flashlightOn": "Bljeskalica uključena"
   },
