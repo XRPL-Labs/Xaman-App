@@ -18,11 +18,16 @@ it('delivers a notification tap to the singleTask launch activity', () => {
 
 it('the notification that the app shows itself starts the launch activity, one PendingIntent per message', () => {
     // A broadcast can not bring the app to the front (issue 728).
+    // (the notification is made by the builder that PushMessagingService also uses)
     const module = code(read('libs/notification/LocalNotificationModule.java'));
-    expect(module).toContain('NotificationOpen.tapIntent(this.context, notificationId)');
+    expect(module).toContain('PushNotificationDisplay.show(this.context, remoteMessage, true);');
     expect(module).not.toContain('PendingIntent.getBroadcast(');
     expect(module).not.toContain('PendingIntent.getActivity(');
-    expect(module).toContain('.setAutoCancel(true)');
+    const display = code(read('libs/notification/PushNotificationDisplay.java'));
+    expect(display).toContain('NotificationOpen.tapIntent(context, messageId)');
+    expect(display).not.toContain('PendingIntent.getBroadcast(');
+    expect(display).not.toContain('PendingIntent.getActivity(');
+    expect(display).toContain('.setAutoCancel(true)');
 
     const open = code(read('libs/notification/NotificationOpen.java'));
     expect(open).toContain('KEY_MESSAGE_ID = "google.message_id"');

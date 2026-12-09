@@ -63,7 +63,7 @@ final class PendingStartIntents {
         return queue.add(fromIntent(intent));
     }
 
-    /** The head, as the JavaScript reads it: `key`, and `url` + `action` and / or `messageId`. */
+    /** The head, as the JavaScript reads it: `key`, and `url` + `action` and / or `messageId`, or `group`. */
     Bundle first() {
         PendingStartQueue.Entry head = queue.first();
         return head == null ? null : toBundle(head);
@@ -97,6 +97,7 @@ final class PendingStartIntents {
             Intent copy = new Intent(source);
             copy.removeExtra(NotificationOpen.KEY_MESSAGE_ID);
             copy.removeExtra(NotificationOpen.KEY_MESSAGE_ID_OLD);
+            copy.removeExtra(NotificationOpen.KEY_GROUP_OPENED);
             if (Intent.ACTION_VIEW.equals(copy.getAction()) ||
                     android.nfc.NfcAdapter.ACTION_NDEF_DISCOVERED.equals(copy.getAction())) {
                 copy.setDataAndType(null, copy.getType());
@@ -113,7 +114,12 @@ final class PendingStartIntents {
             Bundle extras = intent.getExtras();
             Object id = extras == null ? null : extras.get(NotificationOpen.KEY_MESSAGE_ID);
             Object idOld = extras == null ? null : extras.get(NotificationOpen.KEY_MESSAGE_ID_OLD);
-            return PendingStartQueue.from(intent.getAction(), intent.getDataString(), id, idOld);
+            // A tap on the group of the notifications of the app: only when the intent has nothing else, and
+            // not from an intent that the system gives again for a start from the list of recent apps.
+            Object groupMark = extras == null ? null : extras.get(NotificationOpen.KEY_GROUP_OPENED);
+            boolean fromHistory = (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+            return PendingStartQueue.from(intent.getAction(), intent.getDataString(), id, idOld,
+                    groupMark, fromHistory);
         } catch (RuntimeException ignored) {
             // A malformed parcel cannot replace a tap already waiting for unlock.
             return null;
@@ -122,7 +128,8 @@ final class PendingStartIntents {
 
     private static PendingStartQueue.Entry fromRecord(Bundle record) {
         return new PendingStartQueue.Entry(record.getString("key"), record.getString("action"),
-                record.getString("url"), record.getString("messageId"), record.getInt("misses", 0));
+                record.getString("url"), record.getString("messageId"), record.getInt("misses", 0),
+                record.getBoolean("group", false));
     }
 
     private static Bundle toBundle(PendingStartQueue.Entry entry) {
@@ -133,6 +140,7 @@ final class PendingStartIntents {
             record.putString("url", entry.url);
         }
         if (entry.messageId != null) record.putString("messageId", entry.messageId);
+        if (entry.group) record.putBoolean("group", true);
         return record;
     }
 }

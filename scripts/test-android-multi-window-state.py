@@ -172,6 +172,7 @@ public class LaunchActivity extends android.app.Activity {
   private void seedInsetsFromResources(){} private void finishOtherXamanTasks(){} private void setSplashLayout(){}
   private void prepareStartIntent(Bundle state){}
   private void wakeStartReader(){}
+  private void removeEmptyNotificationGroup(){}
   public void create(){onCreate(null);} public void destroy(){onDestroy();} public void resume(){onResume();}
   METHODS
 }

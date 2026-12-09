@@ -4,6 +4,8 @@ export interface PendingStart {
     key: string;
     url?: string;
     messageId?: string;
+    /** A tap on the group of the notifications of the app (Android 15 and later): no link, no message. */
+    group?: boolean;
 }
 
 interface Reader {

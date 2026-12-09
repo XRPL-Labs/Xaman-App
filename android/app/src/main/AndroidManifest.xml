@@ -199,6 +199,14 @@
             android:resource="@color/push_notification"
             tools:replace="android:resource" />
 
+        <!-- The app shows the notifications of its push messages itself (libs/notification/PushMessagingService,
+             PushNotificationDisplay). Google Play services must not show one in the name of the app
+             ("notification delegation", Android 10 and later): such a notification does not come through the
+             service of the app. -->
+        <meta-data
+            android:name="firebase_messaging_notification_delegation_enabled"
+            android:value="false" />
+
         <!-- Over-the-air JS updates (expo-updates). Checked by scripts/ota/check-config.js (pre-commit). -->
         <meta-data
             android:name="expo.modules.updates.ENABLED"
@@ -229,6 +237,18 @@
             android:name="expo.modules.updates.CODE_SIGNING_INCLUDE_MANIFEST_RESPONSE_CERTIFICATE_CHAIN"
             android:value="true" />
 
+        <!-- The messaging service of the app, in the place of the service of the messaging library (the same
+             intent filter; the library entry is taken out so that one service gets the messages). -->
+        <service
+            android:name="io.invertase.firebase.messaging.ReactNativeFirebaseMessagingService"
+            tools:node="remove" />
+        <service
+            android:name="libs.notification.PushMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <receiver
             android:name="libs.notification.NotificationMessageReceiver"
             android:exported="true"

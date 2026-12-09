@@ -87,6 +87,7 @@ class PushNotificationsService extends EventEmitter {
                 }
             }
             if (start.url) await LinkingService.handleDeepLink({ url: start.url });
+            if (start.group) this.showOpenRequests();
             return messageRead;
         },
         // Not during the set-up of the app (and not before a root is there): a link or a tap that
@@ -366,6 +367,18 @@ class PushNotificationsService extends EventEmitter {
         } else {
             this.readInitialNotification(INITIAL_NOTIFICATION_READS);
         }
+    };
+
+    /**
+     * Android 15 and later: a tap on the group of the notifications of the app (the collapsed group; the
+     * native side: PushNotificationDisplay). That tap is not about one message, so no request is opened:
+     * the Events tab shows the list with the open requests. The reader calls this with the user in the
+     * unlocked app, over the main screens.
+     */
+    private showOpenRequests = () => {
+        Navigator.navigateToTab('Events');
+        // (the list reads the open requests again)
+        this.emit('signRequestUpdate');
     };
 
     /**

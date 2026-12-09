@@ -1,6 +1,5 @@
 package libs.notification;
 
-import com.xrpllabs.xumm.R;
 import com.xrpllabs.xumm.LaunchActivity;
 import android.os.Bundle;
 
@@ -10,8 +9,6 @@ import com.facebook.react.bridge.UiThreadUtil;
 import android.app.Notification;
 import android.content.SharedPreferences;
 
-import android.app.PendingIntent;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.service.notification.StatusBarNotification;
 
@@ -26,8 +23,6 @@ import com.facebook.react.bridge.Arguments;
 import com.google.firebase.messaging.RemoteMessage;
 
 import androidx.annotation.NonNull;
-import androidx.core.app.NotificationCompat;
-import androidx.core.content.ContextCompat;
 
 public class LocalNotificationModule extends ReactContextBaseJavaModule {
     private static final String BADGE_FILE = "BadgeCountFile";
@@ -62,44 +57,14 @@ public class LocalNotificationModule extends ReactContextBaseJavaModule {
             RemoteMessage.Notification notification = remoteMessage.getNotification();
 
             if (show && notification != null) {
-                String notificationId = handlerKey;
-
-                // The tap starts the launch activity, with the id of the message: the same as a tap on a
-                // notification that the system showed for a push. The app comes to the front in every state
-                // (in front, in the background, process ended) and the JavaScript gets "notification opened"
-                // for this message. A broadcast can not do that: it can not bring the app to the front
-                // (issue 728).
-                PendingIntent pendingActionIntent = NotificationOpen.tapIntent(this.context, notificationId);
-
-                NotificationCompat.Builder builder = new NotificationCompat.Builder(
-                        this.context,
-                        this.context.getString(R.string.default_notification_channel_id)
-                )
-                        .setSmallIcon(R.drawable.ic_stat_icon_xaman_android_notification)
-                        .setContentTitle(notification.getTitle())
-                        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                        .setPriority(NotificationCompat.PRIORITY_HIGH)
-                        .setContentText(notification.getBody())
-                        .setAutoCancel(true)
-                        .setContentIntent(pendingActionIntent);
-
-                NotificationManager manager = (NotificationManager) this.context.getSystemService(Context.NOTIFICATION_SERVICE);
-
-                builder.setCategory(NotificationCompat.CATEGORY_CALL);
-                builder.setColor(ContextCompat.getColor(this.context, R.color.push_notification));
-
-                NotificationChannel channel = new NotificationChannel(
-                        this.context.getString(R.string.default_notification_channel_id),
-                        "All Notifications",
-                        NotificationManager.IMPORTANCE_DEFAULT
-                );
-                manager.createNotificationChannel(channel);
-
-                manager.notify(
-                        "FCM-Notification:" + notificationId,
-                        0,
-                        builder.build()
-                );
+                // The same notification as for a push that comes while the app is not in front
+                // (PushMessagingService): one builder, one group rule. Its tap starts the launch activity
+                // with the id of the message (NotificationOpen.tapIntent, issue 728).
+                try {
+                    PushNotificationDisplay.show(this.context, remoteMessage, true);
+                } catch (RuntimeException ignored) {
+                    // (a message without an id: there is nothing its tap could open)
+                }
             }
 
             // remove the notification

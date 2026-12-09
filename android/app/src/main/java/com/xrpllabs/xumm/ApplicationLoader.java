@@ -31,6 +31,7 @@ import expo.modules.updates.UpdatesController;
 import libs.agerange.AgeRangePackage;
 import libs.security.SecurityPackage;
 import libs.notification.LocalNotificationPackage;
+import libs.notification.PushNotificationDisplay;
 import libs.common.CommonPackage;
 import libs.bluetoothle.BluetoothLePackage;
 import libs.nfc.NFCTransportPackage;
@@ -158,6 +159,9 @@ public class ApplicationLoader extends NavigationApplication {
 
         // Android 8.0–12L: a framework accessibility bug must not crash the app
         AccessibilityCrashGuard.install(this);
+
+        // the app shows the notifications of its push messages itself (libs/notification)
+        PushNotificationDisplay.keepDisplayInApp(this);
 
         // Force IPv4 for network connections to fix WebSocket issues on IPv6 networks
         System.setProperty("java.net.preferIPv4Stack", "true");

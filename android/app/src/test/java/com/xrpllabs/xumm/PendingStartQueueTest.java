@@ -47,7 +47,8 @@ public class PendingStartQueueTest {
     private static List<PendingStartQueue.Entry> saved(PendingStartQueue queue) {
         List<PendingStartQueue.Entry> copy = new ArrayList<>();
         for (PendingStartQueue.Entry entry : queue.savedEntries()) {
-            copy.add(new PendingStartQueue.Entry(entry.key, entry.action, entry.url, entry.messageId, entry.misses));
+            copy.add(new PendingStartQueue.Entry(
+                    entry.key, entry.action, entry.url, entry.messageId, entry.misses, entry.group));
         }
         return copy;
     }
@@ -86,6 +87,69 @@ public class PendingStartQueueTest {
         assertNull(PendingStartQueue.from(VIEW, null, null, null));
         assertNull(PendingStartQueue.from(MAIN, null, 42, null));
         assertNull(PendingStartQueue.from(MAIN, null, "", "0:1"));
+    }
+
+    // --- a tap on the group of the notifications of the app ---
+
+    @Test
+    public void aTapOnTheNotificationGroupWaitsAndIsReadAsEveryOtherEntry() {
+        PendingStartQueue.Entry group = PendingStartQueue.groupOpened();
+        assertTrue(group.group);
+        assertNull(group.url);
+        assertNull(group.messageId);
+        assertTrue(group.valid());
+        assertTrue(group.fitsSavedState());
+        assertFalse(tap("0:1").group);
+
+        // it started the task, then a notification was tapped
+        PendingStartQueue queue = new PendingStartQueue();
+        queue.restore(null, false, false, group, null);
+        queue.add(tap("0:1"));
+        assertTrue(queue.first().group);
+
+        // after the end of the process the saved list is the truth: the first intent is not queued again
+        PendingStartQueue restored = new PendingStartQueue();
+        restored.restore(saved(queue), true, false, PendingStartQueue.groupOpened(), null);
+        assertEquals(2, restored.entries().size());
+        assertTrue(restored.first().group);
+        assertEquals(group.key, restored.first().key);
+        assertTrue(restored.read(group.key));
+        assertEquals("0:1", restored.first().messageId);
+    }
+
+    @Test
+    public void theMarkOfAGroupTapCountsOnlyAloneAndNotFromTheListOfRecentApps() {
+        PendingStartQueue.Entry group = PendingStartQueue.from(MAIN, null, null, null, true, false);
+        assertTrue(group.group);
+        assertTrue(group.valid());
+        // the system gives the intent of the task again (start from the list of recent apps): not a new tap
+        assertNull(PendingStartQueue.from(MAIN, null, null, null, true, true));
+        // only the value that the app puts there
+        assertNull(PendingStartQueue.from(MAIN, null, null, null, null, false));
+        assertNull(PendingStartQueue.from(MAIN, null, null, null, false, false));
+        assertNull(PendingStartQueue.from(MAIN, null, null, null, "true", false));
+        assertNull(PendingStartQueue.from(MAIN, null, null, null, 1, false));
+        // a message id or a link in the same intent wins, with and without the history flag (as before)
+        PendingStartQueue.Entry message = PendingStartQueue.from(MAIN, null, "0:1", null, true, false);
+        assertFalse(message.group);
+        assertEquals("0:1", message.messageId);
+        assertEquals("0:1", PendingStartQueue.from(MAIN, null, "0:1", null, true, true).messageId);
+        PendingStartQueue.Entry link = PendingStartQueue.from(VIEW, "xumm://a", null, null, true, false);
+        assertFalse(link.group);
+        assertEquals("xumm://a", link.url);
+        // no mark: the same as the method without the two arguments
+        assertNull(PendingStartQueue.from(MAIN, null, null, null, null, true));
+        assertEquals("0:2", PendingStartQueue.from(MAIN, null, "0:2", null, null, true).messageId);
+    }
+
+    @Test
+    public void aSavedGroupEntryWithAnotherFieldIsNotTaken() {
+        assertFalse(new PendingStartQueue.Entry("k", VIEW, "xumm://a", null, 0, true).valid());
+        assertFalse(new PendingStartQueue.Entry("k", null, null, "0:1", 0, true).valid());
+        assertFalse(new PendingStartQueue.Entry("k", null, null, null, 1, true).valid());
+        assertFalse(new PendingStartQueue.Entry("", null, null, null, 0, true).valid());
+        // without the mark an entry with nothing to open is not taken (as before)
+        assertFalse(new PendingStartQueue.Entry("k", null, null, null, 0, false).valid());
     }
 
     // --- a link or a message id that is too long for the saved state ---
