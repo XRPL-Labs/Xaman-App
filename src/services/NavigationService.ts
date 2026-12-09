@@ -43,7 +43,11 @@ export enum ComponentTypes {
 }
 
 export enum RootType {
-    OnboardingRoot = 'OnboardingRoot',
+    // The id of the stack that Navigator.startOnboarding makes (AppScreens.Onboarding). It must stay that
+    // id: Navigator.push pushes on the name of the current screen, and for the first set-up screen that
+    // name finds the stack. With another value here no service knows that the set-up is on the screen, and
+    // the lock gate stays closed for all of it (no alert, no toast).
+    OnboardingRoot = 'app.Onboarding',
     DefaultRoot = 'DefaultRoot',
 }
 
