@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "Konfigirasyon restriksyon detekte",
     "suboptimalConfigurationDetected": "Konfigirasyon pa optimal detekte",
     "moreInfoAndFix": "Plis enfòmasyon & ranje",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman pa apwouve okenn jeton oswa emetè jeton. Ou dwe sèlman kontinye si ou fè konfyans nan emetè a epi ka devlopè kont yo.",
     "trustLineIsAlreadyExist": "Jeton sa a deja egziste. Ou pa ka ajoute menm jeton an ankò.",
     "issuerAddressCopiedToClipboard": "Adrès emetè kopye nan pòt-papye",

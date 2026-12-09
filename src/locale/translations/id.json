@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "Membatasi konfigurasi yang terdeteksi",
     "suboptimalConfigurationDetected": "Konfigurasi suboptimal terdeteksi",
     "moreInfoAndFix": "Info lebih lanjut & memperbaiki",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs/Xaman tidak mendukung penerbit token atau token apapun. Anda hanya harus melanjutkan jika Anda percaya pada penerbit token.\r\nDalam hal pertanyaan atau masalah mengenai token (TrustLine) Anda akan perlu menghubungi penerbit token.\r\n\r\nLanjutkan dengan risikonya sendiri.",
     "trustLineIsAlreadyExist": "Token ini sudah ada. Anda tidak dapat menambahkan token yang sama lagi.",
     "issuerAddressCopiedToClipboard": "Alamat penerbit disalin ke clipboard",

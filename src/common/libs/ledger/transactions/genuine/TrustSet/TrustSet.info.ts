@@ -13,6 +13,8 @@ import TrustSet from './TrustSet.class';
 import { MutationsMixinType } from '@common/libs/ledger/mixin/types';
 import { ExplainerAbstract } from '@common/libs/ledger/factory/types';
 import { OperationActions } from '@common/libs/ledger/parser/types';
+import { LedgerEntryTypes } from '@common/libs/ledger/types/enums';
+import { DiffType, ModifiedNode } from '@common/libs/ledger/types/transaction';
 
 /* Constants ==================================================================== */
 // the flag of a transaction that is inside a Batch
@@ -37,6 +39,13 @@ class TrustSetInfo extends ExplainerAbstract<TrustSet, MutationsMixinType> {
             if (ownerCountChange.action === OperationActions.INC) {
                 return Localize.t('events.addedATrustLine');
             }
+            // One object less for the account is not always a token less. The result of the ledger tells it:
+            // the label is "removed" when the ledger deleted the line, or when the account gave up its limit
+            // on a line that stays for the other side. Another change of a line that stays (an issuer that
+            // only clears No Ripple on its side; a Ticket that the transaction used) is "updated".
+            if (this.lineChangedNotRemoved()) {
+                return Localize.t('events.updatedATrustLine');
+            }
             return Localize.t('events.removedATrustLine');
         }
         // Not on the ledger yet (the review of a sign request): there is no result to read. A limit for a
@@ -52,6 +61,49 @@ class TrustSetInfo extends ExplainerAbstract<TrustSet, MutationsMixinType> {
             return Localize.t('events.addATrustLine');
         }
         return Localize.t('events.updatedATrustLine');
+    }
+
+    /**
+     * The owner count of the account went down. Did the transaction only change the line (true), or did the
+     * account remove its token (false)? From the result of the ledger:
+     *  - the ledger deleted the line: removed;
+     *  - the ledger changed the line, and the side of the sender had a limit above zero and has a limit of zero
+     *    now: removed. The line can stay on the ledger for the other side (a setting or a freeze there), but
+     *    the sender gave up the token;
+     *  - the ledger changed the line in another way: changed.
+     * False also when the result does not tell it (no line in it, no side of the sender): the label then stays
+     * as it was.
+     */
+    private lineChangedNotRemoved(): boolean {
+        try {
+            const nodes = this.item.MetaData?.AffectedNodes;
+            if (!Array.isArray(nodes)) {
+                return false;
+            }
+            const lineOf = (diffType: DiffType) =>
+                nodes.find((node) => node?.[diffType]?.LedgerEntryType === LedgerEntryTypes.RippleState)?.[diffType];
+            if (lineOf(DiffType.DeletedNode)) {
+                return false;
+            }
+            const line: ModifiedNode | undefined = lineOf(DiffType.ModifiedNode);
+            if (!line) {
+                return false;
+            }
+            const side = (['LowLimit', 'HighLimit'] as const).find(
+                (name) => line.FinalFields?.[name]?.issuer === this.item.Account,
+            );
+            if (!side) {
+                return false;
+            }
+            const limitBefore = line.PreviousFields?.[side]?.value;
+            const gaveUpLimit =
+                limitBefore !== undefined &&
+                Number(limitBefore) > 0 &&
+                Number(line.FinalFields?.[side]?.value) === 0;
+            return !gaveUpLimit;
+        } catch {
+            return false;
+        }
     }
 
     private isInnerOfBatch(): boolean {
@@ -86,7 +138,7 @@ class TrustSetInfo extends ExplainerAbstract<TrustSet, MutationsMixinType> {
     generateDescription(): string {
         const ownerCountChange = this.item.OwnerCountChange(this.account.address);
 
-        if (ownerCountChange && ownerCountChange.action === OperationActions.DEC) {
+        if (ownerCountChange && ownerCountChange.action === OperationActions.DEC && !this.lineChangedNotRemoved()) {
             return Localize.t('events.itRemovedTrustLineCurrencyTo', {
                 currency: NormalizeCurrencyCode(this.item.Currency),
                 issuer: this.item.Issuer,

@@ -59,6 +59,11 @@ export interface GatewayBalancesResponse extends BaseResponse {
      */
     balances?: { [address: string]: GatewayBalance[] };
     /**
+     * Amounts issued on lines that the account froze. They are not in `obligations`. The keys are the
+     * addresses of the holders and the values are arrays of the currency amounts they hold.
+     */
+    frozen_balances?: { [address: string]: GatewayBalance[] };
+    /**
      * Total amounts held that are issued by others. In the recommended
      * configuration, the issuing address should have none.
      */

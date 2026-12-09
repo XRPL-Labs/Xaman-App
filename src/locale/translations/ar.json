@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "تم اكتشاف تكوين مقيد",
     "suboptimalConfigurationDetected": "تم اكتشاف تكوين غير مثالي",
     "moreInfoAndFix": "مزيد من المعلومات والإصلاح",
+    "fix": "Fix",
     "addingTrustLineWarning": "لا تؤيد XRPL Labs / Xaman أي رمز أو مُصدر رمز. يجب عليك المتابعة فقط إذا كنت تثق في مُصدر الرمز.\r\nفي حالة الأسئلة أو المشاكل المتعلقة بالرمز (TrustLine) ستحتاج إلى الاتصال بمُصدر الرمز.\r\n\r\nتابع على مسؤوليتك الخاصة.",
     "trustLineIsAlreadyExist": "هذا الرمز موجود بالفعل. لا يمكنك إضافة نفس الرمز مرة أخرى.",
     "issuerAddressCopiedToClipboard": "تم نسخ عنوان المُصدر إلى الحافظة",

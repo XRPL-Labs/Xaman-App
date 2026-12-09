@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "S'ha detectat una configuració restringida",
     "suboptimalConfigurationDetected": "Configuració subòptima detectada",
     "moreInfoAndFix": "Més informació i solucionar",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman no avala cap token ni cap emissor de tokens. Continua només en el cas que l'emissor del token sigui de la teva confiança.\r\nEn cas de dubtes o problemes amb relació al token (Línia de confiança) hauràs de contactar amb l'emissor del token.\r\nSi continues ho fas al teu propi risc.\r\n",
     "trustLineIsAlreadyExist": "Aquest token ja existeix. No pots tornar a afegir el mateix token un altre cop.",
     "issuerAddressCopiedToClipboard": "Adreça de l'emissor copiada al porta-retalls",

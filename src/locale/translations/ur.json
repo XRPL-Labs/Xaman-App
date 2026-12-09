@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "محدود کرنے والی ترتیب کا پتہ چلا",
     "suboptimalConfigurationDetected": "ذیلی بہترین ترتیب کا پتہ چلا",
     "moreInfoAndFix": "مزید معلومات اور طے کریں",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman does not endorse any token or token issuer. You should only proceed if you trust the token issuer.\r\nIn case of questions or problems regarding the token (TrustLine) you will need to contact the token issuer.\r\n\r\nContinue at your own risk.",
     "trustLineIsAlreadyExist": "یہ ٹوکن پہلے سے موجود ہے۔ آپ ایک ہی ٹوکن دوبارہ شامل نہیں کر سکتے۔",
     "issuerAddressCopiedToClipboard": "جاری کنندہ ایڈریس کلپ بورڈ پر کاپی ہو گیا",

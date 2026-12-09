@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "Restriction de la configuration détectée",
     "suboptimalConfigurationDetected": "Configuration sous-optimale détectée",
     "moreInfoAndFix": "Plus d'informations et de correctifs",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman n'endosse aucun émetteur de jeton ou de jeton. Vous ne devez procéder que si vous faites confiance à l'émetteur du jeton.\nEn cas de questions ou de problèmes concernant le jeton (Ligne de confiance), vous devez contacter l'émetteur du jeton.\n\nContinuez à vos propres risques.",
     "trustLineIsAlreadyExist": "Ce jeton existe déjà. Vous ne pouvez pas ajouter le même jeton.",
     "issuerAddressCopiedToClipboard": "Adresse de l'émetteur copiée dans le presse-papiers",

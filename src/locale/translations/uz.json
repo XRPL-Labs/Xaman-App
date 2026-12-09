@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "Aniqlangan konfiguratsiyani cheklash",
     "suboptimalConfigurationDetected": "Optimal bo'lmagan konfiguratsiya aniqlandi",
     "moreInfoAndFix": "Qo'shimcha ma'lumot va tuzatish",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman hech qanday token yoki token emitentini tasdiqlamaydi. Siz token emitentiga ishonganingizda davom etishingiz kerak.\r\nAgar token (TrustLine) bilan bog'liq savollar yoki muammolar yuzaga kelsa, siz token emitentiga murojaat qilishingiz kerak bo'ladi.",
     "trustLineIsAlreadyExist": "Bu token allaqachon mavjud. Siz bir xil tokenni qayta qo'sha olmaysiz",
     "issuerAddressCopiedToClipboard": "Emitent manzili buferga ko'chirildi",

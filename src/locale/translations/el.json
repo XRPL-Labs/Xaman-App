@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "Εντοπίστηκε ρύθμιση περιορισμού",
     "suboptimalConfigurationDetected": "Εντοπίστηκε υποβέλτιστη διαμόρφωση",
     "moreInfoAndFix": "Περισσότερες πληροφορίες & διόρθωση",
+    "fix": "Fix",
     "addingTrustLineWarning": "Το XRPL Labs/Xaman δεν υποστηρίζει κανένα διακριτικό ή εκδότη διακριτικών. Θα πρέπει να προχωρήσετε μόνο αν εμπιστεύεστε τον εκδότη του διακριτικού.\nΣε περίπτωση ερωτήσεων ή προβλημάτων σχετικά με το διακριτικό (Trust Line) θα πρέπει να επικοινωνήσετε με τον εκδότη του διακριτικού.\n\nΣυνεχίστε με δικό σας ρίσκο.",
     "trustLineIsAlreadyExist": "Αυτό το token υπάρχει ήδη. Δεν μπορείτε να προσθέσετε το ίδιο token ξανά.",
     "issuerAddressCopiedToClipboard": "Issuer address copied to the clipboard",

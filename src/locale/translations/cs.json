@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "Byla zjištěna omezení konfigurace",
     "suboptimalConfigurationDetected": "Zjištěna neoptimální konfigurace",
     "moreInfoAndFix": "Další informace a oprava",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs/Xaman neschvaluje žádný token nebo vydavatele tokenu. Měli byste pokračovat pouze v případě, že důvěřujete vydavateli tokenů.\r\nV případě otázek nebo problémů týkajících se tokenu (Trust Line) se musíte obrátit na vydavatele tokenu.\r\n\r\nPokračujte ve svém vlastním riziku.",
     "trustLineIsAlreadyExist": "Trustline již existuje",
     "issuerAddressCopiedToClipboard": "Adresa vydavatele zkopírována do schránky",

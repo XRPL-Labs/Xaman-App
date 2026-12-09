@@ -149,6 +149,146 @@ describe('TrustSet tx', () => {
             });
         });
 
+        // One object less for the account is not always a token less. The result of the ledger tells it:
+        //   the ledger deleted the line                                        → removed
+        //   the sender gave up its limit, the line stays for the other side    → removed (the token is gone for it)
+        //   another change of a line that stays (an issuer that only clears No Ripple on its side, a Ticket
+        //   that the transaction used)                                         → updated
+        describe('a transaction that lowers the owner count of the account', () => {
+            const ISSUER = 'rhr8s3nSVJUFwkApgLP32XyYQXZ28Xphfc';
+            const HOLDER = 'razqQKzJRdB4UxFPWf5NEpEG3WMkmwgcXA';
+            const trustSet = (Account: string, peer: string, value: string, more: object = {}) => ({
+                TransactionType: 'TrustSet',
+                Account,
+                LimitAmount: { currency: 'USD', issuer: peer, value },
+                ...more,
+            });
+            const limit = (issuer: string, value: string) => ({ currency: 'USD', issuer, value });
+            const balance = (value: string) => ({ currency: 'USD', issuer: 'rrrrrrrrrrrrrrrrrrrrBZbvji', value });
+            const ownerCountDown = (Account: string) => ({
+                ModifiedNode: {
+                    LedgerEntryType: 'AccountRoot',
+                    LedgerIndex: '7A5C344F34A4F509CA0F211A23B076D9153061ABE9A4CF1C68D359EC7E9443D4',
+                    PreviousFields: { Sequence: 10, OwnerCount: 2, Balance: '31000000' },
+                    FinalFields: { Flags: 0, Sequence: 11, OwnerCount: 1, Balance: '30999988', Account },
+                },
+            });
+            const lineNode = (diffType: string, fields: object) => ({
+                [diffType]: {
+                    LedgerEntryType: 'RippleState',
+                    LedgerIndex: '5DCC9786FDDEC880D7D60FAF0218BB3A534257E2D5F4247DB1CEACF136EE62C5',
+                    ...fields,
+                },
+            });
+            const ticketUsed = {
+                DeletedNode: {
+                    LedgerEntryType: 'Ticket',
+                    LedgerIndex: 'B5893F42A404E7E9D720AD5453F0856F2496C3F895667634AC5D353092E06A02',
+                    FinalFields: { Account: HOLDER, Flags: 0, OwnerNode: '0', TicketSequence: 7 },
+                },
+            };
+            const infoOf = (json: any, nodes: any[]) =>
+                new TrustSetInfo(
+                    new Mixed(json, { TransactionResult: 'tesSUCCESS', TransactionIndex: 1, AffectedNodes: nodes } as any),
+                    { address: json.Account } as any,
+                );
+            const UPDATED = Localize.t('events.updatedATrustLine');
+            const REMOVED = Localize.t('events.removedATrustLine');
+            const removedText = (peer: string) => `It removed TrustLine currency USD to ${peer}`;
+            const limitText = (value: string, peer: string, account: string) =>
+                `It establishes ${value} as the maximum amount of USD from ${peer} that ${account} is willing to hold.`;
+
+            // the issuer (low side) only clears No Ripple on its side: before, reserve + No Ripple on both sides
+            // (0x00330000); after, only on the side of the holder. No limit of the issuer changes.
+            const clearNoRipple = trustSet(ISSUER, HOLDER, '0', { Flags: 0x00040000 });
+            const issuerLine = {
+                Balance: balance('-10'),
+                LowLimit: limit(ISSUER, '0'),
+                HighLimit: limit(HOLDER, '1000'),
+            };
+
+            it('an issuer only clears No Ripple on its side, the line stays: "Token Updated"', () => {
+                const stays = infoOf(clearNoRipple, [
+                    lineNode('ModifiedNode', {
+                        FinalFields: { ...issuerLine, Flags: 0x00220000 },
+                        PreviousFields: { Flags: 0x00330000 },
+                    }),
+                    ownerCountDown(ISSUER),
+                ]);
+                expect(stays.getEventsLabel()).toEqual(UPDATED);
+                expect(stays.generateDescription()).toEqual(limitText('0', HOLDER, ISSUER));
+            });
+
+            it('the ledger deleted the line: "Removed a token", as before', () => {
+                const gone = infoOf(clearNoRipple, [
+                    lineNode('DeletedNode', {
+                        FinalFields: { ...issuerLine, Flags: 0 },
+                        PreviousFields: { Flags: 0x00010000 },
+                    }),
+                    ownerCountDown(ISSUER),
+                ]);
+                expect(gone.getEventsLabel()).toEqual(REMOVED);
+                expect(gone.generateDescription()).toEqual(removedText(HOLDER));
+            });
+
+            // A holder removes its token (limit from 1000 to 0, no balance). The issuer has No Ripple on its
+            // side, so the ledger keeps the line for the issuer: a ModifiedNode, not a DeletedNode.
+            it.each([
+                ['the low account', 'LowLimit', 'HighLimit', 0x00200000 | 0x00020000],
+                ['the high account', 'HighLimit', 'LowLimit', 0x00100000 | 0x00010000],
+            ])('a holder (%s) gives up its limit, the line stays for the issuer: "Removed a token"', (_n, own, other, flags) => {
+                const removes = infoOf(trustSet(HOLDER, ISSUER, '0'), [
+                    lineNode('ModifiedNode', {
+                        FinalFields: {
+                            Balance: balance('0'),
+                            [own]: limit(HOLDER, '0'),
+                            [other]: limit(ISSUER, '0'),
+                            Flags: flags,
+                        },
+                        PreviousFields: { [own]: limit(HOLDER, '1000'), Flags: 0x00330000 },
+                    }),
+                    ownerCountDown(HOLDER),
+                ]);
+                expect(removes.getEventsLabel()).toEqual(REMOVED);
+                expect(removes.generateDescription()).toEqual(removedText(ISSUER));
+            });
+
+            it('a Ticket that the transaction used lowers the owner count; the line only changes: "Token Updated"', () => {
+                const line = { Balance: balance('5'), LowLimit: limit(HOLDER, '200'), HighLimit: limit(ISSUER, '0') };
+                // the limit goes up, from 100 to 200
+                const raised = infoOf(trustSet(HOLDER, ISSUER, '200', { Sequence: 0, TicketSequence: 7 }), [
+                    ticketUsed,
+                    lineNode('ModifiedNode', {
+                        FinalFields: { ...line, Flags: 0x00010000 },
+                        PreviousFields: { LowLimit: limit(HOLDER, '100') },
+                    }),
+                    ownerCountDown(HOLDER),
+                ]);
+                expect(raised.getEventsLabel()).toEqual(UPDATED);
+                expect(raised.generateDescription()).toEqual(limitText('200', ISSUER, HOLDER));
+                // only a flag changes, the limit stays
+                const flagOnly = infoOf(trustSet(HOLDER, ISSUER, '200', { Sequence: 0, TicketSequence: 7 }), [
+                    ticketUsed,
+                    lineNode('ModifiedNode', {
+                        FinalFields: { ...line, Flags: 0x00110000 },
+                        PreviousFields: { Flags: 0x00010000 },
+                    }),
+                    ownerCountDown(HOLDER),
+                ]);
+                expect(flagOnly.getEventsLabel()).toEqual(UPDATED);
+            });
+
+            it('a result that does not tell what became of the line: "Removed a token", as before', () => {
+                expect(infoOf(clearNoRipple, [ownerCountDown(ISSUER)]).getEventsLabel()).toEqual(REMOVED);
+                // a changed line without a side of the sender
+                const otherLine = lineNode('ModifiedNode', {
+                    FinalFields: { Balance: balance('0'), LowLimit: limit('rOther1', '0'), HighLimit: limit('rOther2', '0') },
+                    PreviousFields: { Flags: 0x00330000 },
+                });
+                expect(infoOf(clearNoRipple, [otherLine, ownerCountDown(ISSUER)]).getEventsLabel()).toEqual(REMOVED);
+            });
+        });
+
         describe('getParticipants()', () => {
             it('should return the expected participants', () => {
                 expect(info.getParticipants()).toStrictEqual({

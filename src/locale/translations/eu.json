@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "Murriztapen konfigurazioa detektatu da",
     "suboptimalConfigurationDetected": "Konfigurazio ez optimoa detektatu da",
     "moreInfoAndFix": "Informazio gehiago & konponketa",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman does not endorse any token or token issuer. You should only proceed if you trust the token issuer.\r\nIn case of questions or problems regarding the token (TrustLine) you will need to contact the token issuer.\r\n\r\nContinue at your own risk.",
     "trustLineIsAlreadyExist": "Token hau dagoeneko existitzen da. Ezin duzu token bera berriro gehitu.",
     "issuerAddressCopiedToClipboard": "Igorlearen helbidea arbelera kopiatu da",

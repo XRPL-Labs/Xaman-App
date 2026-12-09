@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "Atklāta ierobežojoša konfigurācija",
     "suboptimalConfigurationDetected": "Atklāta neoptimāla konfigurācija",
     "moreInfoAndFix": "Vairāk info un labojums",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman neapstiprina nevienu tokenu vai tokenu izdevēju. Jums vajadzētu turpināt tikai tad, ja uzticaties tokena izdevējam.\r\nJautājumu vai problēmu gadījumā attiecībā uz tokenu (TrustLine) jums būs jāsazinās ar tokena izdevēju.\r\n\r\nTurpiniet uz savu risku.",
     "trustLineIsAlreadyExist": "Šis tokens jau eksistē. Jūs nevarat pievienot to pašu tokenu vēlreiz.",
     "issuerAddressCopiedToClipboard": "Izdevēja adrese nokopēta starpliktuvē",

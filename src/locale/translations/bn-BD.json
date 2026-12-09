@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "সীমাবদ্ধ কনফিগারেশন সনাক্ত করা হয়েছে",
     "suboptimalConfigurationDetected": "উপোপযুক্ত কনফিগারেশন সনাক্ত করা হয়েছে",
     "moreInfoAndFix": "আরও তথ্য এবং ঠিক করুন",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman কোনো টোকেন বা টোকেন ইস্যুকারীকে সমর্থন করে না। আপনার শুধুমাত্র এগিয়ে যাওয়া উচিত যদি আপনি ইস্যুকারীকে বিশ্বাস করেন।",
     "trustLineIsAlreadyExist": "এই টোকেন ইতিমধ্যে বিদ্যমান। আপনি একই টোকেন আবার যোগ করতে পারবেন না।",
     "issuerAddressCopiedToClipboard": "ইস্যুকারী ঠিকানা ক্লিপবোর্ডে কপি করা হয়েছে",

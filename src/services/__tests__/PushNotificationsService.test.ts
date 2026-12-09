@@ -46,6 +46,23 @@ describe('PushNotificationsService', () => {
         expect(pushNotificationsService.initialized).toBe(true);
     });
 
+    it('makes the listeners one time, also when the permission is told again (Settings > Advanced)', () => {
+        const listeners = jest.spyOn(pushNotificationsService, 'createNotificationListeners');
+        listeners.mockImplementation(() => {});
+        listeners.mockClear();
+        const before = (pushNotificationsService as any).initialized;
+        try {
+            (pushNotificationsService as any).initialized = false;
+            pushNotificationsService.onPermissionGranted();
+            pushNotificationsService.onPermissionGranted();
+            pushNotificationsService.onPermissionGranted();
+            expect(listeners).toHaveBeenCalledTimes(1);
+        } finally {
+            (pushNotificationsService as any).initialized = before;
+            listeners.mockRestore();
+        }
+    });
+
     it('finishes launch without waiting for an FCM token when the network is unavailable', async () => {
         const token = jest.spyOn(pushNotificationsService, 'getToken').mockImplementation(() => new Promise(() => {}));
         try {

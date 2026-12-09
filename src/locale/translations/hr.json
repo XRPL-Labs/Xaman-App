@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "Otkriveno je ograničenje konfiguracije",
     "suboptimalConfigurationDetected": "Otkrivena neoptimalna konfiguracija",
     "moreInfoAndFix": "Više informacija i popravak",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman ne podržava izdavatelj tokena ili tokena. Trebali biste nastaviti samo ako vjerujete izdavaču tokena.\nU slučaju pitanja ili problema koji se odnose na token (Trust Line), trebate kontaktirati izdavača tokena.\n\nNastavi na svoj vlastiti rizik.",
     "trustLineIsAlreadyExist": "Ovaj token već postoji. Ne možete ponovno dodati istu oznaku.",
     "issuerAddressCopiedToClipboard": "Adresa izdavatelja kopirana u međuspremnik",

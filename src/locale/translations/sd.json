@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "پابندي ڪندڙ ترتيب معلوم ٿيل",
     "suboptimalConfigurationDetected": "ذيلي بهترين ترتيب معلوم ٿيل",
     "moreInfoAndFix": "وڌيڪ معلومات ۽ درستگي",
+    "fix": "درست ڪريو",
     "addingTrustLineWarning": "XRPL Labs / Xaman ڪنھن به ٽوڪن يا ان جي جاري ڪندڙ جي توثيق نٿا ڪن. رڳو تڏھن اڳتي وڌو جڏھن جاري ڪندڙ تي ڀروسو ھجي.\nٽوڪن يا TrustLine بابت سوالن يا مسئلن لاءِ جاري ڪندڙ سان رابطو ڪرڻو پوندو.\n\nپنھنجي ذميواري تي اڳتي وڌو.",
     "trustLineIsAlreadyExist": "TrustLine اڳ ۾ موجود آھي",
     "issuerAddressCopiedToClipboard": "جاري ڪندڙ پتو ڪلپ بورڊ ۾ ڪاپي ڪيو ويو",

@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "Đã phát hiện cấu hình hạn chế",
     "suboptimalConfigurationDetected": "Đã phát hiện cấu hình không tối ưu",
     "moreInfoAndFix": "Thêm thông tin và sửa chữa",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman không xác nhận bất kỳ token hoặc nhà phát hành token nào. Bạn chỉ nên tiếp tục nếu bạn tin tưởng nhà phát hành token.\r\nTrong trường hợp có câu hỏi hoặc vấn đề liên quan đến token (TrustLine), bạn sẽ cần liên hệ với nhà phát hành token.\r\n\r\nTiếp tục với rủi ro của riêng bạn.",
     "trustLineIsAlreadyExist": "Token này đã tồn tại. Bạn không thể thêm cùng một token lần nữa.",
     "issuerAddressCopiedToClipboard": "Đã sao chép địa chỉ nhà phát hành vào bộ nhớ tạm",

@@ -1278,7 +1278,7 @@ class TokenSettingsOverlay extends Component<Props, State> {
                 },
                 {
                     testID: 'token-configuration-fix-button',
-                    text: 'Fix',
+                    text: Localize.t('asset.fix'),
                     onPress: () => this.repairIssuerLine(facts),
                     light: false,
                 },
@@ -1464,7 +1464,7 @@ class TokenSettingsOverlay extends Component<Props, State> {
                 },
                 {
                     testID: 'token-configuration-fix-button',
-                    text: 'Fix',
+                    text: Localize.t('asset.fix'),
                     onPress: fixMethod,
                     light: false,
                 },

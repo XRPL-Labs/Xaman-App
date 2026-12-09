@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "Rajoittava konfiguraatio havaittu",
     "suboptimalConfigurationDetected": "Alioptimaalinen konfiguraatio havaittu",
     "moreInfoAndFix": "Lisätietoja ja korjauksia",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman ei tue mitään tokenia tai tokenin myöntäjää. Sinun tulisi jatkaa vain, jos luotat tokenin myöntäjään.\r\nJos sinulla on kysymyksiä tai ongelmia tokenin (TrustLine) suhteen, sinun on otettava yhteyttä tokenin myöntäjään.\r\n\r\nJatka omalla vastuullasi.",
     "trustLineIsAlreadyExist": "Tämä token on jo olemassa. Et voi lisätä samaa tokenia uudelleen.",
     "issuerAddressCopiedToClipboard": "Myöntäjän osoite kopioitu leikepöydälle",

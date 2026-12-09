@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, AppState, BackHandler } from 'react-native';
+import { Alert, AppState, BackHandler, Linking, Platform } from 'react-native';
 import { Navigation } from 'react-native-navigation';
 import TestRenderer, { act, ReactTestRenderer } from 'react-test-renderer';
 
@@ -313,6 +313,100 @@ it('answers a clipboard tap with a type that the caller does not take, and stays
     act(() => modal.handle('not-for-this-screen'));
     expect(Toast).toHaveBeenCalledTimes(1);
     expect(onRead).not.toHaveBeenCalled();
+});
+
+describe('Android: a clipboard item without text (a picture) comes as the text "null"', () => {
+    it('is an empty clipboard for "Import from Clipboard": the message, no dialog, the scanner reads on', async () => {
+        jest.replaceProperty(Platform, 'OS', 'android');
+        mount(); appear();
+        jest.spyOn(Clipboard, 'getString').mockResolvedValueOnce('null').mockResolvedValueOnce('next-public-content');
+        await act(async () => { await modal.checkClipboardContent(); });
+        expect(Toast).toHaveBeenCalledTimes(1);
+        expect(Toast).toHaveBeenCalledWith(Localize.t('scan.clipboardHasNothingToImport'));
+        expect(handle).not.toHaveBeenCalled();
+        expect(Alert.alert).not.toHaveBeenCalled();
+        await act(async () => { await modal.checkClipboardContent(); });
+        expect(handle).toHaveBeenCalledTimes(1);
+        expect(handle).toHaveBeenCalledWith('next-public-content', true);
+    });
+
+    it('does not go to the screen that opened the scanner (the scanner of an xApp)', async () => {
+        jest.replaceProperty(Platform, 'OS', 'android');
+        const onRead = jest.fn();
+        act(() => {
+            tree = TestRenderer.create(
+                <ScanModal onClose={closeCallback} onRead={onRead} blackList={[StringType.XrplSecret]} />,
+            );
+        });
+        modal = tree!.root.findByType(ScanModal).instance;
+        appear();
+        jest.spyOn(Clipboard, 'getString').mockResolvedValueOnce('null');
+        await act(async () => { await modal.checkClipboardContent(); });
+        expect(onRead).not.toHaveBeenCalled();
+        expect(Navigator.dismissModal).not.toHaveBeenCalled();
+        expect(Toast).toHaveBeenCalledTimes(1);
+        expect(Toast).toHaveBeenCalledWith(Localize.t('scan.clipboardHasNothingToImport'));
+    });
+
+    it('iOS gives no such text for a picture: the text "null" goes on as each other text', async () => {
+        jest.replaceProperty(Platform, 'OS', 'ios');
+        mount(); appear();
+        jest.spyOn(Clipboard, 'getString').mockResolvedValueOnce('null');
+        await act(async () => { await modal.checkClipboardContent(); });
+        expect(Toast).not.toHaveBeenCalled();
+        expect(handle).toHaveBeenCalledWith('null', true);
+    });
+});
+
+describe('an address of xaman.app that goes to the browser', () => {
+    const page = 'https://help.xaman.app/app/getting-started-with-xaman';
+
+    it.each([
+        ['the camera', () => act(() => scanner().props.onRead(page))],
+        ['the clipboard', async () => {
+            jest.spyOn(Clipboard, 'getString').mockResolvedValueOnce(page);
+            await act(async () => { await modal.checkClipboardContent(); });
+        }],
+    ])('from %s: the browser gets it and the scanner closes (before: it stayed open and dead)', async (_n, read) => {
+        const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as any);
+        mount(); appear();
+        handle.mockRestore();
+        await read();
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(open).toHaveBeenCalledWith(page);
+        expect(Navigator.dismissModal).toHaveBeenCalledTimes(1);
+        expect(closeCallback).toHaveBeenCalledTimes(1);
+        expect(scanner().props.visible).toBe(false);
+        expect(Alert.alert).not.toHaveBeenCalled();
+        expect(Toast).not.toHaveBeenCalled();
+        // a read that is still on its way from the camera opens no second page
+        act(() => scanner().props.onRead(page));
+        expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('the system can not open the address: a message, no error without a handler, the scanner closes', async () => {
+        const open = jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no app for this address'));
+        mount(); appear();
+        handle.mockRestore();
+        act(() => scanner().props.onRead(page));
+        await flush();
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(Toast).toHaveBeenCalledTimes(1);
+        expect(Toast).toHaveBeenCalledWith(Localize.t('global.cannotOpenLink'));
+        expect(Navigator.dismissModal).toHaveBeenCalledTimes(1);
+        expect(closeCallback).toHaveBeenCalledTimes(1);
+    });
+
+    it('an address of another host stays in the scanner: the dialog, as before', () => {
+        const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as any);
+        mount(); appear();
+        handle.mockRestore();
+        act(() => scanner().props.onRead('https://xaman.app.other.example/page'));
+        expect(open).not.toHaveBeenCalled();
+        expect(Navigator.dismissModal).not.toHaveBeenCalled();
+        expect(closeCallback).not.toHaveBeenCalled();
+        expect(Alert.alert).toHaveBeenCalledTimes(1);
+    });
 });
 
 it('rejects camera callbacks after unmount', () => {

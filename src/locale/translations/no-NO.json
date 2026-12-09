@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "Begrensende konfigurasjon oppdaget",
     "suboptimalConfigurationDetected": "Suboptimal konfigurasjon oppdaget",
     "moreInfoAndFix": "Mer informasjon og retting",
+    "fix": "Rett",
     "addingTrustLineWarning": "XRPL Labs/Xaman godkjenner ikke noe token eller tokenutsteder. Du bør bare fortsette hvis du stoler på tokenutstederen.\r\nI tilfelle spørsmål eller problemer angående tokenet (TrustLine) må du kontakte tokenutstederen.\r\n\r\nFortsett på egen risiko.",
     "trustLineIsAlreadyExist": "Denne enheten eksistrer allerede. Du kan ikke legge til denne enheten flere ganger.",
     "issuerAddressCopiedToClipboard": "Utstederadresse kopiert til utklippstavlen",

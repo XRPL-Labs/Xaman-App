@@ -220,6 +220,9 @@ describe('the configuration warning and its "Fix"', () => {
         const dialog = (Navigator.showAlertModal as jest.Mock).mock.calls.at(-1)[0];
         expect(dialog.text).toContain('asset.ripplingMisconfigurationWarning2');
         const fix = dialog.buttons.find((button: any) => button.testID === 'token-configuration-fix-button');
+        // the name of the button is a text of the locale files (it was the English word in the code)
+        expect(fix.text).toBe('asset.fix');
+        expect(dialog.buttons.map((button: any) => button.text)).toEqual(['global.back', 'asset.fix']);
 
         await fix.onPress();
         await flush();
@@ -380,6 +383,8 @@ describe('the issuing side of a line with No Ripple on its side (issue 725)', ()
     const lastDialog = () => (Navigator.showAlertModal as jest.Mock).mock.calls.at(-1)?.[0];
     const pressFix = async () => {
         const fix = lastDialog().buttons.find((button: any) => button.testID === 'token-configuration-fix-button');
+        // the name of the button is a text of the locale files (it was the English word in the code)
+        expect(lastDialog().buttons.map((button: any) => button.text)).toEqual(['global.back', 'asset.fix']);
         await fix.onPress();
         await flush();
     };

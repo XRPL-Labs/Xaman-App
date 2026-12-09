@@ -182,6 +182,11 @@ class AdvancedSettingsView extends Component<Props, State> {
                 return;
             }
 
+            // The permission can be there without a question from here (given in the system settings while
+            // the app runs): the listeners for notifications start now, not at the next start of the app.
+            // They start one time only: the service keeps that state.
+            PushNotificationsService.onPermissionGranted();
+
             // fetch the push token and send to backend
             const devicePushToken = await PushNotificationsService.getToken();
 

@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "Beperkende konfigurasie bespeur",
     "suboptimalConfigurationDetected": "Suboptimale konfigurasie opgespoor",
     "moreInfoAndFix": "Meer inligting en herstel",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman onderskryf nie enige token of token uitreiker nie. Jy moet slegs voortgaan as jy die token uitreiker vertrou.\r\nIn geval van vrae of probleme rakende die token (TrustLine) sal jy die token uitreiker moet kontak.\r\n\r\nGaan voort op jou eie risiko.",
     "trustLineIsAlreadyExist": "Hierdie token bestaan reeds. Jy kan nie dieselfde token weer byvoeg nie.",
     "issuerAddressCopiedToClipboard": "Uitreiker adres gekopieer na die knipbord",

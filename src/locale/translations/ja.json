@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "コンフィギュレーションの制限を検出",
     "suboptimalConfigurationDetected": "最適でない設定が検出されました",
     "moreInfoAndFix": "詳細情報および修正",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xamanは、いかなるトークンやトークン発行者も推奨していません。トークン発行者を信頼する場合にのみ手続きを行ってください。\r\nトークン（TrustLine）に関する質問や問題が発生した場合には、トークン発行者に連絡する必要があります。\r\n\r\nご自身のリスクでお進みください。",
     "trustLineIsAlreadyExist": "このトークンはすでに存在しています。同じトークンを追加することはできません。",
     "issuerAddressCopiedToClipboard": "発行者アドレスをクリップボードへコピーしました",

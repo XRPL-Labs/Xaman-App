@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "检测到限制性配置",
     "suboptimalConfigurationDetected": "检测到次优配置",
     "moreInfoAndFix": "更多信息和修复",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman does not endorse any token or token issuer. You should only proceed if you trust the token issuer.\r\nIn case of questions or problems regarding the token (TrustLine) you will need to contact the token issuer.\r\n\r\nContinue at your own risk.",
     "trustLineIsAlreadyExist": "此代币已存在。您无法再次添加相同的代币。",
     "issuerAddressCopiedToClipboard": "发行人地址已复制到剪贴板",

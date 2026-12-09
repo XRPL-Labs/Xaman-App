@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "Aptikta ribojanti konfigūracija",
     "suboptimalConfigurationDetected": "Aptikta neoptimali konfigūracija",
     "moreInfoAndFix": "Daugiau informacijos ir taisymas",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman neremia jokio žetono ar žetono emitento. Turėtumėte tęsti tik jei pasitikite žetono emitrentu.\r\nKlausimų ar problemų atveju dėl žetono (TrustLine) turėsite susisiekti su žetono emitrentu.\r\n\r\nTęskite savo rizika.",
     "trustLineIsAlreadyExist": "Šis žetonas jau egzistuoja. Negalite pridėti to paties žetono dar kartą.",
     "issuerAddressCopiedToClipboard": "Emitento adresas nukopijuotas į iškarpinę",

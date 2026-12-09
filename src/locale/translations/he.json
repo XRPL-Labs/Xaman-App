@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "זוהתה תצורה מגבילה",
     "suboptimalConfigurationDetected": "זוהתה תצורה לא אופטימלית",
     "moreInfoAndFix": "מידע נוסף ותיקון",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman does not endorse any token or token issuer. You should only proceed if you trust the token issuer.\r\nIn case of questions or problems regarding the token (TrustLine) you will need to contact the token issuer.\r\n\r\nContinue at your own risk.",
     "trustLineIsAlreadyExist": "טוקן זה כבר קיים. אתה לא יכול להוסיף את אותו טוקן שוב.",
     "issuerAddressCopiedToClipboard": "כתובת מנפיק הועתקה ללוח",

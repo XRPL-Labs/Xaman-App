@@ -78,6 +78,36 @@ declare interface LedgerService {
     emit<U extends keyof LedgerServiceEvent>(event: U, ...args: Parameters<LedgerServiceEvent[U]>): boolean;
 }
 
+/* Helpers  ==================================================================== */
+/**
+ * What an account issued, per currency, from an answer to `gateway_balances`.
+ *
+ * The ledger gives the total of the lines that are not frozen as `obligations`. The amount on a line that the
+ * account froze is not in that total: it comes apart, per holder, as `frozen_balances` (positive values). The
+ * issued total of a currency is the two together. A currency without a frozen line keeps the text of the ledger.
+ */
+const issuedTotals = (
+    obligations: GatewayBalancesResponse['obligations'],
+    frozenBalances: GatewayBalancesResponse['frozen_balances'],
+): { [currency: string]: string } => {
+    const totals: { [currency: string]: string } = { ...obligations };
+    if (!frozenBalances || typeof frozenBalances !== 'object') {
+        return totals;
+    }
+    Object.values(frozenBalances).forEach((balances) => {
+        if (!Array.isArray(balances)) return;
+        balances.forEach((balance) => {
+            if (typeof balance?.currency !== 'string' || !balance.currency) return;
+            const frozen = new BigNumber(balance.value);
+            if (!frozen.isFinite() || !frozen.isGreaterThan(0)) return;
+            const total = frozen.plus(has(totals, balance.currency) ? totals[balance.currency] : 0);
+            if (!total.isFinite()) return;
+            totals[balance.currency] = total.toFixed();
+        });
+    });
+    return totals;
+};
+
 /* Service  ==================================================================== */
 // how long a verification waits for the transaction in a validated ledger: time with a connection, and in all
 const VERIFY_SECONDS = 30;
@@ -417,7 +447,8 @@ class LedgerService extends EventEmitter {
                         return;
                     }
 
-                    const { obligations } = resp;
+                    // what the account issued, per currency: also the amount on the lines that it froze
+                    const obligations = issuedTotals(resp.obligations, resp.frozen_balances);
 
                     if (isEmpty(obligations)) {
                         resolve([]);

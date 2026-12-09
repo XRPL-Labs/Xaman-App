@@ -1379,6 +1379,7 @@
     "restrictingConfigurationDetected": "നിയന്ത്രിത കോൺഫിഗറേഷൻ കണ്ടെത്തി",
     "suboptimalConfigurationDetected": "ഉപാന്ത്യ കോൺഫിഗറേഷൻ കണ്ടെത്തി",
     "moreInfoAndFix": "കൂടുതൽ വിവരങ്ങൾ & ശരിയാക്കുക",
+    "fix": "Fix",
     "addingTrustLineWarning": "XRPL Labs / Xaman does not endorse any token or token issuer. You should only proceed if you trust the token issuer.\r\nIn case of questions or problems regarding the token (TrustLine) you will need to contact the token issuer.\r\n\r\nContinue at your own risk.",
     "trustLineIsAlreadyExist": "ഈ ടോക്കൺ ഇതിനകം നിലവിലുണ്ട്. നിങ്ങൾക്ക് ഇതേ ടോക്കൺ വീണ്ടും ചേർക്കാൻ കഴിയില്ല.",
     "issuerAddressCopiedToClipboard": "ഇഷ്യൂവർ വിലാസം ക്ലിപ്പ്ബോർഡിലേക്ക് പകർത്തി",
