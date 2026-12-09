@@ -6,7 +6,7 @@
 import { get, isEqual } from 'lodash';
 import EventEmitter from 'events';
 
-import { Alert, DeviceEventEmitter, Linking, NativeModules, Platform } from 'react-native';
+import { Alert, DeviceEventEmitter, Linking, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import { OptionsModalPresentationStyle, OptionsModalTransitionStyle } from 'react-native-navigation';
 import { utils as AccountLibUtils } from 'xrpl-accountlib';
 import { utils as firebaseUtils } from '@react-native-firebase/app';
@@ -192,6 +192,20 @@ class PushNotificationsService extends EventEmitter {
     };
 
     /**
+     * Android 13 and later: a notification shows only with the runtime permission POST_NOTIFICATIONS, and
+     * the messaging library does not ask for it (its `requestPermission` answers "authorized" on Android
+     * without a question). Ask the system here. Before Android 13 there is no such permission, and on iOS the
+     * library asks: true.
+     * A user who refused two times gets no question from the system any more: the answer is "not granted" at
+     * once, as on iOS, and the caller says how to enable notifications.
+     */
+    private requestSystemNotificationPermission = async (): Promise<boolean> => {
+        if (Platform.OS !== 'android' || Number(Platform.Version) < 33) return true;
+        const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+        return result === PermissionsAndroid.RESULTS.GRANTED;
+    };
+
+    /**
      * The token, or `TOKEN_LATE` when it is not there within `waitMs` (issue 729). Without `waitMs` it waits as
      * long as the token takes. A token that comes late is not lost: the next call of `getToken` gives it.
      */
@@ -258,6 +272,9 @@ class PushNotificationsService extends EventEmitter {
      */
     requestPermission = async (options?: { tokenWaitMs?: number }): Promise<boolean> => {
         try {
+            if (!(await this.requestSystemNotificationPermission())) {
+                return false;
+            }
             const authStatus = await messaging().requestPermission();
             const enabled =
                 authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
