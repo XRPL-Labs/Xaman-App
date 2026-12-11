@@ -13,6 +13,7 @@ const {
     androidHasTestId,
     androidReadTextByTestId,
     androidSwipeTestId,
+    clickAndroidTextIncludes,
     unlockAndroidPasscodeWhenItShows,
 } = require('../helpers/tapById');
 const {
@@ -207,6 +208,50 @@ Then('I use the Remit sender account', async () => {
     accountSteps.seed = seed;
     accountSteps.address = address;
     accountSteps.mnemonic = undefined;
+});
+
+/* The URITokens of the sender on Home (issue 829) ================================================== */
+// A row of the NFT list has no test ID: the row is found by the token ID, which is the second line of
+// the row. The list comes from the ledger and a row is a real row (not a placeholder) only after the
+// answer of the backend with the details, so the row can take some seconds.
+Then('I tap the row of a URIToken of the sender in the NFT list', { timeout: 2 * 60 * 1000 }, async () => {
+    assert(state.accounts, 'the Remit accounts are not prepared');
+    const token = state.accounts.tokens[0];
+    if (!isAndroid()) {
+        await waitFor(element(by.text(token))).toBeVisible().withTimeout(90000);
+        await element(by.text(token)).tap();
+        return;
+    }
+    const deadline = Date.now() + 90000;
+    while (Date.now() < deadline) {
+        if (await clickAndroidTextIncludes(token)) {
+            return;
+        }
+        await sleep(1000);
+    }
+    throw new Error(`the NFT list has no row with the URIToken ${token} of the sender`);
+});
+
+// The ID line of the dialog (a button that copies the ID) has the ID of the token of the tapped row.
+Given('the NFT dialog should be the dialog of that URIToken', async () => {
+    const token = state.accounts.tokens[0];
+    const read = async () => {
+        if (isAndroid()) {
+            return String((await androidReadTextByTestId('nft-actions-id')) || '');
+        }
+        const attributes = await element(by.id('nft-actions-id')).getAttributes();
+        return `${attributes.text || ''} ${attributes.label || ''}`;
+    };
+    const deadline = Date.now() + 10000;
+    let text = '';
+    while (Date.now() < deadline) {
+        text = await read();
+        if (text.replace(/\s/g, '').toUpperCase().includes(token.toUpperCase())) {
+            return;
+        }
+        await sleep(500);
+    }
+    throw new Error(`the NFT dialog does not show the URIToken ${token}: its ID line says "${text}"`);
 });
 
 Then('I create a Remit sign request with {string}', { timeout: 2 * 60 * 1000 }, async (what) => {

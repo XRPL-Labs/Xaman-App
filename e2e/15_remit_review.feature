@@ -53,6 +53,24 @@ Feature: Remit: the review shows what it carries, and the ledger gets what was r
         Given I should have 'home-tab-view'
         Given I should see same account address
 
+    # The sender owns its two URITokens here: a tap on one of them in the NFT list of Home opens the
+    # dialog of that NFT, with the viewer button and the two actions (issue 829). Nothing is signed.
+    Scenario: A tap on a URIToken of the sender on Home: the NFT dialog with its three buttons
+        Then I tap 'tab-Home'
+        Given I should have 'home-tab-view'
+        Then I tap 'assets-category-nfts'
+        Given I should have 'nft-list'
+        Then I tap the row of a URIToken of the sender in the NFT list
+        Given I should have 'nft-actions-overlay'
+        Given the NFT dialog should be the dialog of that URIToken
+        Given I should see 'nft-viewer-button'
+        Given I should see 'nft-send-button'
+        Given I should see 'nft-sell-button'
+        Then I tap 'nft-actions-close-button'
+        Given I should not have 'nft-actions-overlay'
+        Then I tap 'assets-category-tokens'
+        Given I should have 'token-list-container'
+
     Scenario Outline: A Remit with <what>: reviewed, signed, and on the ledger
         Then I create a Remit sign request with "<what>"
         Then I open the Remit sign request
