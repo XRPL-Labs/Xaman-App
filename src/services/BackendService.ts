@@ -27,7 +27,6 @@ import { InAppPurchaseReceipt } from '@common/libs/iap';
 import { LedgerObjectFactory } from '@common/libs/ledger/factory';
 import { NFTokenOffer, URIToken } from '@common/libs/ledger/objects';
 import { NFTokenOffer as LedgerNFTokenOffer, URIToken as LedgerURIToken } from '@common/libs/ledger/types/ledger';
-import { LedgerEntryTypes } from '@common/libs/ledger/types/enums';
 
 // services
 import PushNotificationsService from '@services/PushNotificationsService';
@@ -43,6 +42,7 @@ import { Props as TermOfUseViewProps } from '@screens/Settings/TermOfUse/types';
 import { AccountLinesTrustline } from '@common/libs/ledger/types/methods';
 import { AccountRepository } from '@store/repositories';
 import { EXTERNAL_ASSET_LIMIT, supportsExternalAssets } from '@common/helpers/externalAssets';
+import { isOpenOfferRequest } from '@services/offerRequest';
 
 /* Types  ==================================================================== */
 export interface RatesType {
@@ -704,12 +704,9 @@ class BackendService {
 
                                     const { node } = resp;
                                     if (node) {
-                                        if (
-                                            [LedgerEntryTypes.NFTokenOffer, LedgerEntryTypes.URIToken].includes(
-                                                node.LedgerEntryType,
-                                            ) &&
-                                            ledger_close_time
-                                        ) {
+                                        // Only what is an open offer in the ledger now: a URIToken stays
+                                        // after its sell offer is accepted or cancelled.
+                                        if (isOpenOfferRequest(node, account) && ledger_close_time) {
                                             // combine ledger time with the object so we have some dates to show
                                             return Object.assign(node, {
                                                 LedgerCloseTime: ledger_close_time,

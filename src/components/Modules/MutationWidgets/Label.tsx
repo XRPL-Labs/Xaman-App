@@ -14,6 +14,7 @@ import Localize from '@locale';
 
 import { Props } from './types';
 import { OperationActions } from '@common/libs/ledger/parser/types';
+import { getEventTitle } from '@common/utils/transactionTypeTitle';
 
 /* Types ==================================================================== */
 interface State {
@@ -38,7 +39,7 @@ class Label extends PureComponent<Props, State> {
         const { item, explainer } = this.props;
 
         this.setState({
-            label: explainer?.getEventsLabel() ?? item.Type,
+            label: getEventTitle(item, explainer),
         });
     };
 

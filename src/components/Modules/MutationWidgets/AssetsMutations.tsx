@@ -15,6 +15,7 @@ import styles from './styles';
 
 import { Props } from './types';
 import NetworkService from '@services/NetworkService';
+import { getEventTitle } from '@common/utils/transactionTypeTitle';
 
 const ACTION_DEC = 'DEC';
 const ACTION_INC = 'INC';
@@ -250,7 +251,7 @@ class AssetsMutations extends PureComponent<Props, State> {
                         <Text style={[
                             styles.thirdPartyTx,
                             AppStyles.bold,
-                        ]}>{item.Type}</Text>
+                        ]}>{getEventTitle(item, explainer)}</Text>
                         <Text style={[
                             styles.detailsValueText,
                             AppStyles.marginTopNegativeSml,

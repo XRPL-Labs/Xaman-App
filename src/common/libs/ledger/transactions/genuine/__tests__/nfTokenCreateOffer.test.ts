@@ -3,6 +3,8 @@
 import Localize from '@locale';
 
 import { MutationsMixin } from '@common/libs/ledger/mixin';
+import { MixingTypes } from '@common/libs/ledger/mixin/types';
+import { ExplainerFactory, TransactionFactory } from '@common/libs/ledger/factory';
 
 import { NFTokenCreateOffer, NFTokenCreateOfferInfo } from '../NFTokenCreateOffer';
 import nfTokenCreateOfferTemplate from './fixtures/NFTokenCreateOfferTx.json';
@@ -63,6 +65,61 @@ describe('NFTokenCreateOffer tx', () => {
             it('should return the expected label', () => {
                 const info = new NFTokenCreateOfferInfo(buyInstance, {} as any);
                 expect(info.getEventsLabel()).toEqual(Localize.t('events.createNFTOffer'));
+            });
+
+            it('is "create offer" for the account that made the offer', () => {
+                const { tx }: any = nfTokenCreateOfferTemplate.sellOffer;
+                const info = new NFTokenCreateOfferInfo(sellInstance, { address: tx.Account } as any);
+                expect(info.getEventsLabel()).toEqual(Localize.t('events.createNFTOffer'));
+            });
+
+            it('is "NFT offered to you" for the destination of the sell offer of another account', () => {
+                const { tx, meta }: any = nfTokenCreateOfferTemplate.sellOffer;
+                const DESTINATION = 'rrrrrrrrrrrrrrrrrrrrBZbvji';
+                const offer = new Mixed({ ...tx, Destination: DESTINATION }, meta);
+
+                expect(new NFTokenCreateOfferInfo(offer, { address: DESTINATION } as any).getEventsLabel()).toEqual(
+                    Localize.t('events.nftOfferedToYou'),
+                );
+                expect(Localize.t('events.nftOfferedToYou')).toEqual('NFT offered to you');
+                // the owner named in the offer is not the destination
+                expect(new NFTokenCreateOfferInfo(offer, { address: tx.Owner } as any).getEventsLabel()).toEqual(
+                    Localize.t('events.createNFTOffer'),
+                );
+            });
+
+            it('is "Offer on your NFT" for the owner of the NFT that another account wants to buy', () => {
+                const { tx, meta }: any = nfTokenCreateOfferTemplate.buyOffer;
+                const OWNER = 'rrrrrrrrrrrrrrrrrrrrBZbvji';
+                const offer = new Mixed({ ...tx, Owner: OWNER }, meta);
+
+                expect(new NFTokenCreateOfferInfo(offer, { address: OWNER } as any).getEventsLabel()).toEqual(
+                    Localize.t('events.offerOnYouNFT'),
+                );
+                expect(Localize.t('events.offerOnYouNFT')).toEqual('Offer on your NFT');
+            });
+
+            // The "Type" line of the review and of the result of a sign request: the explainer of the request
+            // for the account that signs (Account = signer, no result of the ledger yet).
+            it('is "create offer" for the signer of a normal sign request, also with a destination', () => {
+                const { tx }: any = nfTokenCreateOfferTemplate.sellOffer;
+                const SIGNER = tx.Account;
+                const request = TransactionFactory.getTransaction(
+                    { ...tx, Account: SIGNER, Destination: 'rrrrrrrrrrrrrrrrrrrrBZbvji' },
+                    undefined,
+                    [MixingTypes.Sign, MixingTypes.Mutation],
+                );
+                expect(ExplainerFactory.fromInstance(request as any, { address: SIGNER } as any)!.getEventsLabel()).toEqual(
+                    Localize.t('events.createNFTOffer'),
+                );
+            });
+
+            it('stays "create offer" in a sign request without a sender', () => {
+                const { tx }: any = nfTokenCreateOfferTemplate.sellOffer;
+                const unsigned = new Mixed({ ...tx, Account: undefined });
+                expect(new NFTokenCreateOfferInfo(unsigned, { address: tx.Destination } as any).getEventsLabel()).toEqual(
+                    Localize.t('events.createNFTOffer'),
+                );
             });
         });
 

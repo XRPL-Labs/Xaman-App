@@ -23,7 +23,16 @@ class DepositPreauthInfo extends ExplainerAbstract<DepositPreauth, MutationsMixi
             return Localize.t('events.unauthorizeDeposit');
         }
 
-        return this.item.Type;
+        // Deposits by credential: the same two labels.
+        if (this.item.AuthorizeCredentials) {
+            return Localize.t('events.authorizeDeposit');
+        }
+
+        if (this.item.UnauthorizeCredentials) {
+            return Localize.t('events.unauthorizeDeposit');
+        }
+
+        return Localize.t('events.depositPreauth');
     }
 
     generateDescription(): string {

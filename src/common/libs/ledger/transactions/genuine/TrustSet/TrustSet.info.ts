@@ -27,8 +27,21 @@ class TrustSetInfo extends ExplainerAbstract<TrustSet, MutationsMixinType> {
     }
 
     getEventsLabel(): string {
-        // incoming TrustLine
+        // The TrustSet of another account (the other side of the line).
         if (this.item.Account !== this.account.address) {
+            // On the ledger: what the ledger did with the line tells it. The limit of the sender does not: an
+            // issuer sets a freeze or an authorization with a limit of 0 and the line stays, and a sender
+            // that only changes its limit or a setting adds no line.
+            if (!isEmpty(this.item.MetaData)) {
+                if (this.lineOf(DiffType.CreatedNode)) {
+                    return Localize.t('events.incomingTrustLineAdded');
+                }
+                if (this.lineOf(DiffType.DeletedNode)) {
+                    return Localize.t('events.incomingTrustLineRemoved');
+                }
+                return Localize.t('events.updatedATrustLine');
+            }
+            // No result to read (not on the ledger yet): from the limit, as before.
             if (this.item.Limit === 0) {
                 return Localize.t('events.incomingTrustLineRemoved');
             }
@@ -37,6 +50,11 @@ class TrustSetInfo extends ExplainerAbstract<TrustSet, MutationsMixinType> {
         const ownerCountChange = this.item.OwnerCountChange(this.account.address);
         if (ownerCountChange) {
             if (ownerCountChange.action === OperationActions.INC) {
+                // One object more for the account is not always a token more: a setting on a line that was
+                // there (an issuer that sets No Ripple or a freeze) makes the side of the sender count.
+                if (this.lineChangedNotAdded()) {
+                    return Localize.t('events.updatedATrustLine');
+                }
                 return Localize.t('events.addedATrustLine');
             }
             // One object less for the account is not always a token less. The result of the ledger tells it:
@@ -76,16 +94,10 @@ class TrustSetInfo extends ExplainerAbstract<TrustSet, MutationsMixinType> {
      */
     private lineChangedNotRemoved(): boolean {
         try {
-            const nodes = this.item.MetaData?.AffectedNodes;
-            if (!Array.isArray(nodes)) {
+            if (this.lineOf(DiffType.DeletedNode)) {
                 return false;
             }
-            const lineOf = (diffType: DiffType) =>
-                nodes.find((node) => node?.[diffType]?.LedgerEntryType === LedgerEntryTypes.RippleState)?.[diffType];
-            if (lineOf(DiffType.DeletedNode)) {
-                return false;
-            }
-            const line: ModifiedNode | undefined = lineOf(DiffType.ModifiedNode);
+            const line: ModifiedNode | undefined = this.lineOf(DiffType.ModifiedNode);
             if (!line) {
                 return false;
             }
@@ -103,6 +115,60 @@ class TrustSetInfo extends ExplainerAbstract<TrustSet, MutationsMixinType> {
             return !gaveUpLimit;
         } catch {
             return false;
+        }
+    }
+
+    /**
+     * The owner count of the account went up. Did the transaction only change a line that was there (true), or
+     * did the account add the token (false)? From the result of the ledger:
+     *  - the ledger made the line: added;
+     *  - the ledger changed the line, and the side of the sender had a limit of zero and has a limit above zero
+     *    now: added (the sender takes the token on a line that the other side kept);
+     *  - the ledger changed the line in another way (a setting of the sender, its limit stays): changed.
+     * False also when the result does not tell it (no line in it, no side of the sender): the label then stays
+     * as it was.
+     */
+    private lineChangedNotAdded(): boolean {
+        try {
+            if (this.lineOf(DiffType.CreatedNode)) {
+                return false;
+            }
+            const line: ModifiedNode | undefined = this.lineOf(DiffType.ModifiedNode);
+            if (!line) {
+                return false;
+            }
+            const side = (['LowLimit', 'HighLimit'] as const).find(
+                (name) => line.FinalFields?.[name]?.issuer === this.item.Account,
+            );
+            if (!side) {
+                return false;
+            }
+            const limitBefore = line.PreviousFields?.[side]?.value;
+            const tookLimit =
+                limitBefore !== undefined &&
+                Number(limitBefore) === 0 &&
+                Number(line.FinalFields?.[side]?.value) > 0;
+            return !tookLimit;
+        } catch {
+            return false;
+        }
+    }
+
+    /**
+     * The trust line in the result of the ledger: the node that the ledger made, changed or deleted.
+     * Undefined when the result has no such node (or there is no result).
+     */
+    private lineOf(diffType: DiffType): any {
+        try {
+            const nodes = this.item.MetaData?.AffectedNodes;
+            if (!Array.isArray(nodes)) {
+                return undefined;
+            }
+            return nodes.find((node: any) => node?.[diffType]?.LedgerEntryType === LedgerEntryTypes.RippleState)?.[
+                diffType
+            ];
+        } catch {
+            return undefined;
         }
     }
 

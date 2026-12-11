@@ -24,11 +24,33 @@ class OfferCreateInfo extends ExplainerAbstract<OfferCreate, MutationsMixinType>
 
     getEventsLabel(): string {
         if (
-            [OfferStatus.FILLED, OfferStatus.PARTIALLY_FILLED].includes(this.item.GetOfferStatus(this.account.address))
+            [OfferStatus.FILLED, OfferStatus.PARTIALLY_FILLED].includes(
+                this.item.GetOfferStatus(this.account.address),
+            ) &&
+            this.tradedFor(this.account.address)
         ) {
             return Localize.t('events.exchangedAssets');
         }
         return Localize.t('events.createOffer');
+    }
+
+    /**
+     * Did this transaction trade for the account? For the sender the offer status tells it. For another account
+     * the status is "partially filled" for every transaction that touched it, also one that only removed its
+     * unfunded or expired offer: there, only a balance change of that account is a trade.
+     */
+    private tradedFor(address: string): boolean {
+        if (address === this.item.Account) {
+            return true;
+        }
+        try {
+            const changes = this.item.BalanceChange(address);
+            return (
+                (changes?.[OperationActions.INC]?.length ?? 0) > 0 || (changes?.[OperationActions.DEC]?.length ?? 0) > 0
+            );
+        } catch {
+            return false;
+        }
     }
 
     generateDescription(): string {

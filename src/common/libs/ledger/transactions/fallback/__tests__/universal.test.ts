@@ -95,7 +95,8 @@ describe('unmapped transaction types from network definitions', () => {
         const info = ExplainerFactory.fromTransaction(tx as any, account);
         expect(tx.JsonRaw).toEqual(history);
         expect(tx.MetaData).toEqual({ AffectedNodes: [] });
-        expect(info.getEventsLabel()).toBe('DefinitionOnly');
+        // the label is a title (the name split into words), the description keeps the name of the type
+        expect(info.getEventsLabel()).toBe('Definition Only');
         expect(info.generateDescription()).toBe('Transaction type: DefinitionOnly');
         expect(tx.JsonForSigning).not.toHaveProperty('HistoricalField');
     });

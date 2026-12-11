@@ -6,6 +6,7 @@ import { MutationsMixin } from '@common/libs/ledger/mixin';
 
 import { TrustSet, TrustSetInfo } from '../TrustSet';
 import trustSetTemplate from './fixtures/TrustSetTx.json';
+import realCases from '../../__tests__/fixtures/TrustSetThirdPartyCases.json';
 
 jest.mock('@services/NetworkService');
 
@@ -286,6 +287,104 @@ describe('TrustSet tx', () => {
                     PreviousFields: { Flags: 0x00330000 },
                 });
                 expect(infoOf(clearNoRipple, [otherLine, ownerCountDown(ISSUER)]).getEventsLabel()).toEqual(REMOVED);
+            });
+        });
+
+        // The TrustSet of the other side of a line. Real transactions with their real results (see the note in
+        // the fixture). The label is from what the ledger did with the line, not from the limit of the sender.
+        describe('the TrustSet of another account, with the result of the ledger', () => {
+            const { issuer, holder } = realCases;
+            const ADDED = Localize.t('events.incomingTrustLineAdded');
+            const REMOVED = Localize.t('events.incomingTrustLineRemoved');
+            const UPDATED = Localize.t('events.updatedATrustLine');
+            const labelFor = (entry: { tx: any; meta: any }, viewer: string) =>
+                new TrustSetInfo(new Mixed(entry.tx, entry.meta), { address: viewer } as any).getEventsLabel();
+            const lineNodes = (entry: { meta: any }) =>
+                entry.meta.AffectedNodes.map((node: any) => Object.entries(node)[0])
+                    .filter(([, fields]: any) => fields.LedgerEntryType === 'RippleState')
+                    .map(([diffType]: any) => diffType);
+
+            it('the fixture has what the cases need', () => {
+                expect(realCases.create.tx.Account).toBe(holder);
+                expect(lineNodes(realCases.create)).toEqual(['CreatedNode']);
+                expect(realCases.freeze.tx.Account).toBe(issuer);
+                expect(realCases.freeze.tx.LimitAmount.value).toBe('0');
+                expect(realCases.freeze.tx.Flags).toBe(0x00100000);
+                expect(lineNodes(realCases.freeze)).toEqual(['ModifiedNode']);
+                expect(realCases.clearFreeze.tx.Flags).toBe(0x00200000);
+                expect(lineNodes(realCases.clearFreeze)).toEqual(['ModifiedNode']);
+                expect(lineNodes(realCases.raise)).toEqual(['ModifiedNode']);
+                expect(realCases.giveUp.tx.LimitAmount.value).toBe('0');
+                expect(lineNodes(realCases.giveUp)).toEqual(['ModifiedNode']);
+                expect(realCases.remove.tx.LimitAmount.value).toBe('0');
+                expect(lineNodes(realCases.remove)).toEqual(['DeletedNode']);
+            });
+
+            it('the holder makes the line: "Incoming TrustLine added" for the issuer', () => {
+                expect(labelFor(realCases.create, issuer)).toEqual(ADDED);
+            });
+
+            it('a holder removes its line, the ledger deletes it: "Incoming TrustLine removed" for the issuer', () => {
+                expect(labelFor(realCases.remove, realCases.remove.tx.LimitAmount.issuer)).toEqual(REMOVED);
+            });
+
+            it('the issuer sets a freeze with limit 0, the line stays: "Token Updated" for the holder, not "removed"', () => {
+                expect(labelFor(realCases.freeze, holder)).toEqual(UPDATED);
+                expect(labelFor(realCases.clearFreeze, holder)).toEqual(UPDATED);
+            });
+
+            it('the holder only changes its limit: "Token Updated" for the issuer, not "added"', () => {
+                expect(labelFor(realCases.raise, issuer)).toEqual(UPDATED);
+            });
+
+            it('the holder sets its limit to 0 and the ledger keeps the line: "Token Updated" for the issuer', () => {
+                expect(labelFor(realCases.giveUp, issuer)).toEqual(UPDATED);
+            });
+
+            it('no result to read (not on the ledger yet): from the limit, as before', () => {
+                const unsigned = (entry: { tx: any }) =>
+                    new TrustSetInfo(new Mixed(entry.tx), { address: entry.tx.LimitAmount.issuer } as any).getEventsLabel();
+                expect(unsigned(realCases.create)).toEqual(ADDED);
+                expect(unsigned(realCases.freeze)).toEqual(REMOVED);
+            });
+        });
+
+        // One object more for the account is not always a token more: the same lookup, for the sender.
+        describe('a transaction that raises the owner count of the account', () => {
+            const { issuer, holder } = realCases;
+            const labelFor = (entry: { tx: any; meta: any }, viewer: string) =>
+                new TrustSetInfo(new Mixed(entry.tx, entry.meta), { address: viewer } as any).getEventsLabel();
+            const ownerCountOf = (entry: { tx: any; meta: any }, address: string) =>
+                new Mixed(entry.tx, entry.meta).OwnerCountChange(address)?.action;
+
+            it('the holder makes the line: "Added a token"', () => {
+                expect(ownerCountOf(realCases.create, holder)).toBe('INC');
+                expect(labelFor(realCases.create, holder)).toEqual(Localize.t('events.addedATrustLine'));
+            });
+
+            it('an issuer only sets a freeze on a line that was there: "Token Updated", not "Added a token"', () => {
+                expect(ownerCountOf(realCases.freeze, issuer)).toBe('INC');
+                expect(labelFor(realCases.freeze, issuer)).toEqual(Localize.t('events.updatedATrustLine'));
+                // and the freeze cleared (one object less): "Token Updated" too
+                expect(ownerCountOf(realCases.clearFreeze, issuer)).toBe('DEC');
+                expect(labelFor(realCases.clearFreeze, issuer)).toEqual(Localize.t('events.updatedATrustLine'));
+            });
+
+            it('the sender takes a limit on a line that the other side kept: "Added a token"', () => {
+                // the freeze of the fixture, with a limit of the sender that goes from 0 to 100
+                const entry = JSON.parse(JSON.stringify(realCases.freeze));
+                entry.tx.LimitAmount.value = '100';
+                const line = entry.meta.AffectedNodes.find((node: any) => node.ModifiedNode?.LedgerEntryType === 'RippleState').ModifiedNode;
+                const side = line.FinalFields.LowLimit.issuer === issuer ? 'LowLimit' : 'HighLimit';
+                line.PreviousFields[side] = { ...line.FinalFields[side] };
+                line.FinalFields[side] = { ...line.FinalFields[side], value: '100' };
+                expect(labelFor(entry, issuer)).toEqual(Localize.t('events.addedATrustLine'));
+            });
+
+            it('a result that does not tell what became of the line: "Added a token", as before', () => {
+                const entry = JSON.parse(JSON.stringify(realCases.freeze));
+                entry.meta.AffectedNodes = entry.meta.AffectedNodes.filter((node: any) => !node.ModifiedNode || node.ModifiedNode.LedgerEntryType !== 'RippleState');
+                expect(labelFor(entry, issuer)).toEqual(Localize.t('events.addedATrustLine'));
             });
         });
 

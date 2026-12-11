@@ -4,6 +4,8 @@ import { TextPlaceholder } from '@components/General';
 
 import Localize from '@locale';
 
+import { getEventTitle } from '@common/utils/transactionTypeTitle';
+
 import styles from './styles';
 
 import { Props } from './types';
@@ -30,7 +32,7 @@ class ActionBlock extends Component<IProps, State> {
         }
 
         return {
-            actionLabel: nextProps.explainer.getEventsLabel() ?? nextProps.item.Type,
+            actionLabel: getEventTitle(nextProps.item, nextProps.explainer),
         };
     }
 
