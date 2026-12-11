@@ -185,18 +185,26 @@ Then('I open the sign request for the review', async () => {
     await unlockAndroidPasscodeWhenItShows();
 });
 
-// The card has no answer from the ledger: after some seconds it shows the token ID, not a placeholder
+// The card has no answer from the ledger: after some seconds it shows the token ID, not a placeholder.
+// The placeholder holds the token ID too (not drawn: it gives the bar its size) and a window dump has that
+// text, so the text of the card is no proof. The proof: the ID line of the LOADED card has the token ID and
+// the placeholder is not there.
 Given('the URIToken card should show the token ID within {int} sec', { timeout: 3 * 60 * 1000 }, async (seconds) => {
     const deadline = Date.now() + seconds * 1000;
     let text = '';
+    let placeholder = false;
     while (Date.now() < deadline) {
-        text = String((await androidReadTextByTestId('remit-content-uritoken-0')) || '').replace(/\s/g, '');
-        if (text.includes(NO_SUCH_URITOKEN)) {
+        placeholder = await androidHasTestId('uritoken-element-placeholder');
+        text = String((await androidReadTextByTestId('uritoken-element-id')) || '').replace(/\s/g, '');
+        if (!placeholder && text.includes(NO_SUCH_URITOKEN)) {
             return;
         }
         await sleep(1000);
     }
-    throw new Error(`the URIToken card does not show the token ID after ${seconds} s: "${text}"`);
+    throw new Error(
+        `the URIToken card does not show the token ID after ${seconds} s: the ID line of the loaded card is ` +
+            `"${text}", the placeholder is ${placeholder ? 'still there' : 'not there'}`,
+    );
 });
 
 const cautionHeader = async () => {

@@ -36,8 +36,8 @@ export interface Props {
     explainer?: ExplainerAbstract<FallbackTransaction | Transactions | LedgerObjects>;
     componentType: ComponentTypes;
     cachedTokenDetails?: cachedTokenDetailsState;
-    // Optional Transaction component for BatchTransactions widget
-    TransactionComponent?: React.ComponentType<TransactionComponentProps>;
+    // Optional Transaction component for BatchTransactions widget; `Height` is the fixed height of one row
+    TransactionComponent?: React.ComponentType<TransactionComponentProps> & { Height?: number };
     // BatchTransactions reports the inner transactions of a Batch once they are looked up
     onBatchInnerLoaded?: (innerTransactions: BatchInnerTransaction[]) => void;
 }

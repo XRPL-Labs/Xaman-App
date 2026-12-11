@@ -31,8 +31,9 @@ export default StyleService.create({
         fontSize: AppFonts.small.size,
         color: '$silver',
     },
+    // the ID line of the placeholder holds the token ID to get its size: the text itself is never drawn
     descriptionPlaceholder: {
-        color: StyleService.isDarkMode() ? '$grey' : '$silver',
+        color: 'transparent',
         backgroundColor: StyleService.isDarkMode() ? '$grey' : '$silver',
     },
 });

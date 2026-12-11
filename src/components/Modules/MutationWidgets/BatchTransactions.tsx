@@ -62,8 +62,9 @@ class BatchTransactions extends PureComponent<Props, State> {
         this.state = {
             parentTransaction: undefined,
             innerTransactions: undefined,
-            loadingParent: false,
-            loadingInner: false,
+            // a look-up follows for each of these: the first render already has the spinner with its height
+            loadingParent: !!(props.item as any)?.MetaData?.ParentBatchID,
+            loadingInner: ((props.item as any)?.RawTransactions || []).length > 0,
         };
     }
 
@@ -227,6 +228,10 @@ class BatchTransactions extends PureComponent<Props, State> {
             return null;
         }
 
+        // The look-up ends in one row of a known height per transaction. The spinner keeps that height, so
+        // that the widgets below do not move when the rows come.
+        const rowHeight = TransactionComponent.Height ?? 0;
+
         if (parentBatch && loadingParent) {
             return (
                 <View style={styles.detailContainer}>
@@ -234,7 +239,9 @@ class BatchTransactions extends PureComponent<Props, State> {
                     <View style={[
                         styles.parentBatchContainer,
                     ]}>
-                        <ActivityIndicator size="large" />
+                        <View testID="batch-parent-loading" style={{ minHeight: rowHeight }}>
+                            <ActivityIndicator size="large" />
+                        </View>
                     </View>
                 </View>
             );
@@ -275,7 +282,11 @@ class BatchTransactions extends PureComponent<Props, State> {
                         {' '}({innerBatch})
                     </Text>
                     {
-                        loadingInner && <ActivityIndicator style={AppStyles.marginTopSml} size="large" />
+                        loadingInner && (
+                            <View testID="batch-inner-loading" style={{ minHeight: innerBatch * rowHeight }}>
+                                <ActivityIndicator style={AppStyles.marginTopSml} size="large" />
+                            </View>
+                        )
                     }
                     {
                         !loadingInner && innerTransactions && innerTransactions
