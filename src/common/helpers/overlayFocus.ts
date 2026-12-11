@@ -50,6 +50,7 @@ export const OVERLAY_FOCUS_RULES: Readonly<Record<OverlayKey, OverlayFocusRule>>
     XAppInfo: 'isolate',
     AssetListFilter: 'isolate',
     TokenHolders: 'isolate', // it closes before the sheet of the chosen line opens
+    NFTActions: 'isolate', // Back closes it; it closes before the screen of the chosen action opens
     // Android: it stays open but hides itself (display none, no touches) while the review of its transaction,
     // a modal under it, is in use. A screen reader must reach that review then.
     TokenSettings: 'none',

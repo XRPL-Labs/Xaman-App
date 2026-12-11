@@ -47,6 +47,8 @@ import {
     SubmitResponse,
     AMMInfoRequest,
     AMMInfoResponse,
+    NFTSellOffersRequest,
+    NFTSellOffersResponse,
 } from '@common/libs/ledger/types/methods';
 import { LedgerEntry, MPToken, MPTokenIssuance, RippleState, URIToken } from '@common/libs/ledger/types/ledger';
 import { IssuedCurrency } from '@common/libs/ledger/types/common';
@@ -54,6 +56,7 @@ import { LedgerEntryTypes } from '@common/libs/ledger/types/enums';
 import { SimulateRequest } from '@common/libs/ledger/types/methods/submit';
 import { TransactionJson } from '@common/libs/ledger/types/transaction';
 import { DecodeMPTokenIssuanceToIssuer } from '@common/utils/codec';
+import { NFTOpenOffer, countNFTPages, nftokenOpenOffers, uriTokenOpenOffers } from '@common/utils/nft';
 
 /* Types  ==================================================================== */
 export type LedgerServiceEvent = {
@@ -338,6 +341,82 @@ class LedgerService extends EventEmitter {
             return this.getAccountURITokens(account, _marker, account_objects.concat(combined));
         }
         return account_objects.concat(combined);
+    };
+
+    /**
+     * The count of the NFTs of an account for the block on the "Owned" tab (issue 829).
+     *
+     * `more`: the account has more NFTs than were counted, so `count` is a lower limit. A count is no
+     * reason for a call per page (an account can hold thousands of NFTs): one page for NFTokens. For
+     * URITokens a page of `account_objects` can hold fewer NFTs than the limit, or none, while the account
+     * has more (the node counts the objects it looked at): a few pages are read then, see `countNFTPages`.
+     * @returns undefined when the node gave no list
+     */
+    getAccountNFTCount = async (account: string): Promise<{ count: number; more: boolean } | undefined> => {
+        const network = NetworkService.getNetwork();
+
+        if (network.isFeatureEnabled('URIToken')) {
+            return countNFTPages(
+                async (marker) => {
+                    const resp = await this.getAccountObjects(account, {
+                        type: 'uri_token',
+                        limit: 400,
+                        ...(marker ? { marker: marker as string } : {}),
+                    });
+                    if (!resp || 'error' in resp || !Array.isArray(resp.account_objects)) {
+                        return undefined;
+                    }
+                    return { count: resp.account_objects.length, marker: resp.marker };
+                },
+                400,
+                5,
+            );
+        }
+
+        const resp = await NetworkService.send<AccountNFTsRequest, AccountNFTsResponse>({
+            command: 'account_nfts',
+            account,
+            limit: 400,
+        });
+        if (!resp || 'error' in resp || !Array.isArray(resp.account_nfts)) {
+            return undefined;
+        }
+        return { count: resp.account_nfts.length, more: !!resp.marker };
+    };
+
+    /**
+     * The open sell offers of an account for one of its NFTs (issue 829): the offer that a URIToken holds,
+     * or the NFTokenOffers of the account for an NFToken.
+     * @returns undefined when the node gave no answer for it (not known)
+     */
+    getAccountNFTSellOffers = async (account: string, id: string): Promise<NFTOpenOffer[] | undefined> => {
+        const network = NetworkService.getNetwork();
+
+        try {
+            if (network.isFeatureEnabled('URIToken')) {
+                const resp = await this.getLedgerEntry<URIToken>({ index: id });
+                if (!resp || 'error' in resp) {
+                    return undefined;
+                }
+                return uriTokenOpenOffers(resp.node, account);
+            }
+
+            const resp = await NetworkService.send<NFTSellOffersRequest, NFTSellOffersResponse>({
+                command: 'nft_sell_offers',
+                nft_id: id,
+                ledger_index: 'validated',
+            });
+            if (!resp) {
+                return undefined;
+            }
+            if ('error' in resp) {
+                // the node looked and the NFT has no sell offer
+                return resp.error === 'objectNotFound' ? [] : undefined;
+            }
+            return nftokenOpenOffers(resp.offers, account);
+        } catch {
+            return undefined;
+        }
     };
 
     /**

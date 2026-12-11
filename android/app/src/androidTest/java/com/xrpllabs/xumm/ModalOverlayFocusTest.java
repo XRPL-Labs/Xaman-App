@@ -65,6 +65,7 @@ public class ModalOverlayFocusTest {
             {"overlay.NetworkRailsSync", DIALOG},
             {"overlay.CriticalProcessing", DIALOG},
             {"overlay.Vault", DIALOG},
+            {"overlay.NFTActions", DIALOG},
             {"overlay.SwitchAccount", SHEET},
             {"overlay.AddToken", SHEET},
             {"overlay.ShareAccount", SHEET},

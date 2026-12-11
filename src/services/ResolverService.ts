@@ -46,6 +46,10 @@ export interface AccountAdvisoryResolveType {
     blackHole?: boolean;
     // black holed, but whitelisted and controlled by its Hook (Hooks networks only): no black hole warning needed
     blackHoleHookControlled?: boolean;
+    // the account refuses NFT offers of other accounts (NFToken networks); only set from an answer of the ledger
+    disallowIncomingNFTokenOffer?: boolean;
+    // the account refuses a Remit (URIToken networks); only set from an answer of the ledger
+    disallowIncomingRemit?: boolean;
 }
 
 /* Constants  ==================================================================== */
@@ -296,6 +300,9 @@ class ResolverService {
                 : false,
             disallowIncomingXRP: Advisory.checkDisallowIncomingXRP(accountFlags),
             requireDestinationTag: await Advisory.checkRequireDestinationTag(address, accountAdvisory, accountFlags),
+            // the account refuses NFT offers of others / a direct transfer (issue 829)
+            disallowIncomingNFTokenOffer: accountFlags?.disallowIncomingNFTokenOffer === true,
+            disallowIncomingRemit: (accountFlags as any)?.disallowIncomingRemit === true,
         };
     };
 

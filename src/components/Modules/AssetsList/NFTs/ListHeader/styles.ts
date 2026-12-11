@@ -12,6 +12,30 @@ export default StyleService.create({
         paddingHorizontal: AppSizes.paddingSml,
         backgroundColor: '$background',
     },
+    // the two view buttons: one control with the chosen one marked
+    viewToggle: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: 9,
+        padding: 2,
+        backgroundColor: '$tint',
+    },
+    viewButton: {
+        minWidth: 44,
+        height: 29,
+        borderRadius: 7,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    viewButtonSelected: {
+        backgroundColor: '$blue',
+    },
+    viewIcon: {
+        tintColor: '$grey',
+    },
+    viewIconSelected: {
+        tintColor: '$white',
+    },
     tokenText: {
         fontFamily: AppFonts.base.familyBold,
         fontSize: AppFonts.h5.size,

@@ -44,6 +44,7 @@ import Vault from './Overlay/Vault';
 import Auth from './Overlay/Authenticate';
 import Lock from './Overlay/Lock';
 import TokenSettings from './Overlay/TokenSettings';
+import NFTActions from './Overlay/NFTActions';
 import TokenHolders from './Overlay/TokenHolders';
 import Alert from './Overlay/Alert';
 import CriticalProcessing from './Overlay/CriticalProcessing';
@@ -68,6 +69,7 @@ import NetworkRailsSync from './Overlay/NetworkRailsSync';
 
 // Transaction
 import Send from './Send';
+import NFTAction from './NFTAction';
 import Request from './Request';
 import Exchange from './Exchange';
 import TransactionDetails from './Events/Details';
@@ -150,6 +152,7 @@ export {
     ShareAccount,
     AddToken,
     TokenSettings,
+    NFTActions,
     TokenHolders,
     Vault,
     Auth,
@@ -175,6 +178,7 @@ export {
     NetworkRailsSync,
     PurchaseProduct,
     Send,
+    NFTAction,
     Request,
     Exchange,
     TransactionDetails,

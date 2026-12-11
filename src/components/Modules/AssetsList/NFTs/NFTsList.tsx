@@ -2,12 +2,11 @@ import Fuse from 'fuse.js';
 import { flatMap, isEmpty } from 'lodash';
 
 import React, { Component } from 'react';
-import { FlatList, InteractionManager, RefreshControl, View, ViewStyle } from 'react-native';
-import { OptionsModalPresentationStyle, OptionsModalTransitionStyle } from 'react-native-navigation';
+import { FlatList, InteractionManager, LayoutChangeEvent, RefreshControl, View, ViewStyle } from 'react-native';
 
 import { glassTabScrollPadding } from '@common/helpers/glassTabBar';
 import { Navigator } from '@common/helpers/navigator';
-import { AppConfig, AppScreens } from '@common/constants';
+import { AppScreens } from '@common/constants';
 import { Toast } from '@common/helpers/interface';
 
 import { TransactionTypes } from '@common/libs/ledger/types/enums';
@@ -22,19 +21,27 @@ import NetworkService from '@services/NetworkService';
 
 import { LoadingIndicator, SearchBar } from '@components/General';
 
-import { XAppOrigin } from '@common/libs/payload';
-
 import { ListHeader } from '@components/Modules/AssetsList/NFTs/ListHeader';
 import { NFTData, ListItem } from '@components/Modules/AssetsList/NFTs/ListItem';
+import { GridItem } from '@components/Modules/AssetsList/NFTs/GridItem';
 import { ListEmpty } from '@components/Modules/AssetsList/NFTs/ListEmpty';
 
 import Localize from '@locale';
 
-import { Props as XAppBrowserModalProps } from '@screens/Modal/XAppBrowser/types';
+import { Props as NFTActionsOverlayProps } from '@screens/Overlay/NFTActions/types';
 
 import { AppSizes } from '@theme';
 import styles from './styles';
 import { ASSETS_CATEGORY } from '@screens/Overlay/SwitchAssetCategory/types';
+import {
+    GRID_GAP,
+    NFTViewMode,
+    getNFTViewMode,
+    nftGridColumns,
+    nftGridTileSize,
+    setNFTViewMode,
+    showNFTViewToggle,
+} from './viewMode';
 
 /* Types ==================================================================== */
 interface Props {
@@ -52,6 +59,10 @@ interface State {
     filterText?: string;
     isLoading: boolean;
     isRefreshing: boolean;
+    /** list or grid (issue 829): the choice of the running app */
+    viewMode: NFTViewMode;
+    /** the width of the list on screen: the width of the layout of the app */
+    listWidth: number;
 }
 
 /* Component ==================================================================== */
@@ -67,6 +78,8 @@ class NFTsList extends Component<Props, State> {
             filterText: undefined,
             isLoading: true,
             isRefreshing: false,
+            viewMode: getNFTViewMode(),
+            listWidth: AppSizes.screen.uncorrectedWidth,
         };
 
         this.searchInputRef = React.createRef();
@@ -112,6 +125,8 @@ class NFTsList extends Component<Props, State> {
                     TransactionTypes.URITokenCreateSellOffer,
                     TransactionTypes.URITokenCancelSellOffer,
                     TransactionTypes.URITokenBuy,
+                    // a Remit can move a URIToken to or from the account (issue 829: "Send")
+                    TransactionTypes.Remit,
                 ].includes(TransactionType)
             ) {
                 this.fetchAccountNFTs();
@@ -232,23 +247,41 @@ class NFTsList extends Component<Props, State> {
         });
     };
 
+    /** A tap on an NFT, in the list and in the grid: the dialog with what the user can do with it. */
     onNFTItemPress = (item: NFTData) => {
-        const { token } = item;
+        const { account } = this.props;
 
-        Navigator.showModal<XAppBrowserModalProps>(
-            AppScreens.Modal.XAppBrowser,
-            {
-                identifier: AppConfig.xappIdentifiers.nftInfo,
-                params: {
-                    token,
-                },
-                origin: XAppOrigin.XUMM,
-            },
-            {
-                modalTransitionStyle: OptionsModalTransitionStyle.coverVertical,
-                modalPresentationStyle: OptionsModalPresentationStyle.overFullScreen,
-            },
-        );
+        if (!account?.isValid()) {
+            return;
+        }
+
+        Navigator.showOverlay<NFTActionsOverlayProps>(AppScreens.Overlay.NFTActions, {
+            account,
+            nft: item,
+        });
+    };
+
+    onViewModeChange = (viewMode: NFTViewMode) => {
+        // for the lists that come after this one, as long as the app runs
+        setNFTViewMode(viewMode);
+        this.setState({ viewMode });
+    };
+
+    onLayout = (event: LayoutChangeEvent) => {
+        const { listWidth } = this.state;
+        const { width } = event.nativeEvent.layout;
+
+        if (width > 0 && Math.abs(width - listWidth) >= 1) {
+            this.setState({ listWidth: width });
+        }
+    };
+
+    /** The grid: the tiles in a row and the side of a tile, for the width of the list. */
+    getGrid = () => {
+        const { listWidth } = this.state;
+
+        const columns = nftGridColumns(listWidth);
+        return { columns, size: nftGridTileSize(listWidth, columns, AppSizes.paddingSml) };
     };
 
     renderItem = ({ item, index }: { item: NFTData; index: number }) => {
@@ -271,6 +304,32 @@ class NFTsList extends Component<Props, State> {
         );
     };
 
+    renderGridItem = ({ item }: { item: NFTData }) => {
+        const { columns, size } = this.getGrid();
+        const { token, name, image, issuer } = item;
+
+        return (
+            <View style={styles.gridCell}>
+                <GridItem
+                    token={token}
+                    name={name}
+                    image={image}
+                    issuer={issuer}
+                    size={size}
+                    columns={columns}
+                    onPress={this.onNFTItemPress}
+                />
+            </View>
+        );
+    };
+
+    /** The rows of the grid have one height: the list knows where a row is without a measurement. */
+    getGridItemLayout = (_data: unknown, rowIndex: number) => {
+        const length = this.getGrid().size + GRID_GAP;
+
+        return { length, offset: length * rowIndex, index: rowIndex };
+    };
+
     renderEmptyList = () => {
         const { isLoading } = this.state;
 
@@ -287,11 +346,20 @@ class NFTsList extends Component<Props, State> {
 
     render() {
         const { style } = this.props;
-        const { dataSource, isRefreshing } = this.state;
+        const { nfts, dataSource, isRefreshing, viewMode } = this.state;
+
+        const grid = viewMode === 'grid' && showNFTViewToggle(nfts.length);
+        const { columns } = this.getGrid();
+        const bottomPadding = glassTabScrollPadding > 0 ? { paddingBottom: glassTabScrollPadding } : undefined;
 
         return (
-            <View testID="nft-list-container" style={style}>
-                <ListHeader onTitlePress={this.onCategoryChangePress} />
+            <View testID="nft-list-container" style={style} onLayout={this.onLayout}>
+                <ListHeader
+                    onTitlePress={this.onCategoryChangePress}
+                    showViewToggle={showNFTViewToggle(nfts.length)}
+                    viewMode={viewMode}
+                    onViewModeChange={this.onViewModeChange}
+                />
                 <SearchBar
                     ref={this.searchInputRef}
                     height={AppSizes.heightPercentageToDP(4.5)}
@@ -305,23 +373,47 @@ class NFTsList extends Component<Props, State> {
                     iconSize={15}
                     border
                 />
-                <FlatList
-                    data={dataSource}
-                    renderItem={this.renderItem}
-                    ListEmptyComponent={this.renderEmptyList}
-                    keyExtractor={this.keyExtractor}
-                    contentContainerStyle={
-                        glassTabScrollPadding > 0 ? { paddingBottom: glassTabScrollPadding } : undefined
-                    }
-                    indicatorStyle={StyleService.isDarkMode() ? 'white' : 'default'}
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={isRefreshing}
-                            onRefresh={this.onRefresh}
-                            tintColor={StyleService.value('$contrast')}
-                        />
-                    }
-                />
+                {grid ? (
+                    <FlatList
+                        // another count of columns is another list for React Native
+                        key={`nft-grid-${columns}`}
+                        testID="nft-grid"
+                        data={dataSource}
+                        numColumns={columns}
+                        renderItem={this.renderGridItem}
+                        getItemLayout={this.getGridItemLayout}
+                        ListEmptyComponent={this.renderEmptyList}
+                        keyExtractor={this.keyExtractor}
+                        columnWrapperStyle={styles.gridRow}
+                        contentContainerStyle={bottomPadding}
+                        indicatorStyle={StyleService.isDarkMode() ? 'white' : 'default'}
+                        refreshControl={
+                            <RefreshControl
+                                refreshing={isRefreshing}
+                                onRefresh={this.onRefresh}
+                                tintColor={StyleService.value('$contrast')}
+                            />
+                        }
+                    />
+                ) : (
+                    <FlatList
+                        key="nft-list"
+                        testID="nft-list"
+                        data={dataSource}
+                        renderItem={this.renderItem}
+                        ListEmptyComponent={this.renderEmptyList}
+                        keyExtractor={this.keyExtractor}
+                        contentContainerStyle={bottomPadding}
+                        indicatorStyle={StyleService.isDarkMode() ? 'white' : 'default'}
+                        refreshControl={
+                            <RefreshControl
+                                refreshing={isRefreshing}
+                                onRefresh={this.onRefresh}
+                                tintColor={StyleService.value('$contrast')}
+                            />
+                        }
+                    />
+                )}
             </View>
         );
     }

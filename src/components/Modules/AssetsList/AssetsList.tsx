@@ -11,6 +11,7 @@ import { ASSETS_CATEGORY, Props as SwitchAssetCategoryOverlayProps } from '@scre
 import { TokensList } from './Tokens';
 import { NFTsList } from './NFTs';
 import { VibrateHapticFeedback } from '@common/helpers/interface';
+import { onAssetsCategoryRequest, takeAssetsCategoryRequest } from '@common/helpers/assetsCategoryRequest';
 import BackendService from '@services/BackendService';
 
 /* Types ==================================================================== */
@@ -36,14 +37,34 @@ interface State {
 
 /* Component ==================================================================== */
 class AssetsList extends Component<Props, State> {
+    private endCategoryRequests: (() => void) | undefined;
+
     constructor(props: Props) {
         super(props);
 
         this.state = {
             account: props.account?.address,
-            category: ASSETS_CATEGORY.Tokens,
+            // another screen asked for a category a moment ago (issue 829: the NFTs, from Events)
+            category: takeAssetsCategoryRequest() ?? ASSETS_CATEGORY.Tokens,
         };
     }
+
+    componentDidMount() {
+        this.endCategoryRequests = onAssetsCategoryRequest(this.onCategoryRequest);
+    }
+
+    componentWillUnmount() {
+        this.endCategoryRequests?.();
+    }
+
+    /** Another screen asks for a category (issue 829). */
+    onCategoryRequest = () => {
+        const requested = takeAssetsCategoryRequest();
+
+        if (requested) {
+            this.setState({ category: requested });
+        }
+    };
 
     static getDerivedStateFromProps(nextProps: Props, prevState: State) {
         if (nextProps.account?.address !== prevState.account) {

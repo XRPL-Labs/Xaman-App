@@ -21,6 +21,7 @@ import { Navigator } from '@common/helpers/navigator';
 
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
 import { tryNormalizeDestination } from '@common/utils/codec';
+import { NFTAction, NFTKind, NFTRecipientIssue, nftActionIsDirectTransfer, nftRecipientIssue } from '@common/utils/nft';
 
 import { BackendService, LedgerService, NetworkService, StyleService, ResolverService } from '@services';
 
@@ -51,7 +52,15 @@ import { OptionsModalPresentationStyle, OptionsModalTransitionStyle } from 'reac
 import Advisory from '@common/helpers/advisory';
 
 /* types ==================================================================== */
-export interface Props {}
+export interface Props {
+    /**
+     * The step chooses the recipient of an NFT, not of a payment (issue 829): the rules of an NFT for the
+     * recipient replace those of a payment. Without it the step is the one of Send, as it always was.
+     */
+    nft?: { kind: NFTKind; action: NFTAction };
+    /** shown above the search field */
+    header?: React.ReactNode;
+}
 
 export interface State {
     isSearching: boolean;
@@ -72,7 +81,18 @@ enum PassableChecks {
     CONFIRMED_SCAM = 'CONFIRMED_SCAM',
     DISALLOWED_XRP_FLAG = 'DISALLOWED_XRP_FLAG',
     SEND_AS_ALT_TX = 'SEND_AS_ALT_TX',
+    // an NFT (issue 829): the warnings that the user confirmed
+    NFT_BLACK_HOLE = 'NFT_BLACK_HOLE',
+    NFT_NOT_ACTIVATED_OFFER = 'NFT_NOT_ACTIVATED_OFFER',
+    NFT_CREATES_ACCOUNT = 'NFT_CREATES_ACCOUNT',
 }
+
+/** The warning of an NFT recipient that a passed check stands for. */
+const NFT_CONFIRMABLE: Array<[PassableChecks, NFTRecipientIssue]> = [
+    [PassableChecks.NFT_BLACK_HOLE, NFTRecipientIssue.BlackHole],
+    [PassableChecks.NFT_NOT_ACTIVATED_OFFER, NFTRecipientIssue.NotActivatedOffer],
+    [PassableChecks.NFT_CREATES_ACCOUNT, NFTRecipientIssue.CreatesAccount],
+];
 
 /* Component ==================================================================== */
 class RecipientStep extends Component<Props, State> {
@@ -505,6 +525,7 @@ class RecipientStep extends Component<Props, State> {
         } = this.context;
         let { destinationInfo } = this.context;
         const { dataSource, isDevMode } = this.state;
+        const { nft } = this.props;
 
         try {
             const searchItem: {
@@ -676,6 +697,15 @@ class RecipientStep extends Component<Props, State> {
             }
 
             // console.log('___3')
+
+            // An NFT (issue 829): its own rules for the recipient, in place of those of a payment below
+            // (no amount that activates an account, no trust line, no native asset that the account refuses).
+            if (nft) {
+                if (await this.nftRecipientAllows(destinationInfo, passedChecks)) {
+                    await this.goNext();
+                }
+                return;
+            }
 
             // account doesn't exist no need to check account risk
             if (!destinationInfo.exist) {
@@ -1124,6 +1154,136 @@ class RecipientStep extends Component<Props, State> {
         await this.goNext();
     };
 
+    /**
+     * The recipient of an NFT (issue 829): true when the action can go on. Else an alert says why (and
+     * asks, for a warning that the user can confirm) or the destination tag is asked, and this is false.
+     */
+    nftRecipientAllows = async (
+        advisory: AccountAdvisoryResolveType,
+        passedChecks: Array<PassableChecks>,
+    ): Promise<boolean> => {
+        const { nft } = this.props;
+        const { source, destination } = this.context;
+        const { isDevMode } = this.state;
+
+        if (!nft || !source || !destination) {
+            return false;
+        }
+
+        const directTransfer = nftActionIsDirectTransfer(nft.kind, nft.action);
+
+        // The settings of the recipient come with the advisory. Without them (the advisory gave no answer
+        // in time) the ledger is asked here: the rules below are rules of the ledger.
+        let { exist } = advisory;
+        let blocksOffers = advisory.disallowIncomingNFTokenOffer;
+        let blocksTransfers = advisory.disallowIncomingRemit;
+        let blackHole = Advisory.shouldWarnBlackHole(advisory);
+        let requireTag = advisory.requireDestinationTag;
+        if (exist && blocksOffers === undefined && blocksTransfers === undefined) {
+            // The advisory gave no answer, so it also said nothing about a black hole or a tag. An NFT
+            // that goes to an account that no one can sign for is lost: the ledger says both.
+            const info: any = await LedgerService.getAccountInfo(destination.address).catch(() => undefined);
+            // the address itself can be one that no one has a key for
+            blackHole = blackHole || Advisory.checkBlackHoleAccount({ Account: destination.address } as any);
+            if (info?.error === 'actNotFound') {
+                exist = false;
+            } else if (info?.account_flags) {
+                blocksOffers = info.account_flags.disallowIncomingNFTokenOffer === true;
+                blocksTransfers = info.account_flags.disallowIncomingRemit === true;
+                blackHole = blackHole || Advisory.checkBlackHoleAccount(info.account_data, info.account_flags);
+                requireTag = requireTag ?? info.account_flags.requireDestinationTag === true;
+            } else if (directTransfer) {
+                // Nothing is known about the recipient, and a direct transfer can not be taken back: the
+                // NFT does not go to an account that was not checked. (An offer can go on: the ledger
+                // decides, and the sender can cancel it.)
+                Toast(Localize.t('send.unableGetRecipientAccountInfoPleaseTryAgain'));
+                return false;
+            }
+        }
+
+        // a direct transfer is a deposit for the ledger
+        let depositAuthorized: boolean | undefined;
+        if (directTransfer && exist) {
+            const authorized: any = await NetworkService.send<DepositAuthorizedRequest, DepositAuthorizedResponse>({
+                command: 'deposit_authorized',
+                source_account: source.address,
+                destination_account: destination.address,
+            }).catch(() => undefined);
+            if (typeof authorized?.deposit_authorized === 'boolean') {
+                depositAuthorized = authorized.deposit_authorized;
+            }
+        }
+
+        const found = nftRecipientIssue({
+            kind: nft.kind,
+            action: nft.action,
+            exist,
+            blackHole,
+            blocksOffers,
+            blocksTransfers,
+            requireTag,
+            hasTag: !!destination.tag && Number(destination.tag) !== 0,
+            depositAuthorized,
+            devMode: isDevMode,
+            confirmed: NFT_CONFIRMABLE.filter(([check]) => passedChecks.indexOf(check) > -1).map(([, issue]) => issue),
+        });
+
+        if (!found) {
+            return true;
+        }
+
+        const { issue } = found;
+
+        if (issue === NFTRecipientIssue.NeedsTag) {
+            // the tag overlay goes on to the next step itself
+            setTimeout(this.showEnterDestinationTag, 50);
+            return false;
+        }
+
+        const reserve = NetworkService.getNetworkReserve();
+        const texts: Record<Exclude<NFTRecipientIssue, NFTRecipientIssue.NeedsTag>, string> = {
+            [NFTRecipientIssue.BlackHole]: Localize.t('nft.recipientBlackHole'),
+            [NFTRecipientIssue.NotActivated]: Localize.t('nft.recipientNotActivated'),
+            [NFTRecipientIssue.NotActivatedOffer]: Localize.t('nft.recipientNotActivatedOffer'),
+            [NFTRecipientIssue.CreatesAccount]: Localize.t('nft.recipientCreatesAccount', {
+                amount: Localize.formatNumber(reserve.BaseReserve + reserve.OwnerReserve),
+                nativeAsset: NetworkService.getNativeAsset(),
+            }),
+            [NFTRecipientIssue.BlocksOffers]: Localize.t('nft.recipientBlocksOffers'),
+            [NFTRecipientIssue.BlocksTransfers]: Localize.t('nft.recipientBlocksTransfers'),
+            [NFTRecipientIssue.NotAuthorized]: Localize.t('send.theDestinationAccountDidNotAuthorize'),
+        };
+        const passes = NFT_CONFIRMABLE.find(([, confirmable]) => confirmable === issue)?.[0];
+        const canContinue = found.confirmable && !!passes;
+
+        setTimeout(() => {
+            Navigator.showAlertModal({
+                type: issue === NFTRecipientIssue.BlackHole ? 'error' : 'warning',
+                text: texts[issue],
+                buttons: [
+                    {
+                        text: Localize.t('global.back'),
+                        onPress: this.clearDestination,
+                        type: 'dismiss' as const,
+                        light: canContinue,
+                    },
+                    ...(canContinue
+                        ? [
+                              {
+                                  text: Localize.t('global.continue'),
+                                  onPress: this.checkAndNext.bind(null, [...passedChecks, passes!]),
+                                  type: 'continue' as const,
+                                  light: false,
+                              },
+                          ]
+                        : []),
+                ],
+            });
+        }, 50);
+
+        return false;
+    };
+
     onScannerRead = (content: any) => {
         if (content.payId) {
             this.doAccountLookUp({ to: content.payId });
@@ -1133,6 +1293,7 @@ class RecipientStep extends Component<Props, State> {
     };
 
     goNext = async () => {
+        const { nft } = this.props;
         const { goNext, setIssuerFee, source, destination, token } = this.context;
 
         // double check, this should not be happening
@@ -1164,6 +1325,13 @@ class RecipientStep extends Component<Props, State> {
         } catch (e) {
             this.setState({ isLoading: false });
             Toast(Localize.t('send.unableToSetFeesPleaseTryAgain'));
+        } finally {
+            // An NFT (issue 829): the step stays on the screen under the review. A user who closes the
+            // review is on this step again and must be able to use it, also after the tag dialog (which
+            // calls this function itself). In Send the next step replaces this one.
+            if (nft) {
+                this.setState({ isLoading: false });
+            }
         }
     };
 
@@ -1301,12 +1469,14 @@ class RecipientStep extends Component<Props, State> {
     render() {
         const { destination } = this.context;
         const { searchText, isSearching, isLoading, dataSource } = this.state;
+        const { header } = this.props;
 
         if (!dataSource) return null;
 
         return (
             <View testID="send-recipient-view" style={AppStyles.container}>
                 <View style={[AppStyles.contentContainer, styles.paddingHorizontal]}>
+                    {header}
                     <View style={AppStyles.row}>
                         <TextInput
                             testID="recipient-search-input"

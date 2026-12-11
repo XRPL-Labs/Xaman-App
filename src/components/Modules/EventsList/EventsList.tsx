@@ -52,6 +52,8 @@ interface Props {
     isLoadingMore?: boolean;
     dataSource: Array<DataSourceItem>;
     headerComponent?: any;
+    /** the screen shows other information above the list: no "nothing to show" text for an empty list */
+    hideEmptyText?: boolean;
     timestamp?: number;
     forceFullLoader?: boolean;
     onRefresh?: () => void;
@@ -77,6 +79,7 @@ class EventsList extends PureComponent<Props, State> {
         const {
             isLoading,
             isFiltering,
+            hideEmptyText,
         } = this.props;
 
         // // This fixes the double spinner on loading @ Event list
@@ -101,7 +104,7 @@ class EventsList extends PureComponent<Props, State> {
         return (
             <View style={styles.listEmptyContainer}>
                 <Text style={AppStyles.pbold}>{
-                    !isLoading
+                    !isLoading && !hideEmptyText
                         ? Localize.t('global.noInformationToShow')
                         : ' '
                 }</Text>

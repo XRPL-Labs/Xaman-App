@@ -50,6 +50,7 @@ const screens = {
         SwitchAccount: 'overlay.SwitchAccount',
         AddToken: 'overlay.AddToken',
         TokenSettings: 'overlay.TokenSettings',
+        NFTActions: 'overlay.NFTActions',
         Vault: 'overlay.Vault',
         Auth: 'overlay.Auth',
         Lock: 'overlay.lock',
@@ -81,6 +82,7 @@ const screens = {
         Request: 'app.Transaction.Request',
         Details: 'app.Transaction.Details',
         Exchange: 'app.Transaction.Exchange',
+        NFTAction: 'app.Transaction.NFTAction',
     },
     Settings: {
         AddressBook: {
