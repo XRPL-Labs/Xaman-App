@@ -31,6 +31,10 @@ import {
 import Localize from '@locale';
 import { issuerDefaultRippleWarning } from '@common/utils/trustLineSide';
 import NetworkService from '@services/NetworkService';
+import NavigationService from '@services/NavigationService';
+import {
+    addTokenRouteNow, prefetchTokensXAppNetworks, tokensXAppAnswer, type AddTokenRoute,
+} from '@services/tokensXApp';
 import { ASSETS_CATEGORY } from '@screens/Overlay/SwitchAssetCategory/types';
 
 import BigNumber from 'bignumber.js';
@@ -100,6 +104,9 @@ const holderGroups = (account: AccountModel, network: Props['network']) => {
 /* Component ==================================================================== */
 class TokensList extends Component<Props, State> {
     private readonly dragSortableRef: React.RefObject<SortableFlatList>;
+    // the "Add a token" button: the answer of the backend for one tap is awaited
+    private addTokenRouteAsked = false;
+    private unmounted = false;
 
     constructor(props: Props) {
         super(props);
@@ -157,6 +164,8 @@ class TokensList extends Component<Props, State> {
     };
 
     componentDidMount(): void {
+        this.prefetchAddTokenRoute();
+
         AccountService.on('issuerHoldersUpdated', this.onHoldersUpdate);
         // listen for token updates
         // this is needed when a single token favorite status changed
@@ -185,7 +194,16 @@ class TokensList extends Component<Props, State> {
         });
     }
 
+    componentDidUpdate(prevProps: Props): void {
+        const { network } = this.props;
+        // another network can have the swap switch
+        if (prevProps.network?.key !== network?.key) {
+            this.prefetchAddTokenRoute();
+        }
+    }
+
     componentWillUnmount(): void {
+        this.unmounted = true;
         AccountService.off('issuerHoldersUpdated', this.onHoldersUpdate);
         // remove trustLine update listener
         TrustLineRepository.off('trustLineUpdate', this.onTrustLineUpdate);
@@ -367,15 +385,100 @@ class TokensList extends Component<Props, State> {
         }
     };
 
-    onTokenAddButtonPress = () => {
-        const { account } = this.state;
+    /**
+     * The list for the "Add a token" route is asked before the first tap, so that the tap does not wait. Only for
+     * a list with the xApp route. The helper makes no request on a network without the swap switch, and at most
+     * one per 5 minutes.
+     */
+    prefetchAddTokenRoute = () => {
         const { addTokenPress } = this.props;
 
-        if (NetworkService.hasSwap() && addTokenPress) {
+        if (!addTokenPress) {
+            return;
+        }
+
+        try {
+            prefetchTokensXAppNetworks();
+        } catch {
+            // the tap asks
+        }
+    };
+
+    // where the user is: the screen, and the modal and the overlay on top of it
+    private place = () => {
+        return {
+            screen: NavigationService.getCurrentScreen(),
+            modal: NavigationService.getCurrentModal(),
+            overlay: NavigationService.getCurrentOverlay(),
+        };
+    };
+
+    // Another screen, or a modal / overlay that came on top since then. One that went away does not count: the
+    // filter panel closes after a tap on its "Add token" button.
+    private leftSince = (before: ReturnType<TokensList['place']>): boolean => {
+        const now = this.place();
+        return (
+            now.screen !== before.screen ||
+            (!!now.modal && now.modal !== before.modal) ||
+            (!!now.overlay && now.overlay !== before.overlay)
+        );
+    };
+
+    /**
+     * The "Add a token" button (list header, empty list, filter panel). The tokens xApp, when it can open on the
+     * connected network (services/tokensXApp has the rule); else the "Add a token" panel of the app. The swap
+     * switch of the network alone is not enough: on a network without the xApp the button ended on the stop
+     * screen of the xApp.
+     *
+     * The route is known at once in all usual cases, and the screen opens in the tap, as before. Only on a
+     * network with the swap switch, not the XRP Ledger main network, and with no answer of the backend yet, the
+     * button waits a short time for that answer.
+     */
+    onTokenAddButtonPress = async () => {
+        const { addTokenPress } = this.props;
+
+        // a tap while the answer for the tap before is awaited opens nothing more
+        if (this.addTokenRouteAsked) {
+            return;
+        }
+
+        let toXApp = false;
+        if (addTokenPress) {
+            let route: AddTokenRoute;
+            try {
+                route = addTokenRouteNow();
+            } catch {
+                route = 'panel';
+            }
+
+            if (route === 'ask') {
+                const goneAtTap = this.unmounted;
+                const placeAtTap = this.place();
+
+                this.addTokenRouteAsked = true;
+                try {
+                    toXApp = await tokensXAppAnswer();
+                } catch {
+                    toXApp = false;
+                } finally {
+                    this.addTokenRouteAsked = false;
+                }
+
+                // after the wait: the list is gone, or the user is at another place: open nothing
+                if ((this.unmounted && !goneAtTap) || this.leftSince(placeAtTap)) {
+                    return;
+                }
+            } else {
+                toXApp = route === 'xapp';
+            }
+        }
+
+        if (toXApp && addTokenPress) {
             addTokenPress();
             return;
         }
 
+        const { account } = this.state;
         Navigator.showOverlay<AddTokenOverlayProps>(AppScreens.Overlay.AddToken, { account });
     };
 
