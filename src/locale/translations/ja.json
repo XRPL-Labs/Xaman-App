@@ -525,8 +525,6 @@
     "whenYouChangeYourPhoneExplain": "新しいデバイスでXamanを使用する際には、以前に作成したアカウントのシークレットキーを再度入力する必要があります。",
     "IWillKeepMySecretsSafeSoICanReEnterThemIfIGetANewPhone": "アカウントのシークレットキーはオフラインで安全に保管し、新しいデバイスを手に入れたときに再入力できるようにしておきます。",
     "questionsAndSupport": "お問い合わせ・サポート",
-    "questionsAndSupportExplain": "質問や不明な点がある場合は、先に進まずサポートに確認してください。よくある質問とヘルプセンターは https://support.xaman.app にあります。\n\nサポートはアプリ内の「Xaman Support」xAppから利用できます。SNS上のサポート窓口を信用しないでください。",
-    "IOnlyTrustAnswersFromXamanSupportTeam": "https://support.xaman.app のXamanサポートチームからの回答を信用します。",
     "pleaseReadTheTextAboveCarefully": "上記の文章をよくお読みください"
   },
   "home": {

@@ -1,10 +1,13 @@
 /* eslint-disable max-len */
 /**
  * The Settings tab: the last section has a fourth row, Open Source Licenses, that opens its screen (issue 645).
+ * The Help Center row opens a redirect link: the backend chooses the help page and needs the locale of the app.
  */
 import React from 'react';
 import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
+import { Alert, Linking } from 'react-native';
 
+import { HOSTNAME } from '@common/constants/endpoints';
 import { Navigator } from '@common/helpers/navigator';
 
 import SettingsView from '../SettingsView';
@@ -13,7 +16,11 @@ jest.mock('@services/StyleService', () => ({
     __esModule: true,
     default: { create: (styles: any) => styles },
 }));
-jest.mock('@locale', () => ({ __esModule: true, default: { t: (key: string) => key } }));
+const mockLocale = jest.fn(() => 'en');
+jest.mock('@locale', () => ({
+    __esModule: true,
+    default: { t: (key: string) => key, getCurrentLocale: () => mockLocale() },
+}));
 jest.mock('@theme', () => ({
     AppStyles: new Proxy({}, { get: () => ({}) }),
     AppSizes: { paddingSml: 15, safeAreaBottomInset: 0, screen: { width: 400, height: 800 } },
@@ -57,7 +64,8 @@ const push = Navigator.push as jest.Mock;
 describe('Settings tab', () => {
     let tree: ReactTestRenderer;
     beforeEach(() => {
-        push.mockClear();
+        jest.clearAllMocks();
+        mockLocale.mockReturnValue('en');
         act(() => {
             tree = renderer.create(<SettingsView />);
         });
@@ -91,5 +99,43 @@ describe('Settings tab', () => {
         });
         expect(push).toHaveBeenCalledTimes(1);
         expect(push).toHaveBeenCalledWith('app.Settings.OpenSourceLicenses', {});
+    });
+
+    describe('the Help Center row', () => {
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        const press = () => {
+            act(() => {
+                tree.root.findAllByProps({ testID: 'helpcenter-button' })[0].props.onPress();
+            });
+        };
+
+        it.each(['nl', 'pt-BR'])('opens the redirect link of the help center with the locale of the app (%s)', (locale) => {
+            mockLocale.mockReturnValue(locale);
+            const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+
+            press();
+
+            expect(openURL).toHaveBeenCalledTimes(1);
+            expect(openURL).toHaveBeenCalledWith(`https://${HOSTNAME}/redir/faq/help-center/${locale}`);
+            // it opens the link in the browser: no screen, no xApp
+            expect(push).not.toHaveBeenCalled();
+            expect(Navigator.showModal).not.toHaveBeenCalled();
+        });
+
+        it('shows an alert when the link can not open', async () => {
+            jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no browser'));
+            const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+
+            press();
+            await act(async () => {
+                await Promise.resolve();
+            });
+
+            expect(alert).toHaveBeenCalledTimes(1);
+            expect(alert).toHaveBeenCalledWith('global.error', 'global.cannotOpenLink');
+        });
     });
 });

@@ -525,8 +525,6 @@
     "whenYouChangeYourPhoneExplain": "Cuando obtenga otro teléfono (nuevo/reemplazo), por razones de seguridad, Xaman le pedirá que importe todas sus cuentas utilizando de nuevo los secretos de la cuenta.",
     "IWillKeepMySecretsSafeSoICanReEnterThemIfIGetANewPhone": "Mantendré mis claves secretas seguras y fuera de línea para que pueda ingresarlas nuevamente si obtengo un teléfono nuevo.",
     "questionsAndSupport": "Preguntas y Soporte",
-    "questionsAndSupportExplain": "Si tienes preguntas o dudas, no continúes sin consultar primero a nuestro equipo de soporte. Encontrarás las preguntas frecuentes y el centro de ayuda en https://support.xaman.app.\n\nEl soporte está disponible dentro de la aplicación, mediante la xApp «Xaman Support». No confíes en canales de soporte de redes sociales.",
-    "IOnlyTrustAnswersFromXamanSupportTeam": "Sólo confío en las respuestas del equipo de soporte de Xaman en https://support.xaman.app]",
     "pleaseReadTheTextAboveCarefully": "Por favor, lea el texto de arriba cuidadosamente"
   },
   "home": {

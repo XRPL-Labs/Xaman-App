@@ -525,8 +525,6 @@
     "whenYouChangeYourPhoneExplain": "Gdy zmienisz telefon, ze względów bezpieczeństwa Xaman poprosi Cię o ponowne zaimportowanie wszystkich kont przy użyciu haseł/klucza/kodu, którymi jest ono zabezpieczone.",
     "IWillKeepMySecretsSafeSoICanReEnterThemIfIGetANewPhone": "Będę przechowywać moje hasła/klucze/kody, w trybie offline, aby móc zalogować się do XUMM na nowym urządzeniu. ",
     "questionsAndSupport": "Pytania i Wsparcie",
-    "questionsAndSupportExplain": "W razie pytań lub wątpliwości nie kontynuuj bez konsultacji z naszym zespołem wsparcia. FAQ i centrum pomocy znajdziesz na https://support.xaman.app.\n\nWsparcie jest dostępne w aplikacji przez xApp „Xaman Support”. Nie ufaj kanałom wsparcia w mediach społecznościowych.",
-    "IOnlyTrustAnswersFromXamanSupportTeam": "Zaufam tylko odpowiedziom zespołu wsparcia Xaman na stronie https://support.xaman.app",
     "pleaseReadTheTextAboveCarefully": "Przeczytaj uważnie powyższy tekst"
   },
   "home": {

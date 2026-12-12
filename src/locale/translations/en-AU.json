@@ -525,8 +525,6 @@
     "whenYouChangeYourPhoneExplain": "Using Xaman with a new device will require you to re-enter your secret keys for any accounts you have previously created.",
     "IWillKeepMySecretsSafeSoICanReEnterThemIfIGetANewPhone": "I will keep my secret account keys safe and offline, so I can re-enter them if I get a new device.",
     "questionsAndSupport": "Questions & Support",
-    "questionsAndSupportExplain": "Please don't hesitate to contact us if you have any further questions.In case of doubt, never proceed and check with our support team first.\r\n\r\nOur FAQ and help centre can be found at https://support.xaman.app.\n\nSupport is available in-app, using the \"Xaman Support\" xApp. Please do not trust social media support channels.",
-    "IOnlyTrustAnswersFromXamanSupportTeam": "I will only trust answers from the Xaman support team at https://support.xaman.app ",
     "pleaseReadTheTextAboveCarefully": "Please read the above text carefully"
   },
   "home": {

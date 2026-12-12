@@ -525,8 +525,6 @@
     "whenYouChangeYourPhoneExplain": "Когато получите друг телефон (нов / подменен), от съображения за сигурност, Xaman ще ви помоли да импортирате отново всичките си акаунти, като използвате тайните на акаунта.",
     "IWillKeepMySecretsSafeSoICanReEnterThemIfIGetANewPhone": "Ще пазя тайните си в безопасност, офлайн, за да мога да ги въведа отново, ако получа нов телефон",
     "questionsAndSupport": "Въпроси и Поддръжка",
-    "questionsAndSupportExplain": "Ако имате въпроси или съмнения, не продължавайте, преди да се свържете с поддръжката. Често задаваните въпроси и помощният център са на https://support.xaman.app.\n\nПоддръжката е достъпна в приложението чрез xApp „Xaman Support“. Не се доверявайте на канали за поддръжка в социалните мрежи.",
-    "IOnlyTrustAnswersFromXamanSupportTeam": "Ще се доверя само на отговорите от екипа за поддръжка на Xaman на адрес https://support.xaman.app",
     "pleaseReadTheTextAboveCarefully": "Моля, прочетете внимателно текста по-горе"
   },
   "home": {

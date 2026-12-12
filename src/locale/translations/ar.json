@@ -525,8 +525,6 @@
     "whenYouChangeYourPhoneExplain": "عندما تحصل على هاتف آخر (جديد / بديل) ، لأسباب أمنية ، سيطلب منك Xaman استيراد جميع حساباتك باستخدام أسرار الحساب مرة أخرى.",
     "IWillKeepMySecretsSafeSoICanReEnterThemIfIGetANewPhone": "سأحافظ على أسراري آمنة ، دون اتصال بالإنترنت ، حتى أتمكن من إعادة إدخالها إذا حصلت على هاتف جديد",
     "questionsAndSupport": "الأسئلة والدعم",
-    "questionsAndSupportExplain": "إذا كانت لديك أسئلة أو شكوك، فلا تتابع قبل التواصل مع فريق الدعم. ستجد الأسئلة الشائعة ومركز المساعدة على https://support.xaman.app.\n\nالدعم متاح داخل التطبيق عبر xApp باسم «Xaman Support». لا تثق بقنوات الدعم على وسائل التواصل الاجتماعي.",
-    "IOnlyTrustAnswersFromXamanSupportTeam": "سأثق فقط في الإجابات من فريق دعم Xaman على https://support.xaman.app",
     "pleaseReadTheTextAboveCarefully": "يرجى قراءة النص أعلاه بعناية"
   },
   "home": {

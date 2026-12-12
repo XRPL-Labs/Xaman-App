@@ -525,8 +525,6 @@
     "whenYouChangeYourPhoneExplain": "在新设备上使用 Xaman 需要您重新输入之前创建的所有账户的密钥。",
     "IWillKeepMySecretsSafeSoICanReEnterThemIfIGetANewPhone": "我会将账户密钥安全离线保存，以便在更换新设备时可以重新输入。",
     "questionsAndSupport": "问题与支持",
-    "questionsAndSupportExplain": "如有疑问，请先联系我们的支持团队，不要贸然继续。常见问题和帮助中心位于 https://support.xaman.app。\n\n请在应用内通过“Xaman Support”xApp 获取支持。不要相信社交媒体上的支持渠道。",
-    "IOnlyTrustAnswersFromXamanSupportTeam": "我只会信任来自 Xaman 支持团队在 https://support.xaman.app 的回复",
     "pleaseReadTheTextAboveCarefully": "请仔细阅读上述文本"
   },
   "home": {

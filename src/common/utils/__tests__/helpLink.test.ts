@@ -16,6 +16,7 @@ describe('Utils.HelpLink', () => {
             'https://xaman.app/redir/faq/account-signing-password/nl',
         );
         expect(GetHelpLink(WebLinks.FAQSecurityHardwareURL)).toBe('https://xaman.app/redir/faq/security-hardware/nl');
+        expect(GetHelpLink(WebLinks.HelpCenterURL)).toBe('https://xaman.app/redir/faq/help-center/nl');
     });
 
     it('uses the locale of the moment of the call, also one with a region', () => {

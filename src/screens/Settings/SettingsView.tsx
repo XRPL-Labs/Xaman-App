@@ -3,7 +3,7 @@
  */
 
 import React, { Component } from 'react';
-import { View, Text, ScrollView, Linking } from 'react-native';
+import { View, Text, ScrollView, Linking, Alert } from 'react-native';
 import { OptionsModalPresentationStyle, OptionsModalTransitionStyle } from 'react-native-navigation';
 
 import { XAppOrigin } from '@common/libs/payload';
@@ -11,6 +11,8 @@ import { XAppOrigin } from '@common/libs/payload';
 import { glassTabScrollPadding } from '@common/helpers/glassTabBar';
 import { AppScreenKeys, Navigator } from '@common/helpers/navigator';
 import { AppConfig, AppScreens } from '@common/constants';
+import { WebLinks } from '@common/constants/endpoints';
+import { GetHelpLink } from '@common/utils/helpLink';
 
 import { TouchableDebounce, Header, Icon } from '@components/General';
 import { MonetizationElement } from '@components/Modules';
@@ -40,9 +42,11 @@ class SettingsView extends Component<Props, State> {
         };
     }
 
-    onRowPress = (route: AppScreenKeys | 'xumm.support' | 'https://help.xaman.app') => {
-        if (route === 'https://help.xaman.app') {
-            Linking.openURL(route);
+    onRowPress = (route: AppScreenKeys | 'xumm.support' | 'help.center') => {
+        if (route === 'help.center') {
+            Linking.openURL(GetHelpLink(WebLinks.HelpCenterURL)).catch(() => {
+                Alert.alert(Localize.t('global.error'), Localize.t('global.cannotOpenLink'));
+            });
         } else if (route === 'xumm.support') {
             Navigator.showModal<XAppBrowserModalProps>(
                 AppScreens.Modal.XAppBrowser,
@@ -63,7 +67,7 @@ class SettingsView extends Component<Props, State> {
     renderRow = (
         icon: any,
         label: string,
-        screen: AppScreenKeys | 'xumm.support' | 'https://help.xaman.app',
+        screen: AppScreenKeys | 'xumm.support' | 'help.center',
         testID: string,
     ) => {
         return (
@@ -149,7 +153,7 @@ class SettingsView extends Component<Props, State> {
                             {this.renderRow(
                                 'IconBook',
                                 Localize.t('global.helpCenter'),
-                                'https://help.xaman.app',
+                                'help.center',
                                 'helpcenter-button',
                             )}
                             {this.renderRow(

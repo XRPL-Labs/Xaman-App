@@ -61,6 +61,7 @@ export enum WebLinks {
     // Blog and Help center
     FAQSecurityHardwareURL = `https://${HOSTNAME}/redir/faq/security-hardware`,
     FAQAccountSigningPasswordURL = `https://${HOSTNAME}/redir/faq/account-signing-password`,
+    HelpCenterURL = `https://${HOSTNAME}/redir/faq/help-center`,
 
     // Other
     AppleStoreLink = `https://apps.apple.com/us/app/id1492302343`,

@@ -525,8 +525,6 @@
     "whenYouChangeYourPhoneExplain": "Si vous changez de téléphone, pour des raisons de sécurité, Xaman vous demandera vos clefs secrètes afin de réinitialiser l'accès à vos comptes. ",
     "IWillKeepMySecretsSafeSoICanReEnterThemIfIGetANewPhone": "Je m'engage à conserver mes clefs secrètes en sécurité, hors ligne, afin de réinitialiser l'accès à mes comptes au cas où je change de téléphone.",
     "questionsAndSupport": "Questions et assistance",
-    "questionsAndSupportExplain": "En cas de question ou de doute, ne continuez pas avant d’avoir consulté notre équipe d’assistance. Notre FAQ et notre centre d’aide se trouvent sur https://support.xaman.app.\n\nL’assistance est disponible dans l’application via la xApp « Xaman Support ». Ne faites pas confiance aux canaux d’assistance sur les réseaux sociaux.",
-    "IOnlyTrustAnswersFromXamanSupportTeam": "Je ne ferai confiance qu'aux réponses de l'équipe d'assistance Xaman à l'adresse https://support.xaman.app",
     "pleaseReadTheTextAboveCarefully": "Veuillez lire attentivement le texte ci-dessus"
   },
   "home": {

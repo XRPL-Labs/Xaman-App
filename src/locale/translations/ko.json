@@ -525,8 +525,6 @@
     "whenYouChangeYourPhoneExplain": "핸드폰을 교체 했을 시, 보안상의 이유로 Xaman은 다시 한 번 계좌의 비밀키를 사용하여 모든 계좌를 가져오도록 요청할 것입니다.",
     "IWillKeepMySecretsSafeSoICanReEnterThemIfIGetANewPhone": "나는 내 비밀 키를 안전하게, 오프라인에 보관하겠습니다. 그래서 새로운 전화기를 사용하게 되면 다시 그 비밀 키를 입력할 수 있습니다",
     "questionsAndSupport": "질문 및 지원",
-    "questionsAndSupportExplain": "질문이나 의문이 있으면 진행하기 전에 지원팀에 문의하세요. 자주 묻는 질문과 도움말 센터는 https://support.xaman.app 에 있습니다.\n\n지원은 앱 내 “Xaman Support” xApp에서 제공됩니다. 소셜 미디어의 지원 채널을 신뢰하지 마세요.",
-    "IOnlyTrustAnswersFromXamanSupportTeam": "나는 https://support.xaman.app 에서 Xaman 지원 팀의 답변만 믿겠습니다",
     "pleaseReadTheTextAboveCarefully": "위의 글을 주의 깊게 읽으십시오"
   },
   "home": {
