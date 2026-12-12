@@ -120,19 +120,18 @@ class PriceStep extends Component<Props> {
                             checked={toAnyone}
                             value
                             label={Localize.t('nft.toAnyone')}
+                            labelOneLine
                             onPress={onToAnyoneChange}
                         />
                         <RadioButton
                             testID="nft-sell-to-recipient"
-                            style={styles.option}
+                            style={[styles.option, styles.optionLast]}
                             checked={!toAnyone}
                             value={false}
                             label={Localize.t('nft.toRecipient')}
+                            labelOneLine
                             onPress={onToAnyoneChange}
                         />
-                        <Text testID="nft-sell-who-hint" style={styles.optionHint}>
-                            {Localize.t(toAnyone ? 'nft.toAnyoneDesc' : 'nft.toRecipientDesc')}
-                        </Text>
                     </View>
 
                     {/* Asset */}

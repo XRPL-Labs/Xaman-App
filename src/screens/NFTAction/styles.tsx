@@ -46,11 +46,9 @@ const styles = StyleService.create({
         marginBottom: 8,
         paddingVertical: 10,
     },
-    optionHint: {
-        fontFamily: AppFonts.base.family,
-        fontSize: AppFonts.subtext.size,
-        color: '$grey',
-        marginTop: 2,
+    // the gap to the next block is the gap between the other blocks of the screen
+    optionLast: {
+        marginBottom: 0,
     },
     titleTight: {
         paddingBottom: 0,

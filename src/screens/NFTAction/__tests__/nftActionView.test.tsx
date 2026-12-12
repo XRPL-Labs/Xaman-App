@@ -265,8 +265,12 @@ describe('the NFT action screen', () => {
             expect(find('nft-sell-explain').props.label).toBe('nft.sellExplain');
             expect(find('nft-sell-to-anyone').props.checked).toBe(true);
             expect(find('nft-sell-to-recipient').props.checked).toBe(false);
-            // one line under the two options says what the chosen one does
-            expect(find('nft-sell-who-hint').props.children).toBe('nft.toAnyoneDesc');
+            // the two labels say it all: no line of text under the options (it moved the screen)
+            expect(find('nft-sell-to-anyone').props.label).toBe('nft.toAnyone');
+            expect(find('nft-sell-to-recipient').props.label).toBe('nft.toRecipient');
+            expect(find('nft-sell-to-anyone').props.labelOneLine).toBe(true);
+            expect(find('nft-sell-to-recipient').props.labelOneLine).toBe(true);
+            expect(has('nft-sell-who-hint')).toBe(false);
         });
 
         it('needs a price above 0 and says so', () => {
@@ -307,7 +311,7 @@ describe('the NFT action screen', () => {
             act(() => find('nft-price-input').props.onChange('7'));
             press('nft-sell-to-recipient', false);
             expect(find('nft-sell-to-recipient').props.checked).toBe(true);
-            expect(find('nft-sell-who-hint').props.children).toBe('nft.toRecipientDesc');
+            expect(has('nft-sell-who-hint')).toBe(false);
             press('next-button');
 
             expect(Payload.build).not.toHaveBeenCalled();

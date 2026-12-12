@@ -18,6 +18,8 @@ interface Props {
     onPress: (value: any) => void;
     checked: boolean;
     label: string;
+    /** The label stays on one line: a label that is too wide gets a smaller font, not a second line. */
+    labelOneLine?: boolean;
     danger?: boolean;
     value: any;
     labelSmall?: string;
@@ -44,6 +46,7 @@ class RadioButton extends PureComponent<Props> {
         const {
             checked,
             label,
+            labelOneLine,
             danger,
             labelSmall,
             description,
@@ -96,6 +99,9 @@ class RadioButton extends PureComponent<Props> {
                             />
                         )}
                         <Text
+                            numberOfLines={labelOneLine ? 1 : undefined}
+                            adjustsFontSizeToFit={labelOneLine ? true : undefined}
+                            minimumFontScale={labelOneLine ? 0.75 : undefined}
                             style={[
                                 AppStyles.p,
                                 AppStyles.strong,
