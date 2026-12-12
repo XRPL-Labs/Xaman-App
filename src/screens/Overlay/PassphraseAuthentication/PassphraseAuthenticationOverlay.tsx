@@ -20,6 +20,7 @@ import {
 
 import { AppScreens } from '@common/constants';
 import { WebLinks } from '@common/constants/endpoints';
+import { GetHelpLink } from '@common/utils/helpLink';
 
 import StyleService from '@services/StyleService';
 
@@ -256,7 +257,7 @@ class PassphraseAuthenticationOverlay extends Component<Props, State> {
     };
 
     openTroubleshootLink = () => {
-        Linking.openURL(WebLinks.FAQAccountSigningPasswordURL).catch(() => {
+        Linking.openURL(GetHelpLink(WebLinks.FAQAccountSigningPasswordURL)).catch(() => {
             Alert.alert(Localize.t('global.error'), Localize.t('global.cannotOpenLink'));
         });
     };

@@ -22,6 +22,7 @@ import { InstanceTypes } from '@common/libs/ledger/types/enums';
 import Vault from '@common/libs/vault';
 import CrashReporter from '@common/libs/crash';
 
+import { GetHelpLink } from '@common/utils/helpLink';
 import { GetSignOptions, GetWalletDerivedPublicKey } from '@common/utils/tangem';
 import {
     isTangemCardNotRead,
@@ -299,7 +300,7 @@ class VaultOverlay extends Component<Props, State> {
     };
 
     openTroubleshootLink = () => {
-        Linking.openURL(`${WebLinks.FAQAccountSigningPasswordURL}/${Localize.getCurrentLocale()}`).catch(() => {
+        Linking.openURL(GetHelpLink(WebLinks.FAQAccountSigningPasswordURL)).catch(() => {
             Alert.alert(Localize.t('global.error'), Localize.t('global.cannotOpenLink'));
         });
     };
