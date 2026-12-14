@@ -108,9 +108,9 @@ describe('Navigator.showOverlay applies the rule (Android: isolateAccessibilityF
     it('the lock overlay keeps only the options of the lock code', async () => {
         setUserInApp(false);
         await Navigator.showOverlay(AppScreens.Overlay.Lock, {}, {
-            overlay: { handleKeyboardEvents: false, accessibilityModal: true },
+            overlay: { handleKeyboardEvents: true, accessibilityModal: true },
         });
-        expect(shownOverlayOptions()).toEqual({ handleKeyboardEvents: false, accessibilityModal: true });
+        expect(shownOverlayOptions()).toEqual({ handleKeyboardEvents: true, accessibilityModal: true });
     });
 
     it('options of the caller stay, the rule is added', async () => {

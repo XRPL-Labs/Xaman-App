@@ -290,6 +290,7 @@ class AuthenticateOverlay extends Component<Props, State> {
                     onBiometryPress={this.requestBiometricAuthenticate}
                     pinPadStyle={styles.pinInputPadding}
                     virtualKeyboard
+                    hardwareKeyboard
                     paneLayout={paneLayout}
                 />}</AndroidPinEntrySlot>
 

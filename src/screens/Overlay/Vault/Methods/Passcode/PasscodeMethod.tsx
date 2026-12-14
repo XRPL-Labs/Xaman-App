@@ -338,6 +338,7 @@ class PasscodeMethod extends Component<InternalProps, State> {
                                 isLoading={isSigning}
                                 length={6}
                                 virtualKeyboard
+                                hardwareKeyboard
                                 enableHapticFeedback={hapticFeedback}
                                 onInputFinish={this.onPasscodeEntered}
                                 supportBiometric={isBiometricAvailable}

@@ -17,6 +17,9 @@ import {
     NativeSyntheticEvent,
     TextInputKeyPressEventData,
     ViewStyle,
+    ViewProps,
+    UIManager,
+    requireNativeComponent,
     AccessibilityInfo,
 } from 'react-native';
 
@@ -38,6 +41,8 @@ import { AndroidPinPaneLayout, ANDROID_PIN_MIN_HEIGHT } from './AndroidPinEntry'
 /* Types ==================================================================== */
 interface Props {
     virtualKeyboard: boolean;
+    // Opt in for passcodes only. The same component also accepts account secrets.
+    hardwareKeyboard?: boolean;
     supportBiometric: boolean;
     condensed?: boolean;
     length: number;
@@ -54,14 +59,22 @@ interface Props {
     onBiometryPress: () => void;
 }
 
-// VoiceOver treats keyboard keys as keys (typing modes); TalkBack only knows it for input method windows
-const KEY_ROLE = Platform.OS === 'ios' ? 'keyboardkey' : 'button';
+type PinKeyEvent = NativeSyntheticEvent<{ key: string }>;
+type KeyboardEvent = NativeSyntheticEvent<{ connected: boolean }>;
+type PinPadProps = ViewProps & {
+    onPinKey?: (event: PinKeyEvent) => void;
+    onHardwareKeyboardChange?: (event: KeyboardEvent) => void;
+};
+const NativePinPad = requireNativeComponent<PinPadProps>('XamanPinPadView');
 
 interface State {
     digits: string;
+    voiceOver: boolean;
+    keyboardConnected: boolean;
 }
 
 const BUTTONS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Y', '0', 'X'];
+const ACTIVATE = [{ name: 'activate' }];
 const PANE_CONTAINER = { width: '100%' as const };
 const PANE_DIGITS = { height: 32 };
 const PANE_KEYBOARD = { width: '100%' as const, marginTop: 8, paddingHorizontal: 0 };
@@ -77,6 +90,7 @@ class SecurePinInput extends Component<Props, State> {
     private inputRef: React.RefObject<TextInput>;
     private clearInputTimeout: NodeJS.Timeout | undefined;
     private lastKeyEventTimestamp: number;
+    private screenReaderListener?: ReturnType<typeof AccessibilityInfo.addEventListener>;
 
     static defaultProps: Partial<Props> = {
         virtualKeyboard: false,
@@ -92,6 +106,8 @@ class SecurePinInput extends Component<Props, State> {
 
         this.state = {
             digits: '',
+            voiceOver: true,
+            keyboardConnected: false,
         };
 
         this.lastKeyEventTimestamp = 0;
@@ -99,7 +115,49 @@ class SecurePinInput extends Component<Props, State> {
         this.inputRef = React.createRef();
     }
 
+    componentDidMount() {
+        const { hardwareKeyboard } = this.props;
+        if (Platform.OS !== 'ios' || !hardwareKeyboard) return;
+
+        // VoiceOver's typing modes need keyboard keys. Full Keyboard Access can navigate buttons.
+        let changed = false;
+        this.screenReaderListener = AccessibilityInfo.addEventListener('screenReaderChanged', (voiceOver) => {
+            changed = true;
+            this.setState({ voiceOver });
+        });
+        AccessibilityInfo.isScreenReaderEnabled().then((voiceOver) => {
+            if (this.screenReaderListener && !changed) this.setState({ voiceOver });
+        }).catch(() => {
+            // Keep the existing keyboard key role if the initial query fails.
+        });
+    }
+
+    onHardwareKeyboardChange = ({ nativeEvent: { connected } }: KeyboardEvent) => {
+        this.setState({ keyboardConnected: connected });
+    };
+
+    componentDidUpdate(_: Props, previous: State) {
+        const { length } = this.props;
+        const { digits } = this.state;
+        if (digits === previous.digits) return;
+
+        // Submit once per completed entry, even when React batches several presses.
+        if (digits.length === length) {
+            try {
+                this.onFinish(digits);
+            } catch {
+                // A failed caller must not unmount the lock or expose input in an error report.
+                this.clearInput();
+            }
+        } else if (digits.length) {
+            // A programmatic clear is silent. The caller announces a failed check.
+            this.announceProgress(digits.length);
+        }
+    }
+
     componentWillUnmount() {
+        this.screenReaderListener?.remove();
+        this.screenReaderListener = undefined;
         if (this.clearInputTimeout) clearTimeout(this.clearInputTimeout);
     }
 
@@ -155,41 +213,24 @@ class SecurePinInput extends Component<Props, State> {
     };
 
     onInput = (key: string) => {
-        const { enableHapticFeedback, length } = this.props;
-        const { digits } = this.state;
+        const { enableHapticFeedback, length, isLoading } = this.props;
+        if (isLoading) return;
 
         if (enableHapticFeedback) {
             VibrateHapticFeedback('impactLight');
         }
 
-        // BackSpace
-        if (key === 'Backspace') {
-            const remaining = digits.slice(0, -1);
-            this.setState({
-                digits: remaining,
-            });
-            this.announceProgress(remaining.length);
-            return;
-        }
+        this.setState(({ digits }) => {
+            const next = key === 'Backspace' ? digits.slice(0, -1) : digits + key;
+            return next.length <= length ? { digits: next } : null;
+        }, () => {
+            const { digits } = this.state;
+            if (key === 'Backspace' && !digits.length) this.announceProgress(0);
+        });
+    };
 
-        const newDigits = `${digits}${key}`;
-
-        // not finished yet
-        if (newDigits.length <= length) {
-            this.setState({
-                digits: newDigits,
-            });
-        }
-
-        // the last digit submits: the screen announces the result instead
-        if (newDigits.length < length) {
-            this.announceProgress(newDigits.length);
-        }
-
-        // User filling the last pin ?
-        if (newDigits.length === length) {
-            this.onFinish(newDigits);
-        }
+    onPinKey = ({ nativeEvent: { key } }: PinKeyEvent) => {
+        if (key === 'Backspace' || /^[0-9]$/.test(key)) this.onInput(key);
     };
 
     onKeyPress = (event: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
@@ -232,10 +273,22 @@ class SecurePinInput extends Component<Props, State> {
     };
 
     renderNumText = (flag: number) => {
-        const { supportBiometric, onBiometryPress } = this.props;
+        const { supportBiometric, onBiometryPress, hardwareKeyboard } = this.props;
+        const { voiceOver, keyboardConnected } = this.state;
+        const navigate = Platform.OS === 'ios' && hardwareKeyboard && keyboardConnected && !voiceOver;
+        const keyRole = Platform.OS === 'ios' && !navigate ? 'keyboardkey' : 'button';
+        const actions = navigate ? ACTIVATE : undefined;
         const paneKey = this.paneKeyStyle();
 
         return BUTTONS.slice(flag, flag + 3).map((item, index) => {
+            // Space on a focused button and a tap have the same effect. Leave Space itself to UIKit.
+            const press = () => {
+                if (item === 'Y') {
+                    onBiometryPress?.();
+                } else {
+                    this.onInput(item === 'X' ? 'Backspace' : item);
+                }
+            };
             if (item === 'X') {
                 return (
                     <TouchableHighlight
@@ -248,11 +301,11 @@ class SecurePinInput extends Component<Props, State> {
                         ]}
                         key="x-key"
                         accessible
-                        accessibilityRole={KEY_ROLE}
+                        accessibilityRole={keyRole}
                         accessibilityLabel={Localize.t('global.delete')}
-                        onPress={() => {
-                            this.onInput('Backspace');
-                        }}
+                        onPress={press}
+                        accessibilityActions={actions}
+                        onAccessibilityAction={actions && press}
                         onLongPress={this.clearAllInput}
                     >
                         <Icon name="IconChevronLeft" style={[
@@ -278,11 +331,9 @@ class SecurePinInput extends Component<Props, State> {
                             accessibilityLabel={Localize.t('settings.biometricAuthentication')}
                             activeOpacity={0.7}
                             key="y-key"
-                            onPress={() => {
-                                if (onBiometryPress) {
-                                    onBiometryPress();
-                                }
-                            }}
+                            onPress={press}
+                            accessibilityActions={actions}
+                            onAccessibilityAction={actions && press}
                         >
                             <Icon name="IconFingerprint" style={styles.iconStyle} size={35} />
                         </TouchableHighlight>
@@ -319,11 +370,11 @@ class SecurePinInput extends Component<Props, State> {
                     ]}
                     activeOpacity={0.7}
                     key={`${item}-key`}
-                    onPress={() => {
-                        this.onInput(item);
-                    }}
+                    onPress={press}
+                    accessibilityActions={actions}
+                    onAccessibilityAction={actions && press}
                     accessible
-                    accessibilityRole={KEY_ROLE}
+                    accessibilityRole={keyRole}
                     accessibilityLabel={item}
                 >
                     <>
@@ -372,11 +423,23 @@ class SecurePinInput extends Component<Props, State> {
     };
 
     render() {
-        const { condensed, virtualKeyboard, length, isLoading, pinPadStyle, accessibilityLabel, accessibilityHint } =
-            this.props;
+        const {
+            condensed, virtualKeyboard, hardwareKeyboard, length, isLoading, pinPadStyle,
+            accessibilityLabel, accessibilityHint,
+        } = this.props;
         const { digits } = this.state;
         const paneKey = this.paneKeyStyle();
 
+        // Older binaries without the native key handler keep the existing touch pad.
+        const keysOnContainer = Platform.OS === 'ios' && hardwareKeyboard && virtualKeyboard &&
+            UIManager.hasViewManagerConfig('XamanPinPadView');
+        // iOS with Full Keyboard Access: UIKit sends key presses to the item that has the focus ring and up
+        // its responder chain, not to the first responder. The first item with the ring is the row of dots,
+        // so the native key view holds the row of dots and the keys there.
+        const Container: React.ComponentType<PinPadProps & { captureShield?: boolean }> = keysOnContainer
+            ? NativePinPad
+            : SensitiveAccessibilityView;
+        const onPinKey = isLoading ? undefined : this.onPinKey;
         let props: {};
 
         // ios
@@ -393,8 +456,10 @@ class SecurePinInput extends Component<Props, State> {
         // the screen is mirrored. Secret numbers add the cover around this pad themselves.
         return (
             <TouchableWithoutFeedback testID="pin-input-container" onPress={this.focus} accessible={false}>
-                <SensitiveAccessibilityView
-                    captureShield={false}
+                <Container
+                    captureShield={keysOnContainer ? undefined : false}
+                    onPinKey={keysOnContainer ? onPinKey : undefined}
+                    onHardwareKeyboardChange={keysOnContainer ? this.onHardwareKeyboardChange : undefined}
                     style={[
                         styles.container,
                         ...(paneKey ? [PANE_CONTAINER] : []),
@@ -438,6 +503,7 @@ class SecurePinInput extends Component<Props, State> {
 
                     {virtualKeyboard && (
                         <View testID="virtual-keyboard"
+                            nativeID={keysOnContainer ? 'passcode-keys' : undefined}
                             style={[
                                 styles.keyboardWrap,
                                 pinPadStyle,
@@ -448,7 +514,7 @@ class SecurePinInput extends Component<Props, State> {
                             {this.renderNum()}
                         </View>
                     )}
-                </SensitiveAccessibilityView>
+                </Container>
             </TouchableWithoutFeedback>
         );
     }

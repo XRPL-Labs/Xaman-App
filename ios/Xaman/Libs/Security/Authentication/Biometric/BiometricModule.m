@@ -14,7 +14,8 @@ static NSString *const ERROR_NOT_MEET_SECURITY_REQUIREMENTS = @"NOT_MEET_SECURIT
 static NSString *const ERROR_BIOMETRIC_HAS_BEEN_CHANGED = @"BIOMETRIC_HAS_BEEN_CHANGED";
 static NSString *const ERROR_UNABLE_REFRESH_AUTHENTICATION_KEY = @"UNABLE_REFRESH_AUTHENTICATION_KEY";
 // tracking
-static bool _isUserAuthenticating = FALSE;
+NSNotificationName const XamanBiometricDidFinishNotification = @"XamanBiometricDidFinish";
+static _Atomic(bool) _isUserAuthenticating = FALSE;
 
 @implementation BiometricModule
 
@@ -114,6 +115,10 @@ RCT_EXPORT_METHOD(authenticate: (NSString *)reason
     
     // we got the result set isUserAuthenticating to false
     _isUserAuthenticating = FALSE;
+    // The scene can already be active by the time the system finishes the request.
+    dispatch_async(dispatch_get_main_queue(), ^{
+      [NSNotificationCenter.defaultCenter postNotificationName:XamanBiometricDidFinishNotification object:nil];
+    });
     
     
     if([result isEqual:ENCRYPTION_SUCCESS]){

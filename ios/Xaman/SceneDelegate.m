@@ -1,8 +1,36 @@
 #import "SceneDelegate.h"
 #import "AppDelegate.h"
+#import "Libs/Security/Authentication/Biometric/BiometricModule.h"
 #import "Libs/Utils/ScreenFacts/ScreenFactsLayoutRules.h"
 
 #import <React/RCTLinkingManager.h>
+#import <ReactNativeNavigation/RNNOverlayWindow.h>
+
+// Full Keyboard Access can restore its last focused item even in a window that
+// navigation has removed from the accessibility tree. Veto focus entering that
+// window, but allow it to leave. Never hide the window or detach its controllers.
+@interface XamanAppWindow : UIWindow
+@end
+
+@implementation XamanAppWindow
+- (BOOL)canBecomeKeyWindow
+{
+    if (self.accessibilityElementsHidden && !self.userInteractionEnabled) return NO;
+    return [super canBecomeKeyWindow];
+}
+
+- (BOOL)shouldUpdateFocusInContext:(UIFocusUpdateContext *)context
+{
+    if (self.accessibilityElementsHidden && !self.userInteractionEnabled && context.nextFocusedItem &&
+        [UIFocusSystem environment:self containsEnvironment:context.nextFocusedItem]) return NO;
+    return [super shouldUpdateFocusInContext:context];
+}
+@end
+
+@interface SceneDelegate ()
+@property (nonatomic) BOOL focusUpdatePending;
+@property (nonatomic) BOOL restoringFocus;
+@end
 
 @implementation SceneDelegate
 
@@ -36,13 +64,104 @@
     // UIKit delivers touches to the scene delegate's window. Leaving this nil
     // puts a system window over the top of the screen.
     if (self.window == nil) {
-        self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
+        self.window = [[XamanAppWindow alloc] initWithWindowScene:windowScene];
     }
 
     AppDelegate *appDelegate = (AppDelegate *)UIApplication.sharedApplication.delegate;
     appDelegate.window = self.window;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserver:self selector:@selector(overlayDidDetach:) name:@"RNNOverlayWindowDidDetach" object:nil];
+    [center addObserver:self selector:@selector(windowBecameKey:) name:UIWindowDidBecomeKeyNotification object:nil];
+    [center addObserver:self selector:@selector(applicationActivated:) name:UIApplicationDidBecomeActiveNotification object:nil];
+    [center addObserver:self selector:@selector(applicationActivated:) name:XamanBiometricDidFinishNotification object:nil];
     [appDelegate startReactNativeForScene:windowScene connectionOptions:connectionOptions];
     [self.window makeKeyAndVisible];
+}
+
+- (void)sceneDidDisconnect:(UIScene *)scene
+{
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+// Use the class linked into the host. A hosted XCTest can have a second copy of navigation.
++ (Class)overlayWindowClass
+{
+    return RNNOverlayWindow.class;
+}
+
+- (void)windowBecameKey:(NSNotification *)notification
+{
+    UIWindow *window = notification.object;
+    if (window.windowScene == self.window.windowScene) [self scheduleFocusRestore];
+}
+
+- (void)applicationActivated:(NSNotification *)notification
+{
+    [self scheduleFocusRestore];
+}
+
+- (void)scheduleFocusRestore
+{
+    // Let UIKit finish its current focus change and navigation finish showing the
+    // overlay. A makeKeyWindow notification from our own repair must not queue another.
+    if (self.restoringFocus || self.focusUpdatePending) return;
+    self.focusUpdatePending = YES;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        self.focusUpdatePending = NO;
+        [self restoreOverlayFocusAfterClosing:nil];
+    });
+}
+
+- (void)overlayDidDetach:(NSNotification *)notification
+{
+    RNNOverlayWindow *closed = notification.object;
+    if (![closed isKindOfClass:SceneDelegate.overlayWindowClass] ||
+        closed.windowScene != self.window.windowScene) return;
+    [self restoreOverlayFocusAfterClosing:closed];
+}
+
+- (void)restoreOverlayFocusAfterClosing:(RNNOverlayWindow *)closed
+{
+    UIWindowScene *scene = self.window.windowScene;
+    if (!scene || self.restoringFocus) return;
+
+    // The previousWindow chain records return destinations, not stacking order.
+    // It may be broken, e.g. if the underlying window became key during Face ID.
+    BOOL locked = NO;
+    RNNOverlayWindow *front = nil;
+    RNNOverlayWindow *successor = nil;
+    for (UIWindow *window in scene.windows.reverseObjectEnumerator) {
+        if (![window isKindOfClass:SceneDelegate.overlayWindowClass] || window == closed ||
+            window.hidden || window.alpha <= 0.01 || !window.rootViewController) continue;
+        RNNOverlayWindow *overlay = (RNNOverlayWindow *)window;
+        if (closed && overlay.previousWindow == closed) successor = overlay;
+        locked |= overlay.accessibilityModal;
+        if (!front && window.userInteractionEnabled && !window.accessibilityElementsHidden) front = overlay;
+    }
+    if (!locked && !closed.accessibilityModal) return;
+    if (successor) successor.previousWindow = closed.previousWindow ?: self.window;
+
+    UIWindow *target = front;
+    if (!locked && !target) {
+        UIWindow *previous = closed.previousWindow;
+        target = previous && !previous.hidden && previous.windowScene == scene ? previous : self.window;
+    }
+    if (!target || target.hidden || !target.userInteractionEnabled || target.accessibilityElementsHidden ||
+        scene.activationState != UISceneActivationStateForegroundActive ||
+        UIApplication.sharedApplication.applicationState != UIApplicationStateActive ||
+        [BiometricModule isUserAuthenticating]) return;
+
+    self.restoringFocus = YES;
+    if (!target.isKeyWindow) [target makeKeyWindow];
+    // UIKit ignores a focus request to a non-key window. Leave an existing
+    // selection inside the prompt/lock alone, including its biometric button.
+    UIFocusSystem *system = scene.focusSystem;
+    if (locked && target.isKeyWindow && system &&
+        (!system.focusedItem || ![UIFocusSystem environment:target containsEnvironment:system.focusedItem])) {
+        [system requestFocusUpdateToEnvironment:target];
+        [system updateFocusIfNeeded];
+    }
+    self.restoringFocus = NO;
 }
 
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts
@@ -75,6 +194,7 @@
     }
     AppDelegate *appDelegate = (AppDelegate *)UIApplication.sharedApplication.delegate;
     [appDelegate xamanUnblurAppSwitcher];
+    [self scheduleFocusRestore];
 }
 
 - (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)userActivity

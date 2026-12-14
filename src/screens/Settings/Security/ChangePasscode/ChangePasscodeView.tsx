@@ -278,6 +278,7 @@ class ChangePasscodeView extends Component<Props, State> {
                         <AndroidPinEntrySlot>{(paneLayout) => <SecurePinInput
                         ref={this.pinInput}
                         virtualKeyboard
+                        hardwareKeyboard
                         onInputFinish={this.onPasscodeEntered}
                         supportBiometric={false}
                         enableHapticFeedback={coreSettings.hapticFeedback}
