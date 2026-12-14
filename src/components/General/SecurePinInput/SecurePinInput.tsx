@@ -43,6 +43,7 @@ interface Props {
     virtualKeyboard: boolean;
     // Opt in for passcodes only. The same component also accepts account secrets.
     hardwareKeyboard?: boolean;
+    lockScreen?: boolean;
     supportBiometric: boolean;
     condensed?: boolean;
     length: number;
@@ -62,6 +63,7 @@ interface Props {
 type PinKeyEvent = NativeSyntheticEvent<{ key: string }>;
 type KeyboardEvent = NativeSyntheticEvent<{ connected: boolean }>;
 type PinPadProps = ViewProps & {
+    lockScreen?: boolean;
     onPinKey?: (event: PinKeyEvent) => void;
     onHardwareKeyboardChange?: (event: KeyboardEvent) => void;
 };
@@ -424,15 +426,16 @@ class SecurePinInput extends Component<Props, State> {
 
     render() {
         const {
-            condensed, virtualKeyboard, hardwareKeyboard, length, isLoading, pinPadStyle,
+            condensed, virtualKeyboard, hardwareKeyboard, lockScreen, length, isLoading, pinPadStyle,
             accessibilityLabel, accessibilityHint,
         } = this.props;
         const { digits } = this.state;
         const paneKey = this.paneKeyStyle();
 
         // Older binaries without the native key handler keep the existing touch pad.
-        const keysOnContainer = Platform.OS === 'ios' && hardwareKeyboard && virtualKeyboard &&
-            UIManager.hasViewManagerConfig('XamanPinPadView');
+        const nativeKeys = hardwareKeyboard && virtualKeyboard && UIManager.hasViewManagerConfig('XamanPinPadView');
+        const keysOnContainer = nativeKeys && Platform.OS === 'ios';
+        const Pad = nativeKeys && Platform.OS === 'android' ? NativePinPad : View;
         // iOS with Full Keyboard Access: UIKit sends key presses to the item that has the focus ring and up
         // its responder chain, not to the first responder. The first item with the ring is the row of dots,
         // so the native key view holds the row of dots and the keys there.
@@ -502,7 +505,9 @@ class SecurePinInput extends Component<Props, State> {
                     >{isLoading ? this.renderLoading() : this.renderDots()}</View>
 
                     {virtualKeyboard && (
-                        <View testID="virtual-keyboard"
+                        <Pad testID="virtual-keyboard"
+                            onPinKey={Pad === View ? undefined : onPinKey}
+                            lockScreen={Pad === View ? undefined : lockScreen}
                             nativeID={keysOnContainer ? 'passcode-keys' : undefined}
                             style={[
                                 styles.keyboardWrap,
@@ -512,7 +517,7 @@ class SecurePinInput extends Component<Props, State> {
                             ]}
                         >
                             {this.renderNum()}
-                        </View>
+                        </Pad>
                     )}
                 </Container>
             </TouchableWithoutFeedback>

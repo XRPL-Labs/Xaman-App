@@ -272,6 +272,7 @@ class LockOverlay extends Component<Props, State> {
                             ref={this.securePinInputRef}
                             virtualKeyboard
                             hardwareKeyboard
+                            lockScreen
                             supportBiometric={isBiometricAvailable}
                             onBiometryPress={this.requestBiometricAuthenticate}
                             onInputFinish={this.onPasscodeEntered}

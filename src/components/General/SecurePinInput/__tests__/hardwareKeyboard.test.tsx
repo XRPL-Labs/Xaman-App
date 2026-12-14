@@ -4,7 +4,8 @@ import renderer, { act } from 'react-test-renderer';
 
 import SecurePinInput from '../SecurePinInput';
 
-describe('iOS passcode keyboard', () => {
+describe('Passcode keyboard', () => {
+    const onBothPlatforms = it.each(['ios', 'android'] as const);
     const originalOS = Platform.OS;
     const finish = jest.fn();
     const remove = jest.fn();
@@ -47,7 +48,8 @@ describe('iOS passcode keyboard', () => {
         for (const key of input) keys().onPinKey({ nativeEvent: { key } });
     });
 
-    it('combines touch, rapid repeated digits, numeric zero and Backspace in one submission', async () => {
+    onBothPlatforms('combines touch, rapid repeated digits and Backspace on %s', async (os) => {
+        Platform.OS = os;
         await act(async () => { tree = renderer.create(pad()); });
         expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
         act(() => button('0').onPress());
@@ -58,7 +60,8 @@ describe('iOS passcode keyboard', () => {
         expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith('1 of 6 digits entered');
     });
 
-    it('ignores shortcuts, multi-character input and unrelated keys, and accepts a retry after a clear', async () => {
+    onBothPlatforms('ignores unrelated keys and accepts a retry after a clear on %s', async (os) => {
+        Platform.OS = os;
         await act(async () => { tree = renderer.create(pad()); });
         type('Backspace', '123456', 'a', '!', 'Tab', ' ', 'Enter', 'Escape', 'ArrowUp');
         expect(finish).not.toHaveBeenCalled();
@@ -86,6 +89,22 @@ describe('iOS passcode keyboard', () => {
         check();
         act(() => voiceOverChange(true));
         check();
+    });
+
+    it('keeps the native key view on the keys on Android', async () => {
+        Platform.OS = 'android';
+        await act(async () => { tree = renderer.create(pad()); });
+        expect(nativePads()).toHaveLength(1);
+        expect(nativePads()[0].props.testID).toBe('virtual-keyboard');
+        expect(holdsDots(nativePads()[0])).toBe(false);
+    });
+
+    it('only enables post-unlock key handling on the Android lock pad', async () => {
+        Platform.OS = 'android';
+        await act(async () => { tree = renderer.create(pad()); });
+        expect(keys().lockScreen).toBeUndefined();
+        act(() => tree.update(React.cloneElement(pad(), { lockScreen: true })));
+        expect(keys().lockScreen).toBe(true);
     });
 
     it('keeps entered digits when VoiceOver switches between typing modes and focusable buttons', async () => {
@@ -124,7 +143,8 @@ describe('iOS passcode keyboard', () => {
         expect(finish).toHaveBeenCalledWith('200000');
     });
 
-    it('keeps the pad mounted and ready for retry when submission throws', async () => {
+    onBothPlatforms('allows retry after a synchronous failure on %s', async (os) => {
+        Platform.OS = os;
         await act(async () => { tree = renderer.create(pad()); });
         finish.mockImplementationOnce(() => { throw new Error('test failure'); });
         type('1', '2', '3', '4', '5', '6');
@@ -136,7 +156,8 @@ describe('iOS passcode keyboard', () => {
         expect(finish).toHaveBeenLastCalledWith('654321');
     });
 
-    it('drops key events while signing, including events already in flight', async () => {
+    onBothPlatforms('drops key events while signing, including events already in flight on %s', async (os) => {
+        Platform.OS = os;
         await act(async () => { tree = renderer.create(pad()); });
         const press = keys().onPinKey;
         act(() => tree.update(pad(true, true)));
@@ -146,17 +167,26 @@ describe('iOS passcode keyboard', () => {
         expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
     });
 
-    it('keeps account secrets, older iOS binaries and Android on their existing pad', async () => {
+    onBothPlatforms('keeps secrets and older binaries on the existing pad on %s', async (os) => {
+        Platform.OS = os;
         await act(async () => { tree = renderer.create(pad(false)); });
         expect(keys().onPinKey).toBeUndefined();
-        expect(button('1').accessibilityRole).toBe('keyboardkey');
+        expect(button('1').accessibilityRole).toBe(os === 'ios' ? 'keyboardkey' : 'button');
         jest.mocked(UIManager.hasViewManagerConfig).mockReturnValue(false);
         act(() => tree.update(pad()));
         expect(keys().onPinKey).toBeUndefined();
+    });
+
+    it('leaves Android button activation to the focused native control', async () => {
         Platform.OS = 'android';
-        jest.mocked(UIManager.hasViewManagerConfig).mockReturnValue(true);
-        act(() => tree.update(pad()));
-        expect(keys().onPinKey).toBeUndefined();
-        expect(button('1').accessibilityRole).toBe('button');
+        await act(async () => { tree = renderer.create(pad()); });
+        for (const id of ['y', '3', 'x', '2']) {
+            expect(button(id).accessibilityRole).toBe('button');
+            expect(button(id).onAccessibilityAction).toBeUndefined();
+            act(() => button(id).onPress());
+        }
+        expect(biometric.mock.calls).toEqual([[]]);
+        type('0', '0', '0', '0', '0');
+        expect(finish).toHaveBeenCalledWith('200000');
     });
 });

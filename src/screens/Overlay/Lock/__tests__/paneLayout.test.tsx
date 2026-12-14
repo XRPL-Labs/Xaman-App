@@ -67,6 +67,8 @@ it('uses the real pane inset and compact header while preserving PIN callbacks a
     expect(errorText?.props.numberOfLines).toBeUndefined();
     expect(paddingEdges(errorText?.props.style)).toEqual({ top: 4, bottom: 4, left: 4, right: 4 });
     const pin = tree.root.findByType('SecurePinInput');
+    expect(pin.props.hardwareKeyboard).toBe(true);
+    expect(pin.props.lockScreen).toBe(true);
     expect(pin.props.onInputFinish).toBe(overlay.onPasscodeEntered);
     expect(pin.props.onBiometryPress).toBe(overlay.requestBiometricAuthenticate);
     expect(pin.props.enableHapticFeedback).toBe(false);

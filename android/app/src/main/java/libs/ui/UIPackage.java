@@ -24,6 +24,7 @@ public class UIPackage implements ReactPackage {
         return Arrays.<ViewManager>asList(
                 new QRCodeModule(),
                 new BlurViewModule(),
+                new PinPadViewManager(),
                 new SensitiveAccessibilityViewManager()
         );
     }

@@ -9,6 +9,7 @@ import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewParent;
 import android.view.Gravity;
@@ -23,6 +24,7 @@ import com.reactnativenavigation.views.bottomtabs.BottomTabsContainer;
 import com.facebook.react.bridge.ReactContext;
 import com.facebook.react.modules.core.DeviceEventManagerModule;
 import libs.notification.PushNotificationDisplay;
+import libs.ui.PostUnlockKeys;
 import libs.security.authentication.Biometric.BiometricModule;
 
 import java.util.Locale;
@@ -47,7 +49,18 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
 import java.lang.ref.WeakReference;
 
-public class LaunchActivity extends NavigationActivity {
+public class LaunchActivity extends NavigationActivity implements PostUnlockKeys.Host {
+
+    private final PostUnlockKeys postUnlockKeys = new PostUnlockKeys();
+
+    @Override public PostUnlockKeys postUnlockKeys() {
+        return postUnlockKeys;
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        // The newly focused control gets first refusal before an unhandled-key listener would run.
+        return postUnlockKeys.consume(event) || super.dispatchKeyEvent(event);
+    }
 
     private final PendingStartIntents starts = new PendingStartIntents();
     private boolean legacyStartReader;
