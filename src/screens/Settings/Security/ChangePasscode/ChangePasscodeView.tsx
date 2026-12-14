@@ -37,6 +37,13 @@ enum Steps {
     CONFIRM_NEW_PASSCODE = 'CONFIRM_NEW_PASSCODE',
 }
 
+// The steps that can follow a step with no question to the user: the pad keeps that many entries of typed-ahead digits.
+const STEPS_AFTER = {
+    [Steps.ENTER_OLD_PASSCODE]: 2,
+    [Steps.ENTER_NEW_PASSCODE]: 1,
+    [Steps.CONFIRM_NEW_PASSCODE]: 0,
+};
+
 export interface Props {}
 
 export interface State {
@@ -80,14 +87,10 @@ class ChangePasscodeView extends Component<Props, State> {
         InteractionManager.runAfterInteractions(this.focusPinInput);
     }
 
-    cleanPinInput = () => {
-        requestAnimationFrame(() => {
-            if (this.pinInput.current) {
-                this.pinInput.current?.setState({
-                    digits: '',
-                });
-            }
-        });
+    // `keepTypedAhead`: only for a step that was accepted with no alert. A hardware keyboard sends the next
+    // digits while the old passcode check runs and before the next frame: they start the next step.
+    cleanPinInput = (keepTypedAhead = false) => {
+        this.pinInput.current?.clearInput(keepTypedAhead);
     };
 
     focusPinInput = () => {
@@ -98,7 +101,14 @@ class ChangePasscodeView extends Component<Props, State> {
         });
     };
 
-    changeStep = (step: Steps) => {
+    // An error alert was answered. A digit that came after the clear and before the alert had the keys is not part
+    // of the new try.
+    retryPinInput = () => {
+        this.cleanPinInput();
+        this.focusPinInput();
+    };
+
+    changeStep = (step: Steps, keepTypedAhead = false) => {
         let stepDescription;
         switch (step) {
             case Steps.ENTER_OLD_PASSCODE:
@@ -120,7 +130,7 @@ class ChangePasscodeView extends Component<Props, State> {
                 stepDescription,
             },
             () => {
-                this.cleanPinInput();
+                this.cleanPinInput(keepTypedAhead);
                 this.focusPinInput();
             },
         );
@@ -156,14 +166,14 @@ class ChangePasscodeView extends Component<Props, State> {
     checkOldPasscode = (oldPasscode: string) => {
         AuthenticationService.authenticatePasscode(oldPasscode)
             .then(() => {
-                this.changeStep(Steps.ENTER_NEW_PASSCODE);
+                this.changeStep(Steps.ENTER_NEW_PASSCODE, true);
             })
             .catch((e) => {
                 // a check runs already: its answer comes, this entry is dropped
                 if (isPasscodeCheckBusyError(e)) return;
 
                 this.cleanPinInput();
-                Alert.alert(Localize.t('global.error'), e.toString(), [{ text: 'OK', onPress: this.focusPinInput }], {
+                Alert.alert(Localize.t('global.error'), e.toString(), [{ text: 'OK', onPress: this.retryPinInput }], {
                     cancelable: false,
                 });
             });
@@ -174,8 +184,10 @@ class ChangePasscodeView extends Component<Props, State> {
             this.setState({
                 newPasscode,
             });
-            this.changeStep(Steps.CONFIRM_NEW_PASSCODE);
+            this.changeStep(Steps.CONFIRM_NEW_PASSCODE, true);
         } else {
+            // The question can close with no answer (the app lock): no entry and no typed-ahead digit stays in the pad.
+            this.cleanPinInput();
             Prompt(
                 Localize.t('setupPasscode.weakPasscode'),
                 Localize.t('setupPasscode.weakPasscodeDescription'),
@@ -211,7 +223,7 @@ class ChangePasscodeView extends Component<Props, State> {
             Alert.alert(
                 Localize.t('global.error'),
                 Localize.t('settings.newOldPasscodeNotMatch'),
-                [{ text: 'OK', onPress: this.focusPinInput }],
+                [{ text: 'OK', onPress: this.retryPinInput }],
                 { cancelable: false },
             );
             return;
@@ -253,7 +265,7 @@ class ChangePasscodeView extends Component<Props, State> {
     };
 
     render() {
-        const { stepDescription, coreSettings } = this.state;
+        const { stepDescription, coreSettings, currentStep } = this.state;
         const { context } = this;
         const fullPane = context?.fullPane === true;
 
@@ -279,6 +291,7 @@ class ChangePasscodeView extends Component<Props, State> {
                         ref={this.pinInput}
                         virtualKeyboard
                         hardwareKeyboard
+                        typeAhead={STEPS_AFTER[currentStep]}
                         onInputFinish={this.onPasscodeEntered}
                         supportBiometric={false}
                         enableHapticFeedback={coreSettings.hapticFeedback}

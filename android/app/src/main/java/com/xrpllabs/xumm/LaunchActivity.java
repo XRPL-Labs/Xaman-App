@@ -10,6 +10,7 @@ import android.content.res.Configuration;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewParent;
 import android.view.Gravity;
@@ -60,6 +61,11 @@ public class LaunchActivity extends NavigationActivity implements PostUnlockKeys
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         // The newly focused control gets first refusal before an unhandled-key listener would run.
         return postUnlockKeys.consume(event) || super.dispatchKeyEvent(event);
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) postUnlockKeys.disarm();
+        return super.dispatchTouchEvent(event);
     }
 
     private final PendingStartIntents starts = new PendingStartIntents();

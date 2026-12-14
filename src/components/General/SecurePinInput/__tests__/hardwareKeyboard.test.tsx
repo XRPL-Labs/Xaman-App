@@ -189,4 +189,145 @@ describe('Passcode keyboard', () => {
         type('0', '0', '0', '0', '0');
         expect(finish).toHaveBeenCalledWith('200000');
     });
+
+    // A fast keyboard sends the next digits while the caller still checks the complete entry.
+    describe('digits that come while a complete entry waits for the caller', () => {
+        const input = () => tree.root.findByType(SecurePinInput).instance;
+        const one = (...presses: string[]) => presses.forEach((key) => type(key));
+        // A caller that can take two more entries, as the first step of Change passcode.
+        const ahead = (typeAhead = 2, isLoading = false) => React.cloneElement(pad(true, isLoading), { typeAhead });
+
+        onBothPlatforms('keeps two entries of them and starts the next entries with them on %s', async (os) => {
+            Platform.OS = os;
+            await act(async () => { tree = renderer.create(ahead()); });
+            type(...'123456', ...'958347');
+            one(...'958347', '0');
+            expect(finish.mock.calls).toEqual([['123456']]);
+            expect(input().state.digits).toBe('123456');
+            expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
+            act(() => input().clearInput(true));
+            expect(finish.mock.calls).toEqual([['123456'], ['958347']]);
+            // The next entry has the same digits as the entry before it: it is submitted, once.
+            act(() => input().clearInput(true));
+            expect(finish.mock.calls).toEqual([['123456'], ['958347'], ['958347']]);
+            // The 19th digit was over the limit of two entries.
+            act(() => input().clearInput(true));
+            expect(finish).toHaveBeenCalledTimes(3);
+            expect(input().state.digits).toBe('');
+            expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
+        });
+
+        onBothPlatforms('submits each entry once when the caller asks for the next entry at once on %s', async (os) => {
+            Platform.OS = os;
+            await act(async () => { tree = renderer.create(ahead()); });
+            for (let entry = 0; entry < 3; entry++) finish.mockImplementationOnce(() => input().clearInput(true));
+            type(...'123456', ...'958347', ...'958347');
+            expect(finish.mock.calls).toEqual([['123456'], ['958347'], ['958347']]);
+            expect(input().state).toMatchObject({ digits: '', typedAhead: '' });
+        });
+
+        onBothPlatforms('starts an entry that is not complete and says its length on %s', async (os) => {
+            Platform.OS = os;
+            await act(async () => { tree = renderer.create(ahead()); });
+            one(...'123456', '9', '5');
+            jest.mocked(AccessibilityInfo.announceForAccessibility).mockClear();
+            act(() => input().clearInput(true));
+            expect(input().state.digits).toBe('95');
+            expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledTimes(1);
+            expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith('2 of 6 digits entered');
+            one(...'8347');
+            expect(finish.mock.calls).toEqual([['123456'], ['958347']]);
+        });
+
+        onBothPlatforms('drops them at each clear that does not ask for them on %s', async (os) => {
+            Platform.OS = os;
+            await act(async () => { tree = renderer.create(ahead()); });
+            type(...'123456', ...'958347');
+            act(() => input().clearInput());
+            expect(input().state).toMatchObject({ digits: '', typedAhead: '' });
+            act(() => input().clearInput(true));
+            expect(input().state.digits).toBe('');
+            expect(finish.mock.calls).toEqual([['123456']]);
+        });
+
+        onBothPlatforms('takes no digit from a touch on the full pad on %s', async (os) => {
+            Platform.OS = os;
+            await act(async () => { tree = renderer.create(ahead()); });
+            type(...'12345');
+            // A double tap on the last digit, and more taps while the caller checks the entry.
+            act(() => ['6', '6', '9', '5'].forEach((key) => button(key).onPress()));
+            expect(input().state).toMatchObject({ digits: '123456', typedAhead: '' });
+            act(() => input().clearInput(true));
+            expect(input().state.digits).toBe('');
+            expect(finish.mock.calls).toEqual([['123456']]);
+        });
+
+        onBothPlatforms('does not edit the complete entry that the caller checks on %s', async (os) => {
+            Platform.OS = os;
+            await act(async () => { tree = renderer.create(ahead()); });
+            type(...'123456', 'Backspace');
+            act(() => button('x').onPress());
+            act(() => button('x').onLongPress());
+            expect(input().state.digits).toBe('123456');
+            // Long press on Delete takes all digits that came after the entry, and only those.
+            type('9', '5');
+            act(() => button('x').onLongPress());
+            expect(input().state).toMatchObject({ digits: '123456', typedAhead: '' });
+            type('7');
+            act(() => input().clearInput(true));
+            expect(input().state.digits).toBe('7');
+            // An entry that is not complete is edited as before.
+            act(() => button('x').onLongPress());
+            expect(input().state.digits).toBe('');
+            expect(finish.mock.calls).toEqual([['123456']]);
+        });
+
+        onBothPlatforms('Backspace takes the last of them, and no digit of the complete entry on %s', async (os) => {
+            Platform.OS = os;
+            await act(async () => { tree = renderer.create(ahead()); });
+            type(...'123456', '9', '5', 'Backspace', '8', '7', 'Backspace');
+            expect(input().state.digits).toBe('123456');
+            act(() => input().clearInput(true));
+            expect(input().state.digits).toBe('98');
+            type(...'3456');
+            type('0', 'Backspace', 'Backspace');
+            expect(input().state).toMatchObject({ digits: '983456', typedAhead: '' });
+            expect(finish.mock.calls).toEqual([['123456'], ['983456']]);
+        });
+
+        onBothPlatforms('keeps none while signing and none for a caller that did not ask on %s', async (os) => {
+            Platform.OS = os;
+            await act(async () => { tree = renderer.create(ahead()); });
+            type(...'123456');
+            act(() => tree.update(ahead(2, true)));
+            act(() => '958347'.split('').forEach((key) => button(key).onPress()));
+            act(() => tree.update(ahead()));
+            expect(input().state.typedAhead).toBe('');
+            act(() => tree.unmount());
+            // The lock, Authenticate, signing, set-up and secret numbers: as before, also Backspace.
+            await act(async () => { tree = renderer.create(pad()); });
+            type(...'123456', ...'958347');
+            expect(input().state).toMatchObject({ digits: '123456', typedAhead: '' });
+            type('Backspace');
+            expect(input().state.digits).toBe('12345');
+            type('6', '9');
+            act(() => input().clearInput(true));
+            expect(input().state.digits).toBe('');
+            expect(finish.mock.calls).toEqual([['123456'], ['123456'], ['123456']]);
+        });
+
+        onBothPlatforms('keeps only the entries that the caller can still take on %s', async (os) => {
+            Platform.OS = os;
+            await act(async () => { tree = renderer.create(ahead(1)); });
+            type(...'123456', ...'958347', ...'958347');
+            expect(input().state.typedAhead).toBe('958347');
+            // The caller goes to its last step: the pad keeps nothing more.
+            act(() => tree.update(ahead(0)));
+            act(() => input().clearInput(true));
+            expect(input().state).toMatchObject({ digits: '958347', typedAhead: '' });
+            type('3', '3');
+            expect(input().state).toMatchObject({ digits: '958347', typedAhead: '' });
+            expect(finish.mock.calls).toEqual([['123456'], ['958347']]);
+        });
+    });
 });

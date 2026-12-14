@@ -44,6 +44,10 @@ interface Props {
     // Opt in for passcodes only. The same component also accepts account secrets.
     hardwareKeyboard?: boolean;
     lockScreen?: boolean;
+    // How many entries the caller can take after this one with no question to the user. The pad keeps that many
+    // entries of the hardware key digits that come while a complete entry waits for the caller (a fast keyboard),
+    // and that complete entry is not edited: the caller must clear it.
+    typeAhead?: number;
     supportBiometric: boolean;
     condensed?: boolean;
     length: number;
@@ -71,6 +75,10 @@ const NativePinPad = requireNativeComponent<PinPadProps>('XamanPinPadView');
 
 interface State {
     digits: string;
+    // Digits that came while a complete entry waits for the caller: see the `typeAhead` prop.
+    typedAhead: string;
+    // Counts the entries that started from `typedAhead`: such an entry can equal the entry before it.
+    entry: number;
     voiceOver: boolean;
     keyboardConnected: boolean;
 }
@@ -108,6 +116,8 @@ class SecurePinInput extends Component<Props, State> {
 
         this.state = {
             digits: '',
+            typedAhead: '',
+            entry: 0,
             voiceOver: true,
             keyboardConnected: false,
         };
@@ -140,8 +150,8 @@ class SecurePinInput extends Component<Props, State> {
 
     componentDidUpdate(_: Props, previous: State) {
         const { length } = this.props;
-        const { digits } = this.state;
-        if (digits === previous.digits) return;
+        const { digits, entry } = this.state;
+        if (digits === previous.digits && entry === previous.entry) return;
 
         // Submit once per completed entry, even when React batches several presses.
         if (digits.length === length) {
@@ -214,17 +224,26 @@ class SecurePinInput extends Component<Props, State> {
         AccessibilityInfo.announceForAccessibility(Localize.t('global.passcodeDigitsEntered', { count, length }));
     };
 
-    onInput = (key: string) => {
-        const { enableHapticFeedback, length, isLoading } = this.props;
+    onInput = (key: string, hardwareKey = false) => {
+        const { enableHapticFeedback, typeAhead, length, isLoading } = this.props;
         if (isLoading) return;
 
         if (enableHapticFeedback) {
             VibrateHapticFeedback('impactLight');
         }
 
-        this.setState(({ digits }) => {
+        this.setState(({ digits, typedAhead }) => {
+            // The caller checks a complete entry: Backspace takes only a digit that came after it.
+            if (key === 'Backspace' && typeAhead && digits.length === length) {
+                return typedAhead ? { digits, typedAhead: typedAhead.slice(0, -1) } : null;
+            }
             const next = key === 'Backspace' ? digits.slice(0, -1) : digits + key;
-            return next.length <= length ? { digits: next } : null;
+            if (next.length <= length) return { digits: next, typedAhead };
+            // The entry is complete and the caller has not cleared it yet. A caller that asked for it gets a
+            // hardware key digit with `clearInput(true)`: it shows nothing and announces nothing. A touch on a
+            // full pad (a double tap on the last digit) is dropped.
+            if (!hardwareKey || !typeAhead || digits.length !== length) return null;
+            return { digits, typedAhead: (typedAhead + key).slice(0, typeAhead * length) };
         }, () => {
             const { digits } = this.state;
             if (key === 'Backspace' && !digits.length) this.announceProgress(0);
@@ -232,7 +251,7 @@ class SecurePinInput extends Component<Props, State> {
     };
 
     onPinKey = ({ nativeEvent: { key } }: PinKeyEvent) => {
-        if (key === 'Backspace' || /^[0-9]$/.test(key)) this.onInput(key);
+        if (key === 'Backspace' || /^[0-9]$/.test(key)) this.onInput(key, true);
     };
 
     onKeyPress = (event: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
@@ -252,14 +271,27 @@ class SecurePinInput extends Component<Props, State> {
         this.onInput(event.nativeEvent.key);
     };
 
-    clearInput = () => {
-        this.setState({
-            digits: '',
+    // `keepTypedAhead`: the caller accepted the entry and asks for the next one, so the digits that came in the
+    // meantime start it. Each other clear (a wrong entry, an alert) drops them: nothing is entered unseen.
+    clearInput = (keepTypedAhead = false) => {
+        const { length, typeAhead } = this.props;
+        const keep = keepTypedAhead === true;
+        this.setState(({ typedAhead, entry }) => {
+            const digits = keep ? typedAhead.slice(0, length) : '';
+            const rest = keep ? typedAhead.slice(length, length + (typeAhead || 0) * length) : '';
+            return { digits, typedAhead: rest, entry: digits ? entry + 1 : entry };
         });
     };
 
     // long press on delete
     clearAllInput = () => {
+        const { typeAhead, length } = this.props;
+        const { digits } = this.state;
+        // The caller checks a complete entry: only the digits that came after it go.
+        if (typeAhead && digits.length === length) {
+            this.setState({ typedAhead: '' });
+            return;
+        }
         this.clearInput();
         this.announceProgress(0);
     };

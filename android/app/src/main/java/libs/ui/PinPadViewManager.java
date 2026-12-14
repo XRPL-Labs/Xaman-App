@@ -24,15 +24,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** Listen on the passcode pad without taking focus away from its Tab/Enter buttons. */
-public class PinPadViewManager extends ViewGroupManager<PinPadViewManager.PinPad> {
-    static final class PinPad extends ReactViewGroup {
-        boolean lockScreen;
-
-        PinPad(ThemedReactContext context) {
-            super(context);
-        }
-    }
-
+public class PinPadViewManager extends ViewGroupManager<ReactViewGroup> {
     private static final String EVENT = "topPinKey";
     private final ViewCompat.OnUnhandledKeyEventListenerCompat listener = this::onKey;
 
@@ -40,8 +32,8 @@ public class PinPadViewManager extends ViewGroupManager<PinPadViewManager.PinPad
         return "XamanPinPadView";
     }
 
-    @Override protected PinPad createViewInstance(ThemedReactContext context) {
-        return new PinPad(context);
+    @Override protected ReactViewGroup createViewInstance(ThemedReactContext context) {
+        return new ReactViewGroup(context);
     }
 
     @Override public Map<String, Object> getExportedCustomDirectEventTypeConstants() {
@@ -49,11 +41,6 @@ public class PinPadViewManager extends ViewGroupManager<PinPadViewManager.PinPad
         if (events == null) events = new HashMap<>();
         events.put(EVENT, Collections.singletonMap("registrationName", "onPinKey"));
         return events;
-    }
-
-    @ReactProp(name = "lockScreen")
-    public void setLockScreen(PinPad pad, boolean lockScreen) {
-        pad.lockScreen = lockScreen;
     }
 
     @ReactProp(name = "onPinKey")
@@ -93,11 +80,9 @@ public class PinPadViewManager extends ViewGroupManager<PinPadViewManager.PinPad
         ThemedReactContext context = (ThemedReactContext) pad.getContext();
         EventDispatcher dispatcher = UIManagerHelper.getEventDispatcherForReactTag(context, pad.getId());
         if (dispatcher == null) return false;
-        if (((PinPad) pad).lockScreen && !"Backspace".equals(key)) {
-            Activity activity = context.getCurrentActivity();
-            if (activity instanceof PostUnlockKeys.Host) {
-                ((PostUnlockKeys.Host) activity).postUnlockKeys().onDigit(pad, event);
-            }
+        Activity activity = context.getCurrentActivity();
+        if (activity instanceof PostUnlockKeys.Host) {
+            ((PostUnlockKeys.Host) activity).postUnlockKeys().onPadKey(pad, event);
         }
         dispatcher.dispatchEvent(new PinKeyEvent(pad, key));
         return true;
