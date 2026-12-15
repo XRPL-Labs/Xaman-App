@@ -15,6 +15,7 @@ public class CommonPackage implements ReactPackage {
     public List<NativeModule> createNativeModules(ReactApplicationContext reactContext) {
         return Arrays.<NativeModule>asList(
                 new AppUpdateModule(reactContext),
+                new DeviceAttestationModule(reactContext),
                 new InAppPurchaseModule(reactContext),
                 new SharedPreferencesModule(reactContext),
                 new ClipboardModule(reactContext),

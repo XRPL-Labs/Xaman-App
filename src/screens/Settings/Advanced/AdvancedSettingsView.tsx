@@ -8,6 +8,7 @@ import { View, Text, ScrollView, Alert, Platform, Linking } from 'react-native';
 import PushNotificationsService from '@services/PushNotificationsService';
 import NetworkService from '@services/NetworkService';
 import BackendService from '@services/BackendService';
+import { retryDeviceAttestation } from '@services/deviceAttestation';
 import UpdateService, { RunningUpdate, UpdateChannel } from '@services/UpdateService';
 import LoggerService from '@services/LoggerService';
 
@@ -148,6 +149,9 @@ class AdvancedSettingsView extends Component<Props, State> {
     };
 
     reRegisterPushToken = async () => {
+        // in the background, with no message: the one-time enrollment of this device, when the first attempt failed
+        retryDeviceAttestation();
+
         // a phone without Google Play services: the notification settings can not help
         if (!PushNotificationsService.isAvailableOnDevice()) {
             Alert.alert(

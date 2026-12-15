@@ -11,6 +11,7 @@ import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
 
 import BackendService from '@services/BackendService';
 import PushNotificationsService from '@services/PushNotificationsService';
+import { retryDeviceAttestation } from '@services/deviceAttestation';
 
 import AdvancedSettingsView from '../AdvancedSettingsView';
 
@@ -36,6 +37,7 @@ jest.mock('@services/PushNotificationsService', () => ({
 }));
 jest.mock('@services/NetworkService', () => ({ __esModule: true, default: {} }));
 jest.mock('@services/BackendService', () => ({ __esModule: true, default: { updateDevice: jest.fn() } }));
+jest.mock('@services/deviceAttestation', () => ({ retryDeviceAttestation: jest.fn() }));
 jest.mock('@services/UpdateService', () => ({
     __esModule: true,
     default: {
@@ -159,6 +161,8 @@ describe('Settings > Advanced: "Re-register for push notifications" starts the l
 
         await act(async () => {
             await view.reRegisterPushToken();
+            // also here, with no message: one more attempt of the one-time device enrollment
+            expect(retryDeviceAttestation).toHaveBeenCalledTimes(1);
         });
 
         expect(service.checkPermission).not.toHaveBeenCalled();

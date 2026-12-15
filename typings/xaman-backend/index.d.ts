@@ -89,6 +89,10 @@ declare namespace XamanBackend {
         REQUIRED = 'REQUIRED',
     }
     interface PingResponse {
+        deviceAttestation?: {
+            ios?: 'development' | 'production';
+            android?: boolean;
+        };
         pong: boolean;
         env: {
             hasPro: boolean;

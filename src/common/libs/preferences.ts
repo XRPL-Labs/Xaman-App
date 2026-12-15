@@ -10,6 +10,7 @@ import { NativeModules } from 'react-native';
 const { SharedPreferencesModule } = NativeModules;
 
 enum Keys {
+    DEVICE_ATTESTATION = 'DEVICE_ATTESTATION',
     DISPLAYED_MEMO_ALERT = 'DISPLAYED_MEMO_ALERT',
     LATEST_VERSION_CODE = 'LATEST_VERSION_CODE',
     UPDATE_IGNORE_VERSION_CODE = 'UPDATE_IGNORE_VERSION_CODE',

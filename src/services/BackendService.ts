@@ -42,6 +42,7 @@ import { Props as TermOfUseViewProps } from '@screens/Settings/TermOfUse/types';
 import { AccountLinesTrustline } from '@common/libs/ledger/types/methods';
 import { AccountRepository } from '@store/repositories';
 import { EXTERNAL_ASSET_LIMIT, supportsExternalAssets } from '@common/helpers/externalAssets';
+import { startDeviceAttestation } from '@services/deviceAttestation';
 import { isOpenOfferRequest } from '@services/offerRequest';
 
 /* Types  ==================================================================== */
@@ -341,6 +342,8 @@ class BackendService {
                             productForPurchase,
                         },
                     });
+
+                    startDeviceAttestation(res.deviceAttestation, device.uuidv4);
 
                     // check for tos version
                     const profile = ProfileRepository.getProfile();

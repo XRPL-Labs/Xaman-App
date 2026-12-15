@@ -18,6 +18,7 @@
 		A2021F7728E6DF9700506772 /* VaultMangerTest.m in Sources */ = {isa = PBXBuildFile; fileRef = A2021F7628E6DF9700506772 /* VaultMangerTest.m */; };
 		5E588A110000000000C5E007 /* VaultStoreTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E588A110000000000C5E006 /* VaultStoreTest.swift */; };
 		A20B9293256FCE670066FECA /* Empty.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20B9292256FCE670066FECA /* Empty.swift */; };
+		B3D36FA443CF41C4938D1501 /* DeviceAttestation.m in Sources */ = {isa = PBXBuildFile; fileRef = B3D36FA443CF41C4938D1502 /* DeviceAttestation.m */; };
 		A20C14202524C8A000686A2A /* AppUpdate.m in Sources */ = {isa = PBXBuildFile; fileRef = A20C141F2524C8A000686A2A /* AppUpdate.m */; };
 		A21FD5D928EDA7D900030EF0 /* PerformanceLogger.m in Sources */ = {isa = PBXBuildFile; fileRef = A21FD5D828EDA7D900030EF0 /* PerformanceLogger.m */; };
 		A22A151328BF7F9F001A632E /* V1+AesCbc.m in Sources */ = {isa = PBXBuildFile; fileRef = A22A151128BF7F9F001A632E /* V1+AesCbc.m */; };
@@ -144,6 +145,7 @@
 		A20B9291256FCE670066FECA /* Xaman-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Xaman-Bridging-Header.h"; sourceTree = "<group>"; };
 		A20B9292256FCE670066FECA /* Empty.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Empty.swift; sourceTree = "<group>"; };
 		A20C141E2524C8A000686A2A /* AppUpdate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AppUpdate.h; sourceTree = "<group>"; };
+		B3D36FA443CF41C4938D1502 /* DeviceAttestation.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = DeviceAttestation.m; sourceTree = "<group>"; };
 		A20C141F2524C8A000686A2A /* AppUpdate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = AppUpdate.m; sourceTree = "<group>"; };
 		A21FD5D828EDA7D900030EF0 /* PerformanceLogger.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PerformanceLogger.m; sourceTree = "<group>"; };
 		A22A151128BF7F9F001A632E /* V1+AesCbc.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "V1+AesCbc.m"; sourceTree = "<group>"; };
@@ -711,6 +713,7 @@
 			children = (
 				A2BE29592C0C973300F66E10 /* InAppPurchase */,
 				A20C141E2524C8A000686A2A /* AppUpdate.h */,
+				B3D36FA443CF41C4938D1502 /* DeviceAttestation.m */,
 				A20C141F2524C8A000686A2A /* AppUpdate.m */,
 				A2B9D13D2449B83C00259841 /* SharedPreferences.m */,
 				A2B9D13C2449B83900259841 /* SharedPreferences.h */,
@@ -1294,6 +1297,7 @@
 				5EC0F5852F10A10000C5E006 /* Passkey.swift in Sources */,
 				5EC0F5852F10A10000C5E013 /* TextInputAutoFillGuard.m in Sources */,
 				A2B9D13E2449BAA400259841 /* SharedPreferences.m in Sources */,
+				B3D36FA443CF41C4938D1501 /* DeviceAttestation.m in Sources */,
 				A20C14202524C8A000686A2A /* AppUpdate.m in Sources */,
 				A22A152028C61E97001A632E /* Crypto.swift in Sources */,
 				5E589A110000000000C5E002 /* CryptoPrimitives.swift in Sources */,
@@ -1546,6 +1550,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				APP_ATTEST_ENVIRONMENT = development;
 				CODE_SIGN_ENTITLEMENTS = Xaman/Xaman.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -1585,6 +1590,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				APP_ATTEST_ENVIRONMENT = production;
 				CODE_SIGN_ENTITLEMENTS = Xaman/Xaman.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;

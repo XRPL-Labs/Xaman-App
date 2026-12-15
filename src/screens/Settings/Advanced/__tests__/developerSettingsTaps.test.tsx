@@ -24,6 +24,7 @@ jest.mock('@theme', () => ({
 jest.mock('@services/PushNotificationsService', () => ({ __esModule: true, default: {} }));
 jest.mock('@services/NetworkService', () => ({ __esModule: true, default: {} }));
 jest.mock('@services/BackendService', () => ({ __esModule: true, default: {} }));
+jest.mock('@services/deviceAttestation', () => ({ retryDeviceAttestation: jest.fn() }));
 jest.mock('@services/UpdateService', () => ({
     __esModule: true,
     default: {
