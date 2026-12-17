@@ -111,17 +111,17 @@ export function printLuminanceAt(print: AccountPrint | undefined, cardWidth: num
 /**
  * Black or white for something that lies on parts of a card with these luminances: one colour for all the parts,
  * the one with the best contrast at its worst place (black and white are equal, 4.6 to 1, at a luminance of 0.18).
- * `halo`: the parts go from light to dark, so no colour is readable on all of them. Text then gets a soft shadow
- * in the other colour. The first part is the one that can get no shadow (an icon): its place selects the colour.
+ * `shade`: the parts go from light to dark, so no colour is readable on all of them. The answer is then white,
+ * on a dark shade that the card puts behind these parts.
  */
 export function inkOn(luminances: Array<number | undefined>) {
     const known = luminances.filter((value): value is number => typeof value === 'number');
-    if (!known.length) return { light: false, halo: false };
+    if (!known.length) return { light: false, shade: false };
     // the worst place for black is the darkest one, for white the lightest one
     const black = (Math.min(...known) + 0.05) / 0.05;
     const white = 1.05 / (Math.max(...known) + 0.05);
-    if (Math.max(black, white) < 3) return { light: known[0] < 0.18, halo: true };
-    return { light: white > black, halo: false };
+    if (Math.max(black, white) < 3) return { light: true, shade: true };
+    return { light: white > black, shade: false };
 }
 
 export const printBackground = (print?: AccountPrint) => (print

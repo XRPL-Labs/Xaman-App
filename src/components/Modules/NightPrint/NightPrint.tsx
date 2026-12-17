@@ -8,6 +8,7 @@ import {
 
 // scripts/account-print-gradient.js bakes the fade once for both platforms.
 import fade from './gradient.json';
+import shadePicture from './shade.json';
 
 const radius = { home: 11, single: 11, switcher: 18, settings: 16, detail: 16, flow: 13 };
 
@@ -17,7 +18,16 @@ type Props = {
     variant: keyof typeof radius;
     /** The print of the artwork and the size of the card, when both are known (and when one changes). */
     onPrint?: (shown: PrintOnCard) => void;
+    /**
+     * The width of a dark shade at the right end of the card, for white text on the lower part of dark artwork.
+     * The shade fades in from the left and from the top; it has its full strength in the right part
+     * (`SHADE_FULL` of its width) of the lower part of the card.
+     */
+    shade?: number;
 };
+
+/** The part of the width of the shade, at its right end, that has the full strength. */
+export const SHADE_FULL = 0.5;
 
 const styles = StyleSheet.create({
     background: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
@@ -26,6 +36,7 @@ const styles = StyleSheet.create({
     // About the size it will have, so the picture is not decoded again much larger.
     waiting: { position: 'absolute', right: 0, top: 0, height: '100%', aspectRatio: 1, opacity: 0 },
     fade: { position: 'absolute', top: 0, bottom: 0, right: 0 },
+    shade: { position: 'absolute', top: 0, bottom: 0, right: 0 },
     // Use the existing clear space around the 40pt picker without moving its neighbours.
     // The same space above and below keeps the two lines of text in the centre of the print.
     flow: { top: -6, bottom: -6 },
@@ -61,15 +72,16 @@ type Rect = Parameters<typeof printLuminanceAt>[3];
 
 /**
  * Black or white (`light`) for something on these parts of the card (each from the left and the top of the card):
- * one colour for all the parts. See `inkOn` for `halo` and for the first part.
+ * one colour for all the parts. See `inkOn` for `shade`.
  */
 export function cardInk(shown: PrintOnCard | undefined, rects: Rect[]) {
-    if (!shown) return { light: false, halo: false };
+    if (!shown) return { light: false, shade: false };
     const place = artworkPlace(shown.width, shown.height, shown.print.hashicon);
     return inkOn(rects.map(rect => printLuminanceAt(shown.print, shown.width, place, rect)));
 }
 
-const Artwork = ({ uri, variant, onPrint }: Pick<Props, 'variant' | 'onPrint'> & { uri: string }) => {
+type ArtworkProps = Pick<Props, 'variant' | 'onPrint' | 'shade'> & { uri: string };
+const Artwork = ({ uri, variant, onPrint, shade }: ArtworkProps) => {
     const [print, setPrint] = useState<AccountPrint | null | undefined>(() => cachedAccountPrint(uri));
     const [size, setSize] = useState<{ width: number; height: number }>();
     const mounted = useRef(true);
@@ -128,13 +140,21 @@ const Artwork = ({ uri, variant, onPrint }: Pick<Props, 'variant' | 'onPrint'> &
                     style={[styles.fade, { width: place.fade / FADING, tintColor: backgroundColor }]}
                 />
             )}
+            {!!place && !!shade && shade > 0 && (
+                <Image
+                    source={shadePicture}
+                    resizeMode="stretch"
+                    fadeDuration={0}
+                    style={[styles.shade, { width: shade }]}
+                />
+            )}
         </View>
     );
 };
 
-const NightPrint = memo(({ address, variant, onPrint }: Props) => {
+const NightPrint = memo(({ address, variant, onPrint, shade }: Props) => {
     const uri = address ? `${WebLinks.AvatarURL}/${address}_180_50.png` : '';
-    return <Artwork key={uri} uri={uri} variant={variant} onPrint={onPrint} />;
+    return <Artwork key={uri} uri={uri} variant={variant} onPrint={onPrint} shade={shade} />;
 });
 
 export default NightPrint;

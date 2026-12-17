@@ -20,6 +20,7 @@ import {
     accountPrint, cachedAccountPrint, getAccountPrint, printBackground, printDominant,
 } from '../printPalette';
 import samples from './fixtures/pointSamples.json';
+import shadePicture from '../shade.json';
 import { printColors } from '../colors';
 
 jest.mock('@common/helpers/navigator', () => ({ Navigator: { showOverlay: jest.fn() } }));
@@ -163,21 +164,21 @@ it('keeps every card as light as the cards of the design, with the colour of its
     });
 });
 
-it('finds the colour for parts of the card: black or white, with a soft shadow only from light to dark', () => {
+it('finds the colour for parts of the card: black or white, with a dark shade only from light to dark', () => {
     const dark = { print: accountPrint(new Array(1024).fill(0xff05060a))!, width: 350, height: 80 };
     const light = { print: accountPrint(new Array(1024).fill(0xfff4d9a0))!, width: 350, height: 80 };
     const at = (left: number) => ({ left, top: 48, width: 11, height: 22 });
-    const black = { light: false, halo: false };
+    const black = { light: false, shade: false };
     // a picture is a square of 133 at the right end, under a fade that starts solid and ends clear
-    expect(cardInk(dark, [at(330)])).toEqual({ light: true, halo: false });
-    expect(cardInk(dark, [at(300), at(330)])).toEqual({ light: true, halo: false });
+    expect(cardInk(dark, [at(330)])).toEqual({ light: true, shade: false });
+    expect(cardInk(dark, [at(300), at(330)])).toEqual({ light: true, shade: false });
     expect(cardInk(dark, [at(225)])).toEqual(black);
     // left of the artwork: the plain light card
     expect(cardInk(dark, [at(100)])).toEqual(black);
     expect(cardInk(light, [at(225), at(330)])).toEqual(black);
-    // from the light start of the fade to the dark artwork: the first part selects the colour, with a shadow
-    expect(cardInk(dark, [at(225), at(330)])).toEqual({ light: false, halo: true });
-    expect(cardInk(dark, [at(330), at(225)])).toEqual({ light: true, halo: true });
+    // from the light start of the fade to the dark artwork: white, on a dark shade
+    expect(cardInk(dark, [at(225), at(330)])).toEqual({ light: true, shade: true });
+    expect(cardInk(dark, [at(330), at(225)])).toEqual({ light: true, shade: true });
     // the clear space around a hashicon is the card colour, not black
     expect(cardInk({ ...dark, print: { ...dark.print, hashicon: true, sample: new Array(1024).fill(0) } },
         [at(330)])).toEqual(black);
@@ -191,47 +192,69 @@ it('gives the whole amount and the asset icon one colour, black or white, by the
     const inset = { right: 14, bottom: 10 };
     const amount = () => {
         const node = tree.root.findAllByType(Text)[0];
-        const { color, textShadowColor, textShadowRadius } = StyleSheet.flatten(node.props.style);
-        return { text: node.props.children, color, textShadowColor, textShadowRadius };
+        const { color, textShadowColor } = StyleSheet.flatten(node.props.style);
+        return { text: node.props.children, color, textShadowColor };
     };
     const iconTint = () => StyleSheet.flatten(tree.root.findByType(TokenIcon).props.style).tintColor;
     const measure = (width: number) => act(() => {
         tree.root.findAllByType(View)[0].props.onLayout({ nativeEvent: { layout: { width, height: 22 } } });
     });
-    const plain = { color: printColors.title, textShadowColor: undefined, textShadowRadius: undefined };
+    const plain = { color: printColors.title, textShadowColor: undefined };
     const dark = { print: accountPrint(new Array(1024).fill(0xff05060a))!, width: 350, height: 80 };
     const light = { print: accountPrint(new Array(1024).fill(0xfff4d9a0))!, width: 350, height: 80 };
+    const onShade = jest.fn();
 
     // without the print of the card: black
     render(<AccountBalance value={36.140217} />);
     expect(amount()).toEqual({ text: '36.140217', ...plain });
     expect(iconTint()).toBe(printColors.title);
 
-    // light artwork: black
-    render(<AccountBalance value={36.140217} shown={light} inset={inset} />);
+    // light artwork: black, no shade
+    render(<AccountBalance value={36.140217} shown={light} inset={inset} onShade={onShade} />);
     measure(118);
     expect(amount()).toEqual({ text: '36.140217', ...plain });
+    expect(onShade.mock.calls.every(([width]) => width === 0)).toBe(true);
 
-    // a short amount is on the dark part only: white, and a white icon
-    render(<AccountBalance value={0} shown={dark} inset={inset} />);
+    // a short amount is on the dark part only: white, a white icon, no shade
+    render(<AccountBalance value={0} shown={dark} inset={inset} onShade={onShade} />);
     expect(amount()).toEqual({ text: '0', ...plain });
     measure(30);
     expect(amount()).toEqual({ text: '0', ...plain, color: printColors.light });
     expect(iconTint()).toBe(printColors.light);
+    expect(onShade.mock.calls.every(([width]) => width === 0)).toBe(true);
 
-    // a long amount on dark artwork starts on the light part: one colour for all of it, the one that the icon
-    // (on the light part) needs, and a soft shadow in the other colour for the characters on the dark part
-    render(<AccountBalance value={36.140217} shown={dark} inset={inset} />);
+    // a long amount on dark artwork starts on the light part: all of it white with a white icon, and the card
+    // gets a dark shade that has its full strength from the icon to the end of the card
+    render(<AccountBalance value={36.140217} shown={dark} inset={inset} onShade={onShade} />);
     measure(118);
-    expect(amount()).toEqual({
-        text: '36.140217', color: printColors.title, textShadowColor: printColors.light, textShadowRadius: 4,
-    });
-    expect(iconTint()).toBe(printColors.title);
+    expect(amount()).toEqual({ text: '36.140217', ...plain, color: printColors.light });
+    expect(iconTint()).toBe(printColors.light);
+    expect(onShade).toHaveBeenLastCalledWith((118 + 14) / 0.5);
+
+    // the artwork behind it gets light: the shade goes away and the amount is black again
+    act(() => tree.update(<AccountBalance value={36.140217} shown={light} inset={inset} onShade={onShade} />));
+    expect(onShade).toHaveBeenLastCalledWith(0);
+    expect(amount()).toEqual({ text: '36.140217', ...plain });
 
     // discreet mode: the dots get the same care
     render(<AccountBalance value={0} discreet shown={dark} inset={inset} />);
     measure(63);
     expect(amount()).toMatchObject({ text: '••••', color: printColors.light });
+});
+
+it('puts the dark shade at the right end of the card, over the artwork and its fade, only when asked', () => {
+    jest.mocked(cachedAccountPrint).mockReturnValue(accountPrint(new Array(1024).fill(0xff05060a))!);
+    const shades = () => tree.root.findAllByType(Image).filter(node => node.props.source === shadePicture);
+    render(<NightPrint address={first.address} variant="switcher" />);
+    layout(350, 80);
+    expect(shades()).toHaveLength(0);
+    act(() => tree.update(<NightPrint address={first.address} variant="switcher" shade={220} />));
+    expect(shades()).toHaveLength(1);
+    expect(StyleSheet.flatten(shades()[0].props.style)).toMatchObject({ position: 'absolute', right: 0, width: 220 });
+    const pictures = tree.root.findAllByType(Image);
+    expect(pictures.indexOf(shades()[0])).toBe(pictures.length - 1);
+    act(() => tree.update(<NightPrint address={first.address} variant="switcher" shade={0} />));
+    expect(shades()).toHaveLength(0);
 });
 
 it('makes the ring of a row white on dark artwork, and tells the row the print and the card size', () => {

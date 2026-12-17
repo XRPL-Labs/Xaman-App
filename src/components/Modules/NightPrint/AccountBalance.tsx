@@ -1,4 +1,4 @@
-import React, { memo, useMemo, useState } from 'react';
+import React, { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, TextStyle, View } from 'react-native';
 
 import { TokenIcon } from '@components/Modules/TokenElement';
@@ -6,7 +6,7 @@ import { AppFonts } from '@theme';
 import Localize from '@locale';
 
 import RollingAmount from './RollingAmount';
-import { cardInk, PrintOnCard } from './NightPrint';
+import { cardInk, PrintOnCard, SHADE_FULL } from './NightPrint';
 import { printColors } from './colors';
 
 const ICON = 14;
@@ -35,10 +35,12 @@ type Props = {
     /** The print of the card and where the amount ends in it: each character is black or white by what is behind it. */
     shown?: PrintOnCard;
     inset?: { right: number; bottom: number };
+    /** The width of the dark shade that the card must put behind the amount; 0 for no shade. */
+    onShade?: (width: number) => void;
 };
 
 /** The native asset of the current network and how much of it the account holds, from the stored account data. */
-const AccountBalance = memo(({ value, discreet, shown, inset }: Props) => {
+const AccountBalance = memo(({ value, discreet, shown, inset, onShade }: Props) => {
     const [width, setWidth] = useState(0);
     const known = typeof value === 'number' && Number.isFinite(value);
     const text = !known ? '' : discreet ? '••••' : balanceText(value);
@@ -51,16 +53,19 @@ const AccountBalance = memo(({ value, discreet, shown, inset }: Props) => {
         const each = textWidth / text.length;
         const part = (left: number, wide: number) => ({ left, top, width: wide, height: lineHeight });
         const characters = text.split('').map((_, i) => part(end - textWidth + i * each, each));
-        const { light, halo } = cardInk(shown, [part(end - width, ICON), ...characters]);
+        const { light, shade } = cardInk(shown, [part(end - width, ICON), ...characters]);
         const color = light ? printColors.light : printColors.title;
-        // an amount that starts on the light part of the card and ends on dark artwork: a soft shadow behind it
-        const shadow: TextStyle = halo ? {
-            textShadowColor: light ? printColors.title : printColors.light,
-            textShadowRadius: 4,
-            textShadowOffset: { width: 0, height: 0 },
-        } : {};
-        return { color, text: { ...amount, ...shadow, color } };
+        // an amount that starts on the light part of the card and ends on dark artwork is white, on a dark shade
+        // of the card: the shade has its full strength behind the icon and the amount, up to the end of the card
+        return { color, text: { ...amount, color }, shade: shade ? (width + inset.right) / SHADE_FULL : 0 };
     }, [shown, inset, text, width]);
+    const shadeWidth = ink?.shade || 0;
+    const tell = useRef(onShade);
+    tell.current = onShade;
+    // before the screen shows the new colour: the white amount and its shade come in the same frame
+    useLayoutEffect(() => {
+        tell.current?.(shadeWidth);
+    }, [shadeWidth]);
     if (!known) return null;
     const onLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
         if (Math.abs(layout.width - width) > 0.5) setWidth(layout.width);

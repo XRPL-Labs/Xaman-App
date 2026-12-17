@@ -124,6 +124,7 @@ type SwitcherRowProps = {
  */
 const SwitcherRow = ({ account, balance, active, discreet, details, onSelect }: SwitcherRowProps) => {
     const [shown, setShown] = useState<PrintOnCard>();
+    const [shade, setShade] = useState(0);
     const title = accountListLabel(account);
     const address = discreet ? '••••••••••••••••••••••••••••••••' : account.address;
     const lightRing = !active && !!shown && cardInk(shown, [{
@@ -138,7 +139,12 @@ const SwitcherRow = ({ account, balance, active, discreet, details, onSelect }: 
             activeOpacity={0.9}
             style={styles.switcherRow}
         >
-            <NightPrint address={discreet ? undefined : account.address} variant="switcher" onPrint={setShown} />
+            <NightPrint
+                address={discreet ? undefined : account.address}
+                variant="switcher"
+                onPrint={setShown}
+                shade={shade}
+            />
             <View style={styles.top}>
                 <View style={AppStyles.flex1}>
                     <Text numberOfLines={1} style={styles.title}>{title}</Text>
@@ -148,7 +154,13 @@ const SwitcherRow = ({ account, balance, active, discreet, details, onSelect }: 
             </View>
             <View style={styles.bottom}>
                 {accessBadge(account, details)}
-                <AccountBalance value={balance} discreet={discreet} shown={shown} inset={SWITCHER_END} />
+                <AccountBalance
+                    value={balance}
+                    discreet={discreet}
+                    shown={shown}
+                    inset={SWITCHER_END}
+                    onShade={setShade}
+                />
             </View>
         </TouchableDebounce>
     );
