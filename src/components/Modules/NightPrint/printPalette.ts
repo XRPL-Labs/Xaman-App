@@ -3,7 +3,7 @@ import { NativeModules } from 'react-native';
 import { printColors } from './colors';
 
 type RGB = [number, number, number];
-export type AccountPrint = { dominant: RGB; hashicon: boolean; veil: number };
+export type AccountPrint = { dominant: RGB; hashicon: boolean; sample?: number[] };
 
 // The colour that covers most of the artwork: the 32x32 point sample of the image, similar shades in one group
 // (24 levels wide per channel), each pixel counted by its opacity. A hashicon has groups of almost the same size:
@@ -35,43 +35,36 @@ export function printDominant(pixels: number[]): RGB | undefined {
     return best;
 }
 
-const pastel = (dominant: RGB) => dominant.map(channel => Math.round(255 * 0.75 + channel * 0.25)) as RGB;
 const luminance = (rgb: number[]) => {
     const [r, g, b] = rgb.map(c => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
+// As light as the cards of the design reference (their luminance is 0.81 and 0.82).
+const LIGHT_ENOUGH = 0.8;
+const tint = (dominant: RGB, share: number) =>
+    dominant.map(channel => Math.round(255 * (1 - share) + channel * share)) as RGB;
+
 /**
- * The black amount, mark and arrow of a card are on the right part of the artwork. Dark artwork there gets a thin
- * layer of the colour of the print at the end of the fade: the least that gives black text a contrast of 4.5 to 1
- * on the dark parts. Most artwork needs none and shows at full strength.
+ * The colour of a card: 25% of the dominant colour on white. A dark or very strong dominant colour would give a
+ * card that is darker than the design: it then gets less of the colour, the most that keeps the card as light as
+ * the reference. The artwork is always at full strength, so it stands out against the light card.
  */
-export function printVeil(pixels: number[], dominant: RGB, hashicon: boolean) {
-    if (pixels.length < 1024) return 0;
-    // The part of the 32x32 sample that a card shows behind its text: the right half of the shown artwork, in the
-    // band of the card height. A hashicon has clear space around it and goes past the end of the card.
-    const [left, right, top, bottom] = hashicon ? [13, 23, 9, 23] : [14, 32, 6, 26];
-    const dark: Array<[number, RGB]> = [];
-    for (let y = top; y < bottom; y++) {
-        for (let x = left; x < right; x++) {
-            const pixel = pixels[y * 32 + x];
-            if (((pixel >>> 24) & 255) >= 128) {
-                const rgb: RGB = [(pixel >>> 16) & 255, (pixel >>> 8) & 255, pixel & 255];
-                dark.push([luminance(rgb), rgb]);
-            }
+const pastels = new Map<string, RGB>();
+function pastel(dominant: RGB): RGB {
+    const key = dominant.join(',');
+    let colour = pastels.get(key);
+    if (!colour) {
+        let share = 0.25;
+        colour = tint(dominant, share);
+        while (share > 0.02 && luminance(colour) < LIGHT_ENOUGH) {
+            share -= 0.005;
+            colour = tint(dominant, share);
         }
+        if (pastels.size > 512) pastels.clear();
+        pastels.set(key, colour);
     }
-    if (!dark.length) return 0;
-    dark.sort((a, b) => a[0] - b[0]);
-    // the dark parts: the darkest sixth of that area
-    const part = dark.slice(0, Math.max(1, Math.round(dark.length / 6)));
-    const mean = [0, 1, 2].map(channel => part.reduce((sum, [, rgb]) => sum + rgb[channel], 0) / part.length);
-    const print = pastel(dominant);
-    for (let veil = 0; veil <= 0.8; veil += 0.05) {
-        const mixed = mean.map((channel, i) => channel * (1 - veil) + print[i] * veil);
-        if ((luminance(mixed) + 0.05) / 0.05 >= 4.5) return Math.round(veil * 100) / 100;
-    }
-    return 0.8;
+    return colour;
 }
 
 export function accountPrint(pixels: number[]): AccountPrint | undefined {
@@ -83,10 +76,54 @@ export function accountPrint(pixels: number[]): AccountPrint | undefined {
         return pixels[[i, 31 * 32 + i, i * 32, i * 32 + 31][side]];
     })) : [];
     const hashicon = edges.length > 0 && edges.every(pixel => ((pixel >>> 24) & 255) < 128);
-    return { dominant, hashicon, veil: printVeil(pixels, dominant, hashicon) };
+    return { dominant, hashicon, sample: pixels.length >= 1024 ? pixels.slice(0, 1024) : undefined };
 }
 
-// 25% of the dominant colour on white.
+type Place = { side: number; left: number; top: number; fade: number };
+type Rect = { left: number; top: number; width: number; height: number };
+
+/**
+ * The luminance (0 to 1) of the part of a card behind `rect`, as it is on the screen: the artwork at its place in
+ * the card, under the fade of the card colour. Undefined when the artwork has no sample.
+ */
+export function printLuminanceAt(print: AccountPrint | undefined, cardWidth: number, place: Place, rect: Rect) {
+    if (!print?.sample || !(place.side > 0) || !(rect.width > 0) || !(rect.height > 0)) return undefined;
+    const card = pastel(print.dominant);
+    let sum = 0;
+    for (let row = 0; row < 3; row++) {
+        for (let column = 0; column < 3; column++) {
+            const x = rect.left + rect.width * (column + 0.5) / 3;
+            const y = rect.top + rect.height * (row + 0.5) / 3;
+            const sx = Math.floor((x - place.left) / place.side * 32);
+            const sy = Math.floor((y - place.top) / place.side * 32);
+            const pixel = sx >= 0 && sx < 32 && sy >= 0 && sy < 32 ? print.sample[sy * 32 + sx] : 0;
+            const alpha = Number.isInteger(pixel) ? ((pixel >>> 24) & 255) / 255 : 0;
+            // the part of the card colour over the artwork: all of it where the fade starts, none at the end
+            const fade = Math.min(1, Math.max(0, (cardWidth - x) / place.fade));
+            const art = alpha * (1 - fade);
+            const rgb = [(pixel >>> 16) & 255, (pixel >>> 8) & 255, pixel & 255];
+            sum += luminance(rgb.map((channel, i) => channel * art + card[i] * (1 - art)));
+        }
+    }
+    return sum / 9;
+}
+
+/**
+ * Black or white for something that lies on parts of a card with these luminances: one colour for all the parts,
+ * the one with the best contrast at its worst place (black and white are equal, 4.6 to 1, at a luminance of 0.18).
+ * `halo`: the parts go from light to dark, so no colour is readable on all of them. Text then gets a soft shadow
+ * in the other colour. The first part is the one that can get no shadow (an icon): its place selects the colour.
+ */
+export function inkOn(luminances: Array<number | undefined>) {
+    const known = luminances.filter((value): value is number => typeof value === 'number');
+    if (!known.length) return { light: false, halo: false };
+    // the worst place for black is the darkest one, for white the lightest one
+    const black = (Math.min(...known) + 0.05) / 0.05;
+    const white = 1.05 / (Math.max(...known) + 0.05);
+    if (Math.max(black, white) < 3) return { light: known[0] < 0.18, halo: true };
+    return { light: white > black, halo: false };
+}
+
 export const printBackground = (print?: AccountPrint) => (print
     ? `rgb(${pastel(print.dominant).join(',')})`
     : printColors.background);

@@ -1,6 +1,8 @@
 // The account print is a pastel of the account's own colour, with the same black text in both app themes.
 export const printColors = {
     title: '#000000',
+    // text and marks on dark artwork
+    light: '#ffffff',
     secondary: '#000000',
     badge: '#ffffff',
     badgeText: '#5c667f',
