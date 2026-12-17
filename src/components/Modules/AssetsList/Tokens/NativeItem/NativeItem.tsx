@@ -29,9 +29,12 @@ import BigNumber from 'bignumber.js';
 // import { ButtonItem } from '@components/General/SegmentButtons/ButtonItem';
 import { Navigator } from '@common/helpers/navigator';
 import { AppConfig, AppScreens } from '@common/constants';
-// import { XAppBrowserModalProps } from '@screens/Modal/XAppBrowser';
+import type { XAppBrowserModalProps } from '@screens/Modal/XAppBrowser';
 import { XAppOrigin } from '@common/libs/payload';
 import { OptionsModalPresentationStyle, OptionsModalTransitionStyle } from 'react-native-navigation';
+
+// Leave room for six-digit XAH balances on narrow screens.
+const TELEPORT_BALANCE_LIMIT = 100_000;
 
 /* Types ==================================================================== */
 interface Props {
@@ -200,7 +203,19 @@ class NativeItem extends Component<Props, State> {
         const { account, discreetMode, reorderEnabled, network } = this.props;
         const { showFiatRate, fiatRate, isLoadingRate } = this.state;
 
+        const nativeAsset = NetworkService.getNativeAsset();
+        const networkKey = NetworkService.getNetwork().key;
         const availableBalance = CalculateAvailableBalance(account, true);
+        const actionsEnabled = !reorderEnabled && NetworkService.hasSwap();
+        const showBuy =
+            actionsEnabled && nativeAsset === 'XRP' && (networkKey === 'MAINNET' || network?.key === 'MAINNET');
+        // A visible shortcut must not reveal which side of the cutoff a hidden balance is on.
+        const showTeleport =
+            actionsEnabled &&
+            !discreetMode &&
+            nativeAsset === 'XAH' &&
+            networkKey === 'XAHAU' &&
+            availableBalance < TELEPORT_BALANCE_LIMIT;
 
         let balance: number;
         let prefix: any;
@@ -215,32 +230,29 @@ class NativeItem extends Component<Props, State> {
 
         return (
             <View style={styles.balanceRow}>
-                <View style={[AppStyles.flex1, AppStyles.row, AppStyles.centerAligned]}>
+                {/* Let the full Teleport button own its taps, even when it extends past the midpoint. */}
+                <View style={[!showTeleport && AppStyles.flex1, AppStyles.row, AppStyles.centerAligned]}>
                     <View style={styles.tokenAvatarContainer}>{this.getTokenAvatar()}</View>
                     <View style={[AppStyles.row, AppStyles.centerContent]}>
                         <Text numberOfLines={1} style={styles.currencyItemLabel}>
-                            {NetworkService.getNativeAsset()}
+                            {nativeAsset}
                         </Text>
-                        {
-                            NetworkService.getNativeAsset() === 'XRP' &&
-                            (NetworkService.getNetwork()?.key === 'MAINNET' || network?.key === 'MAINNET') &&
-                            NetworkService.hasSwap() &&
-                            !reorderEnabled && (
+                        {(showBuy || showTeleport) && (
                             <Button
                                 roundedMini
                                 light
-                                textStyle={[
-                                    styles.buyButtonText,
-                                ]}
+                                textStyle={styles.buyButtonText}
                                 numberOfLines={1}
-                                testID="buy-btn"
-                                label={Localize.t('global.buy')}
+                                testID={showTeleport ? 'teleport-btn' : 'buy-btn'}
+                                label={Localize.t(showTeleport ? 'global.teleport' : 'global.buy')}
                                 onPress={() => {
-                                    BackendService.action('buybtn');
-                                    Navigator.showModal(
+                                    BackendService.action(showTeleport ? 'teleportbtn' : 'buybtn');
+                                    Navigator.showModal<XAppBrowserModalProps>(
                                         AppScreens.Modal.XAppBrowser,
                                         {
-                                            identifier: AppConfig.xappIdentifiers.buysell,
+                                            identifier: showTeleport
+                                                ? AppConfig.xappIdentifiers.teleport
+                                                : AppConfig.xappIdentifiers.buysell,
                                             origin: XAppOrigin.XUMM,
                                         },
                                         {
@@ -252,9 +264,7 @@ class NativeItem extends Component<Props, State> {
                                 icon="IconWallet"
                                 iconSize={14}
                                 iconStyle={styles.buyIcon}
-                                style={[
-                                    styles.buyButton,
-                                ]}
+                                style={styles.buyButton}
                             />
                         )}
                     </View>
