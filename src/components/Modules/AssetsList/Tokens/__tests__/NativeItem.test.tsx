@@ -16,7 +16,9 @@ jest.mock('@services/NetworkService', () => ({
     getNetwork: jest.fn(), getNativeAsset: jest.fn(), hasSwap: jest.fn(),
     getNetworkReserve: () => ({ BaseReserve: 1, OwnerReserve: 0.2 }),
 }));
-jest.mock('@services/BackendService', () => ({ action: jest.fn() }));
+jest.mock('@services/BackendService', () => ({
+    action: jest.fn(), isXAppListed: jest.fn(), keepXAppListFresh: jest.fn(), onXAppList: jest.fn(),
+}));
 jest.mock('@common/helpers/navigator', () => ({ Navigator: { showModal: jest.fn() } }));
 jest.mock('@common/helpers/interface', () => ({}));
 jest.mock('@common/libs/payload', () => ({ XAppOrigin: { XUMM: 'XUMM' } }));
@@ -30,6 +32,13 @@ jest.mock('react-native-navigation', () => ({
 }));
 
 let tree: renderer.ReactTestRenderer;
+const stopXAppList = jest.fn();
+let listed: string[];
+beforeEach(() => {
+    listed = ['xahau.teleport', 'xumm.buysellxrp'];
+    jest.mocked(BackendService.isXAppListed).mockImplementation((identifier) => listed.includes(identifier));
+    jest.mocked(BackendService.onXAppList).mockReturnValue(stopXAppList);
+});
 const renderRow = (
     key: string, asset: string, { swap = true, reorder = false, balance = 50, discreetMode = false } = {},
 ) => {
@@ -102,4 +111,48 @@ it('keeps Buy for large XRP balances', () => {
 
 it.each([50, 1_000_001])('does not disclose the balance range in discreet mode (%i XAH)', (balance) => {
     expect(renderRow('XAHAU', 'XAH', { balance, discreetMode: true })).toHaveLength(0);
+});
+
+it.each([
+    ['XAHAU', 'XAH', 'xahau.teleport'],
+    ['MAINNET', 'XRP', 'xumm.buysellxrp'],
+])('shows the button on %s only while its xApp is in the xApp list', (key, asset, identifier) => {
+    listed = listed.filter((item) => item !== identifier);
+    expect(renderRow(key, asset)).toHaveLength(0);
+    // the row asks for a recent list and listens for a change
+    expect(BackendService.keepXAppListFresh).toHaveBeenCalled();
+    const [[changed]] = jest.mocked(BackendService.onXAppList).mock.calls;
+
+    // the list arrives with the xApp: the button shows
+    listed.push(identifier);
+    act(() => changed());
+    expect(tree.root.findAllByType(Button)).toHaveLength(1);
+
+    // the xApp is removed from the list: the button goes away
+    listed = [];
+    act(() => changed());
+    expect(tree.root.findAllByType(Button)).toHaveLength(0);
+
+    act(() => tree.unmount());
+    expect(stopXAppList).toHaveBeenCalledTimes(1);
+    expect(() => changed()).not.toThrow();
+});
+
+it('does not use the xApp of the other network for a button', () => {
+    listed = ['xahau.teleport'];
+    expect(renderRow('MAINNET', 'XRP')).toHaveLength(0);
+    listed = ['xumm.buysellxrp'];
+    expect(renderRow('XAHAU', 'XAH')).toHaveLength(0);
+});
+
+it.each([
+    ['XAHAUTESTNET', 'XAH', {}],
+    ['TESTNET', 'XRP', {}],
+    ['XAHAU', 'XAH', { balance: 1_000_001 }],
+    ['XAHAU', 'XAH', { discreetMode: true }],
+    ['MAINNET', 'XRP', { reorder: true }],
+    ['MAINNET', 'XRP', { swap: false }],
+])('does not ask for the xApp list where no button is possible (%s %s %o)', (key, asset, options) => {
+    renderRow(key, asset, options);
+    expect(BackendService.keepXAppListFresh).not.toHaveBeenCalled();
 });

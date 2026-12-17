@@ -60,10 +60,19 @@ const lastHashes: { [key: string]: [string, any] } = {};
  * Service that handles interactions with the backend, including syncing curated IOUs,
  * managing user payloads, and device activation and updates.
  */
+const XAPP_LIST_FRESH_MS = 5 * 60 * 1000;
+const XAPP_LIST_RETRY_MS = 30 * 1000;
+
 class BackendService {
     private rates: Map<string, RatesType>;
     private rateRequests: Map<string, Promise<RatesType>>;
     private rateGeneration = 0;
+    // The xApp list of this user, per network: the identifiers in it and the moment of the answer.
+    private xAppLists: Map<string, { identifiers: Set<string>; moment: number }> = new Map();
+    private xAppListAsked: Map<string, number> = new Map();
+    private xAppListListeners: Set<() => void> = new Set();
+    private xAppListRetry?: ReturnType<typeof setTimeout>;
+    private xAppListRetryDelay = XAPP_LIST_RETRY_MS;
 
     private logger: LoggerInstance;
 
@@ -532,7 +541,95 @@ class BackendService {
      * @returns {Promise} A promise that resolves with the XApp store listings.
      */
     getXAppStoreListings = (category: string): Promise<XamanBackend.XAppStoreListingsResponse> => {
-        return ApiService.fetch(Endpoints.XAppsStore, 'GET', { category });
+        const network = NetworkService.getNetwork()?.key;
+        return ApiService.fetch(Endpoints.XAppsStore, 'GET', { category }).then(
+            (response: XamanBackend.XAppStoreListingsResponse) => {
+                this.rememberXAppList(network, response?.categories?.all);
+                return response;
+            },
+        );
+    };
+
+    /**
+     * Keeps the identifiers of the full xApp list (`all`) of a network, from each answer that has that list.
+     * An answer that arrives after a network change is not for the current network: it is not kept.
+     */
+    private rememberXAppList = (network: string | undefined, all: unknown) => {
+        if (!network || !Array.isArray(all) || network !== NetworkService.getNetwork()?.key) return;
+        const identifiers = new Set<string>();
+        all.forEach((app) => {
+            if (typeof app?.identifier === 'string') identifiers.add(app.identifier);
+        });
+        const before = this.xAppLists.get(network)?.identifiers;
+        this.xAppLists.set(network, { identifiers, moment: Date.now() });
+        const same = !!before && before.size === identifiers.size && [...identifiers].every((id) => before.has(id));
+        if (same) return;
+        this.xAppListListeners.forEach((listener) => {
+            try {
+                listener();
+            } catch {
+                // a listener must not stop the others
+            }
+        });
+    };
+
+    /**
+     * True when the xApp is in the xApp list of this user on the current network, by the last list from the
+     * backend. Not known yet (no list, no connection): false. A shortcut to an xApp uses this, so the shortcut
+     * goes away when the xApp is removed from the list.
+     */
+    isXAppListed = (identifier: string): boolean => {
+        const network = NetworkService.getNetwork()?.key;
+        return !!network && !!this.xAppLists.get(network)?.identifiers.has(identifier);
+    };
+
+    /**
+     * Gets the xApp list of the current network again when the last one is older than 5 minutes (or there is none).
+     * After a request, also one that failed, the next one is at least 30 seconds later. A request that failed
+     * is done again by `retryXAppList`.
+     */
+    keepXAppListFresh = () => {
+        const network = NetworkService.getNetwork()?.key;
+        if (!network) return;
+        const now = Date.now();
+        const known = this.xAppLists.get(network);
+        if (known && Math.abs(now - known.moment) < XAPP_LIST_FRESH_MS) return;
+        const asked = this.xAppListAsked.get(network);
+        if (asked !== undefined && Math.abs(now - asked) < XAPP_LIST_RETRY_MS) return;
+        this.xAppListAsked.set(network, now);
+        this.getXAppStoreListings('all').then(
+            () => {
+                this.xAppListRetryDelay = XAPP_LIST_RETRY_MS;
+            },
+            // no list: the last known list stays in use, and without one a shortcut stays hidden for now
+            () => this.retryXAppList(network),
+        );
+    };
+
+    /**
+     * After a request that failed: asks again later by itself, while something still waits for the list of this
+     * network (a quiet Home screen gives no other moment). The time between two tries doubles, up to 5 minutes.
+     */
+    private retryXAppList = (network: string) => {
+        if (this.xAppListRetry) clearTimeout(this.xAppListRetry);
+        const delay = this.xAppListRetryDelay;
+        this.xAppListRetryDelay = Math.min(delay * 2, XAPP_LIST_FRESH_MS);
+        this.xAppListRetry = setTimeout(() => {
+            this.xAppListRetry = undefined;
+            if (this.xAppListListeners.size > 0 && NetworkService.getNetwork()?.key === network) {
+                this.keepXAppListFresh();
+            }
+        }, delay + 1000);
+    };
+
+    /**
+     * Calls the listener when the xApp list of the current network changes. Returns the function that stops it.
+     */
+    onXAppList = (listener: () => void) => {
+        this.xAppListListeners.add(listener);
+        return () => {
+            this.xAppListListeners.delete(listener);
+        };
     };
 
     /**

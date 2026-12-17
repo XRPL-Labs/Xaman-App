@@ -74,14 +74,56 @@ class NativeItem extends Component<Props, State> {
         };
     }
 
+    private stopXAppList?: () => void;
+
     componentDidMount() {
         // add listener for changes on currency and showReservePanel setting
         CoreRepository.on('updateSettings', this.onCoreSettingsUpdate);
+        // the shortcut button shows only while its xApp is in the xApp list
+        this.stopXAppList = BackendService.onXAppList(this.onXAppList);
+        this.keepShortcutCurrent();
+    }
+
+    componentDidUpdate() {
+        this.keepShortcutCurrent();
     }
 
     componentWillUnmount() {
         CoreRepository.off('updateSettings', this.onCoreSettingsUpdate);
+        this.stopXAppList?.();
+        this.stopXAppList = undefined;
     }
+
+    onXAppList = () => {
+        if (this.stopXAppList) this.forceUpdate();
+    };
+
+    /**
+     * The xApp that the button next to the native asset opens here, if this network, asset and balance can have
+     * one: Buy for XRP on the XRPL main network, Teleport for XAH on the Xahau main network.
+     */
+    getShortcut = (): 'buysell' | 'teleport' | undefined => {
+        const { account, discreetMode, reorderEnabled, network } = this.props;
+        if (reorderEnabled || !NetworkService.hasSwap()) return undefined;
+        const nativeAsset = NetworkService.getNativeAsset();
+        const networkKey = NetworkService.getNetwork().key;
+        if (nativeAsset === 'XRP' && (networkKey === 'MAINNET' || network?.key === 'MAINNET')) return 'buysell';
+        // A visible shortcut must not reveal which side of the cutoff a hidden balance is on.
+        if (
+            !discreetMode &&
+            nativeAsset === 'XAH' &&
+            networkKey === 'XAHAU' &&
+            CalculateAvailableBalance(account, true) < TELEPORT_BALANCE_LIMIT
+        ) {
+            return 'teleport';
+        }
+        return undefined;
+    };
+
+    /** Where a shortcut is possible, the xApp list must be recent: a removed xApp takes its button away. */
+    keepShortcutCurrent = () => {
+        if (this.getShortcut()) BackendService.keepXAppListFresh();
+    };
 
     onCoreSettingsUpdate = (coreSettings: CoreModel, changes: Partial<CoreModel>) => {
         const { showFiatRate, fiatCurrency, showReservePanel } = this.state;
@@ -200,22 +242,16 @@ class NativeItem extends Component<Props, State> {
     };
 
     renderBalance = () => {
-        const { account, discreetMode, reorderEnabled, network } = this.props;
+        const { account, discreetMode } = this.props;
         const { showFiatRate, fiatRate, isLoadingRate } = this.state;
 
         const nativeAsset = NetworkService.getNativeAsset();
-        const networkKey = NetworkService.getNetwork().key;
         const availableBalance = CalculateAvailableBalance(account, true);
-        const actionsEnabled = !reorderEnabled && NetworkService.hasSwap();
-        const showBuy =
-            actionsEnabled && nativeAsset === 'XRP' && (networkKey === 'MAINNET' || network?.key === 'MAINNET');
-        // A visible shortcut must not reveal which side of the cutoff a hidden balance is on.
-        const showTeleport =
-            actionsEnabled &&
-            !discreetMode &&
-            nativeAsset === 'XAH' &&
-            networkKey === 'XAHAU' &&
-            availableBalance < TELEPORT_BALANCE_LIMIT;
+        // A button to an xApp shows only while that xApp is in the xApp list: no button that goes nowhere.
+        const wanted = this.getShortcut();
+        const shortcut = wanted && BackendService.isXAppListed(AppConfig.xappIdentifiers[wanted]) ? wanted : undefined;
+        const showBuy = shortcut === 'buysell';
+        const showTeleport = shortcut === 'teleport';
 
         let balance: number;
         let prefix: any;
