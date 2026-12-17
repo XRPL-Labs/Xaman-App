@@ -80,6 +80,16 @@ const CardDetails = ({ cardId, onIdentify }: { cardId: string; onIdentify: () =>
     );
 };
 
+// Another account named in these settings (the back-up card, the card this one backs up): the same print
+// as everywhere else, so the account is recognised by its colour, artwork and name.
+const AccountReference = ({ address, label }: { address: string; label?: string }) => (
+    <View testID={`account-reference-${address}`} style={styles.reference}>
+        <NightPrint address={address} variant="flow" />
+        {!!label && <Text numberOfLines={1} style={styles.referenceName}>{label}</Text>}
+        <Text selectable numberOfLines={1} adjustsFontSizeToFit style={styles.referenceAddress}>{address}</Text>
+    </View>
+);
+
 // The cards in the app that this card is the back-up card of (issue 550). Without this, the set-up row below is all
 // a back-up card shows, as if it were no part of a back-up yet.
 const BackupOfDetails = ({ originals }: { originals: AccountModel[] }) => {
@@ -88,8 +98,10 @@ const BackupOfDetails = ({ originals }: { originals: AccountModel[] }) => {
         <Text style={styles.cardIdLabel}>{Localize.t('tangemBackup.backupFor')}</Text>
         {originals.map((original, index) => (
             <View key={original.address} style={[styles.backupValue, index > 0 && styles.backupOfNext]}>
-                {!!original.label && <Text style={styles.backupName}>{accountListLabel(original)}</Text>}
-                <Text selectable textBreakStrategy="simple" style={styles.address}>{original.address}</Text>
+                <AccountReference
+                    address={original.address}
+                    label={original.label ? accountListLabel(original) : undefined}
+                />
             </View>
         ))}
     </View>;
@@ -112,8 +124,7 @@ const BackupCardDetails = ({ account, onSetup, isBackup }: {
                 style={styles.backupButton} textStyle={styles.backupButtonText} />
         </View>
         <View style={styles.backupValue}>
-            {!!key && !!known?.label && <Text style={styles.backupName}>{accountListLabel(known)}</Text>}
-            {!!key && <Text selectable textBreakStrategy="simple" style={styles.address}>{key}</Text>}
+            {!!key && <AccountReference address={key} label={known?.label ? accountListLabel(known) : undefined} />}
             {!!key && !known && <Text style={styles.backupNote}>{Localize.t('tangemBackup.notImported')}</Text>}
             {!key && <Text style={styles.backupNotSet}>{Localize.t('tangemBackup.notSet')}</Text>}
         </View>

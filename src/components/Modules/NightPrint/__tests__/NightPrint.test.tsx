@@ -13,6 +13,7 @@ import { AccountModel } from '@store/models';
 
 import AccountChoices, { ROW_ITEM_HEIGHT } from '../AccountChoices';
 import NightPrint, { nightPrintColors } from '../NightPrint';
+import { printColors } from '../colors';
 
 jest.mock('@common/helpers/navigator', () => ({ Navigator: { showOverlay: jest.fn() } }));
 jest.mock('@common/helpers/xappPalette', () => ({ cachedImagePalette: jest.fn(), getXAppPalette: jest.fn() }));
@@ -45,9 +46,9 @@ it('keeps the original source RGB, samples after load and discards late results 
     const uri = `${WebLinks.AvatarURL}/${first.address}_180_50.png`;
     expect(image.props.source.uri).toBe(uri);
     const style = StyleSheet.flatten(image.props.style);
-    expect(style.opacity).toBe(0.62);
+    expect(style.opacity).toBe(0.78);
     expect(style.tintColor).toBeUndefined();
-    expect(parseFloat(style.width)).toBeCloseTo(100 * 82 * 1.21 * 1.12 / 353);
+    expect(parseFloat(style.width)).toBeCloseTo(100 * 82 * 1.21 * 1.12 * 0.9 / 353);
     expect(getXAppPalette).not.toHaveBeenCalled();
     const pending = image.props.onLoad();
     expect(getXAppPalette).toHaveBeenCalledWith(uri, expect.any(Function));
@@ -59,6 +60,37 @@ it('keeps the original source RGB, samples after load and discards late results 
     expect(artwork()[0].props.source.uri).toContain(second.address);
     expect(StyleSheet.flatten(tree.root.findByType(View).props.style).backgroundColor)
         .toBe(nightPrintColors().backgroundColor);
+});
+
+it('gives every account a light print that keeps its hue and keeps the dark text readable', () => {
+    const channels = (color: string) => color.match(/\d+/g)!.map(Number);
+    const hexChannels = (color: string) => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
+    const luminance = (rgb: number[]) => {
+        const [r, g, b] = rgb.map(c => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: number[], b: number[]) => (luminance(a) + 0.05) / (luminance(b) + 0.05);
+    const samples = [[211, 8, 57], [243, 78, 153], [36, 134, 180], [0, 255, 200], [250, 220, 0], [205, 195, 183],
+        [5, 3, 7], [255, 255, 255], [128, 128, 128], [20, 20, 160]];
+    [undefined, ...samples].forEach(dominant => {
+        const { backgroundColor, tintColor } = nightPrintColors(dominant && ({ dominant } as any));
+        const background = backgroundColor.startsWith('#') ? hexChannels(backgroundColor) : channels(backgroundColor);
+        const tint = tintColor.startsWith('#') ? hexChannels(tintColor) : channels(tintColor);
+        background.concat(tint).forEach(c => {
+            expect(c).toBeGreaterThanOrEqual(0);
+            expect(c).toBeLessThanOrEqual(255);
+        });
+        expect(contrast(background, hexChannels(printColors.title))).toBeGreaterThan(10);
+        expect(contrast(background, hexChannels(printColors.secondary))).toBeGreaterThan(6);
+        expect(contrast(tint, hexChannels(printColors.secondary))).toBeGreaterThan(6);
+    });
+    // Red stays red, blue stays blue; a black, white or grey picture gets the plain print, no invented colour.
+    const [red, blue] = [[211, 8, 57], [20, 20, 160]].map(dominant =>
+        channels(nightPrintColors({ dominant } as any).backgroundColor));
+    expect(red[0]).toBeGreaterThan(red[1] + 30);
+    expect(blue[2]).toBeGreaterThan(blue[0] + 30);
+    [[5, 3, 7], [0, 0, 0], [255, 255, 255], [128, 128, 128]].forEach(dominant =>
+        expect(nightPrintColors({ dominant } as any)).toEqual(nightPrintColors()));
 });
 
 it('paints from the cached dominant colour immediately without scheduling another sample', () => {

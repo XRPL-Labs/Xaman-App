@@ -77,11 +77,14 @@ const layouts = {
     flow: { width: 343, center: 285, size: 82, radius: 13 },
 };
 const zoom = 1.21;
+// The artwork is a little under the design size, so less of it falls outside the block. The rows of the
+// accounts list can be higher than the smaller artwork: that variant keeps the design size.
+const scale = kind => zoom * (kind === 'settings' ? 1 : 0.9);
 
 function mask(kind, cube) {
     const layout = layouts[kind];
     const center = 100 * layout.center / layout.width;
-    const span = 100 * layout.size * zoom * 1.12 / layout.width;
+    const span = 100 * layout.size * scale(kind) * 1.12 / layout.width;
     const { width, height, data } = new PNG({ width: 160, height: 48 });
     const across = cube ? (kind === 'settings' ? settingsHash : hash) : horizontal[kind] || portrait;
     for (let row = 0; row < height; row++) {
@@ -113,7 +116,7 @@ function mask(kind, cube) {
 for (const [kind, layout] of Object.entries(layouts)) {
     layout.mask = mask(kind, false);
     layout.hash = mask(kind, true);
-    layout.size *= zoom;
+    layout.size *= scale(kind);
 }
 const file = path.join(__dirname, '../src/components/Modules/NightPrint/masks.json');
 fs.writeFileSync(file, `${JSON.stringify(layouts, null, 2)}\n`);

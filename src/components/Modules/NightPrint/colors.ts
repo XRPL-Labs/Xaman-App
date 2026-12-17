@@ -1,9 +1,10 @@
-// Night Print keeps the same foreground contrast in both app themes.
+// The account print is a light tint of the account's own colour, with the same dark text in both app themes.
 export const printColors = {
-    title: '#ffffff',
-    secondary: '#e1e9fa',
-    badge: 'rgba(255,255,255,0.14)',
-    ring: '#dce4ef',
-    check: '#0732d0',
-    background: '#131c35',
+    title: '#0b1437',
+    secondary: '#343e60',
+    badge: 'rgba(11,20,55,0.1)',
+    ring: '#343e60',
+    selected: '#0732d0',
+    check: '#ffffff',
+    background: '#e3e7f3',
 };

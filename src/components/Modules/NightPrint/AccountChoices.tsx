@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
         width: AppSizes.scale(23), height: AppSizes.scale(23), borderRadius: 100,
         borderWidth: 3, borderColor: printColors.ring, alignItems: 'center', justifyContent: 'center',
     },
-    selected: { backgroundColor: printColors.title, borderColor: printColors.title },
+    selected: { backgroundColor: printColors.selected, borderColor: printColors.selected },
     check: { tintColor: printColors.check },
 });
 

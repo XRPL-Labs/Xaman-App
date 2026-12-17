@@ -8,8 +8,7 @@ import { printColors } from './colors';
 // scripts/night-print-masks.js bakes the 121% zoom and 40% fade once for both platforms.
 import layouts from './masks.json';
 
-const strength = 1.55;
-const opacity = 0.62;
+const opacity = 0.78;
 
 type Props = { address?: string; variant: keyof typeof layouts };
 
@@ -19,25 +18,40 @@ const styles = StyleSheet.create({
     artwork: { aspectRatio: 1, opacity, flexShrink: 0 },
     mask: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
     // Use the existing clear space around the 40pt picker without moving its neighbours.
-    flow: { top: -3, bottom: -9 },
+    // The same space above and below keeps the two lines of text in the centre of the print.
+    flow: { top: -6, bottom: -6 },
 });
+
+const hex = (rgb: number[]) => `rgb(${rgb.map(c => Math.round(c)).join(',')})`;
 
 export function nightPrintColors(palette?: XAppPalette) {
     const source = palette?.dominant;
-    if (!source) return { backgroundColor: '#222f54', tintColor: printColors.background };
-    // Deepen pastel backgrounds before limiting their brightness. Only the
-    // backing is tinted. Artwork always uses its original RGB.
-    const min = Math.min(...source);
-    const chroma = Math.max(...source) - min;
-    const saturated = source.map(c => c - min * Math.min(.8, chroma / 120));
-    const [r, g, b] = saturated;
-    const scale = Math.min(0.65, 155 / Math.max(1, r, g, b), 74 / Math.max(1, .213 * r + .715 * g + .072 * b));
-    const shade = saturated.map(c => c * scale);
-    const mix = (base: number[], amount: number) => {
-        const channels = base.map((c, i) => Math.round(c + (shade[i] - c) * Math.min(1, strength * amount)));
-        return `rgb(${channels.join(',')})`;
+    const plain = { backgroundColor: printColors.background, tintColor: '#eef1f8' };
+    if (!source) return plain;
+    // Keep only the hue of the artwork. A fixed light tone keeps the dark text
+    // readable on every account, and only the backing is tinted: the artwork
+    // always uses its original RGB.
+    const max = Math.max(...source); const min = Math.min(...source);
+    const chroma = max - min;
+    // A picture without a clear colour (black, white, grey) has no hue to keep.
+    if (chroma < 24) return plain;
+    const [r, g, b] = source;
+    let hue = 0;
+    if (max === r) hue = ((g - b) / chroma + 6) % 6;
+    else if (max === g) hue = (b - r) / chroma + 2;
+    else hue = (r - g) / chroma + 4;
+    const sum = (max + min) / 255;
+    const saturation = chroma / 255 / (1 - Math.abs(sum - 1) || 1);
+    const s = Math.min(0.8, Math.max(0.55, saturation));
+    const l = 0.86;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs((hue % 2) - 1));
+    const sector = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.floor(hue) % 6];
+    const background = sector.map(channel => (channel + l - c / 2) * 255);
+    return {
+        backgroundColor: hex(background),
+        tintColor: hex(background.map(channel => channel + (255 - channel) * 0.25)),
     };
-    return { backgroundColor: mix([18, 26, 54], .83), tintColor: mix([19, 28, 53], .35) };
 }
 
 const Artwork = ({ uri, variant }: { uri: string; variant: Props['variant'] }) => {

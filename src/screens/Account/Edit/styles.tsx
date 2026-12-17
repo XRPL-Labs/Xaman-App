@@ -46,7 +46,15 @@ export default StyleService.create({
     identifyButton: { height: 'auto', minHeight: 44, paddingVertical: 9, marginVertical: 2 },
     identifyButtonStacked: { alignSelf: 'flex-start' },
     cardDetailValueStacked: { alignSelf: 'stretch', flexGrow: 0, flexShrink: 0, marginRight: 0, marginBottom: 6 },
-    backupName: { fontFamily: AppFonts.base.familyBold, fontSize: AppFonts.base.size, color: '$textPrimary' },
+    // The flow print extends 6 points above and below this 40 point row.
+    reference: { minHeight: 40, justifyContent: 'center', marginVertical: 6, paddingLeft: 11, paddingRight: 2 },
+    referenceName: {
+        fontFamily: AppFonts.base.familyBold, fontSize: AppFonts.base.size, color: printColors.title, marginBottom: 3,
+    },
+    referenceAddress: {
+        fontFamily: AppFonts.base.familyMono, fontSize: AppFonts.base.size, color: printColors.secondary,
+        writingDirection: 'ltr',
+    },
     backupNotSet: { fontFamily: AppFonts.base.family, fontSize: AppFonts.small.size,
         color: StyleService.select({ light: '#8A591B', dark: '$orange' }) },
     backupControls: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center',
