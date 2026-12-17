@@ -249,6 +249,7 @@ export interface DeviceUtilsModuleInterface extends NativeModule {
     // Ordinary Android cold/reloaded in multi-window: full portrait size, without fold identity.
     androidWindowLayout?: { width: number; height: number };
     setAndroidWindowColumnWidth?: (widthDp: number) => void;
+    refreshNavigationBarBackground?: () => void;
 
     /**
      * Compact tab-bar item row and full bar height (item row + home indicator).

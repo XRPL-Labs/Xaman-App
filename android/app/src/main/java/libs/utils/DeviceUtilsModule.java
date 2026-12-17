@@ -123,6 +123,11 @@ public class DeviceUtilsModule extends ReactContextBaseJavaModule {
     }
 
     @ReactMethod
+    public void refreshNavigationBarBackground() {
+        UiThreadUtil.runOnUiThread(LaunchActivity::refreshNavigationBarBackground);
+    }
+
+    @ReactMethod
     public void setAndroidWindowColumnWidth(double widthDp) {
         if (!AndroidWindowLayoutMath.validColumnWidth(widthDp)) {
             return;

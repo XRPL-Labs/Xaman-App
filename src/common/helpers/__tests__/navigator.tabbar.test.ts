@@ -7,6 +7,8 @@ type Runtime = {
     interactions: (() => Promise<void>)[];
     frames: FrameRequestCallback[];
     pixelRatio: number;
+    appearance: typeof import('react-native').Appearance;
+    deviceUtils: { refreshNavigationBarBackground?: () => void };
 };
 
 jest.mock('@services/LoggerService', () => ({
@@ -37,7 +39,8 @@ const makeRuntime = (
         const native = require('react-native');
         const { Platform, NativeModules, Dimensions, PixelRatio, InteractionManager } = native;
         // React Native exports lazy getters. Retain this isolated runtime after import.
-        ['Platform', 'NativeModules', 'Dimensions', 'PixelRatio', 'InteractionManager'].forEach((name) => {
+        const getters = ['Platform', 'NativeModules', 'Dimensions', 'PixelRatio', 'InteractionManager', 'Appearance'];
+        getters.forEach((name) => {
             const value = native[name];
             jest.spyOn(native, name, 'get').mockReturnValue(value);
         });
@@ -73,6 +76,8 @@ const makeRuntime = (
             interactions,
             frames,
             pixelRatio: profile.scale,
+            appearance: native.Appearance,
+            deviceUtils: NativeModules.DeviceUtilsModule,
         };
     });
     return runtime!;
@@ -160,6 +165,46 @@ const expectTab = (runtime: Runtime, options: any, tab: string, glass: boolean, 
 };
 
 afterEach(() => jest.restoreAllMocks());
+
+it('refreshes the Android inset after the root receives the selected or automatic theme', async () => {
+    const runtime = makeRuntime('android', '36');
+    await start(runtime);
+    const { StyleService, Navigator, Navigation, frames } = runtime;
+    const appearance = jest.spyOn(runtime.appearance, 'getColorScheme');
+    const repaint = jest.fn();
+    runtime.deviceUtils.refreshNavigationBarBackground = repaint;
+
+    const switchTheme = async (expected: string) => {
+        repaint.mockClear();
+        const merge = jest.mocked(Navigation.mergeOptions).mockClear();
+        Navigator.switchTheme();
+        await Promise.resolve();
+        expect(repaint).not.toHaveBeenCalled();
+        while (frames.length) frames.shift()!(0);
+
+        const root = merge.mock.calls.findIndex(([id]) => id === 'DefaultRoot');
+        expect(root).toBeGreaterThanOrEqual(0);
+        expect(merge.mock.calls[root][1]).toMatchObject({
+            layout: { backgroundColor: expected },
+            bottomTabs: { backgroundColor: expected },
+            navigationBar: { backgroundColor: expected },
+        });
+        expect(repaint).toHaveBeenCalledTimes(1);
+        expect(repaint.mock.invocationCallOrder[0]).toBeGreaterThan(merge.mock.invocationCallOrder[root]);
+    };
+
+    const settings = {
+        initialized: true, theme: 'royal', themeAutoSwitch: true,
+    } as Parameters<typeof StyleService.initialize>[0];
+    appearance.mockReturnValue('dark');
+    await StyleService.initialize(settings);
+    await switchTheme('#030B36');
+    appearance.mockReturnValue('light');
+    await StyleService.initialize(settings);
+    await switchTheme('#ffffff');
+    StyleService.setTheme('moonlight');
+    await switchTheme('#181A21');
+});
 
 it('names the long presses with texts that exist', () => {
     const en = jest.requireActual('@locale/en.json');

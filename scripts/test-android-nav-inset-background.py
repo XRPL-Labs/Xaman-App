@@ -68,7 +68,22 @@ class Resources {
     int getIdentifier(String name, String type, String owner) { return hasTabs ? 42 : 0; }
     Configuration getConfiguration() { return config; }
 }
+class ThemeColour {
+    Integer value;
+    Integer get(Integer fallback) { return value == null ? fallback : value; }
+}
+class NavigationBarOptions {
+    final ThemeColour backgroundColor = new ThemeColour();
+}
+class Options {
+    final NavigationBarOptions navigationBar = new NavigationBarOptions();
+}
+class Navigator {
+    final Options defaults = new Options();
+    Options getDefaultOptions() { return defaults; }
+}
 public class NavInsetBackgroundProbe {
+    final Navigator navigator = new Navigator();
     final Resources resources = new Resources();
     boolean splashHidden = true;
     View tabs;
@@ -109,6 +124,23 @@ public class NavInsetBackgroundProbe {
         check("no-tabs-dark-onboarding", fixture(true, null), Color.BLACK);
         NavInsetBackgroundProbe loading = fixture(false, null); loading.splashHidden = false;
         check("no-tabs-splash-stays-transparent", loading, Color.TRANSPARENT);
+        loading.navigator.defaults.navigationBar.backgroundColor.value = 0xff181a21;
+        check("configured-theme-does-not-cover-splash", loading, Color.TRANSPARENT);
+        loading.splashHidden = true;
+        check("moonlight-on-light-android", loading, 0xff181a21);
+        loading.navigator.defaults.navigationBar.backgroundColor.value = Color.BLACK;
+        check("dark-on-light-android", loading, Color.BLACK);
+        loading.resources.config.uiMode = Configuration.UI_MODE_NIGHT_YES;
+        loading.navigator.defaults.navigationBar.backgroundColor.value = Color.WHITE;
+        check("light-on-dark-android", loading, Color.WHITE);
+        loading.navigator.defaults.navigationBar.backgroundColor.value = 0x7f030b36;
+        check("translucent-theme-keeps-os-fallback", loading, Color.BLACK);
+        loading.navigator.defaults.navigationBar.backgroundColor.value = Color.TRANSPARENT;
+        check("transparent-theme-keeps-os-fallback", loading, Color.BLACK);
+        container.color(0xff030b36);
+        NavInsetBackgroundProbe tabbed = fixture(false, tabs);
+        tabbed.navigator.defaults.navigationBar.backgroundColor.value = Color.WHITE;
+        check("opaque-tabs-still-win-over-defaults", tabbed, 0xff030b36);
     }
 }
 '''.replace('    /* ACTUAL PRODUCTION METHODS */', methods)

@@ -1,5 +1,5 @@
 import { get, merge } from 'lodash';
-import { Platform, InteractionManager, PixelRatio } from 'react-native';
+import { Platform, InteractionManager, NativeModules, PixelRatio } from 'react-native';
 
 import LoggerService, { LogEvents } from '@services/LoggerService';
 import { Navigation, Options, LayoutTabsChildren, EventSubscription } from 'react-native-navigation';
@@ -964,6 +964,11 @@ const Navigator = {
         requestAnimationFrame(() => {
             // Update the root with defaultOptions
             Navigation.mergeOptions(RootType.DefaultRoot, { ...defaultOptions });
+            // Repaint after the same root colour update used for manual and automatic theme switches.
+            // Older Android builds can receive this JS over the air without the native hook.
+            if (Platform.OS === 'android') {
+                NativeModules.DeviceUtilsModule?.refreshNavigationBarBackground?.();
+            }
             Navigation.updateProps(RootType.DefaultRoot, { timestamp: +new Date() });
 
             Object.keys(AppScreens.TabBar)

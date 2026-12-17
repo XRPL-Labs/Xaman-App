@@ -169,6 +169,8 @@ public class LaunchActivity extends android.app.Activity {
   FIELDS
   public static double column;public static void setAndroidWindowColumnWidth(double width){column=width;}
   public static void hideLaunchSplashIfPresent(){}
+  public static int repaints;
+  public static void refreshNavigationBarBackground(){repaints++;}
   private void seedInsetsFromResources(){} private void finishOtherXamanTasks(){} private void setSplashLayout(){}
   private void prepareStartIntent(Bundle state){}
   private void wakeStartReader(){}
@@ -230,6 +232,10 @@ public class MultiWindowProbe {
     check("old-activity-callback-rejected",react.events.size()==count);
     a.destroy();check("old-destroy-keeps-new-state",AndroidWindowLayout.currentWindowState()!=null);
     check("old-owned-listener-removed-only",a.window.decor.listeners.size()==1);
+    module.refreshNavigationBarBackground();
+    check("theme-repaint-waits-for-ui-queue",LaunchActivity.repaints==0);
+    UiThreadUtil.drain();
+    check("theme-repaint-once-on-ui-thread",LaunchActivity.repaints==1);
     Result deferred=new Result();module.getAndroidWindowState(deferred);bounds(next,600,1100);UiThreadUtil.drain();
     check("getter-reads-after-ui-queue",near(number(deferred.result,"width"),600/2.625));
     next.manager.metrics.bounds.h=0;count=react.events.size();

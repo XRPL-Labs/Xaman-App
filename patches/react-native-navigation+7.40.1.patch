@@ -1615,3 +1615,13 @@ diff --git a/node_modules/react-native-navigation/lib/ios/RNNOverlayWindow.h b/n
  @property(nonatomic, weak) UIWindow *previousWindow;
 +@property(nonatomic) BOOL accessibilityModal;
  @end
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsPresenter.kt b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsPresenter.kt
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsPresenter.kt
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsPresenter.kt
+@@ -247,5 +247,5 @@
+     fun onConfigurationChanged(options: Options) {
+         val bottomTabsOptions = options.withDefaultOptions(defaultOptions).bottomTabsOptions
+-        bottomTabs.setBackgroundColor(bottomTabsOptions.backgroundColor.get(Color.WHITE)!!)
++        bottomTabsContainer.setBackgroundColor(bottomTabsOptions.backgroundColor.get(Color.WHITE)!!)
+
+         if (bottomTabsOptions.shadowOptions.hasValue()) {

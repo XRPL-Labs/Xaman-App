@@ -451,8 +451,6 @@ public class LaunchActivity extends NavigationActivity implements PostUnlockKeys
             return;
         }
         int bottom = overlayNavInsetPx(content);
-        int background = resolveNavigatorBackgroundColor();
-        boolean paintedRoot = false;
         boolean sawRoot = false;
         for (int i = 0; i < content.getChildCount(); i++) {
             View child = content.getChildAt(i);
@@ -464,22 +462,36 @@ public class LaunchActivity extends NavigationActivity implements PostUnlockKeys
             }
             if (!sawRoot) {
                 sawRoot = true;
-                if (splashHidden && hasLaidOutContent((ViewGroup) child) && background != Color.TRANSPARENT) {
-                    paintedRoot = true;
-                    child.setBackgroundColor(background);
-                } else {
-                    child.setBackgroundColor(Color.TRANSPARENT);
-                }
+                paintNavigatorBackground((ViewGroup) child);
             } else {
                 child.setBackgroundColor(Color.TRANSPARENT);
             }
         }
-        if (paintedRoot && WindowBackground.changed(background, lastWindowBackground)) {
+        applyAndroidWindowColumn();
+        applyAndroidBottomTabRow();
+    }
+
+    /** Called on the UI thread after Xaman applies its theme, even if no layout changed. */
+    public static void refreshNavigationBarBackground() {
+        LaunchActivity activity = currentLaunch != null ? currentLaunch.get() : null;
+        if (activity == null || activity.isFinishing() || !activity.splashHidden
+                || activity.navigator.getCurrentChild() == null) {
+            return;
+        }
+        activity.paintNavigatorBackground(activity.navigator.getView());
+    }
+
+    private void paintNavigatorBackground(ViewGroup root) {
+        int background = resolveNavigatorBackgroundColor();
+        if (!splashHidden || !hasLaidOutContent(root) || background == Color.TRANSPARENT) {
+            root.setBackgroundColor(Color.TRANSPARENT);
+            return;
+        }
+        root.setBackgroundColor(background);
+        if (WindowBackground.changed(background, lastWindowBackground)) {
             lastWindowBackground = background;
             getWindow().setBackgroundDrawable(new ColorDrawable(background));
         }
-        applyAndroidWindowColumn();
-        applyAndroidBottomTabRow();
     }
 
     private void applyAndroidWindowColumn() {
@@ -600,10 +612,14 @@ public class LaunchActivity extends NavigationActivity implements PostUnlockKeys
         if (fromTabs != Color.TRANSPARENT) {
             return fromTabs;
         }
-        // Onboarding has no bottomTabs. After splash hide, still paint the
-        // nav inset with the OS light/dark color so the blue splash window
-        // does not show through. Splash itself stays blue until hidden.
         if (splashHidden) {
+            // Roots without tabs (onboarding, update required) still declare
+            // the app's navigation bar colour. Android's theme can be different.
+            int theme = navigator.getDefaultOptions().navigationBar.backgroundColor.get(Color.TRANSPARENT);
+            if (Color.alpha(theme) == 0xFF) {
+                return theme;
+            }
+            // Until an opaque colour is available, keep the splash from showing through.
             int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
             return night == Configuration.UI_MODE_NIGHT_YES ? Color.BLACK : Color.WHITE;
         }
