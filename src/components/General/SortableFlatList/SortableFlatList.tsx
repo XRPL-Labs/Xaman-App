@@ -60,7 +60,7 @@ interface State {
     accWorthIdentifier: string;
     accWorthTitle: string;
     accWorthNativeAsset: string;
-    accWorthAmount: number;
+    accWorthAmount?: number;
     accWorthLoading: boolean;
     currencyRate: {
         code: string;
@@ -90,7 +90,7 @@ export default class SortableFlatList extends Component<Props, State> {
     private autoScrollInterval: ReturnType<typeof setTimeout> | undefined;
     private accountWorthInterval: ReturnType<typeof setTimeout> | undefined;
     
-    private currentAccountWorthAccount: string = '';
+    private accountWorthContext?: { address: string; network: string };
 
     private panResponder: PanResponderInstance;
     private isMovePanResponder: boolean;
@@ -123,7 +123,7 @@ export default class SortableFlatList extends Component<Props, State> {
             accWorthIdentifier: '',
             accWorthTitle: '',
             accWorthNativeAsset: '',
-            accWorthAmount: 0,
+            accWorthAmount: undefined,
             accWorthLoading: true,
             currencyRate: {
                 code: '',
@@ -178,15 +178,6 @@ export default class SortableFlatList extends Component<Props, State> {
 
     updateSettingsHandler = (a: any) => {
         const { lineWorthLoading } = this.props;
-
-        const settings = CoreRepository.getSettings();
-
-        // Todo: fetch new value
-        this.setState({
-            accWorthNativeAsset: settings.currency,
-            accWorthLoading: true,
-        });
-
         if (lineWorthLoading) {
             lineWorthLoading(true);
         }
@@ -200,7 +191,6 @@ export default class SortableFlatList extends Component<Props, State> {
             'UNKNOWN',
     ) => {
         const { updateTokenPrices, lineWorthLoading, accWorthEnabled } = this.props;
-        const { accWorthLoading, accWorthAmount } = this.state;
 
         if (!accWorthEnabled) {
             return;
@@ -208,51 +198,45 @@ export default class SortableFlatList extends Component<Props, State> {
 
         const settings = CoreRepository.getSettings();
 
-        const isValidNetwork = settings.network?.key === 'MAINNET' || settings.network?.key === 'XAHAU';
+        const address = settings.account?.address;
+        const network = settings.network?.key;
+        const { currency } = settings;
+        const isValidNetwork = network === 'MAINNET' || network === 'XAHAU';
         if ((!settings.accountWorthActive && !settings.showPerAssetWorth) || !isValidNetwork) {
+            this.accountWorthContext = undefined;
             this.setState({
                 accWorthLoading: true,
-                accWorthAmount: 0,
+                accWorthAmount: undefined,
             });
 
             return;
         }
 
-        if (settings?.account?.address !== this.currentAccountWorthAccount) {
-            // Account changed, current values are no longer relevant
-            // console.log('Account changed, current values are no longer relevant')
-            this.setState({
-                accWorthLoading: true,
-                accWorthAmount: 0,
-            });
+        if (a?.address && a.address !== address) {
+            return;
         }
 
-        if (a && a?.address) {
-            if (a.address !== settings?.account?.address) {
-                // console.log('returning early, not fetching worth, address mismatch')
-                return;
-            }
+        // Keep the loaded amount (including zero) through refreshes of the same account and network.
+        if (this.accountWorthContext?.address !== address || this.accountWorthContext?.network !== network) {
+            this.accountWorthContext = { address, network };
+            this.setState({ accWorthLoading: true, accWorthAmount: undefined });
         }
+        // A switch away and back also invalidates replies from the previous visit.
+        const context = this.accountWorthContext;
 
         clearInterval(this.accountWorthInterval);
         this.accountWorthInterval = setInterval(() => {
             this.fetchAccountWorth(undefined, 'INTERVAL');
         }, 30 * 1000);
 
-        if (accWorthAmount > 0 && accWorthLoading) {
-            this.setState({
-                accWorthLoading: false,
-            });
-        }
-
-        // console.log('fetchAccountWorth', settings.account.address);
         Promise.all([
-            BackendService.getAccountWorth(settings?.account?.address, settings.network.key, settings.currency, origin),
-            BackendService.getCurrencyRate(settings.currency),
+            BackendService.getAccountWorth(address, network, currency, origin),
+            BackendService.getCurrencyRate(currency),
         ]).then(([res, rate]) => {
-            this.currentAccountWorthAccount = settings?.account?.address;
+            if (this.accountWorthContext !== context) return;
 
             this.setState({
+                accWorthNativeAsset: currency,
                 accWorthAmount: res.totalValue,
                 accWorthLoading: false,
                 currencyRate: rate,
@@ -268,7 +252,7 @@ export default class SortableFlatList extends Component<Props, State> {
             }
         })
         .catch(() => {
-            //
+            if (this.accountWorthContext !== context) return;
             this.setState({
                 accWorthLoading: false,
             });
@@ -313,6 +297,7 @@ export default class SortableFlatList extends Component<Props, State> {
 
     componentWillUnmount() {
         this.mounted = false;
+        this.accountWorthContext = undefined;
         this.mountTask?.cancel();
         this.mountTask = undefined;
         this.stopAutoScroll();
@@ -812,8 +797,11 @@ export default class SortableFlatList extends Component<Props, State> {
                         </View>
                     </View>
                     <View style={[tokenItemStyles.balanceContainer]}>
-                        {accWorthLoading && accWorthAmount === 0 && <LoadingIndicator size='small' />}
-                        {(!accWorthLoading || accWorthAmount > 0) && (
+                        {accWorthLoading && <LoadingIndicator size='small' />}
+                        {!accWorthLoading && accWorthAmount === undefined && (
+                            <Text style={tokenItemStyles.xAppBalanceContainer}>—</Text>
+                        )}
+                        {accWorthAmount !== undefined && (
                             <>
                                 <Text style={tokenItemStyles.xAppBalanceContainerCurrency}>{
                                     asset
