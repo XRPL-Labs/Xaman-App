@@ -54,12 +54,26 @@ public class AppUtilsModule extends ReactContextBaseJavaModule {
     /** Sample through the existing Fresco pipeline/cache, with bounded pixel/bridge work. */
     @ReactMethod
     public void getImageSample(String uri, Promise promise) {
+        sampleImage(uri, false, promise);
+    }
+
+    /**
+     * The same 32x32 grid, but each value is one pixel of the image as it is, not a blend of its neighbours:
+     * the exact colours of flat artwork, the same on both platforms.
+     */
+    @ReactMethod
+    public void getImagePointSample(String uri, Promise promise) {
+        sampleImage(uri, true, promise);
+    }
+
+    private void sampleImage(String uri, boolean point, Promise promise) {
         if (uri == null || uri.isEmpty()) { promise.resolve(Arguments.createArray()); return; }
         AtomicBoolean finished = new AtomicBoolean(false);
         try {
             ImageSource image = new ImageSource(reactContext, uri);
             ImageRequest request = ImageRequestBuilder.newBuilderWithSource(image.getUri())
-                    .setResizeOptions(new ResizeOptions(32, 32))
+                    // The resize is for JPEG only: a PNG keeps its own pixels for the point sample.
+                    .setResizeOptions(point ? new ResizeOptions(512, 512) : new ResizeOptions(32, 32))
                     .setImageDecodeOptions(ImageDecodeOptions.newBuilder()
                             .setBitmapConfig(Bitmap.Config.ARGB_8888).build()).build();
             DataSource<CloseableReference<CloseableImage>> source =
@@ -79,7 +93,19 @@ public class AppUtilsModule extends ReactContextBaseJavaModule {
                     WritableArray sample = Arguments.createArray();
                     Bitmap scaled = null;
                     try {
-                        if (original != null) {
+                        if (original != null && point) {
+                            int width = original.getWidth();
+                            int height = original.getHeight();
+                            int[] row = new int[width];
+                            for (int y = 0; y < 32; y++) {
+                                int sourceY = Math.min(height - 1, (int) ((y + 0.5) * height / 32));
+                                original.getPixels(row, 0, width, 0, sourceY, width, 1);
+                                for (int x = 0; x < 32; x++) {
+                                    int sourceX = Math.min(width - 1, (int) ((x + 0.5) * width / 32));
+                                    sample.pushDouble(row[sourceX] & 0xffffffffL);
+                                }
+                            }
+                        } else if (original != null) {
                             scaled = Bitmap.createScaledBitmap(original, 32, 32, true);
                             int[] pixels = new int[1024];
                             scaled.getPixels(pixels, 0, 32, 0, 0, 32, 32);

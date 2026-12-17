@@ -250,6 +250,43 @@ describe('ActionPanel', () => {
         expect(onDragEnd).not.toHaveBeenCalled();
     });
 
+    it('Android: the body goes on to the end of a layer that is higher than the window height', () => {
+        const { Platform, View } = require('react-native');
+        const { AppSizes } = require('@theme');
+        const os = Object.getOwnPropertyDescriptor(Platform, 'OS')!;
+        const body = (tree: renderer.ReactTestRenderer) => tree.root.findAllByType(View)
+            .map((view) => [view.props.style].flat(3).filter(Boolean))
+            .find((style) => style.some((entry: any) => 'borderTopLeftRadius' in entry))!
+            .reduce((all: any, entry: any) => ({ ...all, ...entry }), {});
+        const layout = (tree: renderer.ReactTestRenderer, height: number) => act(() => {
+            tree.root.findAllByType(View)[0].props.onLayout({ nativeEvent: { layout: { width: 400, height } } });
+        });
+        let tree!: renderer.ReactTestRenderer;
+        act(() => { tree = renderer.create(<ActionPanel height={300}><Text>content</Text></ActionPanel>); });
+        const before = body(tree);
+
+        // iOS, and a layer of the window height: nothing changes
+        layout(tree, AppSizes.screen.height + 52);
+        expect(body(tree)).toEqual(before);
+        Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'android' });
+        try {
+            layout(tree, AppSizes.screen.height + 40);
+            expect(body(tree)).toEqual(before);
+            // 52 more than the window height: the 40 of the body below the window end are 12 short
+            layout(tree, AppSizes.screen.height + 52);
+            expect(body(tree).height).toBe(before.height + 12);
+            expect(body(tree).paddingBottom).toBe(AppSizes.safeAreaBottomInset + 12);
+            // a list panel has the list to the end
+            const toEnd = { paddingBottom: 0 };
+            act(() => tree.update(
+                <ActionPanel height={300} contentStyle={toEnd}><Text>content</Text></ActionPanel>));
+            expect(body(tree).paddingBottom).toBe(0);
+        } finally {
+            Object.defineProperty(Platform, 'OS', os);
+        }
+        act(() => tree.unmount());
+    });
+
     it('does not dismiss when the open animation finishes', () => {
         const onSlideDown = jest.fn();
 

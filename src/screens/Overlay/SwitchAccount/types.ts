@@ -14,4 +14,5 @@ export interface State {
     details?: ReturnType<typeof accountListDetails>;
     contentHeight: number;
     paddingBottom: number;
+    balanceRevision: number;
 }

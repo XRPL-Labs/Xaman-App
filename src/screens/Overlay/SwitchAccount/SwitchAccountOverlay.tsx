@@ -6,10 +6,13 @@ import React, { Component } from 'react';
 import { View, Text } from 'react-native';
 
 import { AccountRepository, CoreRepository } from '@store/repositories';
+import AccountService from '@services/AccountService';
 import { AccountModel } from '@store/models';
 
 import { accountListDetails } from '@common/helpers/accountListDetails';
-import AccountChoices, { ROW_ITEM_HEIGHT } from '@components/Modules/NightPrint/AccountChoices';
+import AccountChoices, {
+    ROW_ITEM_HEIGHT, listPanelEnd,
+} from '@components/Modules/NightPrint/AccountChoices';
 import { Navigator } from '@common/helpers/navigator';
 
 import { AppScreens } from '@common/constants';
@@ -51,6 +54,7 @@ class SwitchAccountOverlay extends Component<Props, State> {
             accounts: undefined,
             contentHeight: 0,
             paddingBottom: 0,
+            balanceRevision: 0,
         };
 
         this.actionPanelRef = React.createRef();
@@ -67,7 +71,8 @@ class SwitchAccountOverlay extends Component<Props, State> {
         // calculate the overlay height
         const headerContentHeight = AppSizes.scale(33) + 90;
 
-        let contentHeight = count * (ROW_ITEM_HEIGHT + 10) + headerContentHeight;
+        // a list that fits ends above the navigation area
+        let contentHeight = count * (ROW_ITEM_HEIGHT + 10) + headerContentHeight + listPanelEnd().fit;
 
         let paddingBottom = 0;
 
@@ -83,7 +88,18 @@ class SwitchAccountOverlay extends Component<Props, State> {
             contentHeight,
             paddingBottom,
         });
+
+        AccountRepository.on('accountUpdate', this.onAccountUpdate);
     }
+
+    componentWillUnmount() {
+        AccountRepository.off('accountUpdate', this.onAccountUpdate);
+    }
+
+    // A stored balance changed (a transaction, or the check of the rows in view): the rows show the new amount.
+    onAccountUpdate = (_account: AccountModel, changes: object) => {
+        if (changes && 'balance' in changes) this.setState(state => ({ balanceRevision: state.balanceRevision + 1 }));
+    };
 
     onPanelSlideDown = () => {
         const { onClose } = this.props;
@@ -122,7 +138,7 @@ class SwitchAccountOverlay extends Component<Props, State> {
 
     render() {
         const { showAddAccountButton, discreetMode } = this.props;
-        const { accounts, contentHeight, paddingBottom, defaultAccount, details } = this.state;
+        const { accounts, contentHeight, paddingBottom, defaultAccount, details, balanceRevision } = this.state;
 
         if (!accounts || !contentHeight) return null;
 
@@ -130,6 +146,7 @@ class SwitchAccountOverlay extends Component<Props, State> {
             <ActionPanel
                 testID="switch-account-overlay"
                 height={contentHeight}
+                contentStyle={listPanelEnd().panel}
                 onSlideDown={this.onPanelSlideDown}
                 ref={this.actionPanelRef}
             >
@@ -163,7 +180,9 @@ class SwitchAccountOverlay extends Component<Props, State> {
                     onSelect={this.changeDefaultAccount}
                     details={details}
                     discreet={discreetMode}
-                    paddingBottom={paddingBottom}
+                    paddingBottom={paddingBottom + listPanelEnd().list}
+                    balanceRevision={balanceRevision}
+                    onAccountsInView={AccountService.checkBalances}
                 />
             </ActionPanel>
         );

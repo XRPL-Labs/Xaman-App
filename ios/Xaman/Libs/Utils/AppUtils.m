@@ -25,11 +25,47 @@
 
 RCT_EXPORT_MODULE();
 
+// One value per place of a 32x32 grid: ARGB, not premultiplied. A point sample reads the image at its own
+// size, so each value is one pixel of the image as it is, not a blend of its neighbours.
+static NSArray<NSNumber *> *XamanImageSample(CGImageRef image, BOOL point)
+{
+  NSMutableArray<NSNumber *> *sample = [NSMutableArray arrayWithCapacity:1024];
+  if (!image) return sample;
+  size_t sourceWidth = CGImageGetWidth(image);
+  size_t sourceHeight = CGImageGetHeight(image);
+  BOOL exact = point && sourceWidth >= 32 && sourceHeight >= 32 && sourceWidth <= 1024 && sourceHeight <= 1024;
+  size_t width = exact ? sourceWidth : 32;
+  size_t height = exact ? sourceHeight : 32;
+  uint8_t *bytes = calloc(width * height, 4);
+  if (!bytes) return sample;
+  CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGContextRef context = CGBitmapContextCreate(bytes, width, height, 8, width * 4, space,
+      kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+  CGColorSpaceRelease(space);
+  if (context) {
+    if (point) CGContextSetInterpolationQuality(context, kCGInterpolationNone);
+    CGContextDrawImage(context, CGRectMake(0, 0, width, height), image);
+    CGContextRelease(context);
+    for (size_t y = 0; y < 32; y++) {
+      size_t row = exact ? MIN(height - 1, (size_t)((y + 0.5) * height / 32)) : y;
+      for (size_t x = 0; x < 32; x++) {
+        size_t column = exact ? MIN(width - 1, (size_t)((x + 0.5) * width / 32)) : x;
+        const uint8_t *pixel = bytes + (row * width + column) * 4;
+        uint32_t alpha = pixel[3];
+        uint32_t red = alpha ? MIN(255, (pixel[0] * 255 + alpha / 2) / alpha) : 0;
+        uint32_t green = alpha ? MIN(255, (pixel[1] * 255 + alpha / 2) / alpha) : 0;
+        uint32_t blue = alpha ? MIN(255, (pixel[2] * 255 + alpha / 2) / alpha) : 0;
+        [sample addObject:@((alpha << 24) | (red << 16) | (green << 8) | blue)];
+      }
+    }
+  }
+  free(bytes);
+  return sample;
+}
+
 // Use React Native's image loader/cache; never fetch or decode on the UI thread.
 // A fixed 32x32 sRGB ARGB sample keeps bridge work small and platform-independent.
-RCT_EXPORT_METHOD(getImageSample:(NSString *)uri
-                  resolver:(RCTPromiseResolveBlock)resolve
-                  rejecter:(RCTPromiseRejectBlock)reject)
+- (void)sampleImage:(NSString *)uri point:(BOOL)point resolver:(RCTPromiseResolveBlock)resolve
 {
   NSURLRequest *request = [RCTConvert NSURLRequest:uri];
   RCTImageLoader *loader = [self.bridge moduleForClass:RCTImageLoader.class];
@@ -37,29 +73,11 @@ RCT_EXPORT_METHOD(getImageSample:(NSString *)uri
   NSObject *lock = [NSObject new];
   __block BOOL finished = NO;
   RCTImageLoaderCancellationBlock cancel = [loader loadImageWithURLRequest:request
-      size:CGSizeMake(32, 32) scale:1 clipped:YES resizeMode:RCTResizeModeStretch
+      size:(point ? CGSizeZero : CGSizeMake(32, 32)) scale:1 clipped:YES resizeMode:RCTResizeModeStretch
       progressBlock:nil partialLoadBlock:nil completionBlock:^(NSError *error, UIImage *image) {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
       @autoreleasepool {
-        NSMutableArray *sample = [NSMutableArray arrayWithCapacity:1024];
-        if (!error && image.CGImage) {
-          uint8_t bytes[32 * 32 * 4] = {0};
-          CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-          CGContextRef context = CGBitmapContextCreate(bytes, 32, 32, 8, 32 * 4, space,
-              kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
-          CGColorSpaceRelease(space);
-          if (context) {
-            CGContextDrawImage(context, CGRectMake(0, 0, 32, 32), image.CGImage);
-            CGContextRelease(context);
-            for (NSUInteger i = 0; i < sizeof(bytes); i += 4) {
-              uint32_t alpha = bytes[i + 3];
-              uint32_t red = alpha ? MIN(255, (bytes[i] * 255 + alpha / 2) / alpha) : 0;
-              uint32_t green = alpha ? MIN(255, (bytes[i + 1] * 255 + alpha / 2) / alpha) : 0;
-              uint32_t blue = alpha ? MIN(255, (bytes[i + 2] * 255 + alpha / 2) / alpha) : 0;
-              [sample addObject:@((alpha << 24) | (red << 16) | (green << 8) | blue)];
-            }
-          }
-        }
+        NSArray<NSNumber *> *sample = error ? @[] : XamanImageSample(image.CGImage, point);
         @synchronized(lock) { if (finished) return; finished = YES; }
         resolve(sample);
       }
@@ -71,6 +89,21 @@ RCT_EXPORT_METHOD(getImageSample:(NSString *)uri
     if (cancel) cancel();
     resolve(@[]);
   });
+}
+
+RCT_EXPORT_METHOD(getImageSample:(NSString *)uri
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+{
+  [self sampleImage:uri point:NO resolver:resolve];
+}
+
+// The exact colours of flat artwork, the same on both platforms.
+RCT_EXPORT_METHOD(getImagePointSample:(NSString *)uri
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+{
+  [self sampleImage:uri point:YES resolver:resolve];
 }
 
 

@@ -27,6 +27,18 @@ type State = {
     multiWindow?: AndroidMultiWindowState;
 };
 
+// The overlays that are a bottom panel (ActionPanel). The native side gives every other overlay the space of the
+// navigation area at its end, as it always did. A bottom panel goes on behind that area to the end of the screen,
+// as behind the home indicator on an iPhone; the panel keeps its own controls above it.
+// Must match OVERLAY_TO_SCREEN_END in LaunchActivity.java.
+export const OVERLAY_TO_SCREEN_END = 'overlay-to-screen-end';
+export const BOTTOM_PANEL_OVERLAYS = new Set([
+    'overlay.AddToken', 'overlay.AssetListFilter', 'overlay.EnterDestinationTag', 'overlay.ExplainBalance',
+    'overlay.HomeActions', 'overlay.ParticipantMenu', 'overlay.RequestDecline', 'overlay.SelectAccount',
+    'overlay.SelectCurrency', 'overlay.SelectFee', 'overlay.ShareAccount', 'overlay.SwitchAccount',
+    'overlay.SwitchNetwork', 'overlay.TokenHolders', 'overlay.XAppInfo',
+]);
+
 const wrappers = new WeakMap<object, ComponentType<any>>();
 
 /**
@@ -162,8 +174,10 @@ export const withAndroidWindowLayout = <P extends object>(Screen: ComponentType<
                 };
             }
             const isOverlay = (this.props as { componentType?: string }).componentType === 'OVERLAY';
+            const toScreenEnd = isOverlay && BOTTOM_PANEL_OVERLAYS.has((Screen as { screenName?: string }).screenName!);
             return (
-                <View testID="android-window-layout" style={FLEX} pointerEvents="box-none" onLayout={this.onLayout}>
+                <View testID="android-window-layout" style={FLEX} pointerEvents="box-none" onLayout={this.onLayout}
+                    nativeID={toScreenEnd ? OVERLAY_TO_SCREEN_END : undefined} collapsable={false}>
                     {fold && hasFreeArea && !isOverlay && frame && (
                         <View
                             style={[FREE_SIDE, { width: frame.left, height: frame.height }]}

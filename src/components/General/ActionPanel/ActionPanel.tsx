@@ -15,6 +15,7 @@ import {
     AccessibilityInfo,
     findNodeHandle,
     LayoutChangeEvent,
+    Platform,
 } from 'react-native';
 
 import Localize from '@locale';
@@ -57,6 +58,8 @@ interface State {
     snapPoints: SnapPoint[];
     boundaries: { top: number };
     panelHeight?: number;
+    // Android: how far the layer of the overlay goes on below the body of the panel (see onRootLayout)
+    belowBody?: number;
 }
 
 /* Constants ==================================================================== */
@@ -419,19 +422,32 @@ export class ActionPanel extends Component<Props, State> {
         }
     };
 
+    // Android 14 and older: the height of the app window does not count the status area of some phones, so the
+    // layer of the overlay goes on below the place where the body of the panel ends. The body then goes on to the
+    // end of the layer, with the same room for its contents: no strip of the dimmed screen shows below it.
+    private onRootLayout = (event: LayoutChangeEvent) => {
+        const { onViewportLayout, viewportHeight } = this.props;
+        onViewportLayout?.(event);
+        if (Platform.OS !== 'android' || viewportHeight !== undefined) return;
+        const bodyEnd = AppSizes.screen.height + 2 * BOUNDARY_HEIGHT;
+        const belowBody = Math.max(0, Math.ceil(event.nativeEvent.layout.height - bodyEnd));
+        this.setState((state) => ((state.belowBody ?? 0) === belowBody ? null : { belowBody }));
+    };
+
     render() {
         const { below } = this.context || { below: 0 };
         const {
-            children, testID, contentStyle, viewportHeight, viewportRef, onViewportLayout, scrollableContent,
+            children, testID, contentStyle, viewportHeight, viewportRef, scrollableContent,
         } = this.props;
-        const { panelHeight } = this.state;
+        const { panelHeight, belowBody: measuredBelowBody } = this.state;
+        const belowBody = viewportHeight === undefined ? measuredBelowBody ?? 0 : 0;
 
         if (!panelHeight) return null;
 
         return (
             <View
                 ref={viewportRef}
-                onLayout={onViewportLayout}
+                onLayout={this.onRootLayout}
                 testID={testID}
                 style={AppStyles.flex1}
                 // VoiceOver stays in the panel; its escape gesture closes it
@@ -472,7 +488,11 @@ export class ActionPanel extends Component<Props, State> {
                         ref={this.panelRef}
                         style={[
                             styles.container,
-                            { height: panelHeight + (viewportHeight === undefined ? BOUNDARY_HEIGHT : 0) },
+                            {
+                                height: panelHeight + belowBody +
+                                    (viewportHeight === undefined ? BOUNDARY_HEIGHT : 0),
+                            },
+                            belowBody > 0 && { paddingBottom: AppSizes.safeAreaBottomInset + belowBody },
                             contentStyle,
                         ]}
                     >

@@ -45,6 +45,8 @@ export interface LocalNotificationModuleInterface extends NativeModule {
  */
 export interface AppUtilsModuleInterface extends NativeModule {
     getImageSample?: (uri: string) => Promise<number[]>;
+
+    getImagePointSample?: (uri: string) => Promise<number[]>;
     /**
      * The version of the app.
      */

@@ -7,7 +7,9 @@ import { View, Text } from 'react-native';
 
 import { AccountModel } from '@store/models';
 
-import AccountChoices, { ROW_ITEM_HEIGHT } from '@components/Modules/NightPrint/AccountChoices';
+import AccountChoices, {
+    ROW_ITEM_HEIGHT, listPanelEnd,
+} from '@components/Modules/NightPrint/AccountChoices';
 import { Navigator } from '@common/helpers/navigator';
 
 import { AppScreens } from '@common/constants';
@@ -71,7 +73,8 @@ class SelectAccountOverlay extends Component<Props, State> {
         // calculate the overlay height
         const headerContentHeight = AppSizes.scale(33) + 90;
 
-        let contentHeight = count * (ROW_ITEM_HEIGHT + 10) + headerContentHeight;
+        // a list that fits ends above the navigation area
+        let contentHeight = count * (ROW_ITEM_HEIGHT + 10) + headerContentHeight + listPanelEnd().fit;
 
         let paddingBottom = 0;
 
@@ -117,7 +120,8 @@ class SelectAccountOverlay extends Component<Props, State> {
         if (!accounts || !contentHeight) return null;
 
         return (
-            <ActionPanel height={contentHeight} onSlideDown={this.onClose} ref={this.actionPanelRef}>
+            <ActionPanel height={contentHeight} onSlideDown={this.onClose} ref={this.actionPanelRef}
+                contentStyle={listPanelEnd().panel}>
                 <View style={[AppStyles.row, AppStyles.centerAligned, AppStyles.paddingBottomSml]}>
                     <View style={[AppStyles.flex1, AppStyles.paddingLeftSml]}>
                         <Text numberOfLines={1} style={AppStyles.h5}>
@@ -140,7 +144,7 @@ class SelectAccountOverlay extends Component<Props, State> {
                     accounts={accounts}
                     selected={selected}
                     onSelect={this.onSelect}
-                    paddingBottom={paddingBottom}
+                    paddingBottom={paddingBottom + listPanelEnd().list}
                 />
             </ActionPanel>
         );

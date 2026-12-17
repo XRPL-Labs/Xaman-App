@@ -444,6 +444,12 @@ public class LaunchActivity extends NavigationActivity implements PostUnlockKeys
      * RNN stacks three CoordinatorLayouts in content: root, modals, overlays.
      * Only the root should be opaque. Painting overlays/modals hides the
      * screen behind ActionPanel (iOS keeps a dimmed scrim).
+     *
+     * The overlays layer itself has no padding: each overlay in it has. An
+     * overlay that is a bottom panel marks itself (OVERLAY_TO_SCREEN_END) and
+     * gets none, so the panel goes on behind the navigation area to the end of
+     * the screen, as behind the home indicator on an iPhone. The panel keeps
+     * its own controls above that area. Every other overlay is where it was.
      */
     private void applyNavigatorNavInset() {
         ViewGroup content = findViewById(android.R.id.content);
@@ -452,13 +458,22 @@ public class LaunchActivity extends NavigationActivity implements PostUnlockKeys
         }
         int bottom = overlayNavInsetPx(content);
         boolean sawRoot = false;
+        int layer = 0;
         for (int i = 0; i < content.getChildCount(); i++) {
             View child = content.getChildAt(i);
             if (!(child instanceof CoordinatorLayout)) {
                 continue;
             }
-            if (child.getPaddingBottom() != bottom) {
-                child.setPadding(child.getPaddingLeft(), child.getPaddingTop(), child.getPaddingRight(), bottom);
+            // RNN adds its layers in this order: root, modals, overlays.
+            boolean overlays = ++layer == 3;
+            setBottomPadding(child, overlays ? 0 : bottom);
+            if (overlays) {
+                ViewGroup overlaysLayer = (ViewGroup) child;
+                watchOverlaysLayer(overlaysLayer);
+                for (int n = 0; n < overlaysLayer.getChildCount(); n++) {
+                    View overlay = overlaysLayer.getChildAt(n);
+                    setBottomPadding(overlay, reachesScreenEnd(overlay, 0) ? 0 : bottom);
+                }
             }
             if (!sawRoot) {
                 sawRoot = true;
@@ -469,6 +484,56 @@ public class LaunchActivity extends NavigationActivity implements PostUnlockKeys
         }
         applyAndroidWindowColumn();
         applyAndroidBottomTabRow();
+    }
+
+    private ViewGroup watchedOverlaysLayer;
+
+    /** A new overlay has its padding from its first layout: the mark of a bottom panel comes later. */
+    private void watchOverlaysLayer(ViewGroup overlaysLayer) {
+        if (watchedOverlaysLayer == overlaysLayer) {
+            return;
+        }
+        watchedOverlaysLayer = overlaysLayer;
+        overlaysLayer.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+            @Override
+            public void onChildViewAdded(View parent, View overlay) {
+                ViewGroup content = findViewById(android.R.id.content);
+                if (content != null && overlay != null && !reachesScreenEnd(overlay, 0)) {
+                    setBottomPadding(overlay, overlayNavInsetPx(content));
+                }
+            }
+
+            @Override
+            public void onChildViewRemoved(View parent, View overlay) {
+            }
+        });
+    }
+
+    private static void setBottomPadding(View view, int bottom) {
+        if (view.getPaddingBottom() != bottom) {
+            view.setPadding(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(), bottom);
+        }
+    }
+
+    /** The nativeID that the JavaScript wrapper of each screen gives to a bottom panel overlay. */
+    private static final String OVERLAY_TO_SCREEN_END = "overlay-to-screen-end";
+
+    /** The wrapper is the first React view of the overlay: a short look at the top of its view tree finds it. */
+    private static boolean reachesScreenEnd(View view, int depth) {
+        if (OVERLAY_TO_SCREEN_END.equals(view.getTag(com.facebook.react.R.id.view_tag_native_id))) {
+            return true;
+        }
+        if (depth >= 8 || !(view instanceof ViewGroup)) {
+            return false;
+        }
+        ViewGroup group = (ViewGroup) view;
+        int count = Math.min(group.getChildCount(), 3);
+        for (int i = 0; i < count; i++) {
+            if (reachesScreenEnd(group.getChildAt(i), depth + 1)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Called on the UI thread after Xaman applies its theme, even if no layout changed. */
