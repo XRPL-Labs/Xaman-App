@@ -372,7 +372,12 @@ class DetailsStep extends Component<Props, State> {
                                 {Localize.t('global.from')}
                             </Text>
                         </View>
-                        <AccountPicker onSelect={this.onAccountChange} accounts={accounts} selectedItem={source} />
+                        <AccountPicker
+                            nightPrint="send"
+                            onSelect={this.onAccountChange}
+                            accounts={accounts}
+                            selectedItem={source}
+                        />
                     </View>
                     {/* Currency */}
                     <View style={styles.rowItem}>

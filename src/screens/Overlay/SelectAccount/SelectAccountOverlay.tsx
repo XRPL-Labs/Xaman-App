@@ -3,23 +3,22 @@
  */
 
 import React, { Component } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text } from 'react-native';
 
 import { AccountModel } from '@store/models';
 
-import { accountListLabel } from '@common/helpers/accountListLabel';
+import AccountChoices, { ROW_ITEM_HEIGHT } from '@components/Modules/NightPrint/AccountChoices';
 import { Navigator } from '@common/helpers/navigator';
 
 import { AppScreens } from '@common/constants';
 
 // components
-import { TouchableDebounce, Button, ActionPanel } from '@components/General';
+import { Button, ActionPanel } from '@components/General';
 
 import Localize from '@locale';
 
 // style
 import { AppStyles, AppSizes } from '@theme';
-import styles from './styles';
 
 /* types ==================================================================== */
 export interface Props {
@@ -34,7 +33,6 @@ export interface State {
     paddingBottom: number;
 }
 
-const ROW_ITEM_HEIGHT = AppSizes.scale(80);
 /* Component ==================================================================== */
 class SelectAccountOverlay extends Component<Props, State> {
     static screenName = AppScreens.Overlay.SelectAccount;
@@ -112,74 +110,9 @@ class SelectAccountOverlay extends Component<Props, State> {
         this.actionPanelRef?.current?.slideDown();
     };
 
-    renderRow = (account: AccountModel) => {
-        const { selected } = this.props;
-
-        const isSelected = account.address === selected.address;
-
-        return (
-            <TouchableDebounce
-                key={account.address}
-                testID={`select-account-${account.address}`}
-                onPress={() => {
-                    this.onSelect(account);
-                }}
-                activeOpacity={0.9}
-            >
-                <View
-                    key={account.address}
-                    style={[
-                        AppStyles.row,
-                        AppStyles.centerAligned,
-                        styles.accountRow,
-                        isSelected && styles.accountRowSelected,
-                        { height: ROW_ITEM_HEIGHT },
-                    ]}
-                >
-                    <View style={[AppStyles.row, AppStyles.flex3, AppStyles.centerAligned]}>
-                        <View style={AppStyles.flex3}>
-                            <Text style={[styles.accountLabel, isSelected && styles.accountLabelSelected]}>
-                                {accountListLabel(account)}
-                            </Text>
-                            <Text style={[styles.accountAddress, isSelected && styles.accountAddressSelected]}>
-                                {account.address}
-                            </Text>
-                        </View>
-                        <View style={AppStyles.flex1}>
-                            <View
-                                style={[
-                                    isSelected ? styles.radioCircleSelected : styles.radioCircle,
-                                    AppStyles.rightSelf,
-                                ]}
-                            />
-                        </View>
-                    </View>
-                </View>
-            </TouchableDebounce>
-        );
-    };
-
-    renderContent = () => {
-        const { accounts } = this.props;
-
-        if (accounts.length === 0) {
-            return (
-                <View style={[AppStyles.centerContent, AppStyles.centerAligned, AppStyles.paddingTop]}>
-                    <Text style={[AppStyles.p, AppStyles.strong]}>{Localize.t('account.noAccountYet')}</Text>
-                </View>
-            );
-        }
-
-        // in the order given: the user's own order from the Accounts list (only destination pickers
-        // sort A-Z)
-        return accounts.map((account) => {
-            return this.renderRow(account);
-        });
-    };
-
     render() {
         const { contentHeight, paddingBottom } = this.state;
-        const { accounts } = this.props;
+        const { accounts, selected } = this.props;
 
         if (!accounts || !contentHeight) return null;
 
@@ -203,13 +136,12 @@ class SelectAccountOverlay extends Component<Props, State> {
                         />
                     </View>
                 </View>
-                <ScrollView
-                    testID="select-account-list"
-                    style={AppStyles.flex1}
-                    contentContainerStyle={{ paddingBottom }}
-                >
-                    {this.renderContent()}
-                </ScrollView>
+                <AccountChoices
+                    accounts={accounts}
+                    selected={selected}
+                    onSelect={this.onSelect}
+                    paddingBottom={paddingBottom}
+                />
             </ActionPanel>
         );
     }

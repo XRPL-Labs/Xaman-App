@@ -9,7 +9,7 @@ import DegenSecrets from '@common/libs/degenSecrets';
 
 jest.mock('@store/repositories', () => ({
     CoreRepository: { getSettings: () => ({ account: {}, network: {} }), on: jest.fn(), off: jest.fn() },
-    AccountRepository: { on: jest.fn(), off: jest.fn() },
+    AccountRepository: { getAccounts: () => [], on: jest.fn(), off: jest.fn() },
 }));
 jest.mock('@common/libs/preferences', () => ({
     __esModule: true,

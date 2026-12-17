@@ -418,7 +418,7 @@ class SummaryStep extends Component<Props, State> {
                             </Text>
                         </View>
 
-                        <AccountPicker accounts={[source]} selectedItem={source} />
+                        <AccountPicker nightPrint="send" accounts={[source]} selectedItem={source} />
 
                         <Spacer size={20} />
 

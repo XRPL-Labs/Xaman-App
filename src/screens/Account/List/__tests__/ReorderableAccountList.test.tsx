@@ -104,6 +104,20 @@ it('returns from removal without reading the invalidated account through previou
     act(() => tree!.unmount());
 });
 
+it('starts a new reorder session at the top, not at the scroll offset of the last session', () => {
+    const { list, props, scrollTo } = setup();
+    const internal = list as any;
+    // The last session ended 240 points down; plain list mode then replaced the scroll view.
+    internal.offset = 240;
+    list.componentDidUpdate({ ...props, sortable: false } as any);
+    expect(internal.offset).toBe(0);
+    list.begin('0', { nativeEvent: { pageY: 160 } } as any);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false });
+    // Viewport top 100, finger at 160: the held row stays at its own place under the finger.
+    expect(internal.translations.get('0').__getValue()).toBeCloseTo(0);
+    list.componentWillUnmount();
+});
+
 it('lets ordinary scrolling pass through, then captures upward and downward moves after a hold', () => {
     const { list } = setup();
     expect(responder.onStartShouldSetPanResponder()).toBe(false);

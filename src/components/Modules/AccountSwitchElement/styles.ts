@@ -1,3 +1,4 @@
+import { printColors } from '@components/Modules/NightPrint/colors';
 import StyleService from '@services/StyleService';
 
 import { AppFonts, AppSizes } from '@theme';
@@ -27,6 +28,9 @@ export default StyleService.create({
         lineHeight: AppFonts.small.size * 1.1,
         color: '$textSecondary',
     },
+    printLabel: { color: printColors.title },
+    printAddress: { color: printColors.secondary, writingDirection: 'ltr' },
+    printChevron: { tintColor: printColors.title },
     iconChevron: {
         tintColor: '$contrast',
         marginTop: 8,

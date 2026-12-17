@@ -159,6 +159,24 @@ it('limits native sampling to two requests and starts the next queued image afte
     await expect(Promise.all(results)).resolves.toHaveLength(3);
 });
 
+it('skips work scrolled out of view, but retains a queued request still used by another row', async () => {
+    const first = helper.getXAppPalette('one');
+    const second = helper.getXAppPalette('two');
+    const skipped = helper.getXAppPalette('gone', () => false);
+    const shared = helper.getXAppPalette('shared', () => false);
+    expect(helper.getXAppPalette('shared', () => true)).toBe(shared);
+    await Promise.all([first, second, skipped, shared]);
+    expect(sample.mock.calls.map(([uri]) => uri)).toEqual(['one', 'two', 'shared']);
+    await expect(helper.getXAppPalette('gone')).resolves.toMatchObject({ dominant: [0, 48, 207] });
+});
+
+it('exposes the untinted colour to remounted account rows without re-sampling', async () => {
+    expect(helper.cachedImagePalette('account')).toBeUndefined();
+    await helper.getXAppPalette('account');
+    expect(helper.cachedImagePalette('account')?.dominant).toEqual([0, 48, 207]);
+    expect(sample).toHaveBeenCalledTimes(1);
+});
+
 it('evicts the oldest palette after the bounded 128-entry cache fills', async () => {
     for (let i = 0; i < 129; i++) await helper.getXAppPalette(`icon-${i}`);
     expect(sample).toHaveBeenCalledTimes(129);

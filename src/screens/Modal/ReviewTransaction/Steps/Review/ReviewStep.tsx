@@ -644,6 +644,7 @@ class ReviewStep extends Component<Props, State> {
                                             <SignerLabel payload={payload} />
                                             <View style={styles.accountPickerPadding}>
                                                 <AccountPicker
+                                                    nightPrint="sign"
                                                     onSelect={setSource}
                                                     accounts={accounts}
                                                     selectedItem={source}

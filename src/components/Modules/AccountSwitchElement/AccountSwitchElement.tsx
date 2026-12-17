@@ -27,6 +27,8 @@ interface Props {
     showAddAccountButton?: boolean;
     containerStyle?: ViewStyle | ViewStyle[];
     noPadding?: boolean;
+    nightPrint?: boolean;
+    single?: boolean;
 }
 
 interface State {
@@ -84,8 +86,7 @@ class AccountSwitchElement extends Component<Props, State> {
     };
 
     render() {
-        const { account, discreet, noPadding, containerStyle } = this.props;
-        // const { account, discreet, containerStyle } = this.props;
+        const { account, discreet, noPadding, containerStyle, nightPrint, single } = this.props;
         const { isSwitcherOpen } = this.state;
 
         if (!account?.isValid()) {
@@ -110,22 +111,29 @@ class AccountSwitchElement extends Component<Props, State> {
                 ]}
             >
                 <View style={AppStyles.flex1}>
-                    <Text style={styles.accountLabelText} numberOfLines={1}>
+                    <Text style={[styles.accountLabelText, nightPrint && styles.printLabel]} numberOfLines={1}>
                         {accountListLabel(account)}
                     </Text>
                     <Text
                         testID="account-address-text"
                         numberOfLines={1}
-                        style={[styles.accountAddressText, discreet && AppStyles.colorGrey]}
+                        adjustsFontSizeToFit
+                        style={[
+                            styles.accountAddressText,
+                            discreet && AppStyles.colorGrey,
+                            nightPrint && styles.printAddress,
+                        ]}
                     >
                         {discreet ? '••••••••••••••••••••••••••••••••' : account.address}
                     </Text>
                 </View>
-                <Icon
-                    style={styles.iconChevron}
-                    size={25}
-                    name={isSwitcherOpen ? 'IconChevronUp' : 'IconChevronDown'}
-                />
+                {!single && (
+                    <Icon
+                        style={[styles.iconChevron, nightPrint && styles.printChevron]}
+                        size={25}
+                        name={isSwitcherOpen ? 'IconChevronUp' : 'IconChevronDown'}
+                    />
+                )}
             </TouchableDebounce>
         );
     }

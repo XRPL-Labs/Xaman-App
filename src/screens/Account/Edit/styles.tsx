@@ -1,24 +1,25 @@
+import { printColors } from '@components/Modules/NightPrint/colors';
 import StyleService from '@services/StyleService';
 import { AppFonts } from '@theme';
 
 export default StyleService.create({
     container: { flex: 1, backgroundColor: '$background' },
-    identity: { padding: 17, marginBottom: 22, backgroundColor: '$tint', borderRadius: 16 },
+    identity: { padding: 17, marginBottom: 22, backgroundColor: printColors.background, borderRadius: 16 },
     accountName: {
         fontFamily: AppFonts.base.familyExtraBold,
         fontSize: AppFonts.h5.size,
-        color: '$textPrimary',
+        color: printColors.title,
     },
     addressLabel: {
         fontFamily: AppFonts.base.family,
         fontSize: AppFonts.small.size,
-        color: '$textSecondary',
+        color: printColors.secondary,
         marginTop: 12,
     },
     address: {
         fontFamily: AppFonts.base.familyMono,
         fontSize: AppFonts.small.size,
-        color: '$textSecondary',
+        color: printColors.secondary,
         marginTop: 4,
         writingDirection: 'ltr',
     },

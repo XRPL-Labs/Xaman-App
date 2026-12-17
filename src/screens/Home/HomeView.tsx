@@ -26,6 +26,7 @@ import {
 } from 'react-native-navigation';
 import { AccountService, BackendService, LoggerService, StyleService } from '@services';
 import NetworkService from '@services/NetworkService';
+import NightPrint from '@components/Modules/NightPrint/NightPrint';
 import { HomeWarningBanner } from '@components/Modules/HomeWarningBanner';
 import { showTangemBackupWarning, tangemBackupWarningNamesNetwork } from '@common/utils/tangemBackup';
 import { getDegenInfo } from '@common/utils/degenSecret';
@@ -51,7 +52,6 @@ import RNTangemSdk, { EventCallback } from 'tangem-sdk-react-native';
 import { Button, Spacer, RaisedButton, LoadingIndicator } from '@components/General';
 import {
     MonetizationElement,
-    ProBadge,
     NetworkSwitchButton,
     AccountSwitchElement,
     InactiveAccount,
@@ -100,6 +100,7 @@ class HomeView extends Component<Props, State> {
     private navigationListener: EventSubscription | undefined;
     private nfcChangeListener?: EventSubscription;
     private live = false;
+    private readonly visibleAccounts = AccountRepository.getAccounts({ hidden: false });
     private reduceMotion = true;
     private motionRevision = 0;
     private motionListener?: ReturnType<typeof AccessibilityInfo.addEventListener>;
@@ -425,7 +426,6 @@ class HomeView extends Component<Props, State> {
             <Fragment key={`header-${timestamp}`}>
                 <View style={[AppStyles.flex1, AppStyles.row, AppStyles.flexStart]}>
                     <Image style={styles.logo} source={StyleService.getImage('XamanLogo')} />
-                    <ProBadge />
                 </View>
                 <NetworkSwitchButton developerMode={developerMode} hidden={!account?.isValid()} />
             </Fragment>
@@ -693,12 +693,19 @@ class HomeView extends Component<Props, State> {
 
     renderAccountAddress = () => {
         const { account, discreetMode } = this.state;
+        const single = this.visibleAccounts.length === 1;
 
         return (
-            <View style={[
-                styles.accountSwitchConainer,
-            ]}>
+            <View style={styles.accountSwitchConainer}>
+                {account?.isValid() && (
+                    <NightPrint
+                        address={discreetMode ? undefined : account.address}
+                        variant={single ? 'single' : 'home'}
+                    />
+                )}
                 <AccountSwitchElement
+                    nightPrint
+                    single={single}
                     account={account}
                     discreet={discreetMode}
                     showAddAccountButton

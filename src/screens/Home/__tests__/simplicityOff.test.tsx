@@ -22,7 +22,7 @@ jest.mock('@store/repositories', () => ({
         on: jest.fn(),
         off: jest.fn(),
     },
-    AccountRepository: { on: jest.fn(), off: jest.fn() },
+    AccountRepository: { getAccounts: () => [mockAccount], on: jest.fn(), off: jest.fn() },
 }));
 jest.mock('@common/libs/preferences', () => ({
     __esModule: true,

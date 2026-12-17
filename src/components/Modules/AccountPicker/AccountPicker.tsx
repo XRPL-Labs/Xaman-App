@@ -1,5 +1,3 @@
-import { isEqual, findIndex } from 'lodash';
-
 import React, { Component } from 'react';
 import { View, Text, ViewStyle } from 'react-native';
 
@@ -10,6 +8,7 @@ import { AppScreens } from '@common/constants';
 
 import { TouchableDebounce, Icon } from '@components/General';
 
+import NightPrint from '@components/Modules/NightPrint/NightPrint';
 import { SelectAccountOverlayProps } from '@screens/Overlay/SelectAccount';
 
 import { AppStyles } from '@theme';
@@ -18,6 +17,7 @@ import styles from './styles';
 /* Types ==================================================================== */
 interface Props {
     accounts: any;
+    nightPrint?: 'send' | 'sign';
     containerStyle?: ViewStyle;
     selectedItem?: any;
     onSelect?: (item: any) => void;
@@ -35,26 +35,6 @@ class AccountPicker extends Component<Props, State> {
         this.state = {
             expanded: false,
         };
-    }
-
-    static getDerivedStateFromProps(nextProps: Props) {
-        const { selectedItem, accounts } = nextProps;
-
-        let selected = 0;
-
-        if (selectedItem) {
-            selected = findIndex(accounts, (item: any) => {
-                return isEqual(item.address, selectedItem.address);
-            });
-        }
-
-        if (selected !== -1) {
-            return {
-                selectedIndex: selected,
-            };
-        }
-
-        return null;
     }
 
     onSelect = (item: any) => {
@@ -92,7 +72,7 @@ class AccountPicker extends Component<Props, State> {
     };
 
     render() {
-        const { accounts, containerStyle, selectedItem } = this.props;
+        const { accounts, containerStyle, selectedItem, nightPrint } = this.props;
 
         const { expanded } = this.state;
 
@@ -107,30 +87,40 @@ class AccountPicker extends Component<Props, State> {
             );
         }
 
+        const canSelect = accounts.length > 1;
+        const locked = !canSelect && nightPrint === 'sign';
+
         return (
             <TouchableDebounce
                 testID="account-picker"
                 activeOpacity={0.9}
                 onPress={this.showPicker}
+                disabled={!canSelect}
+                accessibilityState={{ disabled: !canSelect, expanded }}
                 style={styles.pickerContainer}
             >
-                <View style={AppStyles.row}>
+                {nightPrint && <NightPrint address={selectedItem.address} variant="flow" />}
+                <View style={[AppStyles.row, nightPrint && styles.printRow]}>
                     <View testID={`account-picker-selected-${selectedItem.address}`} style={AppStyles.flex1}>
-                        <Text numberOfLines={1} style={styles.accountItemTitle}>
+                        <Text numberOfLines={1} style={[styles.accountItemTitle, nightPrint && styles.printTitle]}>
                             {accountListLabel(selectedItem)}
                         </Text>
-                        <Text style={styles.accountItemSub} adjustsFontSizeToFit numberOfLines={1}>
+                        <Text
+                            style={[styles.accountItemSub, nightPrint && styles.printAddress]}
+                            adjustsFontSizeToFit
+                            numberOfLines={1}
+                        >
                             {selectedItem.address}
                         </Text>
                     </View>
-                    {accounts.length > 1 && (
-                        <TouchableDebounce style={styles.collapseButton} onPress={this.showPicker}>
+                    {(canSelect || locked) && (
+                        <View style={styles.collapseButton}>
                             <Icon
-                                name={expanded ? 'IconChevronUp' : 'IconChevronDown'}
-                                size={20}
-                                style={styles.collapseIcon}
+                                name={locked ? 'IconLock' : expanded ? 'IconChevronUp' : 'IconChevronDown'}
+                                size={locked ? 17 : 20}
+                                style={[styles.collapseIcon, nightPrint && styles.printIcon]}
                             />
-                        </TouchableDebounce>
+                        </View>
                     )}
                 </View>
             </TouchableDebounce>

@@ -169,7 +169,6 @@ it.each([
         const screen = new AccountList({});
         Object.assign(screen.state, {
             accountDetails: { rFixture: { isSignable, isRegularKeyFor } },
-            fetchingPro: false,
         });
         act(() => {
             tree = renderer.create(screen.renderItem({ item }));

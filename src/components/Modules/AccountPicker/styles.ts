@@ -1,3 +1,4 @@
+import { printColors } from '@components/Modules/NightPrint/colors';
 import StyleService from '@services/StyleService';
 
 import { AppStyles, AppFonts } from '@theme';
@@ -10,6 +11,10 @@ export default StyleService.create({
         paddingHorizontal: 0,
         justifyContent: 'center',
     },
+    printRow: { paddingLeft: 11, paddingRight: 2 },
+    printTitle: { color: printColors.title },
+    printAddress: { color: printColors.secondary, writingDirection: 'ltr' },
+    printIcon: { tintColor: printColors.title },
     collapseButton: {
         // backgroundColor: '$black',
         borderRadius: 8,

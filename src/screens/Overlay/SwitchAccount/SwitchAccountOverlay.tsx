@@ -2,34 +2,29 @@
  * Switch Account Overlay
  */
 
-import { find } from 'lodash';
-
 import React, { Component } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text } from 'react-native';
 
 import { AccountRepository, CoreRepository } from '@store/repositories';
 import { AccountModel } from '@store/models';
-import { AccessLevels } from '@store/types';
 
-import { Images } from '@common/helpers/images';
-import { accountListLabel } from '@common/helpers/accountListLabel';
+import { accountListDetails } from '@common/helpers/accountListDetails';
+import AccountChoices, { ROW_ITEM_HEIGHT } from '@components/Modules/NightPrint/AccountChoices';
 import { Navigator } from '@common/helpers/navigator';
 
 import { AppScreens } from '@common/constants';
 
-import { TouchableDebounce, Button, Icon, ActionPanel } from '@components/General';
+import { Button, ActionPanel } from '@components/General';
 
 import Localize from '@locale';
 
 import { AccountAddViewProps } from '@screens/Account/Add';
 
 import { AppStyles, AppSizes } from '@theme';
-import styles from './styles';
 
 /* types ==================================================================== */
 import { Props, State } from './types';
 
-const ROW_ITEM_HEIGHT = AppSizes.scale(80);
 /* Component ==================================================================== */
 class SwitchAccountOverlay extends Component<Props, State> {
     static screenName = AppScreens.Overlay.SwitchAccount;
@@ -54,7 +49,6 @@ class SwitchAccountOverlay extends Component<Props, State> {
         this.state = {
             defaultAccount: undefined,
             accounts: undefined,
-            signableAccount: undefined,
             contentHeight: 0,
             paddingBottom: 0,
         };
@@ -63,7 +57,7 @@ class SwitchAccountOverlay extends Component<Props, State> {
     }
 
     componentDidMount() {
-        const accounts = AccountRepository.getAccounts({ hidden: false }).sorted([['order', false]]);
+        const accounts = Array.from(AccountRepository.getAccounts({ hidden: false }).sorted([['order', false]]));
         const defaultAccount = CoreRepository.getDefaultAccount();
         const signableAccount = AccountRepository.getSignableAccounts();
 
@@ -85,7 +79,7 @@ class SwitchAccountOverlay extends Component<Props, State> {
         this.setState({
             defaultAccount,
             accounts,
-            signableAccount,
+            details: accountListDetails(accounts, signableAccount),
             contentHeight,
             paddingBottom,
         });
@@ -126,132 +120,9 @@ class SwitchAccountOverlay extends Component<Props, State> {
         this.actionPanelRef?.current?.slideDown();
     };
 
-    isRegularKey = (account: AccountModel) => {
-        const { accounts } = this.state;
-
-        const found = accounts?.find((a) => a.regularKey === account.address);
-
-        if (found) {
-            return found.label;
-        }
-
-        return false;
-    };
-
-    renderRow = (account: AccountModel) => {
-        const { discreetMode } = this.props;
-        const { signableAccount, defaultAccount } = this.state;
-
-        // default full access
-        let accessLevelLabel = Localize.t('account.fullAccess');
-        let accessLevelIcon = 'IconCornerLeftUp' as Extract<keyof typeof Images, string>;
-
-        const signable = find(signableAccount, { address: account.address });
-
-        if (!signable) {
-            accessLevelLabel = Localize.t('account.readOnly');
-            accessLevelIcon = 'IconLock';
-        }
-
-        // promoted by regular key
-        if (account.accessLevel === AccessLevels.Readonly && signable) {
-            accessLevelIcon = 'IconKey';
-        }
-
-        const regularKeyFor = this.isRegularKey(account);
-
-        if (regularKeyFor) {
-            accessLevelLabel = `${Localize.t('account.regularKeyFor')} ${regularKeyFor}`;
-            accessLevelIcon = 'IconKey';
-        }
-
-        if (account.address === defaultAccount?.address) {
-            return (
-                <View
-                    key={account.address}
-                    style={[
-                        AppStyles.row,
-                        AppStyles.centerAligned,
-                        styles.accountRow,
-                        styles.accountRowSelected,
-                        { height: ROW_ITEM_HEIGHT },
-                    ]}
-                >
-                    <View style={[AppStyles.row, AppStyles.flex3, AppStyles.centerAligned]}>
-                        <View style={AppStyles.flex3}>
-                            <Text numberOfLines={1} style={[styles.accountLabel, styles.accountLabelSelected]}>
-                                {accountListLabel(account)}
-                            </Text>
-                            <Text style={[styles.accountAddress, styles.accountAddressSelected]}>
-                                {discreetMode ? '••••••••••••••••••••••••••••••••' : account.address}
-                            </Text>
-                            <View style={[styles.accessLevelBadge, styles.accessLevelBadgeSelected]}>
-                                <Icon size={11} name={accessLevelIcon} style={AppStyles.imgColorPrimary} />
-                                <Text style={[styles.accessLevelLabel, styles.accessLevelLabelSelected]}>
-                                    {accessLevelLabel}
-                                </Text>
-                            </View>
-                        </View>
-                    </View>
-                    <View style={AppStyles.flex1} shouldRasterizeIOS renderToHardwareTextureAndroid>
-                        <View style={[styles.radioCircleSelected, AppStyles.rightSelf]} />
-                    </View>
-                </View>
-            );
-        }
-
-        return (
-            <TouchableDebounce
-                key={account.address}
-                onPress={() => {
-                    this.changeDefaultAccount(account);
-                }}
-                activeOpacity={0.9}
-            >
-                <View style={[AppStyles.row, AppStyles.centerAligned, styles.accountRow, { height: ROW_ITEM_HEIGHT }]}>
-                    <View style={AppStyles.flex3}>
-                        <Text numberOfLines={1} style={styles.accountLabel}>
-                            {accountListLabel(account)}
-                        </Text>
-                        <Text style={styles.accountAddress}>
-                            {discreetMode ? '••••••••••••••••••••••••••••••••' : account.address}
-                        </Text>
-                        <View style={styles.accessLevelBadge}>
-                            <Icon
-                                size={11}
-                                name={accessLevelIcon}
-                                style={[AppStyles.imgColorPrimary, styles.accessLevelIcon]}
-                            />
-                            <Text style={styles.accessLevelLabel}>{accessLevelLabel}</Text>
-                        </View>
-                    </View>
-                    <View style={AppStyles.flex1} shouldRasterizeIOS renderToHardwareTextureAndroid>
-                        <View style={[styles.radioCircle, AppStyles.rightSelf]} />
-                    </View>
-                </View>
-            </TouchableDebounce>
-        );
-    };
-
-    renderContent = () => {
-        const { accounts } = this.state;
-
-        if (accounts?.length === 0) {
-            return (
-                <View style={[AppStyles.centerContent, AppStyles.centerAligned, AppStyles.paddingTop]}>
-                    <Text style={[AppStyles.p, AppStyles.strong]}>{Localize.t('account.noAccountYet')}</Text>
-                </View>
-            );
-        }
-
-        return (accounts ? Array.from(accounts) : []).map((account) => {
-            return this.renderRow(account);
-        });
-    };
-
     render() {
-        const { showAddAccountButton } = this.props;
-        const { accounts, contentHeight, paddingBottom } = this.state;
+        const { showAddAccountButton, discreetMode } = this.props;
+        const { accounts, contentHeight, paddingBottom, defaultAccount, details } = this.state;
 
         if (!accounts || !contentHeight) return null;
 
@@ -286,14 +157,14 @@ class SwitchAccountOverlay extends Component<Props, State> {
                         </View>
                     )}
                 </View>
-                <ScrollView
-                    testID="switch-account-scroll"
-                    style={AppStyles.flex1}
-                    showsVerticalScrollIndicator={false}
-                    contentContainerStyle={{ paddingBottom }}
-                >
-                    {this.renderContent()}
-                </ScrollView>
+                <AccountChoices
+                    accounts={accounts}
+                    selected={defaultAccount}
+                    onSelect={this.changeDefaultAccount}
+                    details={details}
+                    discreet={discreetMode}
+                    paddingBottom={paddingBottom}
+                />
             </ActionPanel>
         );
     }

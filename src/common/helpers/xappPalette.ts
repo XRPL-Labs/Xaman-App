@@ -1,6 +1,7 @@
 import { NativeModules } from 'react-native';
 
 export type XAppPalette = {
+    dominant?: RGB;
     background: string;
     foreground: '#000000' | '#ffffff';
     edgeColors?: string[];
@@ -57,7 +58,7 @@ export function dominantImagePalette(pixels: number[]): XAppPalette | undefined 
         return pixels[[i, 31 * 32 + i, i * 32, i * 32 + 31][side]];
     })) : [pixels];
     const edgeColors = [...new Set(sides.map(dominantRGB).filter((value): value is RGB => !!value).map(hexColor))];
-    return { ...paletteForRGB(rgb), edgeColors,
+    return { ...paletteForRGB(rgb), dominant: source, edgeColors,
         transparentEdges: sides.some(side => side.some(pixel => ((pixel >>> 24) & 255) < 255)) };
 }
 
@@ -108,28 +109,48 @@ export function resolveXAppPalette(palette: XAppPalette, pageColor: string, icon
 // Per-URI deduplication, two concurrent samples and a bounded session cache.
 // Colors come from the image, so they remain valid across theme changes.
 const cache = new Map<string, { palette?: XAppPalette; expires: number }>();
-const pending = new Map<string, Promise<XAppPalette | undefined>>();
+type Consumer = () => boolean;
+const pending = new Map<string, { result: Promise<XAppPalette | undefined>; consumers: Consumer[] }>();
 const queue: Array<() => void> = [];
 let active = 0;
 
-export function getXAppPalette(uri: string): Promise<XAppPalette | undefined> {
+export function cachedImagePalette(uri: string): XAppPalette | undefined {
+    return cache.get(uri)?.palette;
+}
+
+export function getXAppPalette(uri: string, isVisible: Consumer = () => true): Promise<XAppPalette | undefined> {
     const cached = cache.get(uri);
     if (cached && cached.expires > Date.now()) {
         cache.delete(uri); cache.set(uri, cached);
         return Promise.resolve(cached.palette);
     }
     const existing = pending.get(uri);
-    if (existing) return existing;
+    if (existing) {
+        existing.consumers.push(isVisible);
+        return existing.result;
+    }
     const sampleImage = NativeModules.AppUtilsModule?.getImageSample;
     if (!uri || !sampleImage) return Promise.resolve(undefined);
+    const consumers = [isVisible];
     const result = new Promise<XAppPalette | undefined>(resolve => {
         const start = async () => {
             active++;
+            // Reserve the slot and publish the pending entry before checking ownership.
+            await Promise.resolve();
+            // A fast fling can unmount every consumer before a slot opens.
+            // Skip that decode without caching it as a failure.
+            if (!consumers.some(visible => visible())) {
+                pending.delete(uri);
+                resolve(undefined);
+                active--;
+                queue.shift()?.();
+                return;
+            }
             let timer: ReturnType<typeof setTimeout> | undefined;
             let palette: XAppPalette | undefined;
             try {
                 const pixels = await Promise.race([
-                    Promise.resolve().then(() => sampleImage(uri)),
+                    sampleImage(uri),
                     new Promise<undefined>(done => { timer = setTimeout(() => done(undefined), 8000); }),
                 ]);
                 if (Array.isArray(pixels)) palette = dominantImagePalette(pixels);
@@ -144,6 +165,6 @@ export function getXAppPalette(uri: string): Promise<XAppPalette | undefined> {
         };
         if (active < 2) start(); else queue.push(start);
     });
-    pending.set(uri, result);
+    pending.set(uri, { result, consumers });
     return result;
 }

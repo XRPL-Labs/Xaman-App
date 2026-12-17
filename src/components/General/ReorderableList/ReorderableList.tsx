@@ -52,7 +52,7 @@ export default class ReorderableList<T> extends Component<Props<T>, { activeKey?
     private translations = new Map<string, Animated.Value>();
     private displacements = new Map<string, number>();
     private drag?: Drag;
-    private offset = 0;
+    protected offset = 0;
     private viewportHeight = 0;
     private contentHeight = 0;
     private frame?: number;

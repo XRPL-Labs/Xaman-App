@@ -2,7 +2,6 @@
  * Accounts List Screen
  */
 
-import { find } from 'lodash';
 import Realm from 'realm';
 
 import BackendService from '@services/BackendService';
@@ -16,6 +15,8 @@ import Vault from '@common/libs/vault';
 
 import { AppScreens } from '@common/constants';
 
+import NightPrint from '@components/Modules/NightPrint/NightPrint';
+import { accountListDetails } from '@common/helpers/accountListDetails';
 import { accountListLabel } from '@common/helpers/accountListLabel';
 import { Navigator } from '@common/helpers/navigator';
 import { Images } from '@common/helpers/images';
@@ -27,7 +28,6 @@ import { AccessLevels, EncryptionLevels } from '@store/types';
 import StyleService from '@services/StyleService';
 
 import { Button, Icon, Header, Spacer, LoadingIndicator } from '@components/General';
-import { ProBadge } from '@components/Modules';
 
 import Localize from '@locale';
 
@@ -46,18 +46,11 @@ export interface Props {}
 export interface State {
     accounts: Realm.Results<AccountModel>;
     dataSource: AccountModel[];
-    signableAccount: Array<AccountModel>;
     reorderEnabled: boolean;
     isMigrationRequired: boolean;
-    fetchingPro: boolean;
     nativeAccountInfo?: XamanBackend.MultiAddressNativeInfoResponse;
     loadingAccountDetails: boolean;
-    accountDetails: null | {
-        [key: string]: {
-            isRegularKeyFor: string | false;
-            isSignable: boolean;
-        };
-    };
+    accountDetails: ReturnType<typeof accountListDetails> | null;
 }
 
 /* Component ==================================================================== */
@@ -81,10 +74,8 @@ class AccountListView extends Component<Props, State> {
         this.state = {
             accounts,
             dataSource: Array.from(accounts),
-            signableAccount: AccountRepository.getSignableAccounts(),
             reorderEnabled: false,
             isMigrationRequired: false,
-            fetchingPro: true,
             loadingAccountDetails: true,
             accountDetails: null,
         };
@@ -95,10 +86,7 @@ class AccountListView extends Component<Props, State> {
         this.navigationListener = Navigation.events().bindComponent(this);
 
         BackendService.getMultiAddressNativeInfo(accounts.map((a) => a.address)).then((nativeAccountInfo) => {
-            this.setState({
-                nativeAccountInfo,
-                fetchingPro: false,
-            });
+            this.setState({ nativeAccountInfo });
         });
 
         InteractionManager.runAfterInteractions(this.checkMigrationRequired);
@@ -117,44 +105,15 @@ class AccountListView extends Component<Props, State> {
         });
     }
 
-    getAccountDetails = () => {
-        const { accounts, signableAccount } = this.state;
-        const accountDetails = accounts
-            .map((account) => {
-                const isRegularKeyFor = this.isRegularKey(account);
-                const isSignable = find(signableAccount, { address: account.address });
-                return {
-                    _key: account.address,
-                    isRegularKeyFor,
-                    isSignable,
-                };
-            })
-            .reduce((acc, itm) => {
-                Object.assign(acc, {
-                    [itm._key]: {
-                        ...itm,
-                        _key: undefined,
-                    },
-                });
-                return acc;
-            }, {});
-        this.setState({
-            accountDetails,
-            loadingAccountDetails: false,
-        });
-    };
-
     loadAccounts = () => {
         const accounts = AccountRepository.getAccounts().sorted([['order', false]]);
-
-        this.setState(
-            {
-                accounts,
-                dataSource: Array.from(accounts),
-                signableAccount: AccountRepository.getSignableAccounts(),
-            },
-            this.getAccountDetails,
-        );
+        const dataSource = Array.from(accounts);
+        this.setState({
+            accounts,
+            dataSource,
+            accountDetails: accountListDetails(dataSource, AccountRepository.getSignableAccounts()),
+            loadingAccountDetails: false,
+        });
     };
 
     checkMigrationRequired = () => {
@@ -195,18 +154,6 @@ class AccountListView extends Component<Props, State> {
         }
     };
 
-    isRegularKey = (account: AccountModel) => {
-        const { accounts } = this.state;
-
-        const found = find(accounts, { regularKey: account.address });
-
-        if (found) {
-            return found.label;
-        }
-
-        return false;
-    };
-
     onAccountReorder = (data: Array<AccountModel>) => {
         this.setState({
             dataSource: data,
@@ -235,7 +182,7 @@ class AccountListView extends Component<Props, State> {
     };
 
     renderItem = ({ item }: { item: AccountModel }) => {
-        const { reorderEnabled, fetchingPro, nativeAccountInfo, accountDetails } = this.state;
+        const { reorderEnabled, accountDetails } = this.state;
 
         if (!item?.isValid()) return null;
 
@@ -243,8 +190,7 @@ class AccountListView extends Component<Props, State> {
         let accessLevelLabel = Localize.t('account.fullAccess');
         let accessLevelIcon = 'IconCornerLeftUp' as Extract<keyof typeof Images, string>;
 
-        // const signable = find(signableAccount, { address: item.address });
-        const signable = accountDetails && accountDetails?.[item?.address]?.isSignable;
+        const signable = accountDetails?.[item.address]?.isSignable;
 
         if (!signable) {
             // if master key is disabled then show it in the label
@@ -262,33 +208,30 @@ class AccountListView extends Component<Props, State> {
             accessLevelIcon = 'IconKey';
         }
 
-        const regularKeyFor = accountDetails && accountDetails?.[item?.address]?.isRegularKeyFor;
+        const regularKeyFor = accountDetails?.[item.address]?.isRegularKeyFor;
 
         if (regularKeyFor) {
             accessLevelLabel = `${Localize.t('account.regularKeyFor')} ${regularKeyFor}`;
             accessLevelIcon = 'IconKey';
         }
 
-        const hasPro = signable && nativeAccountInfo && nativeAccountInfo?.[item?.address]?.hasPro;
-        const statusLabelStyle = [styles.accessLevelLabel, hasPro && styles.proSecondary];
-        const statusIconStyle = [styles.statusIcon, hasPro && styles.proStatusIcon];
-
         return (
-            <View style={[styles.rowContainer, hasPro && styles.hasProBorder]}>
+            <View style={styles.rowContainer}>
+                <NightPrint address={item.address} variant="settings" />
                 <View style={[AppStyles.row, styles.rowHeader, AppStyles.centerContent]}>
                     <View style={styles.accountHeading}>
-                        <Text style={[styles.accountLabel, hasPro && styles.accountLabelDark]}>
+                        <Text style={styles.accountLabel}>
                             {accountListLabel(item)}
                         </Text>
                         <View style={styles.accessLevelContainer}>
                             <View style={styles.trait} testID={`account-trait-access-${item.address}`}>
-                                <Icon size={13} name={accessLevelIcon} style={statusIconStyle} />
-                                <Text style={statusLabelStyle}>{accessLevelLabel}</Text>
+                                <Icon size={13} name={accessLevelIcon} style={styles.statusIcon} />
+                                <Text style={styles.accessLevelLabel}>{accessLevelLabel}</Text>
                             </View>
                             {item.hidden && (
                                 <View style={styles.trait} testID={`account-trait-hidden-${item.address}`}>
-                                    <Icon size={13} name="IconEyeOff" style={statusIconStyle} />
-                                    <Text style={statusLabelStyle}>{Localize.t('global.hidden')}</Text>
+                                    <Icon size={13} name="IconEyeOff" style={styles.statusIcon} />
+                                    <Text style={styles.accessLevelLabel}>{Localize.t('global.hidden')}</Text>
                                 </View>
                             )}
                         </View>
@@ -296,7 +239,7 @@ class AccountListView extends Component<Props, State> {
                     <View style={styles.editContainer}>
                         {reorderEnabled ? (
                             <View style={AppStyles.rightAligned}>
-                                <Icon size={20} name="IconReorderHandle" style={AppStyles.imgColorGrey} />
+                                <Icon size={20} name="IconReorderHandle" style={styles.statusIcon} />
                             </View>
                         ) : (
                             <Button
@@ -318,14 +261,10 @@ class AccountListView extends Component<Props, State> {
                 </View>
                 <Text
                     selectable={!reorderEnabled}
-                    style={[styles.address, hasPro && styles.accountLabelDark]}
+                    style={styles.address}
                 >
                     {item.address}
                 </Text>
-                <View style={styles.proBadge}>
-                    {fetchingPro && <LoadingIndicator size="small" />}
-                    {!fetchingPro && <ProBadge hasPro={hasPro ? 1 : 0} />}
-                </View>
             </View>
         );
     };

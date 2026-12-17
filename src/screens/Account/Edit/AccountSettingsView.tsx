@@ -41,6 +41,7 @@ import { PassphraseAuthenticationOverlayProps } from '@screens/Overlay/Passphras
 import styles from './styles';
 import sectionStyles from '@screens/Settings/sectionStyles';
 import { SettingsRow, SettingsSection } from '@screens/Settings/SettingsSection';
+import NightPrint from '@components/Modules/NightPrint/NightPrint';
 import { accountListLabel } from '@common/helpers/accountListLabel';
 import { accountsBackedUpBy } from '@common/helpers/tangemBackupOf';
 import BackendService from '@services/BackendService';
@@ -609,6 +610,7 @@ class AccountSettingsView extends Component<Props, State> {
                 />
                 <ScrollView contentContainerStyle={sectionStyles.content}>
                     <View style={styles.identity}>
+                        <NightPrint address={account.address} variant="detail" />
                         <Text accessibilityRole="header" style={styles.accountName}>
                             {accountListLabel(account)}
                         </Text>
