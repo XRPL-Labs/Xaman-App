@@ -71,6 +71,14 @@ export default StyleService.create({
     xAppBadge: {
         paddingTop: 0,
     },
+    holdersButton: {
+        maxWidth: '65%',
+        marginBottom: 3,
+    },
+    issuedBalance: {
+        maxWidth: '42%',
+        marginLeft: 6,
+    },
     balanceContainer: {
         flex: 1,
         flexDirection: 'row',

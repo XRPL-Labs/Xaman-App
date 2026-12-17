@@ -44,6 +44,17 @@ it.each([0, 1, 99, 100, 101, 2000])('keeps only the total on Home for %i holders
     }
 });
 
+it('identifies named and zero totals as self-issued and keeps the code available for Send', () => {
+    const named = stored(owner, 'TAN', { obligation: true, balance: '-1' });
+    Object.assign(named.currency, { name: 'Sun Kissed', issuerName: 'Demo issuer' });
+    const [zero] = homeTokenRows([], owner, index(1, 'WIE'));
+    expect(named.getFormattedIssuer(owner)).toBe('Self-issued');
+    expect(zero.getFormattedIssuer(owner)).toBe('Self-issued');
+    expect(named.getFormattedCurrency()).toBe('Sun Kissed');
+    expect(named.getFormattedCurrency(true)).toBe('Sun Kissed (TAN)');
+    expect(zero.getFormattedCurrency(true)).toBe('WIE');
+});
+
 it('counts two currencies independently and keeps the holding, ambiguous and special rows', () => {
     const groups = index(99, 'EUR', index(101));
     const own = stored('rOther', 'USD');

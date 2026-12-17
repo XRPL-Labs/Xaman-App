@@ -1,16 +1,12 @@
-/**
- * The list of holders of a token that the account issues (issue 726), behind the "Holders" button on the row of
- * the issued total: each holder with its row of today (the stored row when the account has one, with its freeze
- * state), and a tap opens the token sheet of that line after the list closed.
- */
 import React from 'react';
+import { Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 import { Navigator } from '@common/helpers/navigator';
 import { addIssuerHolder, type IssuerHolders } from '@common/utils/issuerHolders';
 import AccountService from '@services/AccountService';
 import TrustLine from '@store/models/objects/trustLine';
-import { isDisplayRow } from '@components/Modules/AssetsList/Tokens/holderRows';
+import Localize from '@locale';
 
 import TokenHolders from '../TokenHolders';
 
@@ -20,17 +16,21 @@ jest.mock('@components/General', () => {
         slideDown = () => this.props.onSlideDown?.();
         render() { return createElement('ActionPanel', { testID: this.props.testID }, this.props.children); }
     }
-    return { ActionPanel, Button: 'Button', TouchableDebounce: 'TouchableDebounce' };
+    return {
+        ActionPanel, Button: 'Button', TouchableDebounce: 'TouchableDebounce',
+        Avatar: 'Avatar', SegmentButtons: 'SegmentButtons',
+    };
 });
-jest.mock('@components/Modules/AssetsList/Tokens/TokenItem', () => ({ TokenItem: 'TokenItem' }));
-jest.mock('@common/helpers/navigator', () => ({ Navigator: { dismissOverlay: jest.fn(() => Promise.resolve()) } }));
+jest.mock('@common/helpers/navigator', () => ({
+    Navigator: { dismissOverlay: jest.fn(() => Promise.resolve()), showAlertModal: jest.fn() },
+}));
 jest.mock('@services/AccountService', () => ({
     __esModule: true, default: { getIssuerHolders: jest.fn(), on: jest.fn(), off: jest.fn() },
 }));
 jest.mock('@services/NetworkService', () => ({ __esModule: true, default: { getNativeAsset: () => 'XRP' } }));
-jest.mock('@locale', () => ({ __esModule: true, default: { t: (key: string) => key } }));
 
 const ISSUER = 'rTheIssuingAccount';
+const ADDRESS = 'rGX79squmqwPaxwfGxssUa1AYSAwk2PGJk';
 const ledgerLine = (peer: string, balance = '-1') => ({
     account: peer, currency: 'USD', balance, limit: '0', limit_peer: '100', no_ripple: false,
     quality_in: 0, quality_out: 0,
@@ -40,84 +40,144 @@ const indexOf = (lines: ReturnType<typeof ledgerLine>[]): IssuerHolders => {
     lines.forEach((line) => addIssuerHolder(groups, line, true));
     return groups;
 };
-// the stored row of the frozen line (the account froze it: its side has a reserve, the app stores it)
 const frozenRow = Object.assign(Object.create(TrustLine.prototype), {
     id: 'stored', currency: { id: 'rFrozen.USD', issuer: 'rFrozen', currencyCode: 'USD' },
     balance: '-7', limit: '0', limit_peer: '100', freeze: true, isValid: () => true,
 }) as TrustLine;
 const account = { address: ISSUER, isValid: () => true, lines: [frozenRow] } as any;
 
-const flush = async () => {
-    for (let i = 0; i < 10; i++) {
-        // eslint-disable-next-line no-await-in-loop
-        await Promise.resolve();
-    }
-};
-
 let tree: renderer.ReactTestRenderer;
-const open = (onSelect = jest.fn()) => {
+const open = (discreetMode = false, spendable = true) => {
+    const onSend = jest.fn();
+    const onManage = jest.fn();
     act(() => {
-        tree = renderer.create(React.createElement(TokenHolders, {
-            title: 'USD', account, network: { id: 'mainnet' } as any, currency: 'USD', discreetMode: true, onSelect,
-        }));
+        tree = renderer.create(
+            <TokenHolders
+                title="Demo Dollar" account={account} network={{ id: 'mainnet' } as any} currency="USD"
+                discreetMode={discreetMode} onSend={spendable ? onSend : undefined}
+                onManage={spendable ? onManage : undefined}
+            />,
+        );
     });
-    return { onSelect, screen: tree.getInstance() as unknown as TokenHolders };
+    return { onSend, onManage, screen: tree.getInstance() as unknown as TokenHolders };
 };
-const items = () => tree.root.findAll((node) => (node.type as any) === 'TokenItem');
+const byId = (testID: string) => tree.root.findByProps({ testID });
+const rows = () => tree.root.findAll(node => (node.type as any) === 'TouchableDebounce');
+const filter = (value: string) => {
+    const toggle = tree.root.find(node => (node.type as any) === 'SegmentButtons');
+    act(() => toggle.props.onItemPress({ value }));
+};
+const alert = () => jest.mocked(Navigator.showAlertModal).mock.calls[0][0];
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(AccountService.getIssuerHolders).mockReturnValue(indexOf([
+        ledgerLine('rZero', '0'), ledgerLine('rFrozen', '-7'), ledgerLine(ADDRESS, '-0.00000000001'),
+    ]));
+});
 afterEach(() => act(() => tree?.unmount()));
 
-it('lists each holder of the token with its amount; the stored row for a line that the account has', () => {
-    jest.mocked(AccountService.getIssuerHolders).mockReturnValue(
-        indexOf([ledgerLine('rZero', '0'), ledgerLine('rFrozen', '-7'), ledgerLine('rThird', '-2')]),
-    );
+it('shows full addresses, small account avatars and exact issuer balances without a repeated asset', () => {
     open();
-    expect(tree.root.findByProps({ testID: 'token-holders-overlay' })).toBeTruthy();
-    expect(tree.root.findByProps({ testID: 'holder-count-3' })).toBeTruthy();
-    const tokens = items().map((item) => item.props.token);
-    expect(tokens.map((token) => token.currency.issuer)).toEqual(['rZero', 'rFrozen', 'rThird']);
-    expect(tokens.map((token) => token.balance)).toEqual(['0', '-7', '-2']);
-    // the frozen line is the stored row (its sheet has "Unfreeze"); the others are rows for this list only
-    expect(tokens[1]).toBe(frozenRow);
-    expect(isDisplayRow(tokens[0])).toBe(true);
-    expect(tokens[0].getFormattedIssuer()).toContain('asset.holderLabel');
-    expect(items().every((item) => item.props.discreetMode === true)).toBe(true);
+    expect(byId('holder-count-3')).toBeTruthy();
+    expect(rows()).toHaveLength(3);
+    const row = byId(`${ADDRESS}.USD`);
+    const labels = row.findAllByType(Text);
+    expect(labels.map(node => node.props.children)).toEqual([ADDRESS, '-0.00000000001']);
+    expect(labels[0].props.numberOfLines).toBeUndefined();
+    const avatar = row.find(node => (node.type as any) === 'Avatar');
+    expect(avatar.props.source.uri).toContain(ADDRESS);
+    expect(avatar.props.size).toBeLessThan(30);
+    expect(byId('token-holders-list').props.contentContainerStyle.paddingBottom).toBeGreaterThan(40);
 });
 
-it('a tap closes the list first, then opens the sheet of that line', async () => {
-    jest.mocked(AccountService.getIssuerHolders).mockReturnValue(indexOf([ledgerLine('rFrozen', '-7')]));
-    const { onSelect } = open();
-    const touch = tree.root.findAll((node) => (node.type as any) === 'TouchableDebounce')[0];
-    act(() => touch.props.onPress());
-    await act(flush);
+it('keeps values hidden in discreet mode and does not offer issuance from a read-only account', () => {
+    open(true, false);
+    rows().forEach(row => {
+        const amount = row.findAllByType(Text)[1];
+        expect(amount.props.children).toBe('••••••••');
+        expect(amount.props.accessibilityLabel).toBe(Localize.t('accessibility.amountHidden'));
+        expect(row.props.disabled).toBe(true);
+        act(() => row.props.onPress());
+    });
+    expect(Navigator.showAlertModal).not.toHaveBeenCalled();
+});
+
+it('filters signed issuer balances, keeps the filter on refresh, and recovers from an empty result', () => {
+    const { screen } = open();
+    filter('balance');
+    expect(rows().map(row => row.props.testID)).toEqual(['rFrozen.USD', `${ADDRESS}.USD`]);
+    jest.mocked(AccountService.getIssuerHolders).mockReturnValue(indexOf([ledgerLine('rZero', '0.00')]));
+    act(() => screen.updateHolders(ISSUER));
+    expect(rows()).toHaveLength(0);
+    expect(tree.root.findByProps({ children: Localize.t('global.noResultFound') })).toBeTruthy();
+    filter('all');
+    expect(rows()).toHaveLength(1);
+    expect(Navigator.dismissOverlay).not.toHaveBeenCalled();
+});
+
+it('opens dismissible options over the list and keeps the selected filter on cancel', () => {
+    const { onSend, onManage } = open();
+    filter('balance');
+    act(() => byId(`${ADDRESS}.USD`).props.onPress());
+    expect(alert().dismissOnBackdropPress).toBe(true);
+    expect(alert().text).toContain('Demo Dollar (USD)');
+    expect((alert().textDetail as React.ReactElement).props.children).toBe(ADDRESS);
+    expect(alert().title).toBe('Demo Dollar (USD)');
+    expect(alert().buttons.map(button => button.text)).toEqual(['Cancel', 'Settings', 'Send']);
+    expect(alert().buttons[0].onPress).toBeUndefined();
+    expect(Navigator.dismissOverlay).not.toHaveBeenCalled();
+    expect(rows()).toHaveLength(2);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onManage).not.toHaveBeenCalled();
+});
+
+it('only Send closes the list and passes the chosen address, including a zero balance', async () => {
+    const { onSend, onManage } = open();
+    act(() => byId('rZero.USD').props.onPress());
+    await act(async () => { alert().buttons.find(button => button.testID === 'holder-send')!.onPress!(); });
     expect(Navigator.dismissOverlay).toHaveBeenCalledWith('overlay.TokenHolders');
-    expect(onSelect).toHaveBeenCalledWith(frozenRow);
+    expect(onSend).toHaveBeenCalledWith('rZero');
     expect(jest.mocked(Navigator.dismissOverlay).mock.invocationCallOrder[0])
-        .toBeLessThan(onSelect.mock.invocationCallOrder[0]);
+        .toBeLessThan(onSend.mock.invocationCallOrder[0]);
+    expect(onManage).not.toHaveBeenCalled();
+});
+
+it.each(['rBlocked', 'rFrozen', ADDRESS])('opens %s settings from the row options, no row button', async peer => {
+    jest.mocked(AccountService.getIssuerHolders).mockReturnValue(indexOf([
+        ledgerLine(ADDRESS), ledgerLine('rFrozen', '-7'), { ...ledgerLine('rBlocked'), no_ripple: true },
+    ]));
+    const { onManage, onSend } = open();
+    const id = `${peer}.USD`;
+    const row = byId(id);
+    expect(row.props.style).toEqual(byId(`${ADDRESS}.USD`).props.style);
+    expect(row.findAllByType(Text)).toHaveLength(2);
+    expect(tree.root.findAllByProps({ testID: `holder-settings-${id}` })).toHaveLength(0);
+    act(() => row.props.onPress());
+    expect(alert().buttons.map(button => button.testID)).toEqual([
+        'holder-cancel', `holder-settings-${id}`, 'holder-send',
+    ]);
+    await act(async () => { alert().buttons[1].onPress!(); });
+    expect(onManage).toHaveBeenCalledWith(expect.objectContaining({ currency: expect.objectContaining({ id }) }));
+    expect(onSend).not.toHaveBeenCalled();
+});
+
+it('can start Send from anywhere on the same row even when line settings are available', async () => {
+    const { onManage, onSend } = open();
+    act(() => byId('rFrozen.USD').props.onPress());
+    await act(async () => { alert().buttons.find(button => button.testID === 'holder-send')!.onPress!(); });
+    expect(onSend).toHaveBeenCalledWith('rFrozen');
+    expect(onManage).not.toHaveBeenCalled();
 });
 
 it('closes without a selection when a new index has no list for the token (100 or more holders)', async () => {
-    jest.mocked(AccountService.getIssuerHolders).mockReturnValue(indexOf([ledgerLine('rFrozen', '-7')]));
-    const { onSelect, screen } = open();
+    const { onSend, onManage, screen } = open();
     expect(AccountService.on).toHaveBeenCalledWith('issuerHoldersUpdated', screen.updateHolders);
     jest.mocked(AccountService.getIssuerHolders).mockReturnValue(
         indexOf(Array.from({ length: 100 }, (_, i) => ledgerLine(`rHolder${i}`))),
     );
-    act(() => screen.updateHolders(ISSUER));
-    await act(flush);
+    await act(async () => { screen.updateHolders(ISSUER); });
     expect(Navigator.dismissOverlay).toHaveBeenCalledWith('overlay.TokenHolders');
-    expect(onSelect).not.toHaveBeenCalled();
-});
-
-it('a new index with the list: the list shows the new holders', () => {
-    jest.mocked(AccountService.getIssuerHolders).mockReturnValue(indexOf([ledgerLine('rFrozen', '-7')]));
-    const { screen } = open();
-    expect(items()).toHaveLength(1);
-    jest.mocked(AccountService.getIssuerHolders).mockReturnValue(
-        indexOf([ledgerLine('rFrozen', '-7'), ledgerLine('rNew', '-1')]),
-    );
-    act(() => screen.updateHolders(ISSUER));
-    expect(items()).toHaveLength(2);
-    expect(Navigator.dismissOverlay).not.toHaveBeenCalled();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onManage).not.toHaveBeenCalled();
 });

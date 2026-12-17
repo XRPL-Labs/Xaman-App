@@ -2,6 +2,7 @@ export interface Props {
     testID?: string;
     type: 'success' | 'info' | 'warning' | 'error';
     text: string | React.ReactNode;
+    textDetail?: React.ReactNode;
     title?: string;
     buttons: {
         text: string;
@@ -11,6 +12,7 @@ export interface Props {
         light?: boolean;
         destructive?: boolean;
     }[];
+    dismissOnBackdropPress?: boolean;
     onDismissed?: () => void;
 }
 

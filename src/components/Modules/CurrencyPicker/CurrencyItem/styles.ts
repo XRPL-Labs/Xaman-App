@@ -19,6 +19,11 @@ export default StyleService.create({
         color: '$textSecondary',
         paddingTop: 5,
     },
+    selfIssuedLabel: {
+        paddingTop: 0,
+        lineHeight: Math.ceil(AppFonts.small.size * 1.1),
+        includeFontPadding: false,
+    },
     currencyItemLabelSelected: {
         color: '$blue',
     },

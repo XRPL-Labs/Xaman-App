@@ -10,11 +10,13 @@ import { InteractionManager } from 'react-native';
 import { Navigator } from '@common/helpers/navigator';
 import { addIssuerHolder, type IssuerHolders } from '@common/utils/issuerHolders';
 import AccountService from '@services/AccountService';
+import { AccountRepository, CoreRepository } from '@store/repositories';
 import TrustLine from '@store/models/objects/trustLine';
 
 import TokensList from '../TokensList';
 
 jest.mock('@store/repositories', () => ({
+    AccountRepository: { getSpendableAccounts: jest.fn() },
     CoreRepository: {
         getSettings: jest.fn(() => ({ network: { key: 'MAINNET' }, accountWorthActive: false })),
         on: jest.fn(), off: jest.fn(),
@@ -36,7 +38,7 @@ jest.mock('@components/Modules/AssetsList/Tokens/ListHeader', () => ({ ListHeade
 jest.mock('@common/helpers/device', () => ({
     GetLayoutInsets: () => ({ top: 20, bottom: 34 }), HasBottomNotch: () => true,
 }));
-jest.mock('@common/helpers/navigator', () => ({ Navigator: { showOverlay: jest.fn() } }));
+jest.mock('@common/helpers/navigator', () => ({ Navigator: { showOverlay: jest.fn(), push: jest.fn() } }));
 jest.mock('@services/AccountService', () => ({
     __esModule: true,
     default: { getIssuerHolders: jest.fn(), on: jest.fn(), off: jest.fn(), updateAccountInfo: jest.fn() },
@@ -74,10 +76,10 @@ const account = (lines: TrustLine[], address = ISSUER) => ({
 }) as any;
 
 let tree: renderer.ReactTestRenderer;
-const mount = (owner: any) => {
+const mount = (owner: any, spendable = true) => {
     act(() => {
         tree = renderer.create(React.createElement(TokensList, {
-            account: owner, discreetMode: false, spendable: true, network: { key: 'MAINNET' } as any,
+            account: owner, discreetMode: false, spendable, network: { id: 'main', key: 'MAINNET' } as any,
             onChangeCategoryPress: jest.fn(), hideTopElements: jest.fn(),
         }));
     });
@@ -153,12 +155,63 @@ describe('an account that issues a token', () => {
         itemProps(list, usdTotal).onHoldersPress(usdTotal);
         const [screen, props] = jest.mocked(Navigator.showOverlay).mock.calls[0];
         expect(screen).toBe('overlay.TokenHolders');
-        expect(props).toMatchObject({ currency: 'USD', title: 'USD', onSelect: list.onTokenItemPress });
+        expect(props).toMatchObject({
+            currency: 'USD', title: 'USD', onManage: list.onTokenItemPress, onSend: expect.any(Function),
+        });
 
         // a tap on the row of the total does what it did: the sheet of the total
         list.onTokenItemPress(usdTotal);
         expect(jest.mocked(Navigator.showOverlay).mock.calls[1][1]).toMatchObject({
             token: usdTotal, displayOnly: false, holderCount: 3,
+        });
+    });
+
+    it.each(['-3', '0'])('prefills Send with the issuer total (%s) and selected holder, without an amount', balance => {
+        const owner = account(balance === '0' ? [stored[4]] : stored);
+        jest.mocked(AccountService.getIssuerHolders).mockReturnValue(indexOf({ USD: peers(3) }, balance));
+        jest.mocked(AccountRepository.getSpendableAccounts).mockReturnValue([owner]);
+        const list = mount(owner);
+        const token = list.state.tokens.find(line => line.obligation)!;
+        list.onHoldersPress(token);
+        const props = jest.mocked(Navigator.showOverlay).mock.calls[0][1] as any;
+        jest.mocked(CoreRepository.getSettings).mockReturnValueOnce({ account: owner, network: props.network } as any);
+        props.onSend('rHolder1');
+        expect(Navigator.push).toHaveBeenCalledWith('app.Transaction.Payment', {
+            token, scanResult: { to: 'rHolder1' },
+        });
+        expect(token.currency.issuer).toBe(ISSUER);
+        expect(token.currency.currencyCode).toBe('USD');
+    });
+
+    it('never sends from a different account, a changed network, or a stale holder snapshot', () => {
+        const owner = account(stored);
+        jest.mocked(AccountService.getIssuerHolders).mockReturnValue(indexOf({ USD: peers(3) }));
+        jest.mocked(AccountRepository.getSpendableAccounts).mockReturnValue([owner]);
+        const list = mount(owner);
+        list.onHoldersPress(usdTotal);
+        const { onSend, network } = jest.mocked(Navigator.showOverlay).mock.calls[0][1] as any;
+        for (const settings of [
+            { account: { address: 'rSwitched' }, network },
+            { account: owner, network: { id: 'test' } },
+        ]) {
+            jest.mocked(CoreRepository.getSettings).mockReturnValueOnce(settings as any);
+            onSend('rHolder1');
+        }
+        jest.mocked(CoreRepository.getSettings).mockReturnValueOnce({ account: owner, network } as any);
+        jest.mocked(AccountRepository.getSpendableAccounts).mockReturnValueOnce([]);
+        onSend('rHolder1');
+        jest.mocked(CoreRepository.getSettings).mockReturnValueOnce({ account: owner, network } as any);
+        jest.mocked(AccountService.getIssuerHolders).mockReturnValue(indexOf({ USD: ['rOther'] }));
+        onSend('rHolder1');
+        expect(Navigator.push).not.toHaveBeenCalled();
+    });
+
+    it('allows viewing the list on a read-only account without enabling Send or line settings', () => {
+        jest.mocked(AccountService.getIssuerHolders).mockReturnValue(indexOf({ USD: peers(3) }));
+        const list = mount(account(stored), false);
+        list.onHoldersPress(usdTotal);
+        expect(jest.mocked(Navigator.showOverlay).mock.calls[0][1]).toMatchObject({
+            onSend: undefined, onManage: undefined,
         });
     });
 

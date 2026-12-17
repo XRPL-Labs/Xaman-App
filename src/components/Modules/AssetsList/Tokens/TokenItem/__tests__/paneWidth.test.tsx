@@ -45,3 +45,30 @@ it.each([false, true])('fills the pane, retaining row height and action identity
     act(() => tree!.unmount());
     jest.restoreAllMocks();
 });
+
+it('puts the themed Holders action beside the currency and asks for the self-issued subtitle', () => {
+    const getFormattedIssuer = jest.fn(() => 'Self-issued');
+    const onHoldersPress = jest.fn();
+    const token = {
+        currency: { id: 'rIssuer.TAN', currencyCode: 'TAN', issuer: 'rIssuer' },
+        obligation: true, balance: '0', isMPToken: () => false,
+        isLiquidityPoolToken: () => false, isExternalAsset: () => false,
+        getFormattedCurrency: () => 'Sun Kissed', getFormattedIssuer,
+    } as any;
+    let tree: renderer.ReactTestRenderer;
+    act(() => {
+        tree = renderer.create(
+            <TokenItem
+                token={token} index={0} selfIssued reorderEnabled={false} discreetMode={false}
+                onPress={jest.fn()} onHoldersPress={onHoldersPress}
+            />,
+        );
+    });
+    const button = tree!.root.findByProps({ testID: 'holders-button-TAN' });
+    expect(button.props).toMatchObject({ icon: 'IconProfile', light: true, roundedMini: true });
+    expect(StyleSheet.flatten(button.parent!.props.style).flexDirection).toBe('row');
+    expect(getFormattedIssuer).toHaveBeenCalledWith('rIssuer', 20, 12);
+    act(() => button.props.onPress());
+    expect(onHoldersPress).toHaveBeenCalledWith(token);
+    act(() => tree!.unmount());
+});

@@ -139,10 +139,14 @@ class TrustLine extends Realm.Object<TrustLine> {
         return ['', ''];
     }
 
-    getFormattedCurrency(): string {
+    getFormattedCurrency(includeCode = false): string {
         // if there is a name for currency return the name
 
         if (this.currency.name) {
+            if (includeCode) {
+                const code = NormalizeCurrencyCode(this.currency.currencyCode);
+                if (code !== this.currency.name) return `${this.currency.name} (${code})`;
+            }
             return `${this.currency.name}`;
         }
 

@@ -10,6 +10,7 @@ const {
     clickAndroidLabel,
 } = require('../helpers/tapById');
 const { takeNamedScreenshot } = require('../helpers/artifacts');
+const { openHolderSettings } = require('../helpers/holderPrompt');
 const {
     CURRENCY, ISSUED, HOLDER_LIMIT, ISSUER_QUALITY_IN, ISSUER_QUALITY_OUT, prepareUnfreezeAccounts, freezeOwnSide,
     setNoFreeze, lineOf, hasDeepFreeze, hasOwnDeepFreeze,
@@ -87,8 +88,13 @@ const openSheet = async (peer) => {
         await until(() => has(button, 2000), 90000, 'the "Holders" button on the issued total');
         await tap(button);
     }
-    await until(() => has(rowOf(peer), 2000), 90000, `the token row of the line to the ${peer}`);
-    await tap(rowOf(peer));
+    const row = rowOf(peer);
+    await until(() => has(row, 2000), 90000, `the line to the ${peer}`);
+    if (peer !== 'issuer') {
+        await openHolderSettings(row, { has, tap, until });
+    } else {
+        await tap(row);
+    }
     await until(() => has(SHEET), 15000, 'the token sheet');
     // the sheet asks the node for the line as the ledger has it now
     await sleep(2500);
@@ -334,10 +340,10 @@ Then('I open the token sheet of its line to the {string} until it has "Unfreeze"
         }
     });
 
-// Since issue 726 the main token list of an issuer has no row of a holder (with fewer than 100 holders they are
-// in the list behind "Holders"). The checks: the row is not on Home, and the line in the list of holders opens a
-// sheet without the freeze of the account and without "Unfreeze". The list of holders comes from the account sync
-// after the unfreeze: open it again until it has the line as the ledger has it now.
+// The main token list of an issuer has no row of a holder (with fewer than 100 holders they are in the list
+// behind "Holders"). The checks: the row is not on Home, and Settings in the options of the holder opens a
+// sheet without the freeze of the account and without "Unfreeze". The list of holders comes from the account
+// sync after the unfreeze: open it again until it has the line as the ledger has it now.
 Given('the line to the {string} should leave the token list', { timeout: 5 * 60 * 1000 }, async (peer) => {
     assert.notStrictEqual(peer, 'issuer', 'the line of a holder only');
     await until(async () => !(await has(rowOf(peer), 800)), 120000, `the row of the line to the ${peer} to go away`);

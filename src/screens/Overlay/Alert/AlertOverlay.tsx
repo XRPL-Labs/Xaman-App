@@ -12,6 +12,7 @@ import {
     Animated,
     Text,
     ScrollView,
+    Pressable,
     StyleSheet,
     BackHandler,
     LayoutChangeEvent,
@@ -345,7 +346,7 @@ class AlertOverlay extends Component<Props, State> {
     };
 
     render() {
-        const { testID, text } = this.props;
+        const { testID, text, textDetail, dismissOnBackdropPress } = this.props;
         const { textMaxHeight } = this.state;
         const transform = [
             {
@@ -374,6 +375,14 @@ class AlertOverlay extends Component<Props, State> {
                 style={[styles.container, { backgroundColor: interpolateColor }]}
             >
                 <SideSafeAreaFill style={{ backgroundColor: interpolateColor }} />
+                {dismissOnBackdropPress && (
+                    <Pressable
+                        testID="alert-backdrop"
+                        accessible={false}
+                        style={StyleSheet.absoluteFill}
+                        onPress={() => this.dismiss()}
+                    />
+                )}
                 <AnimatedAndroidPaneCard
                     onLayout={this.onCardLayout}
                     style={[styles.visibleContent, { transform, opacity: this.animatedOpacity }]}
@@ -400,6 +409,7 @@ class AlertOverlay extends Component<Props, State> {
                             onLayout={this.onTextLayout}
                         >
                             <Text style={styles.subTitle}>{text}</Text>
+                            {textDetail}
                         </ScrollView>
                     )}
                     <View

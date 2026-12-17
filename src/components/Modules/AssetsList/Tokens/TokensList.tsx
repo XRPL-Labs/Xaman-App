@@ -9,7 +9,7 @@ import { NormalizeCurrencyCode } from '@common/utils/monetary';
 import { glassTabScrollPadding } from '@common/helpers/glassTabBar';
 import { Navigator } from '@common/helpers/navigator';
 
-import { CoreRepository, CurrencyRepository, TrustLineRepository } from '@store/repositories';
+import { AccountRepository, CoreRepository, CurrencyRepository, TrustLineRepository } from '@store/repositories';
 import { AccountModel, NetworkModel, TrustLineModel } from '@store/models';
 
 import { InfoMessage, SortableFlatList, TouchableDebounce } from '@components/General';
@@ -45,6 +45,7 @@ import { TokenAvatar } from '@components/Modules/TokenElement';
 import AccountService from '@services/AccountService';
 import { type IssuerHolders, HOLDER_LIST_LIMIT } from '@common/utils/issuerHolders';
 import { homeTokenRows, isDisplayRow, reorderedPositions } from './holderRows';
+import type { SendViewProps } from '@screens/Send';
 import type { TokenHoldersProps } from '@screens/Overlay/TokenHolders';
 
 /* Types ==================================================================== */
@@ -580,16 +581,38 @@ class TokensList extends Component<Props, State> {
     };
 
     onHoldersPress = (token: TrustLineModel) => {
-        const { discreetMode, network } = this.props;
+        const { discreetMode, network, spendable } = this.props;
         const { account, groups } = this.state;
-        const group = groups?.get(token.currency.currencyCode);
-        if (!group || !group.lines.length) return;
+        const { currencyCode } = token.currency;
+        if (!groups?.get(currencyCode)?.lines.length) return;
+        const issuer = account.address;
         Navigator.showOverlay<TokenHoldersProps>(AppScreens.Overlay.TokenHolders, {
             title: token.getFormattedCurrency(),
-            account, network, currency: token.currency.currencyCode,
+            account, network, currency: currencyCode,
             discreetMode,
-            onSelect: this.onTokenItemPress,
+            onManage: spendable ? this.onTokenItemPress : undefined,
+            onSend: spendable ? (to) => this.sendToHolder(issuer, network, currencyCode, to) : undefined,
         });
+    };
+
+    sendToHolder = (issuer: string, network: Props['network'], currency: string, to: string) => {
+        // A sync or account switch can happen while the confirmation is open. Send normally falls
+        // back to the first spendable account, which must never issue on behalf of another account.
+        const settings = CoreRepository.getSettings();
+        const { spendable } = this.props;
+        const { tokens } = this.state;
+        if (this.unmounted || !spendable || settings.account?.address !== issuer ||
+            settings.network?.id?.toString() !== network?.id?.toString() ||
+            !AccountRepository.getSpendableAccounts().some(item => item.address === issuer) ||
+            !AccountService.getIssuerHolders(issuer, network)?.get(currency)?.lines.some(line => line.account === to)) {
+            return;
+        }
+
+        // The peer row identifies the recipient. Only the issued total (including a zero total)
+        // has the sending account as issuer and the original, unformatted ledger currency code.
+        const token = tokens.find(item => item.isValid() && item.obligation &&
+            item.currency.issuer === issuer && item.currency.currencyCode === currency);
+        if (token) Navigator.push<SendViewProps>(AppScreens.Transaction.Payment, { token, scanResult: { to } });
     };
 
     onNativeItemPress = () => {

@@ -5,7 +5,7 @@ import AlertOverlay from '../AlertOverlay';
 // the animation of the alert ends when the test says so
 const animations: (() => void)[] = [];
 jest.mock('react-native', () => ({
-    View: 'View', Text: 'Text', ScrollView: 'ScrollView',
+    View: 'View', Text: 'Text', ScrollView: 'ScrollView', Pressable: 'Pressable',
     StyleSheet: { flatten: (style: any) => Object.assign({}, ...[].concat(style)) },
     BackHandler: { addEventListener: () => ({ remove: jest.fn() }) },
     Animated: {
@@ -141,4 +141,17 @@ it('the answer of a button comes after the alert is closed and after onDismissed
     button.props.onPress();
     animations.forEach((done) => done());
     expect(order).toEqual(['closed', 'onDismissed', 'onPress']);
+});
+
+it('only opted-in alerts dismiss on a backdrop tap, without running the affirmative action', () => {
+    const send = jest.fn();
+    const props = { type: 'info' as const, text: 'Issue more?', buttons: [{ text: 'Send', onPress: send }] };
+    expect(findAll(new AlertOverlay(props).render(), 'Pressable')).toEqual([]);
+    const overlay = new AlertOverlay({ ...props, dismissOnBackdropPress: true });
+    const tree = overlay.render();
+    findAll(tree, 'Pressable')[0].props.onPress();
+    findAll(tree, 'Button')[0].props.onPress();
+    animations.forEach(done => done());
+    expect(Navigator.dismissOverlay).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
 });

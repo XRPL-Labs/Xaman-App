@@ -4,7 +4,7 @@
  * that rule (no caller may need a second dismiss of one alert, or the callback of a second call).
  *
  * The callers on 2026-12-07:
- * - the alert itself, two places: its own "Back" button (an alert with no buttons) and each button that the
+ * - the alert itself: the optional backdrop, its own "Back" button (an alert with no buttons) and each button the
  *   caller gave (`dismiss(button.onPress)`). No other code can call `dismiss`: nothing has a reference to
  *   the alert (it is shown through `Navigator.showAlertModal`, which gives none);
  * - `Navigator.dismissOverlay(AppScreens.Overlay.Alert)` (the close of the overlay by its name, not the
@@ -42,9 +42,9 @@ describe('the callers of the dismiss of the alert overlay', () => {
         expect(sourceFiles(SRC).length).toBeGreaterThan(500);
     });
 
-    it('the alert calls its dismiss from two places: its "Back" button and the buttons of the caller', () => {
+    it('only the Back button, caller buttons and optional backdrop can dismiss an alert', () => {
         const calls = alert.match(/this\.dismiss\b(\([^)]*\))?/g) || [];
-        expect(calls).toEqual(['this.dismiss', 'this.dismiss(b.onPress)']);
+        expect(calls).toEqual(['this.dismiss', 'this.dismiss(b.onPress)', 'this.dismiss()']);
         expect(alert).toContain('testID="back-button" onPress={this.dismiss}');
     });
 

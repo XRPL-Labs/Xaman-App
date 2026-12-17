@@ -1704,7 +1704,7 @@ class TokenSettingsOverlay extends Component<Props, State> {
                                                         testID="token-settings-issuer-label"
                                                         style={styles.issuerLabel}
                                                     >
-                                                        {token.getFormattedIssuer(undefined, 19)}
+                                                        {token.getFormattedIssuer(account.address, 19)}
                                                     </Text>
                                                     <Icon style={styles.copyIcon} name="IconCopy" size={15} />
                                                 </TouchableDebounce>

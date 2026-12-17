@@ -31,6 +31,7 @@ import {
     ServiceFeeSpendable,
 } from '@components/General';
 import { TokenAvatar } from '@components/Modules/TokenElement';
+import { CurrencyItem } from '@components/Modules/CurrencyPicker/CurrencyItem';
 
 import { AccountPicker, FeePicker } from '@components/Modules';
 
@@ -294,6 +295,14 @@ class SummaryStep extends Component<Props, State> {
                             </Text>
                         </View>
                     </View>
+                </View>
+            );
+        }
+
+        if (item.obligation && source) {
+            return (
+                <View style={styles.pickerItem}>
+                    <CurrencyItem account={source} item={item} />
                 </View>
             );
         }

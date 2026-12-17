@@ -10,6 +10,7 @@ const {
     androidHasTestId, androidReadTextByTestId, clickByTestId, clickAndroidLabel,
 } = require('../helpers/tapById');
 const { takeNamedScreenshot } = require('../helpers/artifacts');
+const { openHolderSettings } = require('../helpers/holderPrompt');
 const {
     CURRENCY, ISSUED, prepareTokenLineAccounts, prepareZeroBalanceLine, lineOf,
     addTokenHolders, freezeHolder, issueToHolder, holderCount, disableDefaultRipple, blockTransfers, holderPayment,
@@ -79,13 +80,19 @@ const until = async (check, limitMs, what) => {
 };
 
 const openSheet = async (peer, currency = CURRENCY) => {
-    if (peer === 'holder' && currency === CURRENCY) {
+    const fromHolders = peer === 'holder' && currency === CURRENCY;
+    if (fromHolders) {
         const button = `holders-button-${currency}`;
         await until(() => has(button), 90000, 'the Holders button on the total');
         await tap(button);
     }
-    await until(() => has(rowOf(peer, currency), 2000), 90000, `the token row of the line to the ${peer}`);
-    await tap(rowOf(peer, currency));
+    const row = rowOf(peer, currency);
+    await until(() => has(row, 2000), 90000, `the line to the ${peer}`);
+    if (fromHolders) {
+        await openHolderSettings(row, { has, tap, until });
+    } else {
+        await tap(row);
+    }
     await until(() => has(SHEET), 15000, 'the token sheet');
     // the sheet asks the node for the transfer fee
     await sleep(2500);
@@ -263,7 +270,15 @@ Then('the total opens its three holders and the frozen holder opens the existing
             await until(() => has(`${peer.address}.${CURRENCY}`), 30000, 'holder in the list');
         }
         takeNamedScreenshot('issuer-list-three-holders');
-        await tap(`${frozenHolder.address}.${CURRENCY}`);
+        await tap('holders-balance');
+        await until(async () => !(await has(`${otherHolder.address}.${CURRENCY}`, 500)), 10000, 'hide zero balances');
+        await tap(rowOf('holder', CURRENCY));
+        await until(() => has('holder-send-alert'), 10000, 'the issuer Send prompt');
+        takeNamedScreenshot('issuer-send-to-holder');
+        await tap('holder-cancel');
+        await until(async () => !(await has('holder-send-alert', 500)), 10000, 'the prompt to close');
+        assert(!(await has(`${otherHolder.address}.${CURRENCY}`)), 'Cancel reset the filter');
+        await openHolderSettings(`${frozenHolder.address}.${CURRENCY}`, { has, tap, until });
         await until(() => has('token-unfreeze-button'), 10000, 'Unfreeze on the frozen line');
         takeNamedScreenshot('issuer-frozen-holder-sheet');
         await closeSheet();
