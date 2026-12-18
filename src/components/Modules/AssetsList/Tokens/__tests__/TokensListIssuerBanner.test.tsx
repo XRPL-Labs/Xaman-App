@@ -138,3 +138,30 @@ describe('the Home banner of an issuer without DefaultRipple (issue 725)', () =>
         expect(banner()).toHaveLength(0);
     });
 });
+
+describe('the list of the tokens: its end, and a drag over it', () => {
+    it('gives the list its own room after the last row, and a name for the tests', () => {
+        mount(account(held, { defaultRipple: true }));
+        const { SortableFlatList: List } = jest.requireMock('@components/General/SortableFlatList');
+        const { tabListEndRoom } = jest.requireActual('@common/helpers/glassTabBar');
+        const list = tree.root.findByType(List);
+        expect(list.props.endInset).toBe(tabListEndRoom);
+        expect(list.props.endInset).toBeGreaterThanOrEqual(16);
+        expect(list.props.testID).toBe('token-list-scroll');
+    });
+
+    it('a drag over the first row does not open the balance dialog; a tap does', () => {
+        mount(account(held, { defaultRipple: true }));
+        const instance = tree.root.instance as any;
+        instance.dragSortableRef = { current: { wasDrag: () => true } };
+        instance.onNativeItemPress();
+        expect(Navigator.showOverlay).not.toHaveBeenCalled();
+        instance.dragSortableRef = { current: { wasDrag: () => false } };
+        instance.onNativeItemPress();
+        expect(Navigator.showOverlay).toHaveBeenCalledTimes(1);
+        // reorder mode: the list is not there
+        instance.dragSortableRef = { current: null };
+        instance.onNativeItemPress();
+        expect(Navigator.showOverlay).toHaveBeenCalledTimes(2);
+    });
+});

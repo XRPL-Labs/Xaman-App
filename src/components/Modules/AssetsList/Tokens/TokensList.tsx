@@ -6,7 +6,7 @@ import { AppScreens } from '@common/constants';
 
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
 
-import { glassTabScrollPadding } from '@common/helpers/glassTabBar';
+import { glassTabScrollPadding, tabListEndRoom } from '@common/helpers/glassTabBar';
 import { Navigator } from '@common/helpers/navigator';
 
 import { AccountRepository, CoreRepository, CurrencyRepository, TrustLineRepository } from '@store/repositories';
@@ -585,6 +585,7 @@ class TokensList extends Component<Props, State> {
         const { account, groups } = this.state;
         const { currencyCode } = token.currency;
         if (!groups?.get(currencyCode)?.lines.length) return;
+        if (this.listTouchWasDrag()) return;
         const issuer = account.address;
         Navigator.showOverlay<TokenHoldersProps>(AppScreens.Overlay.TokenHolders, {
             title: token.getFormattedCurrency(),
@@ -615,8 +616,14 @@ class TokensList extends Component<Props, State> {
         if (token) Navigator.push<SendViewProps>(AppScreens.Transaction.Payment, { token, scanResult: { to } });
     };
 
+    /** A drag over a list that is too short to scroll is not a tap on a row or on a button of a row. */
+    listTouchWasDrag = (): boolean => this.dragSortableRef.current?.wasDrag?.() === true;
+
     onNativeItemPress = () => {
         const { account } = this.state;
+        if (this.listTouchWasDrag()) {
+            return;
+        }
         Navigator.showOverlay<ExplainBalanceOverlayProps>(AppScreens.Overlay.ExplainBalance, { account });
     };
 
@@ -909,7 +916,8 @@ class TokensList extends Component<Props, State> {
                         lineWorthLoading={this.updateLineWorthLoading}
                         accWorthEnabled={accWorthEnabled}
                         firstItemExtraHeight={reorderEnabled ? 0 : AppSizes.scale(12) + (accWorthEnabled ? 65 : 0)}
-                        endInset={glassTabScrollPadding}
+                        testID="token-list-scroll"
+                        endInset={tabListEndRoom}
                         dataSource={[
                             ...(reorderEnabled ? [] : [{
                                 id: 'native',

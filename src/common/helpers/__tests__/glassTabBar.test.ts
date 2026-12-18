@@ -1,4 +1,4 @@
-import { glassTabBarHeightFor, glassTabScrollPaddingFor } from '../glassTabBar';
+import { glassTabBarHeightFor, glassTabScrollPaddingFor, tabListEndRoomFor } from '../glassTabBar';
 
 describe('glass tab bar end padding', () => {
     it('stays off on iOS before the glass tab bar', () => {
@@ -68,5 +68,18 @@ describe('glass tab bar cover with a safe area on a side (iPhone Duo: the bar st
     it('stays nothing where the tab bar has its own space', () => {
         expect(glassTabBarHeightFor('ios', '18.5', 84, { sideInsets: 84, bottomInset: 34 })).toBe(0);
         expect(glassTabBarHeightFor('android', 36, 60, { sideInsets: 84, bottomInset: 34 })).toBe(0);
+    });
+});
+
+describe('the room after the last row of a tab list that sets its own content height', () => {
+    it('is what the glass bar covers and the clearance above it', () => {
+        expect(tabListEndRoomFor(84, 28)).toBe(112);
+        // the bar is on a side: only the safe area at the end of the screen
+        expect(tabListEndRoomFor(34, 28)).toBe(62);
+    });
+
+    it('is a small gap where the tab bar has its own space', () => {
+        expect(tabListEndRoomFor(0, 0)).toBe(16);
+        expect(tabListEndRoomFor(0, 28)).toBe(16);
     });
 });

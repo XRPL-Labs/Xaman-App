@@ -151,6 +151,13 @@ describe('an account that issues a token', () => {
         expect(itemProps(list, stored[2]).onHoldersPress).toBeUndefined();
         expect(itemProps(list, stored[4]).onHoldersPress).toBeUndefined();
 
+        // a drag that started on the button is not a tap on it
+        const sortable = (list as any).dragSortableRef;
+        (list as any).dragSortableRef = { current: { wasDrag: () => true } };
+        itemProps(list, usdTotal).onHoldersPress(usdTotal);
+        expect(Navigator.showOverlay).not.toHaveBeenCalled();
+        (list as any).dragSortableRef = sortable;
+
         // the button opens the list of the holders of that token
         itemProps(list, usdTotal).onHoldersPress(usdTotal);
         const [screen, props] = jest.mocked(Navigator.showOverlay).mock.calls[0];

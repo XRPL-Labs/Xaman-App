@@ -57,5 +57,14 @@ export const glassTabBarHeight = glassTabBarHeightFor(Platform.OS, Platform.Vers
     bottomInset: AppSizes.safeAreaBottomInset,
 });
 
+/**
+ * The room after the last row of a tab list that sets the height of its own content and takes no inset from iOS:
+ * what the bar covers and the short clearance above it, else a small gap above the tab bar.
+ */
+export const tabListEndRoomFor = (barHeight: number, clearance: number): number => (
+    barHeight > 0 ? barHeight + clearance : 16
+);
+export const tabListEndRoom = tabListEndRoomFor(glassTabBarHeight, glassTabScrollPadding);
+
 /** Style for the container of such a state; undefined where the bar covers nothing. */
 export const glassTabBarClearance = glassTabBarHeight > 0 ? { paddingBottom: glassTabBarHeight } : undefined;

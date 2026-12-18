@@ -34,6 +34,30 @@ import AppService, { AppStateStatus } from '@services/AppService';
 
 // import { AppStyles } from '@theme/index';
 
+/* Constants ==================================================================== */
+// A touch that moves more than this is a drag, not a tap (points). A list that scrolls ends the press by itself;
+// a list that is too short to scroll does not.
+export const TAP_SLOP = 10;
+// A press comes with the end of its touch. After this time the last touch says nothing about a press: a press that
+// comes without a touch (a screen reader, a keyboard) must always open the row.
+export const DRAG_MEMORY_MS = 300;
+
+/**
+ * The height of the content: the rows and the room after the last row (endInset). The list sets it, and it takes
+ * no inset from iOS (see the list props).
+ * The sortable mode keeps the room that it always had.
+ */
+export const contentHeightFor = (props: {
+    itemHeight: number; separatorHeight?: number; dataSource: Array<any>;
+    firstItemExtraHeight?: number; endInset?: number; sortable?: boolean;
+}): number => {
+    const row = props.itemHeight + (props.separatorHeight || 0);
+    return row * props.dataSource.length +
+        (props.firstItemExtraHeight || 0) +
+        (props.endInset || 0) +
+        (props.sortable ? row + 30 : 0);
+};
+
 /* Types ==================================================================== */
 interface Props {
     topFade: boolean;
@@ -94,6 +118,9 @@ export default class SortableFlatList extends Component<Props, State> {
 
     private panResponder: PanResponderInstance;
     private isMovePanResponder: boolean;
+    private touchStart?: { x: number; y: number };
+    private touchWasDrag = false;
+    private touchEndedAt?: number;
     private isActiveItemMoved = false;
 
     private scrollWindowHeight: number;
@@ -115,10 +142,7 @@ export default class SortableFlatList extends Component<Props, State> {
         super(props);
 
         this.state = {
-            containerHeight: (props.itemHeight + props.separatorHeight!) *
-                (props.dataSource.length + 1) +
-                (props.firstItemExtraHeight || 0) +
-                (props.endInset || 0) - 10,
+            containerHeight: contentHeightFor(props),
             isItemActive: false,
             accWorthIdentifier: '',
             accWorthTitle: '',
@@ -315,14 +339,7 @@ export default class SortableFlatList extends Component<Props, State> {
         const { containerHeight } = prevState;
 
         // if dataSource size or item height or separator size changed then apply new container height
-        let newContainerHeight = (nextProps.itemHeight + nextProps.separatorHeight!) *
-            (nextProps.dataSource.length + 1) +
-            (nextProps.firstItemExtraHeight || 0) +
-            (nextProps.endInset || 0) - 10;
-        
-        if (nextProps.sortable) {
-            newContainerHeight -= -40;
-        }
+        const newContainerHeight = contentHeightFor(nextProps);
 
         if (newContainerHeight !== containerHeight) {
             return {
@@ -677,8 +694,35 @@ export default class SortableFlatList extends Component<Props, State> {
         this.scaleRecoveryTimeouts.add(timer);
     };
 
+    onTouchStart = ({ nativeEvent }: GestureResponderEvent) => {
+        this.touchStart = { x: nativeEvent.pageX, y: nativeEvent.pageY };
+        this.touchWasDrag = false;
+        this.touchEndedAt = undefined;
+    };
+
+    onTouchEnd = () => {
+        this.touchEndedAt = Date.now();
+    };
+
+    onTouchMove = ({ nativeEvent }: GestureResponderEvent) => {
+        const { touchStart } = this;
+        if (!touchStart || this.touchWasDrag) return;
+        if (Math.abs(nativeEvent.pageX - touchStart.x) > TAP_SLOP ||
+            Math.abs(nativeEvent.pageY - touchStart.y) > TAP_SLOP) {
+            this.touchWasDrag = true;
+        }
+    };
+
+    /** The touch that is there now, or that ended a moment ago, moved over the list: it is not a tap on a row. */
+    public wasDrag = (): boolean => this.touchWasDrag &&
+        (this.touchEndedAt === undefined || Date.now() - this.touchEndedAt < DRAG_MEMORY_MS);
+
     onItemPress = (index: number) => {
         const { dataSource, onItemPress } = this.props;
+
+        if (this.wasDrag()) {
+            return;
+        }
 
         if (typeof onItemPress === 'function') {
             onItemPress(dataSource[index], index);
@@ -758,6 +802,9 @@ export default class SortableFlatList extends Component<Props, State> {
 
         return (
             <TouchableDebounce key='xapp-asset' onPress={() => {
+                if (this.wasDrag()) {
+                    return;
+                }
                 Navigator.showModal(
                     AppScreens.Modal.XAppBrowser,
                     {
@@ -833,7 +880,9 @@ export default class SortableFlatList extends Component<Props, State> {
         const { isItemActive, containerHeight } = this.state;
 
         return (
-            <View style={[ topFade && styles.topShadowContainer ]}>
+            <View style={[ styles.fill, topFade && styles.topShadowContainer ]}
+                onTouchStart={this.onTouchStart} onTouchMove={this.onTouchMove}
+                onTouchEnd={this.onTouchEnd} onTouchCancel={this.onTouchEnd}>
                 <View style={[ topFade && styles.topShadow ]} />
                 <FlatList
                     testID={testID}
@@ -865,6 +914,10 @@ export default class SortableFlatList extends Component<Props, State> {
                     removeClippedSubviews={false}
                     alwaysBounceVertical={false}
                     bounces={false}
+                    // The content has its own room at the end (endInset), also for the tab bar that floats over
+                    // the list: the list takes no inset from iOS. Stated here because that room depends on it.
+                    contentInsetAdjustmentBehavior="never"
+                    automaticallyAdjustContentInsets={false}
                     maxToRenderPerBatch={60}
                     initialNumToRender={30}
                     /* eslint-disable-next-line react/jsx-props-no-spreading */
