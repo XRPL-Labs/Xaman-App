@@ -4,6 +4,7 @@ import renderer, { act } from 'react-test-renderer';
 import { AndroidWindowSurroundContext } from '@common/helpers/androidWindowContext';
 
 import WrappedActionPanel, { ActionPanel } from '../ActionPanel';
+import styles, { HANDLE_ROOM, HANDLE_ROOM_BEFORE, HANDLE_ROOM_SAVED } from '../styles';
 import KeyboardAwareScrollView from '../../KeyboardAwareScrollView/KeyboardAwareScrollView';
 
 let mockSupports = false;
@@ -79,6 +80,23 @@ describe('ActionPanel', () => {
             jest.advanceTimersByTime(50);
         });
     };
+
+    it('gives the handle a small, fixed room and makes the sheet lower by what that saves', () => {
+        const flat = (style: any) => Object.assign({}, ...[].concat(style).flat(Infinity).filter(Boolean));
+        // 8 above the handle, 6 for the handle, 12 below it: the same on each screen size
+        expect(flat(styles.container).paddingTop).toBe(0);
+        expect(flat(styles.panelHeader)).toMatchObject({ paddingTop: 8, paddingBottom: 12 });
+        expect(flat(styles.panelHeader).marginBottom).toBeUndefined();
+        expect(flat(styles.panelHandle).height).toBe(6);
+        expect(HANDLE_ROOM).toBe(26);
+        expect(HANDLE_ROOM_SAVED).toBe(HANDLE_ROOM_BEFORE - HANDLE_ROOM);
+        // The content keeps the room it had: the sheet is lower by the room that the handle gave back
+        // (20 is the part of the sheet below the screen end).
+        expect(ActionPanel.getDerivedStateFromProps({ height: 430 }).panelHeight).toBe(430 - HANDLE_ROOM_SAVED + 20);
+        expect(ActionPanel.getDerivedStateFromProps({ height: 430, extraBottomInset: true }).panelHeight)
+            .toBeGreaterThanOrEqual(430 - HANDLE_ROOM_SAVED + 20);
+        expect(ActionPanel.getDerivedStateFromProps({ height: 0 }).panelHeight).toBe(20);
+    });
 
     it('restores the actual static-panel content growth after two pane returns', () => {
         mockSupports = true;

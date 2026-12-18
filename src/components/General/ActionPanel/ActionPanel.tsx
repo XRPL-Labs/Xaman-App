@@ -28,7 +28,7 @@ import { supportsAndroidMultiWindowLayout } from '@common/helpers/androidMultiWi
 import { useAndroidPaneKeyboard } from '@common/helpers/androidPaneKeyboard';
 import KeyboardAwareScrollView from '@components/General/KeyboardAwareScrollView/KeyboardAwareScrollView';
 
-import styles from './styles';
+import styles, { HANDLE_ROOM_SAVED } from './styles';
 
 /* types ==================================================================== */
 interface Props extends React.PropsWithChildren {
@@ -204,7 +204,8 @@ export class ActionPanel extends Component<Props, State> {
         const visibleHeight = viewportHeight === undefined ? screenHeight
             : Math.max(0, Math.min(screenHeight, availableHeight ?? screenHeight));
 
-        let panelHeight = height;
+        // the height of the caller has the old, larger room of the handle in it
+        let panelHeight = Math.max(0, height - HANDLE_ROOM_SAVED);
 
         if (extraBottomInset) {
             panelHeight += AppSizes.safeAreaBottomInset;
