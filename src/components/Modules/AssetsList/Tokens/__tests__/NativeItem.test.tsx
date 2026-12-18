@@ -5,19 +5,21 @@ import { AppScreens } from '@common/constants';
 import { Navigator } from '@common/helpers/navigator';
 import { Button } from '@components/General';
 import BackendService from '@services/BackendService';
+import { AccountRepository } from '@store/repositories';
 import NetworkService from '@services/NetworkService';
 import { AccountModel, NetworkModel } from '@store/models';
 import { NativeItem } from '../NativeItem';
 
 jest.mock('@store/repositories', () => ({
     CoreRepository: { getSettings: () => ({ showReservePanel: false }), on: jest.fn(), off: jest.fn() },
+    AccountRepository: { isSignable: jest.fn() },
 }));
 jest.mock('@services/NetworkService', () => ({
     getNetwork: jest.fn(), getNativeAsset: jest.fn(), hasSwap: jest.fn(),
     getNetworkReserve: () => ({ BaseReserve: 1, OwnerReserve: 0.2 }),
 }));
 jest.mock('@services/BackendService', () => ({
-    action: jest.fn(), isXAppListed: jest.fn(), keepXAppListFresh: jest.fn(), onXAppList: jest.fn(),
+    action: jest.fn(), isXAppAvailable: jest.fn(), needXApp: jest.fn(), onXApp: jest.fn(),
 }));
 jest.mock('@common/helpers/navigator', () => ({ Navigator: { showModal: jest.fn() } }));
 jest.mock('@common/helpers/interface', () => ({}));
@@ -32,12 +34,13 @@ jest.mock('react-native-navigation', () => ({
 }));
 
 let tree: renderer.ReactTestRenderer;
-const stopXAppList = jest.fn();
+const stopXApp = jest.fn();
 let listed: string[];
 beforeEach(() => {
     listed = ['xahau.teleport', 'xumm.buysellxrp'];
-    jest.mocked(BackendService.isXAppListed).mockImplementation((identifier) => listed.includes(identifier));
-    jest.mocked(BackendService.onXAppList).mockReturnValue(stopXAppList);
+    jest.mocked(BackendService.isXAppAvailable).mockImplementation((identifier) => listed.includes(identifier));
+    jest.mocked(BackendService.onXApp).mockReturnValue(stopXApp);
+    jest.mocked(AccountRepository.isSignable).mockReturnValue(true);
 });
 const renderRow = (
     key: string, asset: string, { swap = true, reorder = false, balance = 50, discreetMode = false } = {},
@@ -116,25 +119,25 @@ it.each([50, 1_000_001])('does not disclose the balance range in discreet mode (
 it.each([
     ['XAHAU', 'XAH', 'xahau.teleport'],
     ['MAINNET', 'XRP', 'xumm.buysellxrp'],
-])('shows the button on %s only while its xApp is in the xApp list', (key, asset, identifier) => {
+])('shows the button on %s only while the backend knows its xApp for the network', (key, asset, identifier) => {
     listed = listed.filter((item) => item !== identifier);
     expect(renderRow(key, asset)).toHaveLength(0);
-    // the row asks for a recent list and listens for a change
-    expect(BackendService.keepXAppListFresh).toHaveBeenCalled();
-    const [[changed]] = jest.mocked(BackendService.onXAppList).mock.calls;
+    // the row asks for its xApp and listens for the answer
+    expect(BackendService.needXApp).toHaveBeenCalledWith(identifier);
+    const [[changed]] = jest.mocked(BackendService.onXApp).mock.calls;
 
-    // the list arrives with the xApp: the button shows
+    // the answer arrives: the button shows
     listed.push(identifier);
     act(() => changed());
     expect(tree.root.findAllByType(Button)).toHaveLength(1);
 
-    // the xApp is removed from the list: the button goes away
+    // the xApp is gone: the button goes away
     listed = [];
     act(() => changed());
     expect(tree.root.findAllByType(Button)).toHaveLength(0);
 
     act(() => tree.unmount());
-    expect(stopXAppList).toHaveBeenCalledTimes(1);
+    expect(stopXApp).toHaveBeenCalledTimes(1);
     expect(() => changed()).not.toThrow();
 });
 
@@ -152,7 +155,22 @@ it.each([
     ['XAHAU', 'XAH', { discreetMode: true }],
     ['MAINNET', 'XRP', { reorder: true }],
     ['MAINNET', 'XRP', { swap: false }],
-])('does not ask for the xApp list where no button is possible (%s %s %o)', (key, asset, options) => {
+])('does not ask for an xApp where no button is possible (%s %s %o)', (key, asset, options) => {
     renderRow(key, asset, options);
-    expect(BackendService.keepXAppListFresh).not.toHaveBeenCalled();
+    expect(BackendService.needXApp).not.toHaveBeenCalled();
+});
+
+it.each([
+    ['MAINNET', 'XRP'],
+    ['XAHAU', 'XAH'],
+])('shows no button on %s for an account that the user cannot sign for, and asks nothing', (key, asset) => {
+    jest.mocked(AccountRepository.isSignable).mockReturnValue(false);
+    expect(renderRow(key, asset)).toHaveLength(0);
+    expect(BackendService.needXApp).not.toHaveBeenCalled();
+    expect(AccountRepository.isSignable).toHaveBeenCalledWith(expect.objectContaining({ balance: 50 }));
+
+    // the account gets access (for example its regular key is added): the button shows
+    jest.mocked(AccountRepository.isSignable).mockReturnValue(true);
+    act(() => tree.root.instance.forceUpdate());
+    expect(tree.root.findAllByType(Button)).toHaveLength(1);
 });

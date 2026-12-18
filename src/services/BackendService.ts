@@ -8,7 +8,7 @@ import moment from 'moment-timezone';
 import { Platform } from 'react-native';
 import { OptionsModalPresentationStyle } from 'react-native-navigation';
 
-import { AppScreens } from '@common/constants';
+import { AppConfig, AppScreens } from '@common/constants';
 import { Endpoints } from '@common/constants/endpoints';
 
 import { Navigator } from '@common/helpers/navigator';
@@ -33,6 +33,7 @@ import PushNotificationsService from '@services/PushNotificationsService';
 import ApiService from '@services/ApiService';
 import LoggerService, { LoggerInstance } from '@services/LoggerService';
 import LedgerService from '@services/LedgerService';
+import type { CoreModel } from '@store/models';
 import NetworkService from '@services/NetworkService';
 import UpdateService from '@services/UpdateService';
 
@@ -60,19 +61,25 @@ const lastHashes: { [key: string]: [string, any] } = {};
  * Service that handles interactions with the backend, including syncing curated IOUs,
  * managing user payloads, and device activation and updates.
  */
-const XAPP_LIST_FRESH_MS = 5 * 60 * 1000;
-const XAPP_LIST_RETRY_MS = 30 * 1000;
+const XAPP_RETRY_MS = 30 * 1000;
+const XAPP_RETRY_MAX_MS = 5 * 60 * 1000;
+// An answer without the current network (no button) is asked again after this time, when a button needs it.
+const XAPP_NO_BUTTON_MS = 10 * 60 * 1000;
+// The xApps that a button on Home opens: Buy on the XRPL main network, Teleport on the Xahau main network.
+const XAPPS_AT_START = [AppConfig.xappIdentifiers.buysell, AppConfig.xappIdentifiers.teleport];
 
 class BackendService {
     private rates: Map<string, RatesType>;
     private rateRequests: Map<string, Promise<RatesType>>;
     private rateGeneration = 0;
-    // The xApp list of this user, per network: the identifiers in it and the moment of the answer.
-    private xAppLists: Map<string, { identifiers: Set<string>; moment: number }> = new Map();
-    private xAppListAsked: Map<string, number> = new Map();
-    private xAppListListeners: Set<() => void> = new Set();
-    private xAppListRetry?: ReturnType<typeof setTimeout>;
-    private xAppListRetryDelay = XAPP_LIST_RETRY_MS;
+    // For the buttons that open an xApp: the networks of each xApp, from the backend. No networks: no such xApp.
+    // An answer that gives a button is kept for the session.
+    private xAppNetworks: Map<string, string[]> = new Map();
+    private xAppAnswered: Map<string, number> = new Map();
+    private xAppAsked: Map<string, number> = new Map();
+    private xAppPending: Set<string> = new Set();
+    private xAppRetries: Map<string, { timer?: ReturnType<typeof setTimeout>; delay: number }> = new Map();
+    private xAppListeners: Set<() => void> = new Set();
 
     private logger: LoggerInstance;
 
@@ -82,9 +89,11 @@ class BackendService {
         this.rateRequests = new Map();
     }
 
-    public initialize = () => {
+    public initialize = (coreSettings?: CoreModel) => {
         return new Promise<void>((resolve, reject) => {
             try {
+                this.needXAppsAtStart(coreSettings);
+
                 // listen for ledger transaction submit
                 LedgerService.on('submitTransaction', this.onLedgerTransactionSubmit);
                 NetworkService.on('preSubmitTxEvent', this.addSignedTxBlob);
@@ -541,95 +550,7 @@ class BackendService {
      * @returns {Promise} A promise that resolves with the XApp store listings.
      */
     getXAppStoreListings = (category: string): Promise<XamanBackend.XAppStoreListingsResponse> => {
-        const network = NetworkService.getNetwork()?.key;
-        return ApiService.fetch(Endpoints.XAppsStore, 'GET', { category }).then(
-            (response: XamanBackend.XAppStoreListingsResponse) => {
-                this.rememberXAppList(network, response?.categories?.all);
-                return response;
-            },
-        );
-    };
-
-    /**
-     * Keeps the identifiers of the full xApp list (`all`) of a network, from each answer that has that list.
-     * An answer that arrives after a network change is not for the current network: it is not kept.
-     */
-    private rememberXAppList = (network: string | undefined, all: unknown) => {
-        if (!network || !Array.isArray(all) || network !== NetworkService.getNetwork()?.key) return;
-        const identifiers = new Set<string>();
-        all.forEach((app) => {
-            if (typeof app?.identifier === 'string') identifiers.add(app.identifier);
-        });
-        const before = this.xAppLists.get(network)?.identifiers;
-        this.xAppLists.set(network, { identifiers, moment: Date.now() });
-        const same = !!before && before.size === identifiers.size && [...identifiers].every((id) => before.has(id));
-        if (same) return;
-        this.xAppListListeners.forEach((listener) => {
-            try {
-                listener();
-            } catch {
-                // a listener must not stop the others
-            }
-        });
-    };
-
-    /**
-     * True when the xApp is in the xApp list of this user on the current network, by the last list from the
-     * backend. Not known yet (no list, no connection): false. A shortcut to an xApp uses this, so the shortcut
-     * goes away when the xApp is removed from the list.
-     */
-    isXAppListed = (identifier: string): boolean => {
-        const network = NetworkService.getNetwork()?.key;
-        return !!network && !!this.xAppLists.get(network)?.identifiers.has(identifier);
-    };
-
-    /**
-     * Gets the xApp list of the current network again when the last one is older than 5 minutes (or there is none).
-     * After a request, also one that failed, the next one is at least 30 seconds later. A request that failed
-     * is done again by `retryXAppList`.
-     */
-    keepXAppListFresh = () => {
-        const network = NetworkService.getNetwork()?.key;
-        if (!network) return;
-        const now = Date.now();
-        const known = this.xAppLists.get(network);
-        if (known && Math.abs(now - known.moment) < XAPP_LIST_FRESH_MS) return;
-        const asked = this.xAppListAsked.get(network);
-        if (asked !== undefined && Math.abs(now - asked) < XAPP_LIST_RETRY_MS) return;
-        this.xAppListAsked.set(network, now);
-        this.getXAppStoreListings('all').then(
-            () => {
-                this.xAppListRetryDelay = XAPP_LIST_RETRY_MS;
-            },
-            // no list: the last known list stays in use, and without one a shortcut stays hidden for now
-            () => this.retryXAppList(network),
-        );
-    };
-
-    /**
-     * After a request that failed: asks again later by itself, while something still waits for the list of this
-     * network (a quiet Home screen gives no other moment). The time between two tries doubles, up to 5 minutes.
-     */
-    private retryXAppList = (network: string) => {
-        if (this.xAppListRetry) clearTimeout(this.xAppListRetry);
-        const delay = this.xAppListRetryDelay;
-        this.xAppListRetryDelay = Math.min(delay * 2, XAPP_LIST_FRESH_MS);
-        this.xAppListRetry = setTimeout(() => {
-            this.xAppListRetry = undefined;
-            if (this.xAppListListeners.size > 0 && NetworkService.getNetwork()?.key === network) {
-                this.keepXAppListFresh();
-            }
-        }, delay + 1000);
-    };
-
-    /**
-     * Calls the listener when the xApp list of the current network changes. Returns the function that stops it.
-     */
-    onXAppList = (listener: () => void) => {
-        this.xAppListListeners.add(listener);
-        return () => {
-            this.xAppListListeners.delete(listener);
-        };
+        return ApiService.fetch(Endpoints.XAppsStore, 'GET', { category });
     };
 
     /**
@@ -662,6 +583,108 @@ class BackendService {
      */
     getXAppInfo = (xAppId: string): Promise<XamanBackend.XappInfoResponse> => {
         return ApiService.fetch(Endpoints.XAppInfo, 'GET', { xAppId });
+    };
+
+    /**
+     * At the app start, before Home shows: asks the backend for the xApps that a button on Home opens, so the
+     * button is there, or not, from the first view of Home, on each network. A fault here must not stop the app
+     * start.
+     */
+    private needXAppsAtStart = (coreSettings?: CoreModel) => {
+        try {
+            if (coreSettings?.initialized) XAPPS_AT_START.forEach(this.needXApp);
+        } catch {
+            // the row on Home asks when it needs the answer
+        }
+    };
+
+    /**
+     * True when the backend knows the xApp for the current network: a button can open it. Not known yet (no
+     * answer, no connection): false. A button to an xApp uses this, so the button goes away when the xApp is
+     * removed (disabled, or not for this network): no button that goes nowhere.
+     */
+    isXAppAvailable = (identifier: string): boolean => {
+        const network = NetworkService.getNetwork()?.key;
+        return !!network && !!this.xAppNetworks.get(identifier)?.includes(network);
+    };
+
+    /**
+     * Asks the backend for the xApp (one small request for this xApp, not the xApp list) when the app has no
+     * answer that gives a button here.
+     * - An answer with the current network stays in use for the session: if the xApp is removed later, the button
+     *   goes away after the next app start.
+     * - An answer without it ("no such xApp", or not for this network) is asked again after 10 minutes, when a
+     *   button needs it: a short fault on the backend must not take a button away for the session.
+     * - One request at a time for an xApp, and at least 30 seconds between two. A request that failed is done
+     *   again by `retryXApp`; while that timer runs, nothing else asks.
+     */
+    needXApp = (identifier: string) => {
+        if (!identifier || this.isXAppAvailable(identifier)) return;
+        const now = Date.now();
+        const answered = this.xAppAnswered.get(identifier);
+        if (answered !== undefined && Math.abs(now - answered) < XAPP_NO_BUTTON_MS) return;
+        if (this.xAppPending.has(identifier) || this.xAppRetries.get(identifier)?.timer) return;
+        const asked = this.xAppAsked.get(identifier);
+        if (asked !== undefined && Math.abs(now - asked) < XAPP_RETRY_MS) return;
+        this.xAppAsked.set(identifier, now);
+        this.xAppPending.add(identifier);
+        this.getXAppInfo(identifier).then(
+            (info: XamanBackend.XappInfoResponse & { listed?: boolean }) => {
+                // `listed`: if the backend gives it, an xApp that is not listed has no button
+                const networks = info?.listed !== false && Array.isArray(info?.networks) ? info.networks : [];
+                this.rememberXApp(identifier, networks.filter((network) => typeof network === 'string'));
+            },
+            (error) => {
+                this.xAppPending.delete(identifier);
+                // the backend has no such xApp (removed or disabled): that is an answer too
+                if (/non 200\) 404\b.*xApp not found/.test(String(error?.message))) this.rememberXApp(identifier, []);
+                else this.retryXApp(identifier);
+            },
+        );
+    };
+
+    private rememberXApp = (identifier: string, networks: string[]) => {
+        const retry = this.xAppRetries.get(identifier);
+        if (retry?.timer) clearTimeout(retry.timer);
+        this.xAppRetries.delete(identifier);
+        this.xAppPending.delete(identifier);
+        this.xAppNetworks.set(identifier, networks);
+        this.xAppAnswered.set(identifier, Date.now());
+        this.xAppListeners.forEach((listener) => {
+            try {
+                listener();
+            } catch {
+                // a listener must not stop the others
+            }
+        });
+    };
+
+    /**
+     * After a request that failed (no connection): asks again later by itself, while a button waits for the
+     * answer (a quiet Home screen gives no other moment). The time between two tries doubles, up to 5 minutes.
+     */
+    private retryXApp = (identifier: string) => {
+        const before = this.xAppRetries.get(identifier);
+        if (before?.timer) clearTimeout(before.timer);
+        const delay = before?.delay || XAPP_RETRY_MS;
+        const retry: { timer?: ReturnType<typeof setTimeout>; delay: number } = {
+            delay: Math.min(delay * 2, XAPP_RETRY_MAX_MS),
+        };
+        retry.timer = setTimeout(() => {
+            retry.timer = undefined;
+            if (this.xAppListeners.size > 0) this.needXApp(identifier);
+        }, delay + 1000);
+        this.xAppRetries.set(identifier, retry);
+    };
+
+    /**
+     * Calls the listener when an answer for an xApp arrives. Returns the function that stops it.
+     */
+    onXApp = (listener: () => void) => {
+        this.xAppListeners.add(listener);
+        return () => {
+            this.xAppListeners.delete(listener);
+        };
     };
 
     /**

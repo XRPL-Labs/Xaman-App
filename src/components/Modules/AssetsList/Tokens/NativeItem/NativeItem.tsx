@@ -8,7 +8,7 @@ import NetworkService from '@services/NetworkService';
 import { CalculateAvailableBalance, CalculateTotalReserve } from '@common/utils/balance';
 import { Toast } from '@common/helpers/interface';
 
-import { CoreRepository } from '@store/repositories';
+import { AccountRepository, CoreRepository } from '@store/repositories';
 import { AccountModel, CoreModel, NetworkModel } from '@store/models';
 
 import {
@@ -74,13 +74,13 @@ class NativeItem extends Component<Props, State> {
         };
     }
 
-    private stopXAppList?: () => void;
+    private stopXApp?: () => void;
 
     componentDidMount() {
         // add listener for changes on currency and showReservePanel setting
         CoreRepository.on('updateSettings', this.onCoreSettingsUpdate);
-        // the shortcut button shows only while its xApp is in the xApp list
-        this.stopXAppList = BackendService.onXAppList(this.onXAppList);
+        // the shortcut button shows only while the backend knows its xApp for this network
+        this.stopXApp = BackendService.onXApp(this.onXApp);
         this.keepShortcutCurrent();
     }
 
@@ -90,12 +90,12 @@ class NativeItem extends Component<Props, State> {
 
     componentWillUnmount() {
         CoreRepository.off('updateSettings', this.onCoreSettingsUpdate);
-        this.stopXAppList?.();
-        this.stopXAppList = undefined;
+        this.stopXApp?.();
+        this.stopXApp = undefined;
     }
 
-    onXAppList = () => {
-        if (this.stopXAppList) this.forceUpdate();
+    onXApp = () => {
+        if (this.stopXApp) this.forceUpdate();
     };
 
     /**
@@ -103,6 +103,15 @@ class NativeItem extends Component<Props, State> {
      * one: Buy for XRP on the XRPL main network, Teleport for XAH on the Xahau main network.
      */
     getShortcut = (): 'buysell' | 'teleport' | undefined => {
+        const { account } = this.props;
+        const wanted = this.getShortcutHere();
+        // Only for an account that the user can sign for (full access, a Tangem card, or its regular key is in
+        // the app): no button to buy or move funds to an account that the user cannot use.
+        return wanted && AccountRepository.isSignable(account) ? wanted : undefined;
+    };
+
+    /** The shortcut of this network and balance, before the check of the account. */
+    getShortcutHere = (): 'buysell' | 'teleport' | undefined => {
         const { account, discreetMode, reorderEnabled, network } = this.props;
         if (reorderEnabled || !NetworkService.hasSwap()) return undefined;
         const nativeAsset = NetworkService.getNativeAsset();
@@ -120,9 +129,10 @@ class NativeItem extends Component<Props, State> {
         return undefined;
     };
 
-    /** Where a shortcut is possible, the xApp list must be recent: a removed xApp takes its button away. */
+    /** Where a shortcut is possible, the app needs the answer of the backend for its xApp. */
     keepShortcutCurrent = () => {
-        if (this.getShortcut()) BackendService.keepXAppListFresh();
+        const shortcut = this.getShortcut();
+        if (shortcut) BackendService.needXApp(AppConfig.xappIdentifiers[shortcut]);
     };
 
     onCoreSettingsUpdate = (coreSettings: CoreModel, changes: Partial<CoreModel>) => {
@@ -247,9 +257,10 @@ class NativeItem extends Component<Props, State> {
 
         const nativeAsset = NetworkService.getNativeAsset();
         const availableBalance = CalculateAvailableBalance(account, true);
-        // A button to an xApp shows only while that xApp is in the xApp list: no button that goes nowhere.
+        // A button to an xApp shows only while the backend knows that xApp here: no button that goes nowhere.
         const wanted = this.getShortcut();
-        const shortcut = wanted && BackendService.isXAppListed(AppConfig.xappIdentifiers[wanted]) ? wanted : undefined;
+        const known = wanted && BackendService.isXAppAvailable(AppConfig.xappIdentifiers[wanted]);
+        const shortcut = known ? wanted : undefined;
         const showBuy = shortcut === 'buysell';
         const showTeleport = shortcut === 'teleport';
 
