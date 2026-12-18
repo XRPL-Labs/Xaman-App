@@ -23,12 +23,12 @@ const styles = StyleSheet.create({
 
 /**
  * The amount as short text: always a whole number, so that a list of amounts with and without decimals reads in
- * one way, and a large amount shows in full. An amount with decimals goes up to the next whole number and gets
- * "~" in front: the text is then not the exact amount. The exact amount is on Home.
+ * one way, and a large amount shows in full. An amount of 1 or more goes down to its whole number. An amount
+ * below 1 is not shown as 0 (the account has an amount): it shows as "~1". The exact amount is on Home.
  */
 export function balanceText(value: number) {
-    const whole = Math.ceil(value);
-    return `${whole === value ? '' : '~'}${Localize.formatNumber(whole, 0)}`;
+    if (value > 0 && value < 1) return `~${Localize.formatNumber(1, 0)}`;
+    return Localize.formatNumber(Math.floor(value), 0);
 }
 
 type PrintProps = {

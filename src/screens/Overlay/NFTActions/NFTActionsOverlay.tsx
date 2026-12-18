@@ -26,7 +26,7 @@ import { AppConfig, AppScreens } from '@common/constants';
 import { Navigator } from '@common/helpers/navigator';
 import { Clipboard } from '@common/helpers/clipboard';
 import { Toast } from '@common/helpers/interface';
-import { SideSafeAreaFill } from '@common/helpers/sideSafeArea';
+import { OverlayEndFill, SideSafeAreaFill } from '@common/helpers/sideSafeArea';
 
 import { Payload, XAppOrigin } from '@common/libs/payload';
 
@@ -453,6 +453,8 @@ class NFTActionsOverlay extends Component<Props, State> {
 
         return (
             <View onTouchStart={this.startTouch} style={styles.root}>
+                {/* next to the element that fades, not in it: that element cuts off what is outside it */}
+                <OverlayEndFill style={{ backgroundColor: interpolateColor, opacity: this.animatedOpacity }} />
                 <Animated.View
                     needsOffscreenAlphaCompositing
                     testID={OVERLAY_TEST_ID}
@@ -464,7 +466,7 @@ class NFTActionsOverlay extends Component<Props, State> {
                         },
                     ]}
                 >
-                    <SideSafeAreaFill style={{ backgroundColor: interpolateColor }} />
+                    <SideSafeAreaFill end={false} style={{ backgroundColor: interpolateColor }} />
                     <AnimatedAndroidPaneCard scrollable={false} style={styles.visibleContent}>
                         <View style={styles.headerContainer} onLayout={this.onHeaderLayout}>
                             <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">

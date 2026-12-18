@@ -8,6 +8,7 @@ import { View, Text, Animated, LayoutAnimation, InteractionManager, KeyboardEven
 import Keyboard from '@common/helpers/keyboard';
 import { AdaptiveOverlayKeyboard } from '@common/helpers/adaptiveOverlayKeyboard';
 import { AndroidWindowSurroundContext, AndroidWindowSurround } from '@common/helpers/androidWindowContext';
+import { OverlayEndFill } from '@common/helpers/sideSafeArea';
 
 import { PasswordInput, Button, Spacer } from '@components/General';
 import AndroidPaneCard from '@components/General/AndroidPaneCard/AndroidPaneCard';
@@ -209,6 +210,7 @@ class PassphraseMethod extends Component<InternalProps, State> {
                 onStartShouldSetResponder={() => true}
                 style={[styles.container, { backgroundColor: interpolateColor }]}
             >
+                <OverlayEndFill style={{ backgroundColor: interpolateColor }} />
                 <AndroidPaneCard ref={this.contentViewRef} {...{ onFocus: this.adaptiveKeyboard.focus }}
                     style={[styles.visibleContent, { marginBottom: offsetBottom }]}>
                     <View style={[AppStyles.row, AppStyles.centerAligned]}>

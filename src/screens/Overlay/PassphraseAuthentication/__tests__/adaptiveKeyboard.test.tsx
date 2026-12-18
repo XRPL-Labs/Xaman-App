@@ -42,7 +42,9 @@ jest.mock('@common/helpers/keyboard', () => ({
     __esModule: true, default: { addListener: jest.fn(), removeListener: jest.fn(), dismiss: jest.fn() },
 }));
 jest.mock('@common/helpers/navigator', () => ({ Navigator: { dismissOverlay: () => mockDismiss() } }));
-jest.mock('@common/helpers/sideSafeArea', () => ({ SideSafeAreaFill: 'SideSafeAreaFill' }));
+jest.mock('@common/helpers/sideSafeArea', () => ({
+    SideSafeAreaFill: 'SideSafeAreaFill', OverlayEndFill: 'OverlayEndFill',
+}));
 jest.mock('@common/helpers/interface', () => ({ Prompt: jest.fn(), VibrateHapticFeedback: jest.fn() }));
 jest.mock('@common/libs/vault', () => ({
     __esModule: true, default: { open: () => mockVaultOpen() },

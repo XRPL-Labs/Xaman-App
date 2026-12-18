@@ -17,6 +17,7 @@ import { Prompt } from '@common/helpers/interface';
 import Keyboard from '@common/helpers/keyboard';
 import { AdaptiveOverlayKeyboard } from '@common/helpers/adaptiveOverlayKeyboard';
 import { AndroidWindowSurroundContext, AndroidWindowSurround } from '@common/helpers/androidWindowContext';
+import { OverlayEndFill } from '@common/helpers/sideSafeArea';
 import AndroidPaneCard from '@components/General/AndroidPaneCard/AndroidPaneCard';
 import { AndroidPinEntrySlot } from '@components/General/SecurePinInput/AndroidPinEntry';
 
@@ -301,6 +302,7 @@ class PasscodeMethod extends Component<InternalProps, State> {
                 style={[styles.container, { backgroundColor: interpolateColor },
                     ...(fullPane ? [{ marginTop: androidWindowSurround?.topInset ?? 0 }] : [])]}
             >
+                <OverlayEndFill style={{ backgroundColor: interpolateColor }} />
                 <AndroidPaneCard ref={this.contentViewRef} {...{ onFocus: this.adaptiveKeyboard.focus }}
                     style={[styles.visibleContent, { marginBottom: offsetBottom },
                         ...(fullPane ? [{ paddingTop: 8, paddingBottom: 8, paddingLeft: 8, paddingRight: 8 }] : [])]}>

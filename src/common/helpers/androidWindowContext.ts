@@ -17,3 +17,9 @@ export type AndroidWindowSurround = {
 };
 
 export const AndroidWindowSurroundContext = createContext<AndroidWindowSurround | undefined>(undefined);
+
+/**
+ * The height of the navigation area at the end of the screen that the backdrop of this overlay goes on behind.
+ * 0 for every screen and overlay that stays above that area.
+ */
+export const AndroidOverlayEndContext = createContext(0);

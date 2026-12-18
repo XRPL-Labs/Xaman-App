@@ -64,7 +64,7 @@ import { XAppBrowserModalProps } from '@screens/Modal/XAppBrowser';
 import { ReviewTransactionModalProps } from '@screens/Modal/ReviewTransaction';
 
 import { AppStyles } from '@theme';
-import { SideSafeAreaFill } from '@common/helpers/sideSafeArea';
+import { OverlayEndFill, SideSafeAreaFill } from '@common/helpers/sideSafeArea';
 
 import styles, { BUTTONS_SPACER, WHITE_BUTTONS_SPACER } from './styles';
 
@@ -1564,6 +1564,8 @@ class TokenSettingsOverlay extends Component<Props, State> {
                 onTouchStart={this.startTouch}
                 style={visibilityAndPointer}
             >
+                {/* next to the element that fades, not in it: that element cuts off what is outside it */}
+                <OverlayEndFill style={{ backgroundColor: interpolateColor, opacity: this.animatedOpacity }} />
                 <Animated.View
                     needsOffscreenAlphaCompositing
                     testID="currency-settings-overlay"
@@ -1575,7 +1577,7 @@ class TokenSettingsOverlay extends Component<Props, State> {
                         },
                     ]}
                 >
-                    <SideSafeAreaFill style={{ backgroundColor: interpolateColor }} />
+                    <SideSafeAreaFill end={false} style={{ backgroundColor: interpolateColor }} />
                     <AnimatedAndroidPaneCard scrollable={false} style={[
                         styles.visibleContent,
                     ]}>

@@ -70,7 +70,7 @@ it.each(['light', 'dark', 'moonlight', 'royal'] as const)('uses the %s theme wit
     expect(color('First')).toBe(StyleService.value('$textPrimary'));
     expect(color(second.address)).toBe(StyleService.value('$textSecondary'));
     expect(color(Localize.t('account.readOnly'))).toBe(StyleService.value('$textSecondary'));
-    expect(color('~1,234,568')).toBe(StyleService.value('$textPrimary'));
+    expect(color('1,234,567')).toBe(StyleService.value('$textPrimary'));
     expect(color('0')).toBe(StyleService.value('$textPrimary'));
     const icons = tree.root.findAllByType(TokenIcon);
     expect(icons).toHaveLength(2);
@@ -93,7 +93,7 @@ it('masks addresses and native amounts while keeping the asset and access label 
     expect(text()).toContain('••••');
     expect(text()).toContain(Localize.t('account.fullAccess'));
     expect(text()).not.toContain(first.address);
-    expect(text()).not.toContain('~1,234,568');
+    expect(text()).not.toContain('1,234,567');
     expect(tree.root.findAllByType(TokenIcon)).toHaveLength(2);
 });
 

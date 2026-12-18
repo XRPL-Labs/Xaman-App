@@ -50,7 +50,9 @@ jest.mock('react-native', () => ({
 jest.mock('xumm-string-decode', () => ({ StringType: { XrplDestinationTag: 'tag' } }));
 jest.mock('@common/helpers/navigator', () => ({ Navigator: { dismissOverlay: () => mockDismiss() } }));
 jest.mock('@common/helpers/images', () => ({ Images: {} }));
-jest.mock('@common/helpers/sideSafeArea', () => ({ SideSafeAreaFill: 'SideSafeAreaFill' }));
+jest.mock('@common/helpers/sideSafeArea', () => ({
+    SideSafeAreaFill: 'SideSafeAreaFill', OverlayEndFill: 'OverlayEndFill',
+}));
 jest.mock('../../../common/helpers/androidKeyboardGeometry', () => ({
     watchAndroidKeyboardGeometry: () => () => undefined,
 }));

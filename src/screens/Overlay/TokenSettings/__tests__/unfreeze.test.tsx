@@ -77,7 +77,9 @@ jest.mock('@common/helpers/navigator', () => ({
     },
 }));
 jest.mock('@common/helpers/clipboard', () => ({ Clipboard: { setString: jest.fn() } }));
-jest.mock('@common/helpers/sideSafeArea', () => ({ SideSafeAreaFill: 'SideSafeAreaFill' }));
+jest.mock('@common/helpers/sideSafeArea', () => ({
+    SideSafeAreaFill: 'SideSafeAreaFill', OverlayEndFill: 'OverlayEndFill',
+}));
 jest.mock('@common/constants', () => ({
     AppScreens: {
         Overlay: { TokenSettings: 'TokenSettings', Alert: 'Alert' },

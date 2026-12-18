@@ -8,7 +8,9 @@ import { AndroidLayoutSize, androidWindowFrame, getAndroidFoldLayout } from './a
 import {
     AndroidMultiWindowState, getAndroidMultiWindowState, subscribeAndroidMultiWindowState,
 } from './androidMultiWindow';
-import { AndroidWindowFreeAreaContext, AndroidWindowSurroundContext } from './androidWindowContext';
+import {
+    AndroidOverlayEndContext, AndroidWindowFreeAreaContext, AndroidWindowSurroundContext,
+} from './androidWindowContext';
 import { FoldPhone, FoldPhoneState, foldPhoneStateFor } from './foldPhone';
 
 // Keep React's own statics on the screen, as the iOS side-safe-area wrapper does.
@@ -38,6 +40,24 @@ export const BOTTOM_PANEL_OVERLAYS = new Set([
     'overlay.SelectCurrency', 'overlay.SelectFee', 'overlay.ShareAccount', 'overlay.SwitchAccount',
     'overlay.SwitchNetwork', 'overlay.TokenHolders', 'overlay.XAppInfo',
 ]);
+
+// The overlays that are a card on a dimmed backdrop. With gesture navigation the native side gives them the whole
+// screen too, and this wrapper keeps their content above the navigation area itself: the layout of the overlay is
+// the one it always had. Its backdrop then goes on behind that area (OverlayEndFill in sideSafeArea.tsx), where
+// the app showed in full brightness before.
+export const DIM_OVERLAYS = new Set([
+    'overlay.Alert', 'overlay.ChangeLog', 'overlay.ConfirmDestinationTag', 'overlay.ConnectionIssue',
+    'overlay.FlaggedDestination', 'overlay.NFTActions', 'overlay.NetworkRailsSync',
+    'overlay.PassphraseAuthentication', 'overlay.SwitchAssetCategory', 'overlay.TokenSettings', 'overlay.Vault',
+]);
+// A navigation area that is higher than this has buttons in it (three-button navigation). Their symbols take
+// their colour from the app behind them: on a dimmed backdrop they would be hard to see. Those phones keep the
+// navigation area as it was.
+export const GESTURE_NAVIGATION_MOST = 32;
+export const dimOverlayEnd = (screenName?: string, inset: number = AppSizes.safeAreaBottomInset): number => (
+    screenName !== undefined && DIM_OVERLAYS.has(screenName) && inset > 0 && inset <= GESTURE_NAVIGATION_MOST
+        ? inset : 0
+);
 
 const wrappers = new WeakMap<object, ComponentType<any>>();
 
@@ -108,8 +128,14 @@ export const withAndroidWindowLayout = <P extends object>(Screen: ComponentType<
             this.multiWindowSubscription?.remove();
         }
 
+        // The room below the content of an overlay with a dimmed backdrop: a constant of the screen.
+        overlayEnd = () => ((this.props as { componentType?: string }).componentType === 'OVERLAY'
+            ? dimOverlayEnd((Screen as { screenName?: string }).screenName) : 0);
+
         onLayout = ({ nativeEvent }: LayoutChangeEvent) => {
-            const { width, height } = nativeEvent.layout;
+            const { width } = nativeEvent.layout;
+            // the room of the content, as the native padding gave it before
+            const height = nativeEvent.layout.height - this.overlayEnd();
             if (!this.mounted || !(width > 0) || !(height > 0)) return;
             this.setState((state) => state.view?.width === width && state.view?.height === height
                 ? null : { view: { width, height } });
@@ -174,10 +200,17 @@ export const withAndroidWindowLayout = <P extends object>(Screen: ComponentType<
                 };
             }
             const isOverlay = (this.props as { componentType?: string }).componentType === 'OVERLAY';
-            const toScreenEnd = isOverlay && BOTTOM_PANEL_OVERLAYS.has((Screen as { screenName?: string }).screenName!);
+            const { screenName } = Screen as { screenName?: string };
+            const toScreenEnd = isOverlay && BOTTOM_PANEL_OVERLAYS.has(screenName!);
+            // The native side gives an overlay with a dimmed backdrop the whole screen (the mark). The content keeps
+            // the room that it had, above the navigation area: only its backdrop is drawn below that room. No view
+            // goes between this one and the screen: the navigation library reads the place of the screen's root to
+            // know if a touch is for the overlay (an overlay that hides itself lets touches through).
+            const dimEnd = this.overlayEnd();
             return (
-                <View testID="android-window-layout" style={FLEX} pointerEvents="box-none" onLayout={this.onLayout}
-                    nativeID={toScreenEnd ? OVERLAY_TO_SCREEN_END : undefined} collapsable={false}>
+                <View testID="android-window-layout" style={dimEnd ? [FLEX, { paddingBottom: dimEnd }] : FLEX}
+                    pointerEvents="box-none" onLayout={this.onLayout}
+                    nativeID={toScreenEnd || dimEnd ? OVERLAY_TO_SCREEN_END : undefined} collapsable={false}>
                     {fold && hasFreeArea && !isOverlay && frame && (
                         <View
                             style={[FREE_SIDE, { width: frame.left, height: frame.height }]}
@@ -190,8 +223,10 @@ export const withAndroidWindowLayout = <P extends object>(Screen: ComponentType<
                     <View style={style} pointerEvents="box-none">
                         <AndroidWindowFreeAreaContext.Provider value={hasFreeArea}>
                             <AndroidWindowSurroundContext.Provider value={surround}>
-                                {/* eslint-disable-next-line react/jsx-props-no-spreading */}
-                                <Screen {...this.props} />
+                                <AndroidOverlayEndContext.Provider value={dimEnd}>
+                                    {/* eslint-disable-next-line react/jsx-props-no-spreading */}
+                                    <Screen {...this.props} />
+                                </AndroidOverlayEndContext.Provider>
                             </AndroidWindowSurroundContext.Provider>
                         </AndroidWindowFreeAreaContext.Provider>
                     </View>

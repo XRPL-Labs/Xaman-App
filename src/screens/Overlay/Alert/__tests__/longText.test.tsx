@@ -25,7 +25,9 @@ jest.mock('react-native', () => ({
     Animated: { View: 'AnimatedView', Value: class { interpolate() { return 'value'; } } },
 }));
 jest.mock('@common/helpers/navigator', () => ({ Navigator: {} }));
-jest.mock('@common/helpers/sideSafeArea', () => ({ SideSafeAreaFill: 'SideSafeAreaFill' }));
+jest.mock('@common/helpers/sideSafeArea', () => ({
+    SideSafeAreaFill: 'SideSafeAreaFill', OverlayEndFill: 'OverlayEndFill',
+}));
 jest.mock('@common/constants', () => ({ AppScreens: { Overlay: { Alert: 'Alert' } } }));
 jest.mock('@components/General', () => ({ Button: 'Button', Spacer: 'Spacer', Icon: 'Icon' }));
 jest.mock('@components/General/AndroidPaneCard/AndroidPaneCard', () => ({

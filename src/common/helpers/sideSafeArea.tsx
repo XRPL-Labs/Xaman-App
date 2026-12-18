@@ -52,7 +52,7 @@ import { GetVerticalBarEdge } from './device';
 import { FoldPhone, FoldPhoneState, foldPhoneStateFor } from './foldPhone';
 import { getAndroidFoldLayout, supportsAndroidWindowLayout } from './androidWindow';
 import { withAndroidWindowLayout } from './androidWindowLayout';
-import { AndroidWindowFreeAreaContext } from './androidWindowContext';
+import { AndroidWindowFreeAreaContext, AndroidOverlayEndContext } from './androidWindowContext';
 
 /* Types ==================================================================== */
 export type SideInsets = { left: number; right: number };
@@ -535,21 +535,41 @@ const ANDROID_FREE_RIGHT: ViewStyle = {
     position: 'absolute', right: -FREE_SIDE_REACH, width: FREE_SIDE_REACH,
     top: -FREE_SIDE_REACH, bottom: -FREE_SIDE_REACH,
 };
-const AndroidWindowBackdrop = ({ style }: { style?: Animated.WithAnimatedValue<StyleProp<ViewStyle>> }) => {
+type FillStyle = Animated.WithAnimatedValue<StyleProp<ViewStyle>>;
+
+/**
+ * Android, an overlay with a dimmed backdrop (DIM_OVERLAYS in androidWindowLayout.tsx): the backdrop goes on behind
+ * the navigation area at the end of the screen. The element that draws the backdrop has this as a child, with the
+ * colour of the backdrop. It is drawn below that element, in the room that the wrapper of the overlay keeps free.
+ * Renders nothing for every other screen, and on a phone that keeps its navigation area as it was.
+ *
+ * An element with its own opacity and `needsOffscreenAlphaCompositing` cuts off what is outside it while it fades:
+ * put this next to such an element (with the same opacity), not in it, and give its SideSafeAreaFill `end={false}`.
+ */
+const overlayEndStrip = (end: number): ViewStyle => (
+    { position: 'absolute', left: 0, right: 0, bottom: -end, height: end }
+);
+export const OverlayEndFill = ({ style }: { style?: FillStyle }) => {
+    const end = useContext(AndroidOverlayEndContext);
+    if (!(end > 0)) return null;
+    return <Animated.View testID="overlay-end-fill" pointerEvents="none" style={[overlayEndStrip(end), style]} />;
+};
+
+const AndroidWindowBackdrop = ({ style, end }: { style?: FillStyle; end: boolean }) => {
     const free = useContext(AndroidWindowFreeAreaContext);
-    if (!free) return null;
     return (
         <>
-            <Animated.View style={[ANDROID_FREE_LEFT, style]} />
-            <Animated.View style={[ANDROID_FREE_RIGHT, style]} />
+            {free && <Animated.View style={[ANDROID_FREE_LEFT, style]} />}
+            {free && <Animated.View style={[ANDROID_FREE_RIGHT, style]} />}
+            {end && <OverlayEndFill style={style} />}
         </>
     );
 };
 
-export const SideSafeAreaFill = ({ style }: { style?: Animated.WithAnimatedValue<StyleProp<ViewStyle>> }) => {
+export const SideSafeAreaFill = ({ style, end = true }: { style?: FillStyle; end?: boolean }) => {
     const sides = reach();
     if (!sides) {
-        if (supportsAndroidWindowLayout()) return <AndroidWindowBackdrop style={style} />;
+        if (supportsAndroidWindowLayout()) return <AndroidWindowBackdrop style={style} end={end} />;
         return null;
     }
     const R = FREE_SIDE_REACH;
