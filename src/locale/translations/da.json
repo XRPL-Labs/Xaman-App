@@ -917,6 +917,7 @@
     "enterCurrencyCodeOrName": "Angiv valutakode eller navn",
     "enterName": "Angiv et navn",
     "themeAutoSwitch": "Skift automatisk mellem lys/mørk tilstand",
+    "iconsInAccountSwitcher": "Ikoner i kontovælgeren",
     "notChangingYetBecauseLightMode": "Din enhed er i øjeblikket i lys tilstand, og automatisk skift er aktiveret.",
     "contactAlreadyExist": "Kontakten findes allerede",
     "contactSuccessSaved": "Kontaktpersonen er tilføjet",

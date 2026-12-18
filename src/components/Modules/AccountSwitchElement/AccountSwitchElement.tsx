@@ -28,6 +28,7 @@ interface Props {
     containerStyle?: ViewStyle | ViewStyle[];
     noPadding?: boolean;
     nightPrint?: boolean;
+    lightChevron?: boolean;
     single?: boolean;
 }
 
@@ -86,7 +87,7 @@ class AccountSwitchElement extends Component<Props, State> {
     };
 
     render() {
-        const { account, discreet, noPadding, containerStyle, nightPrint, single } = this.props;
+        const { account, discreet, noPadding, containerStyle, nightPrint, single, lightChevron } = this.props;
         const { isSwitcherOpen } = this.state;
 
         if (!account?.isValid()) {
@@ -120,7 +121,7 @@ class AccountSwitchElement extends Component<Props, State> {
                         adjustsFontSizeToFit
                         style={[
                             styles.accountAddressText,
-                            discreet && AppStyles.colorGrey,
+                            discreet && !nightPrint && AppStyles.colorGrey,
                             nightPrint && styles.printAddress,
                         ]}
                     >
@@ -129,7 +130,8 @@ class AccountSwitchElement extends Component<Props, State> {
                 </View>
                 {!single && (
                     <Icon
-                        style={[styles.iconChevron, nightPrint && styles.printChevron]}
+                        style={[styles.iconChevron, nightPrint && styles.printChevron,
+                            lightChevron !== undefined && (lightChevron ? styles.lightChevron : styles.darkChevron)]}
                         size={25}
                         name={isSwitcherOpen ? 'IconChevronUp' : 'IconChevronDown'}
                     />

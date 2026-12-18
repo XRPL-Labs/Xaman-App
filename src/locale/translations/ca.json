@@ -917,6 +917,7 @@
     "enterCurrencyCodeOrName": "Introdueix el codi de la moneda o el nom",
     "enterName": "Si us plau, introdueix un nom",
     "themeAutoSwitch": "Canviar automàticament el mode clar/fosc",
+    "iconsInAccountSwitcher": "Icones al selector de comptes",
     "notChangingYetBecauseLightMode": "El teu dispositiu està actualment en mode clar i canviarà automàticament. El tema de mode fosc seleccionat s'activarà quan el teu dispositiu estigui en mode fosc.",
     "contactAlreadyExist": "El contacte ja existeix",
     "contactSuccessSaved": "Contacte afegit correctament",

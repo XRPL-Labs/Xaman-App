@@ -10,9 +10,7 @@ import AccountService from '@services/AccountService';
 import { AccountModel } from '@store/models';
 
 import { accountListDetails } from '@common/helpers/accountListDetails';
-import AccountChoices, {
-    ROW_ITEM_HEIGHT, listPanelEnd,
-} from '@components/Modules/NightPrint/AccountChoices';
+import AccountChoices, { listPanelEnd, listPanelSize } from '@components/Modules/NightPrint/AccountChoices';
 import { Navigator } from '@common/helpers/navigator';
 
 import { AppScreens } from '@common/constants';
@@ -23,7 +21,7 @@ import Localize from '@locale';
 
 import { AccountAddViewProps } from '@screens/Account/Add';
 
-import { AppStyles, AppSizes } from '@theme';
+import { AppStyles } from '@theme';
 
 /* types ==================================================================== */
 import { Props, State } from './types';
@@ -49,46 +47,18 @@ class SwitchAccountOverlay extends Component<Props, State> {
     constructor(props: Props) {
         super(props);
 
+        const accounts = Array.from(AccountRepository.getAccounts({ hidden: false }).sorted([['order', false]]));
         this.state = {
-            defaultAccount: undefined,
-            accounts: undefined,
-            contentHeight: 0,
-            paddingBottom: 0,
+            defaultAccount: CoreRepository.getDefaultAccount(),
+            accounts,
+            details: accountListDetails(accounts, AccountRepository.getSignableAccounts()),
+            ...listPanelSize(accounts.length),
             balanceRevision: 0,
         };
-
         this.actionPanelRef = React.createRef();
     }
 
     componentDidMount() {
-        const accounts = Array.from(AccountRepository.getAccounts({ hidden: false }).sorted([['order', false]]));
-        const defaultAccount = CoreRepository.getDefaultAccount();
-        const signableAccount = AccountRepository.getSignableAccounts();
-
-        // accounts count or as 3 item height
-        const count = accounts.length < 3 ? 3 : accounts.length;
-
-        // calculate the overlay height
-        const headerContentHeight = AppSizes.scale(33) + 90;
-
-        // a list that fits ends above the navigation area
-        let contentHeight = count * (ROW_ITEM_HEIGHT + 10) + headerContentHeight + listPanelEnd().fit;
-
-        let paddingBottom = 0;
-
-        if (contentHeight > AppSizes.screen.height * 0.9) {
-            contentHeight = AppSizes.screen.height * 0.9;
-            paddingBottom = ROW_ITEM_HEIGHT + AppSizes.safeAreaBottomInset;
-        }
-
-        this.setState({
-            defaultAccount,
-            accounts,
-            details: accountListDetails(accounts, signableAccount),
-            contentHeight,
-            paddingBottom,
-        });
-
         AccountRepository.on('accountUpdate', this.onAccountUpdate);
     }
 
@@ -139,8 +109,6 @@ class SwitchAccountOverlay extends Component<Props, State> {
     render() {
         const { showAddAccountButton, discreetMode } = this.props;
         const { accounts, contentHeight, paddingBottom, defaultAccount, details, balanceRevision } = this.state;
-
-        if (!accounts || !contentHeight) return null;
 
         return (
             <ActionPanel

@@ -51,6 +51,11 @@ export enum MonetizationStatus {
     REQUIRED = 'REQUIRED',
 }
 
+export enum InteractionTypes {
+    APPEARANCE = 'APPEARANCE',
+    MONETIZATION = 'MONETIZATION',
+}
+
 export type NetworkRailsChanges = { [key: string]: { type: NetworkRailsChangesType; value: string }[] };
 
 export type Themes = 'light' | 'dark' | 'moonlight' | 'royal';

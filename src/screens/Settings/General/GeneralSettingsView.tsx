@@ -17,6 +17,7 @@ import { CoreModel } from '@store/models';
 import { Themes } from '@store/types';
 
 import { TouchableDebounce, Header, Switch } from '@components/General';
+import { setAccountIconsEnabled, useAccountIcons } from '@components/Modules/NightPrint/preference';
 
 import Localize from '@locale';
 
@@ -38,6 +39,12 @@ export interface State {
 }
 
 /* Component ==================================================================== */
+const AccountIconsSetting = () => (
+    <SettingsRow label={Localize.t('settings.iconsInAccountSwitcher')}>
+        <Switch testID="icons-in-account-switcher" checked={useAccountIcons()} onChange={setAccountIconsEnabled} />
+    </SettingsRow>
+);
+
 class GeneralSettingsView extends Component<Props, State> {
     static screenName = AppScreens.Settings.General;
 
@@ -362,6 +369,7 @@ class GeneralSettingsView extends Component<Props, State> {
                         {(Object.keys(themeItems) as Themes[])
                             .filter((theme) => !coreSettings.themeAutoSwitch || theme !== 'light')
                             .map((theme) => this.renderThemeButton(theme, themeItems[theme]))}
+                        <AccountIconsSetting />
                     </SettingsSection>
                     <SettingsSection title={Localize.t('global.transactionsAndEvents')}>
                         <SettingsRow label={Localize.t('settings.hideAdvisoryTransactions')}>

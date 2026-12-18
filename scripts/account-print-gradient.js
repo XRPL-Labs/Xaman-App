@@ -21,19 +21,22 @@ const chunk = (type, data) => {
     out.writeUInt32BE(crc(body), body.length + 4);
     return out;
 };
-// A grey picture with alpha: `grey` for each pixel, `alphaAt(x, y)` (0 to 255) as its alpha.
-const picture = (width, height, grey, alphaAt) => {
-    const rows = Buffer.alloc(height * (1 + width * 2));
+// A constant grey or RGB colour with a different alpha at each pixel.
+const picture = (width, height, color, alphaAt) => {
+    const bytes = color.length + 1;
+    const stride = 1 + width * bytes;
+    const rows = Buffer.alloc(height * stride);
     for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
-            rows[y * (1 + width * 2) + 1 + x * 2] = grey;
-            rows[y * (1 + width * 2) + 2 + x * 2] = alphaAt(x, y);
+            const offset = y * stride + 1 + x * bytes;
+            rows.set(color, offset);
+            rows[offset + color.length] = alphaAt(x, y);
         }
     }
     const header = Buffer.alloc(13);
     header.writeUInt32BE(width, 0);
     header.writeUInt32BE(height, 4);
-    header.set([8, 4, 0, 0, 0], 8); // 8 bits, grey with alpha
+    header.set([8, bytes === 2 ? 4 : 6, 0, 0, 0], 8);
     const png = Buffer.concat([
         Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
         chunk('IHDR', header),
@@ -45,12 +48,16 @@ const picture = (width, height, grey, alphaAt) => {
 const folder = path.join(__dirname, '../src/components/Modules/NightPrint');
 
 fs.writeFileSync(path.join(folder, 'gradient.json'),
-    picture(256, 1, 255, x => (x < 16 ? 255 : Math.round(255 * (255 - x) / 239))));
+    picture(256, 1, [255], x => (x < 16 ? 255 : Math.round(255 * (255 - x) / 239))));
 
-// The shade behind the amount on dark artwork: black, a soft glow that is clear at the left and at the top and
-// comes in slowly. It is solid in the right 40% of its width and in the lower quarter of its height; the app
-// gives it the strength that the card needs (the opacity), so the picture itself goes up to solid black.
-// The numbers are in NightPrint.tsx (SHADE_FULL) too.
-const soft = t => { const c = Math.min(1, Math.max(0, t)); return c * c * c * (c * (6 * c - 15) + 10); };
-fs.writeFileSync(path.join(folder, 'shade.json'),
-    picture(64, 32, 0, (x, y) => Math.round(255 * soft((x / 63) / 0.6) * soft((y / 31 - 0.32) / 0.44))));
+// Wide oval behind the balance, centred beyond the bottom right corner. Sample each texel at its centre.
+// Keep this profile in sync with balanceInk.ts, which computes the opacity for the particular artwork.
+const width = 128;
+const height = 64;
+fs.writeFileSync(path.join(folder, 'shade.json'), picture(width, height, [12, 19, 62], (x, y) => {
+    const dx = 1 - (x + 0.5) / width + 16 / 300;
+    const dy = ((1 - (y + 0.5) / height) * 89.5 + 9.5) / 77;
+    const d = Math.hypot(dx, dy);
+    const t = Math.min(1, Math.max(0, (d - 0.65) / 0.35));
+    return Math.round(255 * (1 - t * t * (3 - 2 * t)) * (1 - 0.075 * d * d));
+}));

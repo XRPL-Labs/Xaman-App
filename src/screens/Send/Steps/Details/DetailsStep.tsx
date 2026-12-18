@@ -374,6 +374,7 @@ class DetailsStep extends Component<Props, State> {
                         </View>
                         <AccountPicker
                             nightPrint="send"
+                            discreet={coreSettings?.discreetMode}
                             onSelect={this.onAccountChange}
                             accounts={accounts}
                             selectedItem={source}

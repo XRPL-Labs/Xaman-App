@@ -917,6 +917,7 @@
     "enterCurrencyCodeOrName": "Unesite šifru valute ili ime",
     "enterName": "Molimo vas unesite ime",
     "themeAutoSwitch": "Automatski prebaci način svjetla/tamna",
+    "iconsInAccountSwitcher": "Ikone pri odabiru računa",
     "notChangingYetBecauseLightMode": "Vaš uređaj je trenutno u svijetlom načinu rada i automatski se mijenja. Odabrana tamna tema će postati aktivna kada vaš uređaj bude u tamnom načinu.",
     "contactAlreadyExist": "Kontakt već postoji",
     "contactSuccessSaved": "Kontakt uspješno dodan",

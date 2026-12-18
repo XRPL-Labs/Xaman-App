@@ -63,13 +63,50 @@ static NSArray<NSNumber *> *XamanImageSample(CGImageRef image, BOOL point)
   return sample;
 }
 
+// Separate the ink from its white paper once, so the same PNG works on every card colour.
+static NSString *XamanAccountLogo(UIImage *image)
+{
+  if (!image.CGImage) return nil;
+  const size_t side = 180;
+  CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGContextRef context = CGBitmapContextCreate(NULL, side, side, 8, side * 4, space,
+      kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+  CGColorSpaceRelease(space);
+  if (!context) return nil;
+  CGRect rect = CGRectMake(0, 0, side, side);
+  CGContextSetRGBFillColor(context, 1, 1, 1, 1);
+  CGContextFillRect(context, rect);
+  CGContextTranslateCTM(context, 0, side);
+  CGContextScaleCTM(context, 1, -1);
+  UIGraphicsPushContext(context);
+  [image drawInRect:rect];
+  UIGraphicsPopContext();
+
+  // In premultiplied RGBA subtracting the common white component from all four
+  // channels removes the matte and retains fractional coverage at the edges.
+  uint8_t *pixel = CGBitmapContextGetData(context);
+  for (size_t i = 0; i < side * side; i++, pixel += 4) {
+    uint8_t white = MIN(pixel[0], MIN(pixel[1], pixel[2]));
+    pixel[0] -= white;
+    pixel[1] -= white;
+    pixel[2] -= white;
+    pixel[3] = 255 - white;
+  }
+  CGImageRef logo = CGBitmapContextCreateImage(context);
+  CGContextRelease(context);
+  if (!logo) return nil;
+  NSData *data = UIImagePNGRepresentation([UIImage imageWithCGImage:logo]);
+  CGImageRelease(logo);
+  return data.length ? [@"data:image/png;base64," stringByAppendingString:[data base64EncodedStringWithOptions:0]] : nil;
+}
+
 // Use React Native's image loader/cache; never fetch or decode on the UI thread.
 // A fixed 32x32 sRGB ARGB sample keeps bridge work small and platform-independent.
-- (void)sampleImage:(NSString *)uri point:(BOOL)point resolver:(RCTPromiseResolveBlock)resolve
+- (void)sampleImage:(NSString *)uri point:(BOOL)point asLogo:(BOOL)asLogo resolver:(RCTPromiseResolveBlock)resolve
 {
   NSURLRequest *request = [RCTConvert NSURLRequest:uri];
   RCTImageLoader *loader = [self.bridge moduleForClass:RCTImageLoader.class];
-  if (!request || !loader) { resolve(@[]); return; }
+  if (!request || !loader) { resolve(asLogo ? nil : @[]); return; }
   NSObject *lock = [NSObject new];
   __block BOOL finished = NO;
   RCTImageLoaderCancellationBlock cancel = [loader loadImageWithURLRequest:request
@@ -77,9 +114,11 @@ static NSArray<NSNumber *> *XamanImageSample(CGImageRef image, BOOL point)
       progressBlock:nil partialLoadBlock:nil completionBlock:^(NSError *error, UIImage *image) {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
       @autoreleasepool {
-        NSArray<NSNumber *> *sample = error ? @[] : XamanImageSample(image.CGImage, point);
+        id result;
+        if (asLogo) result = error ? nil : XamanAccountLogo(image);
+        else result = error ? @[] : XamanImageSample(image.CGImage, point);
         @synchronized(lock) { if (finished) return; finished = YES; }
-        resolve(sample);
+        resolve(result);
       }
     });
   }];
@@ -87,7 +126,7 @@ static NSArray<NSNumber *> *XamanImageSample(CGImageRef image, BOOL point)
       dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
     @synchronized(lock) { if (finished) return; finished = YES; }
     if (cancel) cancel();
-    resolve(@[]);
+    resolve(asLogo ? nil : @[]);
   });
 }
 
@@ -95,7 +134,7 @@ RCT_EXPORT_METHOD(getImageSample:(NSString *)uri
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 {
-  [self sampleImage:uri point:NO resolver:resolve];
+  [self sampleImage:uri point:NO asLogo:NO resolver:resolve];
 }
 
 // The exact colours of flat artwork, the same on both platforms.
@@ -103,9 +142,15 @@ RCT_EXPORT_METHOD(getImagePointSample:(NSString *)uri
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 {
-  [self sampleImage:uri point:YES resolver:resolve];
+  [self sampleImage:uri point:YES asLogo:NO resolver:resolve];
 }
 
+RCT_EXPORT_METHOD(getAccountLogo:(NSString *)uri
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+{
+  [self sampleImage:uri point:YES asLogo:YES resolver:resolve];
+}
 
 - (NSArray<NSString *> *)supportedEvents
 {

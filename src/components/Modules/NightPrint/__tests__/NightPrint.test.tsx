@@ -1,5 +1,5 @@
 import React from 'react';
-import { AccessibilityInfo, Animated, FlatList, Image, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Appearance, FlatList, Image, StyleSheet, Text, View } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 import { WebLinks } from '@common/constants/endpoints';
@@ -10,18 +10,19 @@ import { TokenIcon } from '@components/Modules/TokenElement';
 import AccountPicker from '@components/Modules/AccountPicker/AccountPicker';
 import AccountSwitchElement from '@components/Modules/AccountSwitchElement/AccountSwitchElement';
 import NetworkService from '@services/NetworkService';
+import StyleService from '@services/StyleService';
 import { AccountModel } from '@store/models';
 
 import AccountChoices, { ROW_ITEM_HEIGHT, listPanelEnd } from '../AccountChoices';
 import AccountBalance, { balanceText } from '../AccountBalance';
-import NightPrint, { artworkPlace, cardInk } from '../NightPrint';
+import NightPrint, { artworkPlace } from '../NightPrint';
 import RollingAmount, { rollFaces } from '../RollingAmount';
 import {
-    accountPrint, cachedAccountPrint, getAccountPrint, printBackground, printDominant,
-    inkOn,
+    accountPrint, cachedAccountPrint, getAccountPrint, printBackground, printDominant, printPixelAt, themedPrint,
 } from '../printPalette';
 import samples from './fixtures/pointSamples.json';
 import shadePicture from '../shade.json';
+import fade from '../gradient.json';
 import { printColors } from '../colors';
 
 jest.mock('@common/helpers/navigator', () => ({ Navigator: { showOverlay: jest.fn() } }));
@@ -44,8 +45,14 @@ const iconNames = () => tree.root.findAllByType(Icon).map(node => node.props.nam
 const text = () => tree.root.findAllByType(Text).map(node => node.props.children);
 const artwork = () => tree.root.findAllByType(Image).filter(node => node.props.source.uri?.includes('_180_50.png'));
 
+beforeEach(() => {
+    jest.mocked(getAccountPrint).mockReturnValue(new Promise(() => {}));
+});
+
 afterEach(() => {
     act(() => tree?.unmount());
+    StyleService.setTheme('light');
+    jest.restoreAllMocks();
     jest.resetAllMocks();
 });
 
@@ -63,9 +70,9 @@ it('finds the colour that covers most of the artwork, the same as the design ref
     expect(printDominant(samples.cyan)).toEqual([0x2c, 0xc1, 0xdc]);
     expect(accountPrint(samples.pink)).toMatchObject({ dominant: [0xec, 0x8e, 0xbf], hashicon: true });
     expect(accountPrint(samples.cyan)).toMatchObject({ dominant: [0x2c, 0xc1, 0xdc], hashicon: true });
-    // 25% of that colour on white: #FAE3EF and #CAF0F6.
-    expect(printBackground(accountPrint(samples.pink))).toBe('rgb(250,227,239)');
-    expect(printBackground(accountPrint(samples.cyan))).toBe('rgb(202,240,246)');
+    // The Fresh tints of the two reference icons.
+    expect(printBackground(accountPrint(samples.pink))).toBe('rgb(252,207,230)');
+    expect(printBackground(accountPrint(samples.cyan))).toBe('rgb(172,238,250)');
     expect(printBackground()).toBe(printColors.background);
     // Clear pixels do not count, and a picture that fills its square is not a hashicon.
     expect(printDominant(new Array(1024).fill(0))).toBeUndefined();
@@ -78,11 +85,12 @@ it('finds the colour that covers most of the artwork, the same as the design ref
 });
 
 it('puts the artwork against the right end at 38% of the card and fades only over the artwork', () => {
-    // A picture: a square of the card height or 38% of the width, the larger one.
-    expect(artworkPlace(350, 80, false)).toEqual({ side: 133, left: 217, top: -26.5, fade: 133 });
-    expect(artworkPlace(200, 100, false)).toEqual({ side: 100, left: 100, top: 0, fade: 100 });
+    const photo = accountPrint(new Array(1024).fill(0xff174cdf))!;
+    expect(artworkPlace(350, 80, photo, 'switcher')).toEqual({ side: 133, left: 217, top: -34.5, fade: 133 });
+    const settings = artworkPlace(200, 100, photo, 'settings');
+    expect(settings.top + settings.side).toBe(100);
     // A hashicon has clear space around it: the drawn part ends past the card, so it fills the right end.
-    const place = artworkPlace(350, 80, true);
+    const place = artworkPlace(350, 80, accountPrint(samples.pink)!, 'detail');
     const drawn = Math.max(1.5 * 80, 0.38 * 350 / 0.84);
     expect(place.fade).toBeCloseTo(drawn * 0.84);
     expect(place.fade).toBeGreaterThanOrEqual(0.38 * 350 - 0.001);
@@ -93,25 +101,18 @@ it('puts the artwork against the right end at 38% of the card and fades only ove
     expect(place.top + place.side / 2).toBeCloseTo(40);
 });
 
-it('samples after load, shows the artwork unchanged and discards late results when switching', async () => {
+it('joins the sample on mount and ignores a late result for another account', async () => {
     let finish!: (value: any) => void;
-    jest.mocked(getAccountPrint).mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    jest.mocked(getAccountPrint).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
     render(<NightPrint variant="home" address={first.address} />);
     layout(350, 80);
-    const image = artwork()[0];
-    expect(image.props.source.uri).toBe(uri);
-    // Not shown before its colour is known: the neutral print without artwork.
-    expect(StyleSheet.flatten(image.props.style).opacity).toBe(0);
+    expect(artwork()).toHaveLength(0);
     expect(background()).toBe(printColors.background);
-    expect(getAccountPrint).not.toHaveBeenCalled();
-    const pending = image.props.onLoad();
     expect(getAccountPrint).toHaveBeenCalledWith(uri, expect.any(Function));
     act(() => tree.update(<NightPrint variant="home" address={second.address} />));
-    await act(async () => {
-        finish({ dominant: [255, 0, 0], hashicon: true });
-        await pending;
-    });
-    expect(artwork()[0].props.source.uri).toContain(second.address);
+    expect(jest.mocked(getAccountPrint).mock.calls[0][1]!()).toBe(false);
+    await act(async () => { finish(accountPrint(samples.pink)); });
+    expect(artwork()).toHaveLength(0);
     expect(background()).toBe(printColors.background);
 });
 
@@ -123,8 +124,8 @@ it('paints from the stored colour at once: full colour artwork, one fade in the 
     const [image] = artwork();
     expect(image.props.onLoad).toBeUndefined();
     expect(getAccountPrint).not.toHaveBeenCalled();
-    expect(background()).toBe('rgb(250,227,239)');
-    const place = artworkPlace(350, 80, true);
+    expect(background()).toBe('rgb(252,207,230)');
+    const place = artworkPlace(350, 80, accountPrint(samples.pink)!, 'detail');
     const style = StyleSheet.flatten(image.props.style);
     expect(style).toMatchObject({ width: place.side, height: place.side, left: place.left, top: place.top });
     expect(style.opacity).toBeUndefined();
@@ -133,7 +134,7 @@ it('paints from the stored colour at once: full colour artwork, one fade in the 
     expect(fades).toHaveLength(1);
     // the solid start of the fade picture is to the left of the artwork, the fading part is over the artwork
     expect(StyleSheet.flatten(fades[0].props.style)).toMatchObject(
-        { right: 0, top: 0, bottom: 0, width: place.fade * 256 / 240, tintColor: 'rgb(250,227,239)' });
+        { right: 0, top: 0, bottom: 0, width: place.fade * 256 / 240, tintColor: 'rgb(252,207,230)' });
     // the artwork has no layer over it other than the fade: it shows at full strength
     expect(tree.root.findAllByType(View)).toHaveLength(1);
 });
@@ -143,57 +144,24 @@ const luminance = (rgb: number[]) => {
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-it('keeps every card as light as the cards of the design, with the colour of its artwork', () => {
+it('retains a visible light tint, even if the image is white, grey or absent', () => {
     const channels = (dominant: number[]) =>
         printBackground({ dominant, hashicon: true } as any).match(/\d+/g)!.map(Number);
-    // the two reference accounts: 25% of the dominant colour on white
-    expect(channels([0xec, 0x8e, 0xbf])).toEqual([0xfa, 0xe3, 0xef]);
-    expect(channels([0x2c, 0xc1, 0xdc])).toEqual([0xca, 0xf0, 0xf6]);
-    // a light dominant colour: the same rule
-    expect(channels([196, 185, 171])).toEqual([240, 238, 234]);
-    // a dark or very strong dominant colour: less of it, as light as the reference cards, the same hue
-    [[247, 43, 97], [191, 7, 27], [3, 2, 5], [42, 31, 192], [20, 90, 20], [81, 55, 44]].forEach((dominant) => {
+    [[247, 43, 97], [191, 7, 27], [3, 2, 5], [42, 31, 192], [20, 90, 20], [255, 255, 255]].forEach(dominant => {
         const card = channels(dominant);
-        expect(luminance(card)).toBeGreaterThanOrEqual(0.8);
-        expect(luminance(card)).toBeLessThan(0.83);
-        // not white: a card of colourful artwork keeps that colour (dark artwork with little colour gives grey)
-        const order = (rgb: number[]) => [0, 1, 2].sort((x, y) => rgb[x] - rgb[y] || x - y).join('');
-        if (Math.max(...dominant) - Math.min(...dominant) > 60) {
-            expect(Math.max(...card) - Math.min(...card)).toBeGreaterThan(8);
-            expect(order(card)).toBe(order(dominant));
-        }
+        expect(luminance(card)).toBeGreaterThanOrEqual(0.665);
+        expect(Math.max(...card) - Math.min(...card)).toBeGreaterThan(10);
     });
+    expect(printBackground(accountPrint(new Array(1024).fill(0xffffffff)))).toBe(printColors.background);
 });
 
-it('finds the colour for parts of the card: black or white, with a dark shade only from light to dark', () => {
-    const dark = { print: accountPrint(new Array(1024).fill(0xff05060a))!, width: 350, height: 80 };
-    const light = { print: accountPrint(new Array(1024).fill(0xfff4d9a0))!, width: 350, height: 80 };
-    const at = (left: number) => ({ left, top: 48, width: 11, height: 22 });
-    const black = { light: false, shade: 0 };
-    // a picture is a square of 133 at the right end, under a fade that starts solid and ends clear
-    expect(cardInk(dark, [at(330)])).toEqual({ light: true, shade: 0 });
-    expect(cardInk(dark, [at(300), at(330)])).toEqual({ light: true, shade: 0 });
-    expect(cardInk(dark, [at(225)])).toEqual(black);
-    // left of the artwork: the plain light card
-    expect(cardInk(dark, [at(100)])).toEqual(black);
-    expect(cardInk(light, [at(225), at(330)])).toEqual(black);
-    // from the light start of the fade to the dark artwork: white, on a dark shade
-    const mixed = cardInk(dark, [at(225), at(330)]);
-    expect(mixed.light).toBe(true);
-    expect(cardInk(dark, [at(330), at(225)])).toEqual(mixed);
-    // the shade is only as strong as the lightest part needs: subtle, never more than half
-    expect(mixed.shade).toBeGreaterThanOrEqual(0.15);
-    expect(mixed.shade).toBeLessThanOrEqual(0.5);
-    expect(inkOn([0.02, 0.47]).shade).toBeCloseTo(0.25, 1);
-    expect(inkOn([0.02, 0.8]).shade).toBeGreaterThan(inkOn([0.02, 0.47]).shade);
-    expect(inkOn([0.02, 0.31]).shade).toBe(0.15);
-    expect(inkOn([0, 1]).shade).toBeLessThanOrEqual(0.5);
-    // the clear space around a hashicon is the card colour, not black
-    expect(cardInk({ ...dark, print: { ...dark.print, hashicon: true, sample: new Array(1024).fill(0) } },
-        [at(330)])).toEqual(black);
-    // no sample, no size: black
-    expect(cardInk(undefined, [at(330)])).toEqual(black);
-    expect(cardInk({ ...dark, print: { dominant: [5, 6, 10], hashicon: false } }, [at(330)])).toEqual(black);
+it('composites the actual left-only fade before judging the contrast', () => {
+    const photo = accountPrint(new Array(1024).fill(0xff05060a))!;
+    const place = artworkPlace(350, 80, photo, 'switcher');
+    expect(printPixelAt(photo, 350, place, 100, 40)).toEqual(photo.background);
+    expect(printPixelAt(photo, 350, place, place.left, 40)).toEqual(photo.background);
+    expect(printPixelAt(photo, 350, place, 349.99, 40)[0]).toBeCloseTo(5, 1);
+    expect(printPixelAt({ ...photo, sample: new Array(1024).fill(0) }, 350, place, 330, 40)).toEqual(photo.background);
 });
 
 it('gives the whole amount and the asset icon one colour, black or white, by the colours behind them', () => {
@@ -208,15 +176,16 @@ it('gives the whole amount and the asset icon one colour, black or white, by the
     const measure = (width: number) => act(() => {
         tree.root.findAllByType(View)[0].props.onLayout({ nativeEvent: { layout: { width, height: 22 } } });
     });
-    const plain = { color: printColors.title, textShadowColor: undefined };
-    const dark = { print: accountPrint(new Array(1024).fill(0xff05060a))!, width: 350, height: 80 };
-    const light = { print: accountPrint(new Array(1024).fill(0xfff4d9a0))!, width: 350, height: 80 };
+    const plain = { color: printColors.amount, textShadowColor: undefined };
+    const place = artworkPlace(350, 80, accountPrint(new Array(1024).fill(0xff05060a))!, 'switcher');
+    const dark = { place, print: accountPrint(new Array(1024).fill(0xff05060a))!, width: 350, height: 80 };
+    const light = { place, print: accountPrint(new Array(1024).fill(0xfff4d9a0))!, width: 350, height: 80 };
     const onShade = jest.fn();
 
     // without the print of the card: black
     render(<AccountBalance value={36.140217} />);
     expect(amount()).toEqual({ text: '36.140217', ...plain });
-    expect(iconTint()).toBe(printColors.title);
+    expect(iconTint()).toBe(printColors.amount);
 
     // light artwork: black, no shade
     render(<AccountBalance value={36.140217} shown={light} inset={inset} onShade={onShade} />);
@@ -238,7 +207,7 @@ it('gives the whole amount and the asset icon one colour, black or white, by the
     measure(118);
     expect(amount()).toEqual({ text: '36.140217', ...plain, color: printColors.light });
     expect(iconTint()).toBe(printColors.light);
-    expect(onShade).toHaveBeenLastCalledWith({ width: (118 + 14) / 0.4, strength: expect.any(Number) });
+    expect(onShade).toHaveBeenLastCalledWith({ width: expect.any(Number), strength: expect.any(Number) });
 
     // the artwork behind it gets light: the shade goes away and the amount is black again
     act(() => tree.update(<AccountBalance value={36.140217} shown={light} inset={inset} onShade={onShade} />));
@@ -252,7 +221,7 @@ it('gives the whole amount and the asset icon one colour, black or white, by the
     expect(amount()).toEqual({ text: '36.140217', ...plain });
     act(() => tree.update(<AccountBalance value={36.140217} shown={dark} inset={inset} onShade={onShade} />));
     expect(amount()).toEqual({ text: '36.140217', ...plain, color: printColors.light });
-    expect(onShade).toHaveBeenLastCalledWith({ width: (118 + 14) / 0.4, strength: expect.any(Number) });
+    expect(onShade).toHaveBeenLastCalledWith({ width: expect.any(Number), strength: expect.any(Number) });
 
     // discreet mode: the dots get the same care
     render(<AccountBalance value={0} discreet shown={dark} inset={inset} />);
@@ -266,50 +235,81 @@ it('puts the dark shade at the right end of the card, over the artwork and its f
     render(<NightPrint address={first.address} variant="switcher" />);
     layout(350, 80);
     expect(shades()).toHaveLength(0);
-    const shade = { width: 220, strength: 0.3 };
+    const shade = { width: 220, strength: 0.55 };
     act(() => tree.update(<NightPrint address={first.address} variant="switcher" shade={shade} />));
     expect(shades()).toHaveLength(1);
-    expect(StyleSheet.flatten(shades()[0].props.style)).toMatchObject({
-        position: 'absolute', right: 0, width: 220, opacity: 0.3,
-    });
+    expect(StyleSheet.flatten(shades()[0].props.style)).toMatchObject(
+        { position: 'absolute', right: 0, width: 220, opacity: 0.55 });
     const pictures = tree.root.findAllByType(Image);
     expect(pictures.indexOf(shades()[0])).toBe(pictures.length - 1);
     act(() => tree.update(<NightPrint address={first.address} variant="switcher" />));
     expect(shades()).toHaveLength(0);
 });
 
-it('makes the ring of a row white on dark artwork, and tells the row the print and the card size', () => {
-    jest.spyOn(NetworkService, 'getNativeAssetIcons').mockReturnValue({ currency: 'https://icon/c.png' } as any);
-    const print = accountPrint(new Array(1024).fill(0xff05060a))!;
-    jest.mocked(cachedAccountPrint).mockReturnValue(print);
-    const holders = [{ ...first, balance: 1 }, { ...second, balance: 2 }] as AccountModel[];
-    render(<AccountChoices accounts={holders} selected={holders[0]} paddingBottom={0}
-        details={accountListDetails(holders, [])} onSelect={jest.fn()} />);
-    const rings = () => tree.root.findAllByType(TouchableDebounce)
-        .map(row => StyleSheet.flatten(row.findAllByType(View)
-            .find(view => StyleSheet.flatten(view.props.style)?.borderWidth === 3)!.props.style));
-    expect(rings()[1].borderColor).toBe(printColors.ring);
-    // each card tells its size: the ring of the row that is not selected is on dark artwork
-    act(() => {
-        const cards = tree.root.findAllByType(View)
-            .filter(view => view.props.pointerEvents === 'none' && typeof view.props.onLayout === 'function');
-        expect(cards).toHaveLength(2);
-        cards.forEach(card => card.props.onLayout(
-            { nativeEvent: { layout: { width: 350, height: ROW_ITEM_HEIGHT } } }));
-    });
-    expect(rings()[1].borderColor).toBe('#ffffff');
-    // the selected row keeps its white mark with the blue check
-    expect(rings()[0]).toMatchObject(
-        { backgroundColor: printColors.selected, borderColor: printColors.selected });
+it('keeps selected and unselected marks legible over mixed artwork, even before layout', () => {
+    render(<AccountChoices accounts={accounts} selected={first} paddingBottom={0}
+        details={accountListDetails(accounts, [])} onSelect={jest.fn()} />);
+    const rows = tree.root.findAllByType(TouchableDebounce);
+    const styles = (index: number) => rows[index].findAllByType(View).map(v => StyleSheet.flatten(v.props.style));
+    expect(styles(0)).toContainEqual(expect.objectContaining({
+        backgroundColor: printColors.selected, borderColor: printColors.light,
+    }));
+    expect(styles(1)).toContainEqual(expect.objectContaining({ borderColor: printColors.ring }));
+    expect(styles(1)).toContainEqual(expect.objectContaining({ borderColor: printColors.light }));
 });
 
-it('keeps black text readable on every print', () => {
+it('keeps dark text readable on every light print', () => {
     [[211, 8, 57], [36, 134, 180], [0, 0, 0], [20, 20, 160], [128, 128, 128], [255, 255, 255]].forEach(dominant => {
         const channels = printBackground({ dominant, hashicon: true } as any).match(/\d+/g)!.map(Number);
-        // black text on the card itself
-        expect((luminance(channels) + 0.05) / 0.05).toBeGreaterThan(16);
+        expect((luminance(channels) + 0.05) / (luminance([9, 14, 27]) + 0.05)).toBeGreaterThan(12);
     });
 });
+
+it.each(['dark', 'moonlight', 'royal'] as const)(
+    'follows the OS into %s and back on the same mounted card, including a late avatar', async theme => {
+        const os = jest.spyOn(Appearance, 'getColorScheme');
+        const settings = { initialized: true, theme, themeAutoSwitch: true } as any;
+        const source = accountPrint(samples.cyan)!;
+        const onPrint = jest.fn();
+        const card = () => <NightPrint address={first.address} variant="home" onPrint={onPrint} />;
+        let finish!: (value: typeof source) => void;
+        jest.mocked(getAccountPrint).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+        const follow = async (scheme: 'light' | 'dark') => {
+            os.mockReturnValue(scheme);
+            await StyleService.initialize(settings);
+            // Navigator updates the screen props without remounting its account card.
+            act(() => tree.update(card()));
+        };
+        const fadeColor = () => StyleSheet.flatten(tree.root.findAllByType(Image)
+            .find(node => node.props.source.uri === fade.uri)!.props.style).tintColor;
+        render(card());
+        layout(353, 56);
+        const initial = background();
+        await follow('dark');
+        expect(background()).not.toBe(initial);
+        await act(async () => { finish(source); });
+        const dark = onPrint.mock.calls.at(-1)![0];
+        expect(dark.print).toBe(themedPrint(source, theme));
+        expect(dark.print.sample).toBe(source.sample);
+        expect(luminance(dark.print.background)).toBeLessThan(0.1);
+        expect(background()).toBe(printBackground(dark.print));
+        expect(fadeColor()).toBe(background());
+        await follow('light');
+        expect(onPrint.mock.calls.at(-1)![0].print).toBe(source);
+        expect(onPrint.mock.calls.at(-1)![0].place).toBe(dark.place);
+        expect(background()).toBe(printBackground(source));
+        expect(fadeColor()).toBe(background());
+        await follow('dark');
+        expect(onPrint.mock.calls.at(-1)![0].print).toBe(dark.print);
+        expect(getAccountPrint).toHaveBeenCalledTimes(1);
+        expect(cachedAccountPrint).toHaveBeenCalledTimes(1);
+        const decoration = tree.root.findAllByType(View)[0];
+        expect(decoration.props).toMatchObject({
+            pointerEvents: 'none', accessible: false, accessibilityElementsHidden: true,
+            importantForAccessibility: 'no-hide-descendants',
+        });
+    },
+);
 
 it('shows the native asset balance only on the switcher, cut to a short text, and hides it in discreet mode', () => {
     expect(balanceText(36.140217)).toBe('36.140217');

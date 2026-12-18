@@ -10,8 +10,8 @@ export interface Props {
 
 export interface State {
     defaultAccount?: AccountModel;
-    accounts?: AccountModel[];
-    details?: ReturnType<typeof accountListDetails>;
+    accounts: AccountModel[];
+    details: ReturnType<typeof accountListDetails>;
     contentHeight: number;
     paddingBottom: number;
     balanceRevision: number;

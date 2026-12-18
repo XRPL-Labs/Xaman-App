@@ -1,9 +1,23 @@
 import { NativeModules } from 'react-native';
 
+import type { Themes } from '@store/types';
+import { ColorsTheme } from '@theme/colors';
 import { printColors } from './colors';
 
-type RGB = [number, number, number];
-export type AccountPrint = { dominant: RGB; hashicon: boolean; sample?: number[] };
+export type RGB = [number, number, number];
+export type Place = { side: number; left: number; top: number; fade: number };
+export type AccountPrint = {
+    dominant: RGB;
+    hashicon: boolean;
+    sample?: number[];
+    background?: RGB;
+    // The centre and longest side of visible logo ink, as fractions of the avatar square.
+    bounds?: { x: number; y: number; size: number };
+    paper?: boolean;
+    logo?: string;
+    darkInk?: boolean;
+    logoTint?: RGB;
+};
 
 // The colour that covers most of the artwork: the 32x32 point sample of the image, similar shades in one group
 // (24 levels wide per channel), each pixel counted by its opacity. A hashicon has groups of almost the same size:
@@ -35,118 +49,201 @@ export function printDominant(pixels: number[]): RGB | undefined {
     return best;
 }
 
-const luminance = (rgb: number[]) => {
+export const luminance = (rgb: number[]) => {
     const [r, g, b] = rgb.map(c => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-// As light as the cards of the design reference (their luminance is 0.81 and 0.82).
-const LIGHT_ENOUGH = 0.8;
-const tint = (dominant: RGB, share: number) =>
-    dominant.map(channel => Math.round(255 * (1 - share) + channel * share)) as RGB;
+const chroma = (rgb: number[]) => Math.max(...rgb) - Math.min(...rgb);
+const rgbOf = (p: number): RGB => [(p >>> 16) & 255, (p >>> 8) & 255, p & 255];
+const fallback: RGB = [220, 230, 252];
 
-/**
- * The colour of a card: 25% of the dominant colour on white. A dark or very strong dominant colour would give a
- * card that is darker than the design: it then gets less of the colour, the most that keeps the card as light as
- * the reference. The artwork is always at full strength, so it stands out against the light card.
- */
-const pastels = new Map<string, RGB>();
-function pastel(dominant: RGB): RGB {
-    const key = dominant.join(',');
-    let colour = pastels.get(key);
-    if (!colour) {
-        let share = 0.25;
-        colour = tint(dominant, share);
-        while (share > 0.02 && luminance(colour) < LIGHT_ENOUGH) {
-            share -= 0.005;
-            colour = tint(dominant, share);
-        }
-        if (pastels.size > 512) pastels.clear();
-        pastels.set(key, colour);
-    }
-    return colour;
+// Fresh: form a light pastel, then increase the distance between its colour channels
+// while keeping the hue and a lower bound on brightness. No per-account palette.
+export function freshTint(dominant: RGB): RGB {
+    if (chroma(dominant) < 24) return fallback;
+    const high = Math.max(...dominant);
+    const lift = high < 130 ? Math.min(2.4, 158 / high) : 1;
+    const colour = dominant.map(channel => Math.round(channel * lift));
+    const mix = (share: number) => colour.map(value => Math.round(255 + (value - 255) * share));
+    let share = 0.28;
+    while (share > 0.02 && luminance(mix(share)) < 0.74) share -= 0.005;
+    const soft = mix(share);
+    const peak = Math.round(Math.max(...soft) + (255 - Math.max(...soft)) * 0.46);
+    const hue = colour.map(value => (Math.max(...colour) - value) / chroma(colour));
+    let spread = Math.max(12, chroma(soft)) * 1.52 + 4;
+    const tint = () => hue.map(channel => Math.round(peak - spread * channel)) as RGB;
+    while (spread > 2 && luminance(tint()) < 0.665) spread -= 0.5;
+    return tint();
 }
 
+/**
+ * The same 32 × 32 point sample on both phones drives colour and placement. Test the actual
+ * padded hexagon silhouette (180 in 280), including its sloping edges. Transparent corners
+ * alone also occur in circular logos, wordmarks and photos with margins.
+ */
 export function accountPrint(pixels: number[]): AccountPrint | undefined {
-    const dominant = printDominant(pixels);
-    if (!dominant) return undefined;
-    // The avatar service draws a hashicon with clear space around it; a picture fills its square.
-    const edges = pixels.length >= 1024 ? [0, 1, 2, 3].flatMap(side => Array.from({ length: 16 }, (_, n) => {
-        const i = n + 8;
-        return pixels[[i, 31 * 32 + i, i * 32, i * 32 + 31][side]];
-    })) : [];
-    const hashicon = edges.length > 0 && edges.every(pixel => ((pixel >>> 24) & 255) < 128);
-    return { dominant, hashicon, sample: pixels.length >= 1024 ? pixels.slice(0, 1024) : undefined };
-}
-
-type Place = { side: number; left: number; top: number; fade: number };
-type Rect = { left: number; top: number; width: number; height: number };
-
-/**
- * The luminance (0 to 1) of the part of a card behind `rect`, as it is on the screen: the artwork at its place in
- * the card, under the fade of the card colour. Undefined when the artwork has no sample.
- */
-export function printLuminanceAt(print: AccountPrint | undefined, cardWidth: number, place: Place, rect: Rect) {
-    if (!print?.sample || !(place.side > 0) || !(rect.width > 0) || !(rect.height > 0)) return undefined;
-    const card = pastel(print.dominant);
-    let sum = 0;
-    for (let row = 0; row < 3; row++) {
-        for (let column = 0; column < 3; column++) {
-            const x = rect.left + rect.width * (column + 0.5) / 3;
-            const y = rect.top + rect.height * (row + 0.5) / 3;
-            const sx = Math.floor((x - place.left) / place.side * 32);
-            const sy = Math.floor((y - place.top) / place.side * 32);
-            const pixel = sx >= 0 && sx < 32 && sy >= 0 && sy < 32 ? print.sample[sy * 32 + sx] : 0;
-            const alpha = Number.isInteger(pixel) ? ((pixel >>> 24) & 255) / 255 : 0;
-            // the part of the card colour over the artwork: all of it where the fade starts, none at the end
-            const fade = Math.min(1, Math.max(0, (cardWidth - x) / place.fade));
-            const art = alpha * (1 - fade);
-            const rgb = [(pixel >>> 16) & 255, (pixel >>> 8) & 255, pixel & 255];
-            sum += luminance(rgb.map((channel, i) => channel * art + card[i] * (1 - art)));
+    if (pixels.length < 1024) return undefined;
+    const sample = pixels.slice(0, 1024);
+    const visible: number[] = []; const edges: number[] = [];
+    const accents: number[] = []; const coloured: number[] = [];
+    let intersection = 0; let union = 0; let white = 0; let edgeWhite = 0; let edgeColour = 0;
+    let darkInk = 0;
+    let left = 32; let top = 32; let right = -1; let bottom = -1;
+    sample.forEach((pixel, index) => {
+        const x = index % 32; const y = index >>> 5;
+        const dx = Math.abs(x - 15.5) * 280 / 32; const dy = Math.abs(y - 15.5) * 280 / 32;
+        const hexagon = dx < 90 && dy < 90 - dx / 2;
+        const opaque = (pixel >>> 24) >= 128;
+        if (hexagon || opaque) union++;
+        if (hexagon && opaque) intersection++;
+        if (!opaque) return;
+        const rgb = rgbOf(pixel);
+        const edge = x < 3 || x >= 29;
+        const paper = Math.min(...rgb) > 235 && chroma(rgb) < 22;
+        const accent = chroma(rgb) >= 48 && Math.max(...rgb) >= 100;
+        visible.push(pixel);
+        if (accent) accents.push(pixel);
+        if (chroma(rgb) >= 28) coloured.push(pixel);
+        if (edge) edges.push(pixel);
+        if (edge && paper) edgeWhite++;
+        if (edge && accent) edgeColour++;
+        if (paper) white++;
+        else {
+            if (Math.max(...rgb) < 150) darkInk++;
+            left = Math.min(left, x); right = Math.max(right, x);
+            top = Math.min(top, y); bottom = Math.max(bottom, y);
         }
+    });
+    if (!visible.length) return undefined;
+    const hashicon = intersection > 0.9 * union;
+    const paper = white > 640 && edgeWhite > 165;
+    const edge = printDominant(edges);
+    let dominant: RGB | undefined;
+    if (hashicon) dominant = printDominant(sample);
+    else if (edge && edges.length >= 90 && edgeColour >= edges.length * 0.45 &&
+        chroma(edge) >= 54 && Math.max(...edge) > 100) dominant = edge;
+    // A small but coherent pigment (e.g. the liquid in a flask) beats the white paper or dark surround.
+    else if (accents.length >= Math.max(9, visible.length * 0.018)) dominant = printDominant(accents);
+    else if (coloured.length >= Math.max(8, visible.length * 0.08)) dominant = printDominant(coloured);
+    if (!dominant) dominant = printDominant(visible)!;
+
+    const print: AccountPrint = { dominant, hashicon, sample, background: freshTint(dominant) };
+    if (!hashicon && (paper || visible.length < 750)) {
+        // White belongs to the subject on transparent PNGs, but to the background on white paper.
+        if (!paper) {
+            sample.forEach((pixel, index) => {
+                if ((pixel >>> 24) < 128) return;
+                const x = index % 32; const y = index >>> 5;
+                left = Math.min(left, x); right = Math.max(right, x);
+                top = Math.min(top, y); bottom = Math.max(bottom, y);
+            });
+        }
+        if (right < left) return undefined;
+        print.bounds = {
+            x: (left + right + 1) / 64, y: (top + bottom + 1) / 64,
+            size: Math.max(right - left + 1, bottom - top + 1) / 32,
+        };
+        print.paper = paper;
+        print.darkInk = darkInk > (visible.length - (paper ? white : 0)) * 0.5;
     }
-    return sum / 9;
+    return print;
 }
 
-// With a shade of full strength under it, white has 3.5 to 1 on the lightest part behind it.
-const WHITE_READABLE = 1.05 / 3.5 - 0.05;
-const SHADE_LEAST = 0.15;
-const SHADE_MOST = 0.5;
-const gamma = (value: number) => (value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055);
-
-/**
- * Black or white for something that lies on parts of a card with these luminances: one colour for all the parts.
- * `shade`: 0, or how strong (0.15 to 0.5) a black shade must be behind the parts. That is when neither colour is
- * readable on all the parts (from the light start of the fade to dark artwork): the answer is white, and the
- * shade is only as strong as the lightest part needs, so it stays subtle.
- */
-export function inkOn(luminances: Array<number | undefined>) {
-    const known = luminances.filter((value): value is number => typeof value === 'number');
-    if (!known.length) return { light: false, shade: 0 };
-    // the worst place for black is the darkest one, for white the lightest one
-    const lightest = Math.max(...known);
-    const black = (Math.min(...known) + 0.05) / 0.05;
-    const white = 1.05 / (lightest + 0.05);
-    if (Math.max(black, white) < 3) {
-        // black over a colour scales its gamma values: the part of them that must go
-        const needed = 1 - gamma(WHITE_READABLE) / gamma(lightest);
-        return { light: true, shade: Math.min(SHADE_MOST, Math.max(SHADE_LEAST, needed)) };
-    }
-    return { light: white > black, shade: 0 };
+const cardColour = (print: AccountPrint) => print.background ?? freshTint(print.dominant);
+// Blend the icon into the active theme's own surface. Keep enough pigment for very
+// dark marks and cap brightness so white text remains readable even on yellow cards.
+const rgbHex = (hex: string) => rgbOf(parseInt(hex.slice(1), 16));
+function darkTint(dominant: RGB, theme: Themes): RGB {
+    const base = rgbHex(ColorsTheme[theme].background);
+    const tint = rgbHex(ColorsTheme[theme].tint);
+    const pigment = chroma(dominant) < 24 ? [87, 131, 224] : dominant;
+    const gain = 230 / Math.max(...pigment);
+    const mix = (share: number) => base.map((value, i) => Math.round(
+        (value * 0.6 + tint[i] * 0.4) * (1 - share) + pigment[i] * gain * share,
+    )) as RGB;
+    let share = 0.31;
+    while (share > 0.1 && luminance(mix(share)) > 0.085) share -= 0.01;
+    return mix(share);
 }
 
-export const printBackground = (print?: AccountPrint) => (print
-    ? `rgb(${pastel(print.dominant).join(',')})`
-    : printColors.background);
+// The URI cache owns the original sample and transparent logo. Each theme gets a
+// separate contrast cache without another request, native decode or pixel analysis.
+const themed = new WeakMap<AccountPrint, Partial<Record<Themes, AccountPrint>>>();
+export function themedPrint(source: AccountPrint, theme: Themes): AccountPrint {
+    if (theme === 'light') return source;
+    const variants = themed.get(source) ?? {};
+    const hit = variants[theme];
+    if (hit) return hit;
+    const print = { ...source, background: darkTint(source.dominant, theme) };
+    if (source.darkInk && (!source.paper || source.logo)) print.logoTint = cardColour(source);
+    variants[theme] = print;
+    themed.set(source, variants);
+    return print;
+}
 
-// One sample per image for the session, two at a time, and none for a row that is gone before its turn.
+export const rgbString = (color: RGB) => `rgb(${color.join(',')})`;
+const fallbacks: Partial<Record<Themes, string>> = { light: printColors.background };
+export const printBackground = (print?: AccountPrint, theme: Themes = 'light') => {
+    if (print) return rgbString(cardColour(print));
+    if (!fallbacks[theme]) fallbacks[theme] = rgbString(darkTint([0, 0, 0], theme));
+    return fallbacks[theme]!;
+};
+
+// Sample the same crop, alpha and one-sided fade that NightPrint draws. Coordinates outside
+// a contained logo always land on the card, including the space reserved for the balance.
+export function printPixelAt(print: AccountPrint, cardWidth: number, place: Place, x: number, y: number): RGB {
+    const card = cardColour(print);
+    const sx = Math.floor((x - place.left) / place.side * 32);
+    const sy = Math.floor((y - place.top) / place.side * 32);
+    if (!print.sample || sx < 0 || sx >= 32 || sy < 0 || sy >= 32) return card;
+    const pixel = print.sample[sy * 32 + sx];
+    const fade = place.fade ? Math.min(1, Math.max(0, (cardWidth - x) / place.fade)) : 0;
+    const rgb = rgbOf(pixel);
+    // Native paper removal subtracts the white component from all premultiplied channels.
+    const paper = print.logo ? Math.min(...rgb) : 0;
+    const art = (pixel >>> 24) / 255 * (1 - fade) * (1 - paper / 255);
+    if (!art) return card;
+    return rgb.map((value, i) => {
+        const ink = print.logoTint?.[i] ?? (value - paper) * 255 / (255 - paper);
+        return ink * art + card[i] * (1 - art);
+    }) as RGB;
+}
+
+// Different URLs can carry the same badge. A fingerprint narrows the lookup, then compare every
+// point before sharing calculations. Never substitute one account's full-resolution image for another.
+const analyses = new Map<number, AccountPrint>();
+function analyseOnce(pixels: number[]) {
+    if (pixels.length !== 1024) return undefined;
+    let key = 0;
+    for (const pixel of pixels) key = Math.imul(key ^ pixel, 16777619);
+    const previous = analyses.get(key);
+    if (previous?.sample?.every((pixel, i) => pixel === pixels[i])) return previous;
+    const print = accountPrint(pixels);
+    if (print) {
+        analyses.set(key, print);
+        if (analyses.size > 48) analyses.delete(analyses.keys().next().value!);
+    }
+    return print;
+}
+
+// Bounded session cache. iOS and Fresco manage image data across launches.
+// A remount can use the analysis synchronously, without a render-time native call.
 const cache = new Map<string, { print?: AccountPrint; expires: number }>();
 type Consumer = () => boolean;
 const pending = new Map<string, { result: Promise<AccountPrint | undefined>; consumers: Consumer[] }>();
 const queue: Array<() => void> = [];
 let active = 0;
 
-export const cachedAccountPrint = (uri: string) => cache.get(uri)?.print;
+export const cachedAccountPrint = (uri: string) => {
+    const cached = cache.get(uri);
+    if (cached?.print) {
+        // Keep frequently visited accounts warm, even after scrolling through a long list.
+        cache.delete(uri);
+        cache.set(uri, cached);
+    }
+    return cached?.print;
+};
 
 export function getAccountPrint(uri: string, isVisible: Consumer = () => true): Promise<AccountPrint | undefined> {
     const cached = cache.get(uri);
@@ -176,12 +273,18 @@ export function getAccountPrint(uri: string, isVisible: Consumer = () => true): 
                     sampleImage(uri),
                     new Promise<undefined>(done => { timer = setTimeout(() => done(undefined), 8000); }),
                 ]);
-                if (Array.isArray(pixels)) print = accountPrint(pixels);
-            } catch { /* No sample: the account keeps the plain print. */ } finally {
+                if (Array.isArray(pixels) && consumers.some(visible => visible())) print = analyseOnce(pixels);
+                if (print?.paper && utils.getAccountLogo && consumers.some(visible => visible())) {
+                    const logo = await utils.getAccountLogo(uri);
+                    if (logo) print = { ...print, logo };
+                }
+            } catch { /* Keep the fallback tint, or the original logo if paper removal failed. */ } finally {
                 clearTimeout(timer);
-                cache.delete(uri);
-                cache.set(uri, { print, expires: print ? Infinity : Date.now() + 30000 });
-                if (cache.size > 256) cache.delete(cache.keys().next().value!);
+                if (consumers.some(visible => visible())) {
+                    cache.delete(uri);
+                    cache.set(uri, { print, expires: print ? Infinity : Date.now() + 30000 });
+                    if (cache.size > 256) cache.delete(cache.keys().next().value!);
+                }
                 pending.delete(uri); active--; resolve(print); queue.shift()?.();
             }
         };

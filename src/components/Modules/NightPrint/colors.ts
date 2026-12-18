@@ -1,14 +1,17 @@
-// The account print is a pastel of the account's own colour, with the same black text in both app themes.
+import StyleService from '@services/StyleService';
+
+// Resolve the text and control tokens through StyleService.create when the app changes theme.
 export const printColors = {
-    title: '#000000',
+    title: StyleService.select({ light: '#090e1b', dark: '$textPrimary' }),
+    amount: '#000000',
     // text and marks on dark artwork
     light: '#ffffff',
-    secondary: '#000000',
-    badge: '#ffffff',
-    badgeText: '#5c667f',
-    ring: '#000000',
-    selected: '#ffffff',
-    check: '#0732d0',
-    // No picture (discreet mode, not loaded yet): a neutral light print.
-    background: '#eceef4',
+    secondary: StyleService.select({ light: '#090e1b', dark: '$textPrimary' }),
+    badge: '$background',
+    badgeText: StyleService.select({ light: '#5c667f', dark: '$textSecondary' }),
+    ring: '#122342',
+    selected: '#0732d0',
+    check: '#ffffff',
+    // The light theme's fallback. Dark fallbacks are blended into each theme's own surface.
+    background: '#dce6fc',
 };

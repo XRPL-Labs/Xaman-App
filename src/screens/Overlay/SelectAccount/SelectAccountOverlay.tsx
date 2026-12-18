@@ -7,9 +7,7 @@ import { View, Text } from 'react-native';
 
 import { AccountModel } from '@store/models';
 
-import AccountChoices, {
-    ROW_ITEM_HEIGHT, listPanelEnd,
-} from '@components/Modules/NightPrint/AccountChoices';
+import AccountChoices, { listPanelEnd, listPanelSize } from '@components/Modules/NightPrint/AccountChoices';
 import { Navigator } from '@common/helpers/navigator';
 
 import { AppScreens } from '@common/constants';
@@ -20,12 +18,13 @@ import { Button, ActionPanel } from '@components/General';
 import Localize from '@locale';
 
 // style
-import { AppStyles, AppSizes } from '@theme';
+import { AppStyles } from '@theme';
 
 /* types ==================================================================== */
 export interface Props {
     accounts: Array<AccountModel>;
     selected: AccountModel;
+    discreet?: boolean;
     onSelect: (account: AccountModel) => void;
     onClose: () => void;
 }
@@ -56,37 +55,8 @@ class SelectAccountOverlay extends Component<Props, State> {
     constructor(props: Props) {
         super(props);
 
-        this.state = {
-            contentHeight: 0,
-            paddingBottom: 0,
-        };
-
+        this.state = listPanelSize(props.accounts.length);
         this.actionPanelRef = React.createRef();
-    }
-
-    componentDidMount() {
-        const { accounts } = this.props;
-
-        // accounts count or as 3 item height
-        const count = accounts.length < 3 ? 3 : accounts.length;
-
-        // calculate the overlay height
-        const headerContentHeight = AppSizes.scale(33) + 90;
-
-        // a list that fits ends above the navigation area
-        let contentHeight = count * (ROW_ITEM_HEIGHT + 10) + headerContentHeight + listPanelEnd().fit;
-
-        let paddingBottom = 0;
-
-        if (contentHeight > AppSizes.screen.height * 0.9) {
-            contentHeight = AppSizes.screen.height * 0.9;
-            paddingBottom = ROW_ITEM_HEIGHT + AppSizes.safeAreaBottomInset;
-        }
-
-        this.setState({
-            contentHeight,
-            paddingBottom,
-        });
     }
 
     onSelect = (account: AccountModel) => {
@@ -115,9 +85,7 @@ class SelectAccountOverlay extends Component<Props, State> {
 
     render() {
         const { contentHeight, paddingBottom } = this.state;
-        const { accounts, selected } = this.props;
-
-        if (!accounts || !contentHeight) return null;
+        const { accounts, selected, discreet } = this.props;
 
         return (
             <ActionPanel height={contentHeight} onSlideDown={this.onClose} ref={this.actionPanelRef}
@@ -143,6 +111,7 @@ class SelectAccountOverlay extends Component<Props, State> {
                 <AccountChoices
                     accounts={accounts}
                     selected={selected}
+                    hideArtwork={discreet}
                     onSelect={this.onSelect}
                     paddingBottom={paddingBottom + listPanelEnd().list}
                 />

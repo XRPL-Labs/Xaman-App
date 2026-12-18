@@ -917,6 +917,7 @@
     "enterCurrencyCodeOrName": "Oppgi valutakode eller navn",
     "enterName": "Vennligst legg inn et navn",
     "themeAutoSwitch": "Bytt automatisk lys/mørk modus",
+    "iconsInAccountSwitcher": "Ikoner i kontovelgeren",
     "notChangingYetBecauseLightMode": "Enheten din er for øyeblikket i lys modus og bytter automatisk. Det valgte mørke modus-temaet vil bli aktivt når enheten din er i mørk modus.",
     "contactAlreadyExist": "Kontakt finnes allerede",
     "contactSuccessSaved": "Kontakten ble lagt til",

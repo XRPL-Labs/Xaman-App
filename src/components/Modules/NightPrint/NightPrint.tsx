@@ -1,121 +1,141 @@
-import React, { memo, useEffect, useRef, useState } from 'react';
-import { Image, LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import React, { memo, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { Dimensions, Image, LayoutChangeEvent, StyleSheet, View } from 'react-native';
 
-import { WebLinks } from '@common/constants/endpoints';
+import type { CardShade } from './balanceInk';
+import { avatarUri } from './prefetch';
+import { accountIconsEnabled } from './preference';
+import StyleService from '@services/StyleService';
+import type { Themes } from '@store/types';
 import {
-    AccountPrint, cachedAccountPrint, getAccountPrint, inkOn, printBackground, printLuminanceAt,
+    AccountPrint, cachedAccountPrint, getAccountPrint, luminance, Place, printBackground, printPixelAt,
+    rgbString, themedPrint,
 } from './printPalette';
 
-// scripts/account-print-gradient.js bakes the fade once for both platforms.
+// scripts/account-print-gradient.js bakes the fade and the oval once for both platforms.
 import fade from './gradient.json';
 import shadePicture from './shade.json';
 
-const radius = { home: 11, single: 11, switcher: 18, settings: 16, detail: 16, flow: 13 };
-
-export type PrintOnCard = { print: AccountPrint; width: number; height: number };
+const radius = { home: 11, single: 11, switcher: 18, picker: 18, settings: 16, detail: 16, reference: 13, flow: 13 };
+type Variant = keyof typeof radius;
+type Size = { width: number; height: number };
+export type PrintOnCard = Size & { print: AccountPrint; place: Place };
 type Props = {
     address?: string;
-    variant: keyof typeof radius;
-    /** The print of the artwork and the size of the card, when both are known (and when one changes). */
-    onPrint?: (shown: PrintOnCard) => void;
-    /**
-     * A dark shade at the right end of the card, for white text on the lower part of dark artwork: its width and
-     * its strength (0 to 1). The shade is a soft glow that comes in from the left and from the top; it has its
-     * strength in the right part (`SHADE_FULL` of its width) of the lowest part of the card.
-     */
+    variant: Variant;
+    onPrint?: (shown?: PrintOnCard) => void;
     shade?: CardShade;
 };
-export type CardShade = { width: number; strength: number };
-
-/** The part of the width of the shade, at its right end, that has the full strength. */
-export const SHADE_FULL = 0.4;
 
 const styles = StyleSheet.create({
     background: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
     artwork: { position: 'absolute' },
-    // Mounted for its load event, not shown: the place of the artwork is known after the colour sample.
-    // About the size it will have, so the picture is not decoded again much larger.
-    waiting: { position: 'absolute', right: 0, top: 0, height: '100%', aspectRatio: 1, opacity: 0 },
-    fade: { position: 'absolute', top: 0, bottom: 0, right: 0 },
-    shade: { position: 'absolute', top: 0, bottom: 0, right: 0 },
+    overlay: { position: 'absolute', top: 0, bottom: 0, right: 0 },
     // Use the existing clear space around the 40pt picker without moving its neighbours.
-    // The same space above and below keeps the two lines of text in the centre of the print.
     flow: { top: -6, bottom: -6 },
 });
 
-// The part of the card width that shows artwork.
 const SHOWN = 0.38;
-// The avatar service draws a hashicon of 180 pixels with 50 clear pixels on each side.
 const CLEAR = 50 / 180;
-// A hashicon is a hexagon with a point at the top and at the bottom: at its right end it is only half as high.
-// 16% of it goes past the end of the card. At that place it is two thirds as high, so a hashicon of 1.5 times
-// the card height fills the end of the card from top to bottom.
 const PAST_END = 0.16;
-// The part of the fade picture that fades; the part before it is solid and lies on the plain print.
 const FADING = 240 / 256;
 
-/**
- * The place of the artwork in a card: against the right end, in its own proportions, in the middle of the height.
- * `fade` is the width of the artwork that shows; the fade goes over exactly that part.
- */
-export function artworkPlace(width: number, height: number, hashicon: boolean) {
-    if (!hashicon) {
-        const side = Math.max(SHOWN * width, height);
-        return { side, left: width - side, top: (height - side) / 2, fade: side };
+// Horizontal centre of the contained subject, leaving room for the trailing control.
+const centre = { switcher: 0.795, picker: 0.795, settings: 0.83, home: 0.81, flow: 0.81,
+    reference: 0.86, single: 0.86, detail: 0.86 };
+
+function calculatePlace(width: number, height: number, print: AccountPrint | null, variant: Variant): Place {
+    if (print?.hashicon) {
+        // A padded hexagon must bleed 16% past the card to fill its right corners.
+        const drawn = Math.max(1.5 * height, SHOWN * width / (1 - PAST_END));
+        const side = drawn * (1 + 2 * CLEAR);
+        const shown = drawn * (1 - PAST_END);
+        return { side, left: width - shown - drawn * CLEAR, top: (height - side) / 2, fade: shown };
     }
-    const drawn = Math.max(1.5 * height, SHOWN * width / (1 - PAST_END));
-    const side = drawn * (1 + 2 * CLEAR);
-    const shown = drawn * (1 - PAST_END);
-    return { side, left: width - shown - drawn * CLEAR, top: (height - side) / 2, fade: shown };
+    const switcher = variant === 'switcher';
+    const settings = variant === 'settings';
+    const compact = variant === 'home' || variant === 'flow' || variant === 'single' || variant === 'reference';
+    if (print && !print.bounds && !compact) {
+        // Full-bleed pictures. Shift their subject up, clear of the amount or Edit.
+        const side = Math.max(SHOWN * width, height * 1.27);
+        const top = settings ? height - side : height * (switcher ? 0.4 : 0.5) - side / 2;
+        return { side, left: width - side, top, fade: side };
+    }
+    // Fit the visible ink, including off-centre logos. Empty margins may extend outside
+    // the card. The subject stays between the address and the ring, above the amount.
+    const bounds = print?.bounds ?? { x: 0.5, y: 0.5, size: 1 };
+    const fit = switcher ? 0.55 : settings ? 0.47 : 0.78;
+    const target = Math.min(height * fit, width * (settings ? 0.15 : 0.14));
+    const side = target / Math.max(0.25, bounds.size);
+    const cx = width * centre[variant];
+    const cy = height * (switcher ? 0.335 : settings ? 0.31 : 0.5);
+    return { side, left: cx - side * bounds.x, top: cy - side * bounds.y, fade: 0 };
 }
 
-type Rect = Parameters<typeof printLuminanceAt>[3];
-
-/**
- * Black or white (`light`) for something on these parts of the card (each from the left and the top of the card):
- * one colour for all the parts. See `inkOn` for `shade`.
- */
-export function cardInk(shown: PrintOnCard | undefined, rects: Rect[]) {
-    if (!shown) return { light: false, shade: 0 };
-    const place = artworkPlace(shown.width, shown.height, shown.print.hashicon);
-    return inkOn(rects.map(rect => printLuminanceAt(shown.print, shown.width, place, rect)));
+// One measured transform per variant. Resizing replaces just that entry, and evicting
+// a print releases its transforms as well as the cached contrast decisions.
+const transforms = new WeakMap<AccountPrint, Partial<Record<Variant, Size & { place: Place }>>>();
+export function artworkPlace(width: number, height: number, print: AccountPrint | null, variant: Variant): Place {
+    if (!print) return calculatePlace(width, height, print, variant);
+    const entries = transforms.get(print) ?? {};
+    const cached = entries[variant];
+    if (cached?.width === width && cached.height === height) return cached.place;
+    const place = calculatePlace(width, height, print, variant);
+    entries[variant] = { width, height, place };
+    transforms.set(print, entries);
+    return place;
 }
 
-type ArtworkProps = Pick<Props, 'variant' | 'onPrint' | 'shade'> & { uri: string };
-const Artwork = ({ uri, variant, onPrint, shade }: ArtworkProps) => {
-    const [print, setPrint] = useState<AccountPrint | null | undefined>(() => cachedAccountPrint(uri));
-    const [size, setSize] = useState<{ width: number; height: number }>();
-    const mounted = useRef(true);
+// Only the two fixed-height lists have interchangeable rows. Reuse an actual measurement
+// on remount and always accept a corrected measurement from native layout.
+const measured: Partial<Record<Variant, Size & { windowWidth: number }>> = {};
+
+// Only hashicons extend behind the bare chevron on compact cards. Read both arms and the tip.
+export function lightChevron(shown?: PrintOnCard) {
+    if (!shown?.print.hashicon) return false;
+    const { print, place, width, height } = shown;
+    const level = (x: number, y: number) => luminance(printPixelAt(print, width, place, width - x, height / 2 + y));
+    return [level(16, -2), level(22, 3), level(28, -2)].filter(value => value < 0.18).length >= 2;
+}
+
+type ArtworkProps = Omit<Props, 'address'> & { uri: string; theme: Themes };
+const Artwork = memo(({ uri, variant, onPrint, shade, theme }: ArtworkProps) => {
+    const [source, setSource] = useState<AccountPrint | null | undefined>(() => cachedAccountPrint(uri));
+    const print = source && themedPrint(source, theme);
+    const [size, setSize] = useState<Size | undefined>(() => {
+        const last = measured[variant];
+        return last?.windowWidth === Dimensions.get('window').width ? last : undefined;
+    });
+    // Join any prefetch immediately. Never position a provisional image and then resize it.
     useEffect(() => {
-        mounted.current = true;
-        return () => { mounted.current = false; };
-    }, []);
+        if (!uri || source !== undefined) return undefined;
+        let live = true;
+        getAccountPrint(uri, () => live).then(result => { if (live) setSource(result ?? null); });
+        return () => { live = false; };
+    }, [uri, source]);
 
-    // Sample only successfully loaded images, through the existing native image
-    // cache. A memoized, keyed child isolates late callbacks from account changes.
-    const onLoad = async () => {
-        const result = await getAccountPrint(uri, () => mounted.current);
-        // No sample: show the artwork as a picture on the plain print.
-        if (mounted.current) setPrint(result ?? null);
-    };
     const onLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
         if (layout.width !== size?.width || layout.height !== size?.height) {
-            setSize({ width: layout.width, height: layout.height });
+            const next = { width: layout.width, height: layout.height };
+            if (variant === 'switcher' || variant === 'picker') {
+                measured[variant] = { ...next, windowWidth: Dimensions.get('window').width };
+            }
+            setSize(next);
         }
     };
+    const place = useMemo(() => size && source !== undefined
+        ? artworkPlace(size.width, size.height, source, variant) : undefined, [size, source, variant]);
+    useLayoutEffect(() => {
+        onPrint?.(print && size && place ? { print, place, width: size.width, height: size.height } : undefined);
+    }, [onPrint, print, size, place]);
 
-    const tell = useRef(onPrint);
-    tell.current = onPrint;
-    useEffect(() => {
-        if (print && size) tell.current?.({ print, width: size.width, height: size.height });
-    }, [print, size]);
-
-    const backgroundColor = printBackground(print || undefined);
-    const place = size && print !== undefined && artworkPlace(size.width, size.height, !!print?.hashicon);
+    const backgroundColor = printBackground(print ?? undefined, theme);
+    const borderRadius = place && !place.fade && !print?.bounds ? place.side * 0.22 : 0;
     return (
         <View
             pointerEvents="none"
             accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
             accessibilityIgnoresInvertColors
             onLayout={uri ? onLayout : undefined}
             style={[
@@ -123,39 +143,55 @@ const Artwork = ({ uri, variant, onPrint, shade }: ArtworkProps) => {
                 { backgroundColor, borderRadius: radius[variant] },
             ]}
         >
-            {!!uri && (
+            {!!place && (
                 <Image
-                    source={{ uri }}
+                    source={{ uri: print?.logo || uri }}
                     fadeDuration={0}
-                    onLoad={print === undefined ? onLoad : undefined}
-                    style={place
-                        ? [styles.artwork, { width: place.side, height: place.side, left: place.left, top: place.top }]
-                        : styles.waiting}
+                    resizeMode={place.fade ? 'cover' : 'contain'}
+                    style={[styles.artwork, {
+                        width: place.side, height: place.side, left: place.left, top: place.top,
+                        borderRadius, tintColor: print?.logoTint && rgbString(print.logoTint),
+                    }]}
                 />
             )}
-            {!!place && (
+            {!!place?.fade && (
                 <Image
                     source={fade}
                     resizeMode="stretch"
                     fadeDuration={0}
-                    style={[styles.fade, { width: place.fade / FADING, tintColor: backgroundColor }]}
+                    style={[styles.overlay, { width: place.fade / FADING, tintColor: backgroundColor }]}
                 />
             )}
-            {!!place && !!shade && shade.width > 0 && (
+            {!!place && !!shade && (
                 <Image
                     source={shadePicture}
                     resizeMode="stretch"
                     fadeDuration={0}
-                    style={[styles.shade, { width: shade.width, opacity: shade.strength }]}
+                    style={[styles.overlay, { width: shade.width, opacity: shade.strength }]}
                 />
             )}
         </View>
     );
-};
-
-const NightPrint = memo(({ address, variant, onPrint, shade }: Props) => {
-    const uri = address ? `${WebLinks.AvatarURL}/${address}_180_50.png` : '';
-    return <Artwork key={uri} uri={uri} variant={variant} onPrint={onPrint} shade={shade} />;
 });
+
+// Navigator refreshes active screens when the user or OS changes the theme.
+// Pass it through the memo boundary without remounting or reloading the image.
+const NightPrint = ({ address, variant, onPrint, shade }: Props) => {
+    if (!accountIconsEnabled()) {
+        return (
+            <View
+                pointerEvents="none"
+                accessible={false}
+                style={[styles.background, variant === 'flow' && styles.flow, {
+                    borderRadius: radius[variant],
+                    backgroundColor: StyleService.value(variant === 'reference' ? '$lightGrey' : '$tint'),
+                }]}
+            />
+        );
+    }
+    const uri = avatarUri(address);
+    return <Artwork key={uri} uri={uri} variant={variant} onPrint={onPrint} shade={shade}
+        theme={StyleService.getCurrentTheme() as Themes} />;
+};
 
 export default NightPrint;

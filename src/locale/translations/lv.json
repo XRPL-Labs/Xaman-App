@@ -917,6 +917,7 @@
     "enterCurrencyCodeOrName": "Ievadiet valūtas kodu vai nosaukumu",
     "enterName": "Lūdzu ievadiet vārdu",
     "themeAutoSwitch": "Automātiski pārslēgt gaišo/tumšo režīmu",
+    "iconsInAccountSwitcher": "Ikonas kontu pārslēdzējā",
     "notChangingYetBecauseLightMode": "Jūsu ierīce pašlaik ir gaišajā režīmā un automātiski pārslēdzas. Atlasītā tumšā režīma tēma kļūs aktīva, kad ierīce būs tumšajā režīmā.",
     "contactAlreadyExist": "Kontakts jau pievienots",
     "contactSuccessSaved": "Kontakts veiksmīgi pievienots",

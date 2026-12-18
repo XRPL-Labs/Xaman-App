@@ -917,6 +917,7 @@
     "enterCurrencyCodeOrName": "Įveskite valiutos kodą arba pavadinimą",
     "enterName": "Įveskite vardą",
     "themeAutoSwitch": "Automatiškai perjungti šviesų/tamsų režimą",
+    "iconsInAccountSwitcher": "Piktogramos renkantis sąskaitą",
     "notChangingYetBecauseLightMode": "Jūsų įrenginys šiuo metu yra šviesaus režimo ir automatiškai perjungiamas. Pasirinkta tamsiojo režimo tema taps aktyvi, kai jūsų įrenginys bus tamsiame režime.",
     "contactAlreadyExist": "Kontaktas jau egzistuoja",
     "contactSuccessSaved": "Kontaktas sėkmingai pridėtas",

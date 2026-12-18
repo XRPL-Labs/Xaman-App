@@ -4,8 +4,9 @@ import { AppFonts } from '@theme';
 
 export default StyleService.create({
     container: { flex: 1, backgroundColor: '$background' },
-    identity: { padding: 17, marginBottom: 22, backgroundColor: printColors.background, borderRadius: 16 },
+    identity: { padding: 17, marginBottom: 22, backgroundColor: '$tint', borderRadius: 16 },
     accountName: {
+        maxWidth: '76%',
         fontFamily: AppFonts.base.familyExtraBold,
         fontSize: AppFonts.h5.size,
         color: printColors.title,
@@ -17,6 +18,7 @@ export default StyleService.create({
         marginTop: 12,
     },
     address: {
+        maxWidth: '76%',
         fontFamily: AppFonts.base.familyMono,
         fontSize: AppFonts.small.size,
         color: printColors.secondary,
@@ -46,13 +48,14 @@ export default StyleService.create({
     identifyButton: { height: 'auto', minHeight: 44, paddingVertical: 9, marginVertical: 2 },
     identifyButtonStacked: { alignSelf: 'flex-start' },
     cardDetailValueStacked: { alignSelf: 'stretch', flexGrow: 0, flexShrink: 0, marginRight: 0, marginBottom: 6 },
-    // The flow print extends 6 points above and below this 40 point row.
-    reference: { minHeight: 40, justifyContent: 'center', marginVertical: 6, paddingLeft: 11, paddingRight: 2 },
+    reference: { padding: 12 },
     referenceName: {
-        fontFamily: AppFonts.base.familyBold, fontSize: AppFonts.base.size, color: printColors.title, marginBottom: 3,
+        maxWidth: '76%',
+        fontFamily: AppFonts.base.familyBold, fontSize: AppFonts.base.size, color: printColors.title, marginBottom: 5,
     },
     referenceAddress: {
-        fontFamily: AppFonts.base.familyMono, fontSize: AppFonts.base.size, color: printColors.secondary,
+        maxWidth: '76%',
+        fontFamily: AppFonts.base.familyMono, fontSize: AppFonts.small.size, color: printColors.secondary,
         writingDirection: 'ltr',
     },
     backupNotSet: { fontFamily: AppFonts.base.family, fontSize: AppFonts.small.size,

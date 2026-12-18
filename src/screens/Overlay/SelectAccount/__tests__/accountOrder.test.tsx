@@ -17,7 +17,7 @@ it('lists the accounts in the order it is given (the Accounts list order), not A
         onSelect: jest.fn(),
         onClose: jest.fn(),
     } as any);
-    Object.assign(overlay.state, { contentHeight: 450 });
+    expect(overlay.state.contentHeight).toBeGreaterThan(0);
     const { children } = overlay.render()!.props;
     const choices = children.find((child: any) => child.type === AccountChoices);
     let tree!: renderer.ReactTestRenderer;

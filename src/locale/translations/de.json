@@ -917,6 +917,7 @@
     "enterCurrencyCodeOrName": "Geben Sie den Währungscode oder den Namen ein",
     "enterName": "Bitte geben Sie einen Namen ein",
     "themeAutoSwitch": "Automatisch zwischen Hell-/Dunkelmodus wechseln",
+    "iconsInAccountSwitcher": "Symbole in der Kontoauswahl",
     "notChangingYetBecauseLightMode": "Ihr Gerät ist momentan im Hellmodus und wechselt automatisch. Das gewählte Dunkel-Design wird aktiv, wenn Ihr Gerät im Dunkelmodus ist.",
     "contactAlreadyExist": "Der Kontakt ist bereits vorhanden",
     "contactSuccessSaved": "Kontakt wurde erfolgreich hinzugefügt",

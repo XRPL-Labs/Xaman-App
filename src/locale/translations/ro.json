@@ -917,6 +917,7 @@
     "enterCurrencyCodeOrName": "Introducere cod sau nume monedă",
     "enterName": "Introduceţi un nume.",
     "themeAutoSwitch": "Comută automat modul luminos/întunecat",
+    "iconsInAccountSwitcher": "Pictograme la alegerea contului",
     "notChangingYetBecauseLightMode": "Dispozitivul dvs. este în prezent în modul luminos și comută automat. Tema nu va fi schimbată până când sistemul dumneavoastră de operare trece la modul întunecat.",
     "contactAlreadyExist": "Contactul introdus există deja.",
     "contactSuccessSaved": "Contactul a fost adăugat cu succes.",

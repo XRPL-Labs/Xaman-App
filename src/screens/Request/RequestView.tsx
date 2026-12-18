@@ -369,7 +369,7 @@ class RequestView extends Component<Props, State> {
     };
 
     render() {
-        const { accounts, source, withAmount, asset } = this.state;
+        const { accounts, source, withAmount, asset, coreSettings } = this.state;
 
         return (
             <View testID="request-screen" style={styles.container}>
@@ -397,7 +397,12 @@ class RequestView extends Component<Props, State> {
                             </Text>
                         </View>
                         <View style={[ styles.accountPickerContainer]}>
-                            <AccountPicker onSelect={this.onAccountChange} accounts={accounts} selectedItem={source} />
+                            <AccountPicker
+                                onSelect={this.onAccountChange}
+                                accounts={accounts}
+                                selectedItem={source}
+                                discreet={coreSettings.discreetMode}
+                            />
                         </View>
                     </View>
 

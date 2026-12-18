@@ -917,6 +917,7 @@
     "enterCurrencyCodeOrName": "Zadejte kód měny nebo název",
     "enterName": "Zadejte název",
     "themeAutoSwitch": "Automaticky přepínat světlý/tmavý režim",
+    "iconsInAccountSwitcher": "Ikony v přepínači účtů",
     "notChangingYetBecauseLightMode": "Vaše zařízení je momentálně ve světlém režimu a automaticky přepíná. Vybrané téma bude aktivní, když vaše zařízení přepne do tmavého režimu.",
     "contactAlreadyExist": "Kontakt již existuje",
     "contactSuccessSaved": "Kontakt byl úspěšně přidán",

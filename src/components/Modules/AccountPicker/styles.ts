@@ -12,9 +12,10 @@ export default StyleService.create({
         justifyContent: 'center',
     },
     printRow: { paddingLeft: 11, paddingRight: 2 },
-    printTitle: { color: printColors.title },
-    printAddress: { color: printColors.secondary, writingDirection: 'ltr' },
-    printIcon: { tintColor: printColors.title },
+    printTitle: { color: printColors.title, maxWidth: '78%' },
+    printAddress: { color: printColors.secondary, writingDirection: 'ltr', maxWidth: '78%' },
+    darkIcon: { tintColor: printColors.amount },
+    lightIcon: { tintColor: printColors.light },
     collapseButton: {
         // backgroundColor: '$black',
         borderRadius: 8,

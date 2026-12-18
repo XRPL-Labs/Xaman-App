@@ -9,6 +9,10 @@ import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.util.Base64;
 import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
@@ -25,6 +29,7 @@ import com.facebook.react.modules.core.DeviceEventManagerModule;
 import com.reactnativecommunity.webview.RNCWebChromeClient;
 import libs.ui.OpenDialogs;
 
+import java.io.ByteArrayOutputStream;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -54,7 +59,7 @@ public class AppUtilsModule extends ReactContextBaseJavaModule {
     /** Sample through the existing Fresco pipeline/cache, with bounded pixel/bridge work. */
     @ReactMethod
     public void getImageSample(String uri, Promise promise) {
-        sampleImage(uri, false, promise);
+        sampleImage(uri, false, false, promise);
     }
 
     /**
@@ -63,11 +68,50 @@ public class AppUtilsModule extends ReactContextBaseJavaModule {
      */
     @ReactMethod
     public void getImagePointSample(String uri, Promise promise) {
-        sampleImage(uri, true, promise);
+        sampleImage(uri, true, false, promise);
     }
 
-    private void sampleImage(String uri, boolean point, Promise promise) {
-        if (uri == null || uri.isEmpty()) { promise.resolve(Arguments.createArray()); return; }
+    @ReactMethod
+    public void getAccountLogo(String uri, Promise promise) {
+        sampleImage(uri, true, true, promise);
+    }
+
+    // Same white-paper treatment as iOS, on the decoded avatar, never on the 32px sample.
+    private static String accountLogo(Bitmap original) {
+        final int side = 180;
+        Bitmap result = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        try {
+            Canvas canvas = new Canvas(result);
+            canvas.drawColor(0xffffffff);
+            canvas.drawBitmap(original, null, new Rect(0, 0, side, side), new Paint(Paint.FILTER_BITMAP_FLAG));
+            // Bitmap.setPixels takes straight ARGB. Remove the white matte, then undo
+            // premultiplication with rounding to preserve anti-aliased edges.
+            int[] row = new int[side];
+            for (int y = 0; y < side; y++) {
+                result.getPixels(row, 0, side, 0, y, side, 1);
+                for (int x = 0; x < side; x++) {
+                    int r = (row[x] >> 16) & 255, g = (row[x] >> 8) & 255, b = row[x] & 255;
+                    int white = Math.min(r, Math.min(g, b));
+                    if (white == 0) continue;
+                    int alpha = 255 - white;
+                    if (alpha == 0) { row[x] = 0; continue; }
+                    r = ((r - white) * 255 + alpha / 2) / alpha;
+                    g = ((g - white) * 255 + alpha / 2) / alpha;
+                    b = ((b - white) * 255 + alpha / 2) / alpha;
+                    row[x] = (alpha << 24) | (r << 16) | (g << 8) | b;
+                }
+                result.setPixels(row, 0, side, 0, y, side, 1);
+            }
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            if (!result.compress(Bitmap.CompressFormat.PNG, 100, png)) return null;
+            return "data:image/png;base64," + Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP);
+        } finally {
+            result.recycle();
+        }
+    }
+
+    private void sampleImage(String uri, boolean point, boolean asLogo, Promise promise) {
+        if (uri == null || uri.isEmpty()) { promise.resolve(asLogo ? null : Arguments.createArray()); return; }
         AtomicBoolean finished = new AtomicBoolean(false);
         try {
             ImageSource image = new ImageSource(reactContext, uri);
@@ -81,7 +125,7 @@ public class AppUtilsModule extends ReactContextBaseJavaModule {
             Handler handler = new Handler(Looper.getMainLooper());
             Runnable timeout = () -> {
                 if (finished.compareAndSet(false, true)) {
-                    source.close(); promise.resolve(Arguments.createArray());
+                    source.close(); promise.resolve(asLogo ? null : Arguments.createArray());
                 }
             };
             handler.postDelayed(timeout, 8000);
@@ -90,6 +134,14 @@ public class AppUtilsModule extends ReactContextBaseJavaModule {
                 protected void onNewResultImpl(Bitmap original) {
                     if (!finished.compareAndSet(false, true)) return;
                     handler.removeCallbacks(timeout);
+                    if (asLogo) {
+                        String logo = null;
+                        if (original != null) {
+                            try { logo = accountLogo(original); } catch (Exception ignored) {}
+                        }
+                        promise.resolve(logo);
+                        return;
+                    }
                     WritableArray sample = Arguments.createArray();
                     Bitmap scaled = null;
                     try {
@@ -120,12 +172,12 @@ public class AppUtilsModule extends ReactContextBaseJavaModule {
                 @Override
                 protected void onFailureImpl(DataSource<CloseableReference<CloseableImage>> result) {
                     if (finished.compareAndSet(false, true)) {
-                        handler.removeCallbacks(timeout); promise.resolve(Arguments.createArray());
+                        handler.removeCallbacks(timeout); promise.resolve(asLogo ? null : Arguments.createArray());
                     }
                 }
             }, CallerThreadExecutor.getInstance());
         } catch (Exception ignored) {
-            if (finished.compareAndSet(false, true)) promise.resolve(Arguments.createArray());
+            if (finished.compareAndSet(false, true)) promise.resolve(asLogo ? null : Arguments.createArray());
         }
     }
 

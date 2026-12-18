@@ -42,6 +42,8 @@ import styles from './styles';
 import sectionStyles from '@screens/Settings/sectionStyles';
 import { SettingsRow, SettingsSection } from '@screens/Settings/SettingsSection';
 import NightPrint from '@components/Modules/NightPrint/NightPrint';
+import { accountIconsEnabled } from '@components/Modules/NightPrint/preference';
+import plain from '@components/Modules/NightPrint/plainStyles';
 import { accountListLabel } from '@common/helpers/accountListLabel';
 import { accountsBackedUpBy } from '@common/helpers/tangemBackupOf';
 import BackendService from '@services/BackendService';
@@ -82,13 +84,17 @@ const CardDetails = ({ cardId, onIdentify }: { cardId: string; onIdentify: () =>
 
 // Another account named in these settings (the back-up card, the card this one backs up): the same print
 // as everywhere else, so the account is recognised by its colour, artwork and name.
-const AccountReference = ({ address, label }: { address: string; label?: string }) => (
-    <View testID={`account-reference-${address}`} style={styles.reference}>
-        <NightPrint address={address} variant="flow" />
-        {!!label && <Text numberOfLines={1} style={styles.referenceName}>{label}</Text>}
-        <Text selectable numberOfLines={1} adjustsFontSizeToFit style={styles.referenceAddress}>{address}</Text>
-    </View>
-);
+const AccountReference = ({ address, label }: { address: string; label?: string }) => {
+    const icons = accountIconsEnabled();
+    return (
+        <View testID={`account-reference-${address}`} style={styles.reference}>
+            <NightPrint address={address} variant="reference" />
+            {!!label && <Text numberOfLines={1} style={[styles.referenceName, !icons && plain.primary]}>{label}</Text>}
+            <Text selectable numberOfLines={1} adjustsFontSizeToFit
+                style={[styles.referenceAddress, !icons && plain.secondary]}>{address}</Text>
+        </View>
+    );
+};
 
 // The cards in the app that this card is the back-up card of (issue 550). Without this, the set-up row below is all
 // a back-up card shows, as if it were no part of a back-up yet.
@@ -598,6 +604,7 @@ class AccountSettingsView extends Component<Props, State> {
     };
 
     render() {
+        const icons = accountIconsEnabled();
         const {
             account, fetchingPushState, pushAvailable, pushEnabled, accountCanSign, enablingDefaultRipple,
         } = this.state;
@@ -620,15 +627,15 @@ class AccountSettingsView extends Component<Props, State> {
                     centerComponent={{ text: Localize.t('account.accountSettings') }}
                 />
                 <ScrollView contentContainerStyle={sectionStyles.content}>
-                    <View style={styles.identity}>
-                        <NightPrint address={account.address} variant="detail" />
-                        <Text accessibilityRole="header" style={styles.accountName}>
+                    <View style={[styles.identity, !icons && plain.card]}>
+                        {icons && <NightPrint address={account.address} variant="detail" />}
+                        <Text accessibilityRole="header" style={[styles.accountName, !icons && plain.primary]}>
                             {accountListLabel(account)}
                         </Text>
-                        <Text testID="address-label" style={styles.addressLabel}>
+                        <Text testID="address-label" style={[styles.addressLabel, !icons && plain.secondary]}>
                             {Localize.t('global.address')}
                         </Text>
-                        <Text selectable textBreakStrategy="simple" style={styles.address}>
+                        <Text selectable textBreakStrategy="simple" style={[styles.address, !icons && plain.secondary]}>
                             {account.address}
                         </Text>
                     </View>

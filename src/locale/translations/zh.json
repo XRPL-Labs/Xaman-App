@@ -917,6 +917,7 @@
     "enterCurrencyCodeOrName": "输入货币代码或名称",
     "enterName": "请输入一个名字",
     "themeAutoSwitch": "自动切换明暗模式",
+    "iconsInAccountSwitcher": "账户切换器中的图标",
     "notChangingYetBecauseLightMode": "您的设备目前处于浅色模式，并且正在自动切换。当您的设备处于深色模式时，所选的深色模式主题将变为活动状态。",
     "contactAlreadyExist": "联系人已存在",
     "contactSuccessSaved": "已成功添加联系人",

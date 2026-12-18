@@ -8,13 +8,15 @@
 import Realm from 'realm';
 
 import { UserInteractionSchema } from '@store/models/schemas/latest';
+import { InteractionTypes } from '@store/types';
 
 /* Dictionary  ==================================================================== */
-export enum InteractionTypes {
-    MONETIZATION = 'MONETIZATION',
-}
+export { InteractionTypes };
 
 export type InteractionDetails = {
+    [InteractionTypes.APPEARANCE]: {
+        iconsInAccountSwitcher: boolean;
+    };
     [InteractionTypes.MONETIZATION]: {
         suppress_warning_on_home_screen: boolean;
         suppress_warning_on_account_screen: boolean;

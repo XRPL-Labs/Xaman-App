@@ -9,9 +9,20 @@ import { Alert, Linking } from 'react-native';
 
 import { HOSTNAME } from '@common/constants/endpoints';
 import { Navigator } from '@common/helpers/navigator';
+import { AccountRepository, CoreRepository } from '@store/repositories';
+import { getAccountPrint } from '@components/Modules/NightPrint/printPalette';
 
 import SettingsView from '../SettingsView';
 
+jest.mock('react-native-navigation', () => ({
+    ...jest.requireActual('react-native-navigation'),
+    Navigation: { events: () => ({ bindComponent: () => ({ remove: jest.fn() }) }) },
+}));
+jest.mock('@store/repositories', () => ({
+    AccountRepository: { getAccounts: jest.fn() },
+    CoreRepository: { getSettings: jest.fn(() => ({ discreetMode: false })) },
+}));
+jest.mock('@components/Modules/NightPrint/printPalette', () => ({ getAccountPrint: jest.fn() }));
 jest.mock('@services/StyleService', () => ({
     __esModule: true,
     default: { create: (styles: any) => styles },
@@ -80,6 +91,26 @@ describe('Settings tab', () => {
                     typeof node.props.onPress === 'function',
             )
             .filter((node, index, all) => all.findIndex((other) => other.props.testID === node.props.testID) === index);
+
+    it('prepares just the first account rows while Settings is visible', () => {
+        const sorted = jest.fn(() => Array.from({ length: 60 }, (_, i) => ({ address: `r${i}` })));
+        jest.mocked(AccountRepository.getAccounts).mockReturnValue({ sorted } as any);
+        const screen = tree.getInstance() as unknown as SettingsView;
+        expect(getAccountPrint).not.toHaveBeenCalled();
+        screen.componentDidAppear();
+        expect(sorted).toHaveBeenCalledWith([['order', false]]);
+        expect(getAccountPrint).toHaveBeenCalledTimes(8);
+        const eligible = jest.mocked(getAccountPrint).mock.calls[7][1]!;
+        expect(eligible()).toBe(true);
+        screen.componentDidDisappear();
+        expect(eligible()).toBe(false);
+    });
+
+    it('skips speculative avatar requests in discreet mode', () => {
+        jest.mocked(CoreRepository.getSettings).mockReturnValueOnce({ discreetMode: true } as any);
+        (tree.getInstance() as unknown as SettingsView).componentDidAppear();
+        expect(AccountRepository.getAccounts).not.toHaveBeenCalled();
+    });
 
     it('the last section is Help center, Questions & support, Terms and conditions, Open Source Licenses', () => {
         const ids = rows().map((row) => row.props.testID);

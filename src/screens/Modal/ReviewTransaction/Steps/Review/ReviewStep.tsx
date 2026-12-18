@@ -645,6 +645,7 @@ class ReviewStep extends Component<Props, State> {
                                             <View style={styles.accountPickerPadding}>
                                                 <AccountPicker
                                                     nightPrint="sign"
+                                                    discreet={coreSettings?.discreetMode}
                                                     onSelect={setSource}
                                                     accounts={accounts}
                                                     selectedItem={source}

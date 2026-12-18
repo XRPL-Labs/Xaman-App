@@ -917,6 +917,7 @@
     "enterCurrencyCodeOrName": "Anna valuuttakoodi tai nimi",
     "enterName": "Anna nimi",
     "themeAutoSwitch": "Vaihda automaattisesti vaalea/tumma tila",
+    "iconsInAccountSwitcher": "Kuvakkeet tilinvalitsimessa",
     "notChangingYetBecauseLightMode": "Laitteesi on tällä hetkellä vaaleassa tilassa ja vaihtaa automaattisesti. Valittu tumma teema aktivoituu, kun laitteesi on tummassa tilassa.",
     "contactAlreadyExist": "Yhteystieto on jo olemassa",
     "contactSuccessSaved": "Yhteystieto lisätty onnistuneesti",

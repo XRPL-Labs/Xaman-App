@@ -1,6 +1,7 @@
 import React from 'react';
 import { FlatList, Pressable } from 'react-native';
 import { ReorderableList } from '@components/General/ReorderableList';
+import { SETTINGS_ROWS } from '@components/Modules/NightPrint/prefetch';
 import styles from './styles';
 
 export default class ReorderableAccountList<T> extends ReorderableList<T> {
@@ -31,7 +32,7 @@ export default class ReorderableAccountList<T> extends ReorderableList<T> {
                 contentContainerStyle={contentContainerStyle}
                 data={data}
                 keyExtractor={keyExtractor}
-                initialNumToRender={8}
+                initialNumToRender={SETTINGS_ROWS}
                 maxToRenderPerBatch={3}
                 updateCellsBatchingPeriod={32}
                 windowSize={5}

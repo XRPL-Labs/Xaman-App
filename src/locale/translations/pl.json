@@ -917,6 +917,7 @@
     "enterCurrencyCodeOrName": "Wprowadź kod waluty lub nazwę",
     "enterName": "Wprowadź nazwę",
     "themeAutoSwitch": "Automatycznie przełączaj tryb jasny/ciemny",
+    "iconsInAccountSwitcher": "Ikony w menu zmiany konta",
     "notChangingYetBecauseLightMode": "Twoje urządzenie jest obecnie w trybie jasnym i automatycznie przełącza. Wybrany ciemny motyw stanie się aktywny, gdy urządzenie będzie w trybie ciemnym.",
     "contactAlreadyExist": "Kontakt już istnieje",
     "contactSuccessSaved": "Kontakt pomyślnie dodany",

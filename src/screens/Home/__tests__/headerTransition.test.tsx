@@ -6,10 +6,17 @@ import NetworkService from '@services/NetworkService';
 import { Navigator } from '@common/helpers/navigator';
 import { AppScreens } from '@common/constants';
 import DegenSecrets from '@common/libs/degenSecrets';
+import { AccountRepository } from '@store/repositories';
+import * as palette from '@components/Modules/NightPrint/printPalette';
+import * as preference from '@components/Modules/NightPrint/preference';
+import { avatarUri } from '@components/Modules/NightPrint/prefetch';
+import SwitchAccountOverlay from '@screens/Overlay/SwitchAccount/SwitchAccountOverlay';
 
 jest.mock('@store/repositories', () => ({
-    CoreRepository: { getSettings: () => ({ account: {}, network: {} }), on: jest.fn(), off: jest.fn() },
-    AccountRepository: { getAccounts: () => [], on: jest.fn(), off: jest.fn() },
+    CoreRepository: {
+        getSettings: () => ({ account: {}, network: {} }), getDefaultAccount: jest.fn(), on: jest.fn(), off: jest.fn(),
+    },
+    AccountRepository: { getAccounts: () => [], getSignableAccounts: () => [], on: jest.fn(), off: jest.fn() },
 }));
 jest.mock('@common/libs/preferences', () => ({
     __esModule: true,
@@ -45,6 +52,34 @@ beforeEach(() => {
 afterEach(async () => {
     act(() => { tree?.unmount(); }); tree = undefined;
     await flush(); jest.restoreAllMocks();
+});
+
+it('prepares the first switcher rows in visible account order before the overlay opens', async () => {
+    const accounts = Array.from({ length: 60 }, (_, i) => ({ address: `rHome${i}` }));
+    const sorted = jest.fn(() => accounts);
+    const source = jest.spyOn(AccountRepository, 'getAccounts').mockReturnValue({ length: 60, sorted } as any);
+    const prints = jest.spyOn(palette, 'getAccountPrint').mockResolvedValue(undefined);
+    const home = await mount();
+    home.componentDidAppear();
+    expect(source).toHaveBeenCalledWith({ hidden: false });
+    expect(sorted).toHaveBeenCalledWith([['order', false]]);
+    expect(prints.mock.calls.map(([uri]) => uri)).toEqual(accounts.slice(0, 9).map(a => avatarUri(a.address)));
+    const overlay = new SwitchAccountOverlay({ discreetMode: false, showAddAccountButton: true });
+    expect(overlay.render().props.height).toBeGreaterThan(0);
+    expect(overlay.state.accounts).toEqual(accounts);
+    home.componentDidDisappear();
+    expect(prints.mock.calls[0][1]!()).toBe(false);
+});
+
+it('does no speculative sorting or artwork work when account icons are disabled', async () => {
+    jest.spyOn(preference, 'accountIconsEnabled').mockReturnValue(false);
+    const sorted = jest.fn();
+    jest.spyOn(AccountRepository, 'getAccounts').mockReturnValue({ length: 60, sorted } as any);
+    const prints = jest.spyOn(palette, 'getAccountPrint').mockResolvedValue(undefined);
+    const home = await mount();
+    home.componentDidAppear();
+    expect(sorted).not.toHaveBeenCalled();
+    expect(prints).not.toHaveBeenCalled();
 });
 
 it('animates both collapse and restore using one short native layout transition per change', async () => {

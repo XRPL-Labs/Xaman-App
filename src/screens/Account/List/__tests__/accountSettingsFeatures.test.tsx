@@ -2,12 +2,15 @@ import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
 import { Dimensions, StyleSheet, Text } from 'react-native';
 import { ActionSheet } from '@common/helpers/interface';
 import NetworkService from '@services/NetworkService';
+import StyleService from '@services/StyleService';
+import * as preference from '@components/Modules/NightPrint/preference';
+import * as palette from '@components/Modules/NightPrint/printPalette';
 import Localize from '@locale';
 import { AccountRepository } from '@store/repositories';
 import { AccountTypes, AccessLevels, EncryptionLevels } from '@store/types';
 import { Navigator } from '@common/helpers/navigator';
 import { AppScreens } from '@common/constants';
-import { Button, Switch } from '@components/General';
+import { Button, Icon, Switch } from '@components/General';
 import AccountSettings from '../../Edit/AccountSettingsView';
 import AccountList from '../AccountsListView';
 import { SettingsRow } from '@screens/Settings/SettingsSection';
@@ -18,6 +21,7 @@ jest.mock('@store/repositories', () => ({
     CoreRepository: {},
 }));
 jest.mock('@store/repositories/core', () => ({ __esModule: true, default: {} }));
+jest.mock('@common/libs/vault', () => ({ getLatestCipherVersion: () => 2 }));
 jest.mock('@common/helpers/device', () => ({
     ...jest.requireActual('@common/helpers/device'),
     GetLayoutInsets: () => ({ top: 20, bottom: 34 }),
@@ -189,10 +193,31 @@ it.each([
     },
 );
 
-it('preserves the encryption upgrade requirement before adding another account', () => {
-    jest.mocked(AccountRepository.getAccounts).mockReturnValue(listSource([account()]) as any);
+it('keeps the full address beside Edit and swaps Edit for a drag handle when reordering', () => {
+    const item = account({ address: `r${'1'.repeat(33)}` });
+    jest.mocked(AccountRepository.getAccounts).mockReturnValue(listSource([item]) as any);
     const screen = new AccountList({});
-    Object.assign(screen.state, { loadingAccountDetails: false, isMigrationRequired: true });
+    act(() => { tree = renderer.create(screen.renderItem({ item })); });
+    const address = () => tree.root.findAllByType(Text).find(node => node.props.children === item.address)!;
+    // The address must be able to wrap beside Edit on narrow screens and at larger system font sizes.
+    expect(address().props).toMatchObject({ selectable: true, allowFontScaling: true });
+    expect(address().props.numberOfLines).toBeUndefined();
+    expect(address().props.adjustsFontSizeToFit).toBeFalsy();
+    const edit = tree.root.findByType(Button);
+    expect(StyleSheet.flatten(edit.parent!.props.style)).toMatchObject({ alignSelf: 'flex-end', minHeight: 44 });
+    const { top, bottom } = edit.props.hitSlop;
+    expect(StyleSheet.flatten(edit.props.style).minHeight + top + bottom).toBeGreaterThanOrEqual(44);
+
+    Object.assign(screen.state, { reorderEnabled: true });
+    act(() => tree.update(screen.renderItem({ item })));
+    expect(address().props.selectable).toBe(false);
+    expect(tree.root.findAllByType(Button)).toHaveLength(0);
+    expect(tree.root.findAllByType(Icon).some(node => node.props.name === 'IconReorderHandle')).toBe(true);
+});
+
+it('preserves the encryption upgrade requirement before adding another account', () => {
+    jest.mocked(AccountRepository.getAccounts).mockReturnValue(listSource([account({ encryptionVersion: 1 })]) as any);
+    const screen = new AccountList({});
     act(() => {
         tree = renderer.create(screen.render());
     });
@@ -201,11 +226,14 @@ it('preserves the encryption upgrade requirement before adding another account',
     expect(buttons.some((node) => node.props.testID === 'update-encryption-button')).toBe(true);
 });
 
-it('keeps Add account available when encryption is current', () => {
-    jest.mocked(AccountRepository.getAccounts).mockReturnValue(listSource([account()]) as any);
+it('renders the list, access status and Add account on the first frame when encryption is current', () => {
+    const item = account({ encryptionVersion: 2 });
+    jest.mocked(AccountRepository.getAccounts).mockReturnValue(listSource([item]) as any);
+    jest.mocked(AccountRepository.getSignableAccounts).mockReturnValueOnce([item]);
     const screen = new AccountList({});
-    Object.assign(screen.state, { loadingAccountDetails: false, isMigrationRequired: false });
     act(() => { tree = renderer.create(screen.render()); });
+    expect(screen.state.accountDetails.rFixture.isSignable).toBe(true);
+    expect(tree.root.findAllByProps({ testID: 'account-list-scroll' }).length).toBeGreaterThan(0);
     const add = tree.root.findAllByType(Button).find((node) => node.props.testID === 'add-account-button');
     expect(add).toBeDefined();
     act(() => add!.props.onPress());
@@ -221,7 +249,6 @@ it('does not read an invalidated Realm account while returning from account remo
     };
     jest.mocked(AccountRepository.getAccounts).mockReturnValue(listSource([account(), invalid]) as any);
     const screen = new AccountList({});
-    Object.assign(screen.state, { loadingAccountDetails: false });
     expect(() => {
         act(() => {
             tree = renderer.create(screen.render());
@@ -294,11 +321,35 @@ describe('a card that is the back-up card of another card (issue 550)', () => {
     });
 });
 
+it('keeps the plain back-up address selectable and padded with theme ink, without fetching either avatar', () => {
+    const enabled = jest.spyOn(preference, 'accountIconsEnabled').mockReturnValue(false);
+    const request = jest.spyOn(palette, 'getAccountPrint');
+    try {
+        StyleService.setTheme('moonlight');
+        renderEdit({ type: AccountTypes.Tangem, regularKey: 'rBackup', additionalInfo: { cardId: 'SYNTHETIC' } });
+        const reference = tree.root.findByProps({ testID: 'account-reference-rBackup' });
+        expect(StyleSheet.flatten(reference.props.style)).toMatchObject({ padding: 12 });
+        const address = reference.findAllByType(Text).find(node => node.props.children === 'rBackup')!;
+        expect(address.props.selectable).toBe(true);
+        expect(StyleSheet.flatten(address.props.style).color).toBe(StyleService.value('$textSecondary'));
+        expect(request).not.toHaveBeenCalled();
+    } finally {
+        StyleService.setTheme('light');
+        request.mockRestore();
+        enabled.mockRestore();
+    }
+});
+
 it.each([true, false])('shows the on-chain back-up address with a local name only when known=%s', (known) => {
     jest.mocked(AccountRepository.findOne).mockReturnValue(
         known ? account({ label: 'My spare card', type: AccountTypes.Tangem }) : undefined,
     );
     renderEdit({ type: AccountTypes.Tangem, regularKey: 'rBackup', additionalInfo: { cardId: 'SYNTHETIC' } });
+    const reference = tree.root.findByProps({ testID: 'account-reference-rBackup' });
+    expect(StyleSheet.flatten(reference.props.style)).toMatchObject({ padding: 12 });
+    expect(reference.findByProps({ variant: 'reference', address: 'rBackup' })).toBeDefined();
+    const address = reference.findAllByType(Text).find(node => node.props.children === 'rBackup');
+    expect(address?.props).toMatchObject({ selectable: true, numberOfLines: 1, adjustsFontSizeToFit: true });
     const texts = tree.root.findAllByType(Text).map((node) => node.props.children);
     expect(texts).toContain('rBackup');
     expect(texts.includes(Localize.t('tangemBackup.notImported'))).toBe(!known);
