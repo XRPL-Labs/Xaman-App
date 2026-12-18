@@ -12,10 +12,12 @@ import type { AccountModel } from '@store/models';
 import { AppFonts, AppSizes } from '@theme';
 
 import AccountChoices, { ROW_ITEM_HEIGHT, SWITCHER_ROW_HEIGHT, listPanelSize } from '../AccountChoices';
-import { useAccountIcons } from '../preference';
+import { useAccountIcons, useSwitcherBalance } from '../preference';
 import { cachedAccountPrint, getAccountPrint } from '../printPalette';
 
-jest.mock('../preference', () => ({ useAccountIcons: jest.fn(), accountIconsEnabled: () => true }));
+jest.mock('../preference', () => ({
+    useAccountIcons: jest.fn(), useSwitcherBalance: jest.fn(), accountIconsEnabled: () => true,
+}));
 jest.mock('../printPalette', () => ({
     ...jest.requireActual('../printPalette'), cachedAccountPrint: jest.fn(), getAccountPrint: jest.fn(),
 }));
@@ -39,6 +41,7 @@ const color = (label: string) => style(tree.root.findAllByType(Text)
 
 beforeEach(() => {
     jest.mocked(useAccountIcons).mockReturnValue(false);
+    jest.mocked(useSwitcherBalance).mockReturnValue(true);
     jest.spyOn(NetworkService, 'getNativeAssetIcons').mockReturnValue({ currency: 'https://icon/c.png' } as any);
 });
 
@@ -94,6 +97,34 @@ it('masks addresses and native amounts while keeping the asset and access label 
     expect(text()).toContain(Localize.t('account.fullAccess'));
     expect(text()).not.toContain(first.address);
     expect(text()).not.toContain('1,234,567');
+    expect(tree.root.findAllByType(TokenIcon)).toHaveLength(2);
+});
+
+it.each([false, true])('shows no native amount when the user turned it off (graphics %s)', icons => {
+    jest.mocked(useAccountIcons).mockReturnValue(icons);
+    jest.mocked(useSwitcherBalance).mockReturnValue(false);
+    // the artwork of a card: a request with no answer in this test
+    jest.mocked(getAccountPrint).mockReturnValue(new Promise(() => {}));
+    const list = (discreet?: boolean) => (
+        <AccountChoices accounts={accounts} selected={first} paddingBottom={0} details={details}
+            discreet={discreet} onSelect={onSelect} />
+    );
+    render(list());
+    // the rest of the row stays: name, address, access level, the same height
+    expect(text()).toContain('First');
+    expect(text()).toContain(second.address);
+    expect(text()).toContain(Localize.t('account.fullAccess'));
+    expect(style(rows()[0]).height).toBe(SWITCHER_ROW_HEIGHT);
+    expect(text()).not.toContain('1,234,567');
+    expect(text()).not.toContain('0');
+    expect(tree.root.findAllByType(TokenIcon)).toHaveLength(0);
+    // also no masked amount
+    act(() => tree.update(list(true)));
+    expect(text()).not.toContain('••••');
+    expect(tree.root.findAllByType(TokenIcon)).toHaveLength(0);
+    // and back, with no restart
+    jest.mocked(useSwitcherBalance).mockReturnValue(true);
+    act(() => tree.update(list()));
     expect(tree.root.findAllByType(TokenIcon)).toHaveLength(2);
 });
 

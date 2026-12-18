@@ -16,6 +16,7 @@ export { InteractionTypes };
 export type InteractionDetails = {
     [InteractionTypes.APPEARANCE]: {
         iconsInAccountSwitcher: boolean;
+        balanceInAccountSwitcher: boolean;
     };
     [InteractionTypes.MONETIZATION]: {
         suppress_warning_on_home_screen: boolean;

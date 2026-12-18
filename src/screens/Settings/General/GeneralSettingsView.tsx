@@ -17,7 +17,9 @@ import { CoreModel } from '@store/models';
 import { Themes } from '@store/types';
 
 import { TouchableDebounce, Header, Switch } from '@components/General';
-import { setAccountIconsEnabled, useAccountIcons } from '@components/Modules/NightPrint/preference';
+import {
+    setAccountIconsEnabled, setSwitcherBalanceEnabled, useAccountIcons, useSwitcherBalance,
+} from '@components/Modules/NightPrint/preference';
 
 import Localize from '@locale';
 
@@ -42,6 +44,15 @@ export interface State {
 const AccountIconsSetting = () => (
     <SettingsRow label={Localize.t('settings.iconsInAccountSwitcher')}>
         <Switch testID="icons-in-account-switcher" checked={useAccountIcons()} onChange={setAccountIconsEnabled} />
+    </SettingsRow>
+);
+const SwitcherBalanceSetting = () => (
+    <SettingsRow label={Localize.t('settings.balanceInAccountSwitcher')}>
+        <Switch
+            testID="balance-in-account-switcher"
+            checked={useSwitcherBalance()}
+            onChange={setSwitcherBalanceEnabled}
+        />
     </SettingsRow>
 );
 
@@ -358,6 +369,10 @@ class GeneralSettingsView extends Component<Props, State> {
                             />
                         </SettingsRow>
                     </SettingsSection>
+                    <SettingsSection title={Localize.t('settings.accountSwitcher')}>
+                        <AccountIconsSetting />
+                        <SwitcherBalanceSetting />
+                    </SettingsSection>
                     <SettingsSection title={Localize.t('global.theme')}>
                         <SettingsRow label={Localize.t('settings.themeAutoSwitch')}>
                             <Switch
@@ -369,7 +384,6 @@ class GeneralSettingsView extends Component<Props, State> {
                         {(Object.keys(themeItems) as Themes[])
                             .filter((theme) => !coreSettings.themeAutoSwitch || theme !== 'light')
                             .map((theme) => this.renderThemeButton(theme, themeItems[theme]))}
-                        <AccountIconsSetting />
                     </SettingsSection>
                     <SettingsSection title={Localize.t('global.transactionsAndEvents')}>
                         <SettingsRow label={Localize.t('settings.hideAdvisoryTransactions')}>

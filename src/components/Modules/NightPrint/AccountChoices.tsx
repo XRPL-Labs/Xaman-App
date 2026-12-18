@@ -14,7 +14,7 @@ import AccountBalance from './AccountBalance';
 import NightPrint, { PrintOnCard } from './NightPrint';
 import type { CardShade } from './balanceInk';
 import { PICKER_ROWS } from './prefetch';
-import { useAccountIcons } from './preference';
+import { useAccountIcons, useSwitcherBalance } from './preference';
 import { printColors } from './colors';
 
 export const ROW_ITEM_HEIGHT = AppSizes.scale(80);
@@ -217,6 +217,8 @@ const AccountChoices = ({
     accounts, selected, onSelect, paddingBottom, discreet, hideArtwork, details, balanceRevision, onAccountsInView,
 }: Props) => {
     const icons = useAccountIcons();
+    // The user can turn the amounts off: a row then shows what it shows for an account with no known amount.
+    const amounts = useSwitcherBalance();
     const palette = icons ? styles : plain;
     // The rows in view, told to the owner of the list half a second after the last change: a fast scroll
     // through a long list asks for nothing.
@@ -242,7 +244,7 @@ const AccountChoices = ({
             return (
                 <SwitcherRow
                     account={item}
-                    balance={item.balance}
+                    balance={amounts ? item.balance : undefined}
                     active={active}
                     icons={icons}
                     discreet={discreet}

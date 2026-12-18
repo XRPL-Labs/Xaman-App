@@ -17,7 +17,10 @@ import { SettingsSection } from '@screens/Settings/SettingsSection';
 import { UserInteractionModel } from '@store/models';
 import { InteractionTypes } from '@store/models/objects/userInteraction';
 import { CoreRepository, UserInteractionRepository } from '@store/repositories';
-import { accountIconsEnabled, setAccountIconsEnabled, subscribeAccountIcons } from '../preference';
+import {
+    accountIconsEnabled, setAccountIconsEnabled, setSwitcherBalanceEnabled, subscribeAccountIcons,
+    subscribeSwitcherBalance, switcherBalanceEnabled,
+} from '../preference';
 
 jest.mock('@common/helpers/navigator', () => ({ Navigator: { pop: jest.fn() } }));
 
@@ -107,15 +110,68 @@ it('keeps the choice of the user while storage does the write a moment later', (
     }
 });
 
-it('places the accessible switch last in Theme and updates its value without a restart', () => {
+it('keeps the two choices apart: each has its own stored value, default and subscribers', () => {
+    const value = (key: 'iconsInAccountSwitcher' | 'balanceInAccountSwitcher') => (
+        UserInteractionRepository.getInteractionValue(InteractionTypes.APPEARANCE, key)
+    );
+    const iconsChanged = jest.fn();
+    const balanceChanged = jest.fn();
+    const unsubscribe = [subscribeAccountIcons(iconsChanged), subscribeSwitcherBalance(balanceChanged)];
+    expect(switcherBalanceEnabled()).toBe(true);
+    expect(UserInteractionRepository.count()).toBe(0);
+    setSwitcherBalanceEnabled(false);
+    expect([switcherBalanceEnabled(), accountIconsEnabled()]).toEqual([false, true]);
+    expect([value('balanceInAccountSwitcher'), value('iconsInAccountSwitcher')]).toEqual([false, undefined]);
+    setAccountIconsEnabled(false);
+    // the second write keeps the first value in the same record
+    expect([value('balanceInAccountSwitcher'), value('iconsInAccountSwitcher')]).toEqual([false, false]);
+    expect(UserInteractionRepository.count()).toBe(1);
+    setSwitcherBalanceEnabled(true);
+    expect([switcherBalanceEnabled(), accountIconsEnabled()]).toEqual([true, false]);
+    expect(balanceChanged).toHaveBeenCalledTimes(2);
+    expect(iconsChanged).toHaveBeenCalledTimes(1);
+    unsubscribe.forEach(stop => stop());
+    // across a restart, and the default again after a reset in place
+    setSwitcherBalanceEnabled(false);
+    realm.close();
+    expect(switcherBalanceEnabled()).toBe(true);
+    open();
+    expect([switcherBalanceEnabled(), accountIconsEnabled()]).toEqual([false, false]);
+    realm.write(() => realm.deleteAll());
+    expect([switcherBalanceEnabled(), accountIconsEnabled()]).toEqual([true, true]);
+});
+
+it('has its own section before Theme, with the two accessible switches, and no switch for it in Theme', () => {
     jest.spyOn(CoreRepository, 'getSettings').mockReturnValue({
         accountWorthInfo: '', language: Localize.getLocales()[0].code, theme: 'light',
     } as any);
     let tree!: renderer.ReactTestRenderer;
     act(() => { tree = renderer.create(<GeneralSettingsView />); });
     try {
+        const titles = tree.root.findAllByType(SettingsSection).map(s => s.props.title);
+        const place = titles.indexOf(Localize.t('settings.accountSwitcher'));
+        expect(place).toBeGreaterThanOrEqual(0);
+        expect(place).toBe(titles.indexOf(Localize.t('global.theme')) - 1);
+        expect(Localize.t('settings.accountSwitcher')).toBe('Account Switcher');
+        expect(Localize.t('settings.iconsInAccountSwitcher')).toBe('Show graphics & colour');
+        expect(Localize.t('settings.balanceInAccountSwitcher')).toBe('Show balance');
+        const section = tree.root.findAllByType(SettingsSection)
+            .find(s => s.props.title === Localize.t('settings.accountSwitcher'))!;
+        const [control, amounts] = section.findAllByType(Switch);
+        expect(section.findAllByType(Switch)).toHaveLength(2);
+        expect(amounts.props).toMatchObject({
+            testID: 'balance-in-account-switcher',
+            accessibilityLabel: Localize.t('settings.balanceInAccountSwitcher'),
+            checked: true,
+        });
+        const amountsNative = amounts.findByType(NativeSwitch);
+        act(() => amountsNative.props.onValueChange(false));
+        expect(amounts.props.checked).toBe(false);
+        expect([switcherBalanceEnabled(), accountIconsEnabled()]).toEqual([false, true]);
+        act(() => amountsNative.props.onValueChange(true));
+        expect(switcherBalanceEnabled()).toBe(true);
         const theme = tree.root.findAllByType(SettingsSection).find(s => s.props.title === Localize.t('global.theme'))!;
-        const control = theme.findAllByType(Switch).at(-1)!;
+        expect(theme.findAllByType(Switch).map(s => s.props.testID)).toEqual(['theme-auto-switch']);
         expect(control.props).toMatchObject({
             testID: 'icons-in-account-switcher',
             accessibilityLabel: Localize.t('settings.iconsInAccountSwitcher'),
