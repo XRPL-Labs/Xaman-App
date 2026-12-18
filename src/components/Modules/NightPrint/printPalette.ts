@@ -108,20 +108,31 @@ export function printLuminanceAt(print: AccountPrint | undefined, cardWidth: num
     return sum / 9;
 }
 
+// With a shade of full strength under it, white has 3.5 to 1 on the lightest part behind it.
+const WHITE_READABLE = 1.05 / 3.5 - 0.05;
+const SHADE_LEAST = 0.15;
+const SHADE_MOST = 0.5;
+const gamma = (value: number) => (value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055);
+
 /**
- * Black or white for something that lies on parts of a card with these luminances: one colour for all the parts,
- * the one with the best contrast at its worst place (black and white are equal, 4.6 to 1, at a luminance of 0.18).
- * `shade`: the parts go from light to dark, so no colour is readable on all of them. The answer is then white,
- * on a dark shade that the card puts behind these parts.
+ * Black or white for something that lies on parts of a card with these luminances: one colour for all the parts.
+ * `shade`: 0, or how strong (0.15 to 0.5) a black shade must be behind the parts. That is when neither colour is
+ * readable on all the parts (from the light start of the fade to dark artwork): the answer is white, and the
+ * shade is only as strong as the lightest part needs, so it stays subtle.
  */
 export function inkOn(luminances: Array<number | undefined>) {
     const known = luminances.filter((value): value is number => typeof value === 'number');
-    if (!known.length) return { light: false, shade: false };
+    if (!known.length) return { light: false, shade: 0 };
     // the worst place for black is the darkest one, for white the lightest one
+    const lightest = Math.max(...known);
     const black = (Math.min(...known) + 0.05) / 0.05;
-    const white = 1.05 / (Math.max(...known) + 0.05);
-    if (Math.max(black, white) < 3) return { light: true, shade: true };
-    return { light: white > black, shade: false };
+    const white = 1.05 / (lightest + 0.05);
+    if (Math.max(black, white) < 3) {
+        // black over a colour scales its gamma values: the part of them that must go
+        const needed = 1 - gamma(WHITE_READABLE) / gamma(lightest);
+        return { light: true, shade: Math.min(SHADE_MOST, Math.max(SHADE_LEAST, needed)) };
+    }
+    return { light: white > black, shade: 0 };
 }
 
 export const printBackground = (print?: AccountPrint) => (print

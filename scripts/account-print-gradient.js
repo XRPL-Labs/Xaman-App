@@ -47,9 +47,10 @@ const folder = path.join(__dirname, '../src/components/Modules/NightPrint');
 fs.writeFileSync(path.join(folder, 'gradient.json'),
     picture(256, 1, 255, x => (x < 16 ? 255 : Math.round(255 * (255 - x) / 239))));
 
-// The shade behind the amount on dark artwork: black, clear at the left and at the top, at full strength in the
-// right half of its width and in the lower 38% of its height. White text on it is readable also where the card
-// under it is light. The numbers are in NightPrint.tsx (SHADE_FULL) too.
-const smooth = t => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
+// The shade behind the amount on dark artwork: black, a soft glow that is clear at the left and at the top and
+// comes in slowly. It is solid in the right 40% of its width and in the lower quarter of its height; the app
+// gives it the strength that the card needs (the opacity), so the picture itself goes up to solid black.
+// The numbers are in NightPrint.tsx (SHADE_FULL) too.
+const soft = t => { const c = Math.min(1, Math.max(0, t)); return c * c * c * (c * (6 * c - 15) + 10); };
 fs.writeFileSync(path.join(folder, 'shade.json'),
-    picture(64, 32, 0, (x, y) => Math.round(255 * 0.58 * smooth((x / 63) / 0.5) * smooth((y / 31 - 0.25) / 0.37))));
+    picture(64, 32, 0, (x, y) => Math.round(255 * soft((x / 63) / 0.6) * soft((y / 31 - 0.32) / 0.44))));

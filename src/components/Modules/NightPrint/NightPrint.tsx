@@ -19,15 +19,16 @@ type Props = {
     /** The print of the artwork and the size of the card, when both are known (and when one changes). */
     onPrint?: (shown: PrintOnCard) => void;
     /**
-     * The width of a dark shade at the right end of the card, for white text on the lower part of dark artwork.
-     * The shade fades in from the left and from the top; it has its full strength in the right part
-     * (`SHADE_FULL` of its width) of the lower part of the card.
+     * A dark shade at the right end of the card, for white text on the lower part of dark artwork: its width and
+     * its strength (0 to 1). The shade is a soft glow that comes in from the left and from the top; it has its
+     * strength in the right part (`SHADE_FULL` of its width) of the lowest part of the card.
      */
-    shade?: number;
+    shade?: CardShade;
 };
+export type CardShade = { width: number; strength: number };
 
 /** The part of the width of the shade, at its right end, that has the full strength. */
-export const SHADE_FULL = 0.5;
+export const SHADE_FULL = 0.4;
 
 const styles = StyleSheet.create({
     background: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
@@ -75,7 +76,7 @@ type Rect = Parameters<typeof printLuminanceAt>[3];
  * one colour for all the parts. See `inkOn` for `shade`.
  */
 export function cardInk(shown: PrintOnCard | undefined, rects: Rect[]) {
-    if (!shown) return { light: false, shade: false };
+    if (!shown) return { light: false, shade: 0 };
     const place = artworkPlace(shown.width, shown.height, shown.print.hashicon);
     return inkOn(rects.map(rect => printLuminanceAt(shown.print, shown.width, place, rect)));
 }
@@ -140,12 +141,12 @@ const Artwork = ({ uri, variant, onPrint, shade }: ArtworkProps) => {
                     style={[styles.fade, { width: place.fade / FADING, tintColor: backgroundColor }]}
                 />
             )}
-            {!!place && !!shade && shade > 0 && (
+            {!!place && !!shade && shade.width > 0 && (
                 <Image
                     source={shadePicture}
                     resizeMode="stretch"
                     fadeDuration={0}
-                    style={[styles.shade, { width: shade }]}
+                    style={[styles.shade, { width: shade.width, opacity: shade.strength }]}
                 />
             )}
         </View>

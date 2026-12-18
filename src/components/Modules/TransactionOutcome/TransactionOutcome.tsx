@@ -8,10 +8,10 @@ import { Button, ScreenReaderAnnouncement } from '@components/General';
 import { getPalette } from '@components/Modules/TransactionProgress/Fingerprint';
 import Localize from '@locale';
 import StyleService from '@services/StyleService';
-import Colors from '@theme/colors';
 import Fonts from '@theme/fonts';
 import Sizes from '@theme/sizes';
 
+import { lineColor } from './Details';
 import OutcomeField, { Outcome } from './OutcomeField';
 
 const styles = StyleSheet.create({
@@ -162,9 +162,7 @@ const TransactionOutcome = ({ screen, testID, kind, titleKey, subtitle, children
                             style={[
                                 styles.section,
                                 compact && styles.compactSection,
-                                {
-                                    borderColor: theme === 'light' ? Colors.silver : Colors.grey,
-                                },
+                                { borderColor: lineColor() },
                             ]}
                         >
                             {children}

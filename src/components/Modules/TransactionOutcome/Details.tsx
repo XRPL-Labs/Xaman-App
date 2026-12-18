@@ -8,6 +8,7 @@ import { Avatar, TouchableDebounce } from '@components/General';
 import { getPalette } from '@components/Modules/TransactionProgress/Fingerprint';
 import Localize from '@locale';
 import StyleService from '@services/StyleService';
+import Colors from '@theme/colors';
 import Fonts from '@theme/fonts';
 
 const styles = StyleSheet.create({
@@ -22,6 +23,8 @@ const styles = StyleSheet.create({
         flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'center',
+        // a row that can wrap puts its line at the top without this: the text was not in the middle of the row
+        alignContent: 'center',
         minHeight: 54,
         gap: 8,
         paddingVertical: 10,
@@ -41,6 +44,8 @@ const styles = StyleSheet.create({
 });
 
 const colors = () => getPalette(StyleService.getCurrentTheme());
+/** The colour of the lines between the parts of a result: the same for each line. */
+export const lineColor = () => (StyleService.getCurrentTheme() === 'light' ? Colors.silver : Colors.grey);
 
 type ActionProps = {
     label: string;
@@ -140,7 +145,7 @@ export const TransactionSummary = ({ label, network }: { label?: string; network
                     <Text style={[styles.value, { color: primary }]}>{label}</Text>
                 </View>
             )}
-            <View style={[styles.row, !!label && styles.rule, { borderColor: secondary }]}>
+            <View style={[styles.row, !!label && styles.rule, { borderColor: lineColor() }]}>
                 <Text style={[styles.label, { color: secondary }]}>{Localize.t('global.network')}</Text>
                 <Text style={[styles.value, { color: primary }]}>{network}</Text>
             </View>

@@ -18,6 +18,7 @@ import NightPrint, { artworkPlace, cardInk } from '../NightPrint';
 import RollingAmount, { rollFaces } from '../RollingAmount';
 import {
     accountPrint, cachedAccountPrint, getAccountPrint, printBackground, printDominant,
+    inkOn,
 } from '../printPalette';
 import samples from './fixtures/pointSamples.json';
 import shadePicture from '../shade.json';
@@ -168,17 +169,25 @@ it('finds the colour for parts of the card: black or white, with a dark shade on
     const dark = { print: accountPrint(new Array(1024).fill(0xff05060a))!, width: 350, height: 80 };
     const light = { print: accountPrint(new Array(1024).fill(0xfff4d9a0))!, width: 350, height: 80 };
     const at = (left: number) => ({ left, top: 48, width: 11, height: 22 });
-    const black = { light: false, shade: false };
+    const black = { light: false, shade: 0 };
     // a picture is a square of 133 at the right end, under a fade that starts solid and ends clear
-    expect(cardInk(dark, [at(330)])).toEqual({ light: true, shade: false });
-    expect(cardInk(dark, [at(300), at(330)])).toEqual({ light: true, shade: false });
+    expect(cardInk(dark, [at(330)])).toEqual({ light: true, shade: 0 });
+    expect(cardInk(dark, [at(300), at(330)])).toEqual({ light: true, shade: 0 });
     expect(cardInk(dark, [at(225)])).toEqual(black);
     // left of the artwork: the plain light card
     expect(cardInk(dark, [at(100)])).toEqual(black);
     expect(cardInk(light, [at(225), at(330)])).toEqual(black);
     // from the light start of the fade to the dark artwork: white, on a dark shade
-    expect(cardInk(dark, [at(225), at(330)])).toEqual({ light: true, shade: true });
-    expect(cardInk(dark, [at(330), at(225)])).toEqual({ light: true, shade: true });
+    const mixed = cardInk(dark, [at(225), at(330)]);
+    expect(mixed.light).toBe(true);
+    expect(cardInk(dark, [at(330), at(225)])).toEqual(mixed);
+    // the shade is only as strong as the lightest part needs: subtle, never more than half
+    expect(mixed.shade).toBeGreaterThanOrEqual(0.15);
+    expect(mixed.shade).toBeLessThanOrEqual(0.5);
+    expect(inkOn([0.02, 0.47]).shade).toBeCloseTo(0.25, 1);
+    expect(inkOn([0.02, 0.8]).shade).toBeGreaterThan(inkOn([0.02, 0.47]).shade);
+    expect(inkOn([0.02, 0.31]).shade).toBe(0.15);
+    expect(inkOn([0, 1]).shade).toBeLessThanOrEqual(0.5);
     // the clear space around a hashicon is the card colour, not black
     expect(cardInk({ ...dark, print: { ...dark.print, hashicon: true, sample: new Array(1024).fill(0) } },
         [at(330)])).toEqual(black);
@@ -213,7 +222,7 @@ it('gives the whole amount and the asset icon one colour, black or white, by the
     render(<AccountBalance value={36.140217} shown={light} inset={inset} onShade={onShade} />);
     measure(118);
     expect(amount()).toEqual({ text: '36.140217', ...plain });
-    expect(onShade.mock.calls.every(([width]) => width === 0)).toBe(true);
+    expect(onShade.mock.calls.every(([shade]) => shade === undefined)).toBe(true);
 
     // a short amount is on the dark part only: white, a white icon, no shade
     render(<AccountBalance value={0} shown={dark} inset={inset} onShade={onShade} />);
@@ -221,7 +230,7 @@ it('gives the whole amount and the asset icon one colour, black or white, by the
     measure(30);
     expect(amount()).toEqual({ text: '0', ...plain, color: printColors.light });
     expect(iconTint()).toBe(printColors.light);
-    expect(onShade.mock.calls.every(([width]) => width === 0)).toBe(true);
+    expect(onShade.mock.calls.every(([shade]) => shade === undefined)).toBe(true);
 
     // a long amount on dark artwork starts on the light part: all of it white with a white icon, and the card
     // gets a dark shade that has its full strength from the icon to the end of the card
@@ -229,11 +238,11 @@ it('gives the whole amount and the asset icon one colour, black or white, by the
     measure(118);
     expect(amount()).toEqual({ text: '36.140217', ...plain, color: printColors.light });
     expect(iconTint()).toBe(printColors.light);
-    expect(onShade).toHaveBeenLastCalledWith((118 + 14) / 0.5);
+    expect(onShade).toHaveBeenLastCalledWith({ width: (118 + 14) / 0.4, strength: expect.any(Number) });
 
     // the artwork behind it gets light: the shade goes away and the amount is black again
     act(() => tree.update(<AccountBalance value={36.140217} shown={light} inset={inset} onShade={onShade} />));
-    expect(onShade).toHaveBeenLastCalledWith(0);
+    expect(onShade).toHaveBeenLastCalledWith(undefined);
     expect(amount()).toEqual({ text: '36.140217', ...plain });
 
     // as on a phone: the amount is measured one time, at the start, and the print of the card arrives later
@@ -243,7 +252,7 @@ it('gives the whole amount and the asset icon one colour, black or white, by the
     expect(amount()).toEqual({ text: '36.140217', ...plain });
     act(() => tree.update(<AccountBalance value={36.140217} shown={dark} inset={inset} onShade={onShade} />));
     expect(amount()).toEqual({ text: '36.140217', ...plain, color: printColors.light });
-    expect(onShade).toHaveBeenLastCalledWith((118 + 14) / 0.5);
+    expect(onShade).toHaveBeenLastCalledWith({ width: (118 + 14) / 0.4, strength: expect.any(Number) });
 
     // discreet mode: the dots get the same care
     render(<AccountBalance value={0} discreet shown={dark} inset={inset} />);
@@ -257,12 +266,15 @@ it('puts the dark shade at the right end of the card, over the artwork and its f
     render(<NightPrint address={first.address} variant="switcher" />);
     layout(350, 80);
     expect(shades()).toHaveLength(0);
-    act(() => tree.update(<NightPrint address={first.address} variant="switcher" shade={220} />));
+    const shade = { width: 220, strength: 0.3 };
+    act(() => tree.update(<NightPrint address={first.address} variant="switcher" shade={shade} />));
     expect(shades()).toHaveLength(1);
-    expect(StyleSheet.flatten(shades()[0].props.style)).toMatchObject({ position: 'absolute', right: 0, width: 220 });
+    expect(StyleSheet.flatten(shades()[0].props.style)).toMatchObject({
+        position: 'absolute', right: 0, width: 220, opacity: 0.3,
+    });
     const pictures = tree.root.findAllByType(Image);
     expect(pictures.indexOf(shades()[0])).toBe(pictures.length - 1);
-    act(() => tree.update(<NightPrint address={first.address} variant="switcher" shade={0} />));
+    act(() => tree.update(<NightPrint address={first.address} variant="switcher" />));
     expect(shades()).toHaveLength(0);
 });
 

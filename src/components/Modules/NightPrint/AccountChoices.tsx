@@ -10,7 +10,7 @@ import { AppFonts, AppSizes, AppStyles } from '@theme';
 import Localize from '@locale';
 
 import AccountBalance from './AccountBalance';
-import NightPrint, { cardInk, PrintOnCard } from './NightPrint';
+import NightPrint, { cardInk, CardShade, PrintOnCard } from './NightPrint';
 import { printColors } from './colors';
 
 export const ROW_ITEM_HEIGHT = AppSizes.scale(80);
@@ -124,7 +124,7 @@ type SwitcherRowProps = {
  */
 const SwitcherRow = ({ account, balance, active, discreet, details, onSelect }: SwitcherRowProps) => {
     const [shown, setShown] = useState<PrintOnCard>();
-    const [shade, setShade] = useState(0);
+    const [shade, setShade] = useState<CardShade>();
     const title = accountListLabel(account);
     const address = discreet ? '••••••••••••••••••••••••••••••••' : account.address;
     const lightRing = !active && !!shown && cardInk(shown, [{
