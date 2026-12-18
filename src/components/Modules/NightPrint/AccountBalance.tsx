@@ -71,7 +71,9 @@ const AccountBalance = memo(({ value, discreet, shown, inset, onShade }: Props) 
         if (Math.abs(layout.width - width) > 0.5) setWidth(layout.width);
     };
     return (
-        <View style={styles.balance} onLayout={shown ? onLayout : undefined}>
+        // Always measured: the print of the card arrives after the first layout, and a view gets no new layout
+        // event when it gets a listener later. Without the width the amount stays black on dark artwork.
+        <View style={styles.balance} onLayout={onLayout}>
             <TokenIcon
                 token="Native"
                 size={ICON}

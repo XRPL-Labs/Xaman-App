@@ -236,6 +236,15 @@ it('gives the whole amount and the asset icon one colour, black or white, by the
     expect(onShade).toHaveBeenLastCalledWith(0);
     expect(amount()).toEqual({ text: '36.140217', ...plain });
 
+    // as on a phone: the amount is measured one time, at the start, and the print of the card arrives later
+    onShade.mockClear();
+    render(<AccountBalance value={36.140217} inset={inset} onShade={onShade} />);
+    measure(118);
+    expect(amount()).toEqual({ text: '36.140217', ...plain });
+    act(() => tree.update(<AccountBalance value={36.140217} shown={dark} inset={inset} onShade={onShade} />));
+    expect(amount()).toEqual({ text: '36.140217', ...plain, color: printColors.light });
+    expect(onShade).toHaveBeenLastCalledWith((118 + 14) / 0.5);
+
     // discreet mode: the dots get the same care
     render(<AccountBalance value={0} discreet shown={dark} inset={inset} />);
     measure(63);
