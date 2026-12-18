@@ -160,6 +160,37 @@ describe('a stored row: the sheet as before', () => {
     });
 });
 
+describe('the currency block', () => {
+    const PARTS = ['token-settings-balance', 'token-settings-send-button', 'token-settings-details'];
+    const parts = (tree: any) => findAll(tree, (element) => PARTS.includes(element.props?.testID))
+        .map((element) => element.props.testID);
+    const inBand = (tree: any, testID: string) => byTestId(byTestId(tree, 'token-settings-details')[0], testID);
+
+    it('the amount, then Send, then the band with what the token is', () => {
+        const tree = sheetOf(tokenRow()).render();
+        expect(parts(tree)).toEqual(PARTS);
+        // the issuer with its copy action is in the band, not next to the amount
+        expect(inBand(tree, 'token-settings-issuer-label')).toHaveLength(1);
+        expect(inBand(tree, 'token-settings-balance')).toHaveLength(0);
+        expect(inBand(tree, 'token-settings-send-button')).toHaveLength(0);
+    });
+
+    it('without Send: the amount, then the band', () => {
+        const tree = sheetOf(tokenRow({ balance: '0' }), { displayOnly: true }).render();
+        expect(parts(tree)).toEqual(['token-settings-balance', 'token-settings-details']);
+    });
+
+    it('the transfer fee has its own line in the band, only when the issuer has one', () => {
+        const sheet = sheetOf(tokenRow());
+        expect(inBand(sheet.render(), 'token-settings-transfer-fee')).toHaveLength(0);
+        sheet.state = { ...sheet.state, issuerTransferFee: 0.2 };
+        const [fee] = inBand(sheet.render(), 'token-settings-transfer-fee');
+        expect([].concat(fee.props.children).join('')).toBe('global.transferFee: 0.2%');
+        // a line of the layout: no fixed place on top of the name
+        expect(Object.assign({}, ...[].concat(fee.props.style).filter(Boolean)).position).toBeUndefined();
+    });
+});
+
 describe('the issued total with 100 or more holders', () => {
     it.each([100, 101, 2000])('%i holders: one line that says why there is no list', (holderCount) => {
         const sheet = sheetOf(tokenRow(), { holderCount });

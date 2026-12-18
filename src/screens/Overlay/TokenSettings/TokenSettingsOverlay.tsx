@@ -66,7 +66,7 @@ import { ReviewTransactionModalProps } from '@screens/Modal/ReviewTransaction';
 import { AppStyles } from '@theme';
 import { SideSafeAreaFill } from '@common/helpers/sideSafeArea';
 
-import styles from './styles';
+import styles, { BUTTONS_SPACER, WHITE_BUTTONS_SPACER } from './styles';
 
 /* types ==================================================================== */
 import { Props, State } from './types';
@@ -1626,25 +1626,13 @@ class TokenSettingsOverlay extends Component<Props, State> {
                             <Animated.View style={[
                                 styles.contentContainerShadow,
                             ]}>
-                                <View style={[
-                                    styles.contentContainerAmount,
-                                    !this.canSend() && styles.contentContainerAmountNoSend,
-                                    this.canSend() && styles.contentContainerAmountSend,
-                                ]}>
-                                    <View style={[
-                                        // AppStyles.flex4,
-                                        // AppStyles.row,
-                                        AppStyles.column,
-                                        // AppStyles.centerAligned,
-                                        // AppStyles.flexEnd,
-                                        // AppStyles.borderGreen,
-                                        AppStyles.centerAligned,
-                                    ]}>
+                                <View style={styles.contentContainerAmount}>
+                                    {/* The amount, Send below it, then a light band with what the token is. */}
+                                    <View style={[styles.amountBox, this.canSend() && styles.amountBoxWithSend]}>
                                         <AmountText
                                             testID="token-settings-balance"
                                             value={token.balance}
                                             valueContainerStyle={[
-                                                // AppStyles.borderRed,
                                                 AppStyles.centerAligned,
                                                 AppStyles.centerContent,
                                                 AppStyles.centerSelf,
@@ -1655,85 +1643,64 @@ class TokenSettingsOverlay extends Component<Props, State> {
                                                 AppStyles.textCenterAligned,
                                                 AppStyles.monoBold,
                                             ]}
-                                            // prefix={<TokenIcon token={token} style={styles.tokenIconContainer} />}
                                         />
                                     </View>
-                                    <View style={[
-                                        styles.tokenElement,
-                                        // AppStyles.borderGreen,
-                                        AppStyles.column,
-                                        AppStyles.centerAligned,
-                                    ]}>
-                                        <View style={[AppStyles.row, AppStyles.centerAligned]}>
-                                            <View style={[
-                                                styles.brandAvatarContainer,
-                                                showTransferFee
-                                                    ? styles.brandAvatarContainerWithTransferFee
-                                                    : {},
-                                            ]}>
+                                    {this.canSend() && (
+                                        <View style={styles.embeddedSendButtonContainer}>
+                                            <RaisedButton
+                                                testID="token-settings-send-button"
+                                                containerStyle={[
+                                                    styles.sendButton,
+                                                    styles.embeddedSendButton,
+                                                ]}
+                                                icon="IconV2Send"
+                                                iconSize={18}
+                                                iconStyle={styles.sendButtonIcon}
+                                                label={Localize.t('global.send')}
+                                                textStyle={styles.sendButtonText}
+                                                onPress={this.onSendPress}
+                                            />
+                                        </View>
+                                    )}
+                                    <View testID="token-settings-details" style={styles.tokenBand}>
+                                        <View style={styles.tokenNameRow}>
+                                            <View style={styles.brandAvatarContainer}>
                                                 <TokenAvatar token={token} size={35} />
                                             </View>
-                                            <View style={[AppStyles.column, AppStyles.centerContent]}>
-                                                <Text
-                                                    numberOfLines={1}
-                                                    style={[
-                                                        styles.currencyItemLabelSmall,
-                                                        showTransferFee
-                                                            ? styles.currencyItemLabelSmallWithTransferFee
-                                                            : {},
-                                                    ]}
-                                                    ellipsizeMode="middle"
-                                                >
-                                                    {token.getFormattedCurrency()}
-                                                </Text>
-                                                { showTransferFee && (
-                                                    <Text testID="token-settings-transfer-fee" style={[
-                                                        styles.tokenTransferFee,
-                                                        Number(token.balance) > 0 && AppStyles.colorRed,
-                                                    ]}>
-                                                        {Localize.t('global.transferFee')}:{' '}
-                                                        {JSON.stringify(issuerTransferFee, null, 2)}%
-                                                    </Text>
-                                                )}
-                                                <TouchableDebounce
-                                                    onPress={this.onCopyIssuerAddressPress}
-                                                    style={AppStyles.row}
-                                                    activeOpacity={1}
-                                                >
-                                                    <Text
-                                                        testID="token-settings-issuer-label"
-                                                        style={styles.issuerLabel}
-                                                    >
-                                                        {token.getFormattedIssuer(account.address, 19)}
-                                                    </Text>
-                                                    <Icon style={styles.copyIcon} name="IconCopy" size={15} />
-                                                </TouchableDebounce>
-                                            </View>
+                                            <Text
+                                                numberOfLines={1}
+                                                style={styles.currencyItemLabelSmall}
+                                                ellipsizeMode="middle"
+                                            >
+                                                {token.getFormattedCurrency()}
+                                            </Text>
                                         </View>
-                                    </View>
-                                    {
-                                        this.canSend() && (
-                                            <View style={[
-                                                styles.buttonRow,
-                                                styles.embeddedSendButtonContainer,
-                                            ]}>
-                                                <RaisedButton
-                                                    testID="token-settings-send-button"
-                                                    // small
-                                                    containerStyle={[
-                                                        styles.sendButton,
-                                                        styles.embeddedSendButton,
-                                                    ]}
-                                                    icon="IconV2Send"
-                                                    iconSize={18}
-                                                    iconStyle={styles.sendButtonIcon}
-                                                    label={Localize.t('global.send')}
-                                                    textStyle={styles.sendButtonText}
-                                                    onPress={this.onSendPress}
-                                                />
+                                        <TouchableDebounce
+                                            onPress={this.onCopyIssuerAddressPress}
+                                            style={styles.issuerRow}
+                                            activeOpacity={1}
+                                        >
+                                            <Text
+                                                testID="token-settings-issuer-label"
+                                                numberOfLines={1}
+                                                style={styles.issuerLabel}
+                                            >
+                                                {token.getFormattedIssuer(account.address, 19)}
+                                            </Text>
+                                            <Icon style={styles.copyIcon} name="IconCopy" size={15} />
+                                        </TouchableDebounce>
+                                        {showTransferFee && (
+                                            <View style={styles.transferFeePill}>
+                                                <Text testID="token-settings-transfer-fee" style={[
+                                                    styles.tokenTransferFee,
+                                                    Number(token.balance) > 0 && AppStyles.colorRed,
+                                                ]}>
+                                                    {Localize.t('global.transferFee')}:{' '}
+                                                    {JSON.stringify(issuerTransferFee, null, 2)}%
+                                                </Text>
                                             </View>
-                                        )
-                                    }
+                                        )}
+                                    </View>
                                 </View>
                             </Animated.View>
 
@@ -1778,7 +1745,7 @@ class TokenSettingsOverlay extends Component<Props, State> {
                                 </>
                             )}
 
-                            <Spacer size={15} />
+                            <Spacer size={BUTTONS_SPACER ?? 15} />
 
                             { !token?.isMPToken() && (
                                 <View style={[
@@ -1829,7 +1796,7 @@ class TokenSettingsOverlay extends Component<Props, State> {
 
                             {hasXAppIdentifier && !needsTlFix && (
                                 <>
-                                    <Spacer size={10} />
+                                    <Spacer size={WHITE_BUTTONS_SPACER ?? 10} />
                                     <View style={AppStyles.row}>
                                         <RaisedButton
                                             small

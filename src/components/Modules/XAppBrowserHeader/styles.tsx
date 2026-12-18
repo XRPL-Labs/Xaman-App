@@ -14,6 +14,10 @@ const styles = StyleService.create({
         // iOS SafeAreaView already insets. Android SafeAreaView is a no-op.
         paddingTop: Platform.OS === 'android' ? AppSizes.statusBarHeight : 0,
     },
+    // the open panel has the line under it
+    headerSafeAreaOpen: {
+        borderBottomWidth: 0,
+    },
     headerContainer: {
         flexDirection: 'row',
         backgroundColor: '$background',
@@ -43,6 +47,8 @@ const styles = StyleService.create({
         backgroundColor: '$background',
         borderBottomColor: '$tint',
         borderBottomWidth: 1,
+        zIndex: 1,
+        overflow: 'hidden',
     },
     expandableButton: {
         flexDirection: 'row',
