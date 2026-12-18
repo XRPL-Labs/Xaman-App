@@ -341,7 +341,8 @@ final class XamanAgeRange: NSObject {
       .compactMap { $0 as? UIWindowScene }
       .filter { $0.activationState == .foregroundActive }
       .flatMap { $0.windows }
-    guard var controller = (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController else {
+    // not a window that can never be the key window (the screenshot cover at the back)
+    guard var controller = (windows.first { $0.isKeyWindow } ?? windows.first { $0.canBecomeKey })?.rootViewController else {
       return nil
     }
     while let presented = controller.presentedViewController, !presented.isBeingDismissed {

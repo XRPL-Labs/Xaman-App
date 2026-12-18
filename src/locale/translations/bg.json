@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Скриване на баланс по подразбиране",
     "hideBalance": "Hide balance",
     "blockTakingScreenshots": "Блокиране на снимки на екрани",
+    "screenshotsDisabledForPrivacy": "Екранните снимки са изключени с цел поверителност",
+    "enableScreenshotsInSettings": "Разрешете екранните снимки в %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Не може да се зареди списък с валути!",
     "pushNotifications": "Изпращане на известия",
     "reRegisterForPushNotifications": "Повторно регистриране за изпращане на уведомления",

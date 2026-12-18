@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "預設隱藏餘額",
     "hideBalance": "隱藏餘額",
     "blockTakingScreenshots": "封鎖螢幕截圖",
+    "screenshotsDisabledForPrivacy": "為保護隱私，已停用螢幕截圖",
+    "enableScreenshotsInSettings": "可在 %{settings} › %{security} 中啟用螢幕截圖",
     "unableToLoadListOfCurrencies": "無法載入貨幣清單!",
     "pushNotifications": "推送通知",
     "reRegisterForPushNotifications": "重新註冊推送通知",

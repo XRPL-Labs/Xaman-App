@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Paslēpt bilanci",
     "hideBalance": "Slēpt bilanci",
     "blockTakingScreenshots": "Bloķēt ekrānuzņēmumu",
+    "screenshotsDisabledForPrivacy": "Ekrānuzņēmumi ir atspējoti privātuma dēļ",
+    "enableScreenshotsInSettings": "Iespējojiet ekrānuzņēmumus: %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Neizdevās ielādēt valūtu sarakstu!",
     "pushNotifications": "Pašpiegādes paziņojumi",
     "reRegisterForPushNotifications": "Pārreģistrēties pašpiegādes paziņojumiem",

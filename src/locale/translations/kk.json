@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Әдепкі бойынша балансты жасыру",
     "hideBalance": "Балансты жасыру",
     "blockTakingScreenshots": "Скриншот түсіруді блоктау",
+    "screenshotsDisabledForPrivacy": "Құпиялылық үшін скриншоттар өшірілген",
+    "enableScreenshotsInSettings": "Скриншоттарды %{settings} › %{security} бөлімінде қосыңыз",
     "unableToLoadListOfCurrencies": "Валюталар тізімін жүктеу мүмкін емес!",
     "pushNotifications": "Push хабарландырулар",
     "reRegisterForPushNotifications": "Push хабарландыруларға қайта тіркелу",

@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Peida saldo kuvamine vaikimisi",
     "hideBalance": "Peida saldo",
     "blockTakingScreenshots": "Blokeeri ekraanipiltide võtmine",
+    "screenshotsDisabledForPrivacy": "Ekraanipildid on privaatsuse kaitseks keelatud",
+    "enableScreenshotsInSettings": "Luba ekraanipildid: %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Valuutade nimekirja laadimine nurjus!",
     "pushNotifications": "Tõukemärguanded",
     "reRegisterForPushNotifications": "Registreeri uuesti Push sõnumite saamiseks",

@@ -245,7 +245,13 @@ static UIEdgeInsets sideSafeArea;
         }
       }
       if (!window) {
-        window = windowScene.windows.firstObject;
+        // not a window that can never be the key window (the screenshot cover at the back)
+        for (UIWindow *candidate in windowScene.windows) {
+          if (candidate.canBecomeKeyWindow) {
+            window = candidate;
+            break;
+          }
+        }
       }
       if (window) {
         break;

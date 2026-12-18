@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "शिल्लक डीफॉल्टनुसार लपवा",
     "hideBalance": "Hide balance",
     "blockTakingScreenshots": "स्क्रीनशॉट घेणे अवरोधित करा",
+    "screenshotsDisabledForPrivacy": "गोपनीयतेसाठी स्क्रीनशॉट बंद केले आहेत",
+    "enableScreenshotsInSettings": "%{settings} › %{security} मध्ये स्क्रीनशॉट सुरू करा",
     "unableToLoadListOfCurrencies": "चलनांची यादी लोड करण्यात अक्षम!",
     "pushNotifications": "सूचना पुश करा",
     "reRegisterForPushNotifications": "पुश सूचनांसाठी पुन्हा नोंदणी करा",

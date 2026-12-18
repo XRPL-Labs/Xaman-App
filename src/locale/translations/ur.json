@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "بطور ڈیفالٹ چھپائیں",
     "hideBalance": "بیلنس چھپائیں",
     "blockTakingScreenshots": "اسکرین شاٹس کو غیر فعال کریں",
+    "screenshotsDisabledForPrivacy": "رازداری کے لیے اسکرین شاٹس غیر فعال ہیں",
+    "enableScreenshotsInSettings": "%{settings} › %{security} میں اسکرین شاٹس فعال کریں",
     "unableToLoadListOfCurrencies": "کرنسیوں کی فہرست لوڈ کرنے سے قاصر!",
     "pushNotifications": "پش نوٹیفیکیشن",
     "reRegisterForPushNotifications": "دھکا اطلاعات کے دوبارہ اندراج",

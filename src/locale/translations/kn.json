@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "ಪೂರ್ವನಿಯೋಜಿತವಾಗಿ ಸಮತೋಲನವನ್ನು ಮರೆಮಾಡಿ",
     "hideBalance": "Hide balance",
     "blockTakingScreenshots": "ಸ್ಕ್ರೀನ್‌ಶಾಟ್‌ಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳುವುದನ್ನು ನಿರ್ಬಂಧಿಸಿ",
+    "screenshotsDisabledForPrivacy": "ಗೌಪ್ಯತೆಗಾಗಿ ಸ್ಕ್ರೀನ್‌ಶಾಟ್‌ಗಳನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ",
+    "enableScreenshotsInSettings": "%{settings} › %{security} ನಲ್ಲಿ ಸ್ಕ್ರೀನ್‌ಶಾಟ್‌ಗಳನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿ",
     "unableToLoadListOfCurrencies": "ಕರೆನ್ಸಿಗಳ ಪಟ್ಟಿಯನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ!",
     "pushNotifications": "ಅಧಿಸೂಚನೆಗಳನ್ನು ಒತ್ತಿರಿ",
     "reRegisterForPushNotifications": "ಪುಶ್ ಅಧಿಸೂಚನೆಗಳಿಗಾಗಿ ಮರು ನೋಂದಾಯಿಸಿ",

@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Sembunyikan saldo secara default",
     "hideBalance": "Sembunyikan saldo",
     "blockTakingScreenshots": "Blokir pengambilan tangkapan layar",
+    "screenshotsDisabledForPrivacy": "Tangkapan layar dinonaktifkan demi privasi",
+    "enableScreenshotsInSettings": "Aktifkan tangkapan layar di %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Tidak dapat memuat daftar mata uang!",
     "pushNotifications": "Pemberitahuan Push",
     "reRegisterForPushNotifications": "Daftarkan ulang untuk pemberitahuan push",

@@ -230,9 +230,7 @@ class AdvancedSettingsView extends Component<Props, State> {
                 BackendService.action('developermode', 'on');
                 logger.debug('Developer mode turned on (OTA updates: test updates can be installed by hand)');
 
-                if (Platform.OS === 'android') {
-                    SetFlagSecure(false);
-                }
+                SetFlagSecure(false);
             },
         });
     };
@@ -253,9 +251,7 @@ class AdvancedSettingsView extends Component<Props, State> {
         BackendService.action('developermode', 'off');
         logger.debug('Developer mode turned off');
 
-        if (Platform.OS === 'android') {
-            SetFlagSecure(true);
-        }
+        SetFlagSecure(true);
 
         // a test update runs: back to the public version (or the store version). Offline, this is
         // retried after the next start.

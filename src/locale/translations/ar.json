@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "إخفاء التوازن افتراضيا",
     "hideBalance": "إخفاء الرصيد",
     "blockTakingScreenshots": "امنع التقاط صورة للشاشة",
+    "screenshotsDisabledForPrivacy": "تم تعطيل لقطات الشاشة لأغراض الخصوصية",
+    "enableScreenshotsInSettings": "فعّل لقطات الشاشة من %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "تعذر تحميل قائمة العملات!",
     "pushNotifications": "دفع الإخطارات",
     "reRegisterForPushNotifications": "إعادة التسجيل في دفع الإخطارات",

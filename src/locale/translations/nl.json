@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Verberg saldo standaard",
     "hideBalance": "Verberg saldo",
     "blockTakingScreenshots": "Blokkeer screenshots maken",
+    "screenshotsDisabledForPrivacy": "Screenshots uitgeschakeld vanwege privacy",
+    "enableScreenshotsInSettings": "Schakel screenshots in via %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Kan de lijst met valuta's niet laden!",
     "pushNotifications": "Push Notificaties",
     "reRegisterForPushNotifications": "Opnieuw registreren voor push notificaties",

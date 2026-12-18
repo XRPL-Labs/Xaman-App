@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Ve výchozím stavu skrýt zůstatek",
     "hideBalance": "Skrýt zůstatek",
     "blockTakingScreenshots": "Zabránit pořizování snímků obrazovky",
+    "screenshotsDisabledForPrivacy": "Snímky obrazovky jsou z důvodu soukromí vypnuty",
+    "enableScreenshotsInSettings": "Snímky obrazovky povolíte v %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Nelze načíst seznam měn!",
     "pushNotifications": "Push notifikace",
     "reRegisterForPushNotifications": "Znovu registrovat pro push notifikace",

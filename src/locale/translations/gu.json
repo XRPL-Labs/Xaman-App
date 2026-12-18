@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "મૂળભૂત રીતે સંતુલન છુપાવો",
     "hideBalance": "Hide balance",
     "blockTakingScreenshots": "સ્ક્રીનશોટ લેવાનું અવરોધિત કરો",
+    "screenshotsDisabledForPrivacy": "ગોપનીયતા માટે સ્ક્રીનશોટ બંધ કરેલા છે",
+    "enableScreenshotsInSettings": "%{settings} › %{security} માં સ્ક્રીનશોટ ચાલુ કરો",
     "unableToLoadListOfCurrencies": "કરન્સીની સૂચિ લોડ કરવામાં અસમર્થ!",
     "pushNotifications": "પુશ સૂચનાઓ",
     "reRegisterForPushNotifications": "દબાણ સૂચનો માટે ફરીથી નોંધણી કરો",

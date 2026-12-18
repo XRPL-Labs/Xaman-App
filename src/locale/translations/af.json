@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Versteek balans by verstek",
     "hideBalance": "Versteek balans",
     "blockTakingScreenshots": "Blokkeer die neem van skermkiekies",
+    "screenshotsDisabledForPrivacy": "Skermkiekies is gedeaktiveer vir privaatheid",
+    "enableScreenshotsInSettings": "Aktiveer skermkiekies in %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Kan nie die lys met geldeenhede laai nie!",
     "pushNotifications": "Stoot kennisgewings",
     "reRegisterForPushNotifications": "Registreer weer vir stootkennisgewings",

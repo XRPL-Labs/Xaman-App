@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Amaga el saldo per defecte",
     "hideBalance": "Amagar saldo",
     "blockTakingScreenshots": "Bloqueja realitzar captures de pantalla",
+    "screenshotsDisabledForPrivacy": "Captures de pantalla desactivades per privacitat",
+    "enableScreenshotsInSettings": "Activa les captures de pantalla a %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "No és possible carregar la llista de monedes!",
     "pushNotifications": "Notificacions automàtiques",
     "reRegisterForPushNotifications": "Torna't a registrar per a les notificacions emergents",

@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "デフォルトで残高を非表示",
     "hideBalance": "残高を非表示",
     "blockTakingScreenshots": "スクリーンショットを無効にする",
+    "screenshotsDisabledForPrivacy": "プライバシー保護のためスクリーンショットは無効です",
+    "enableScreenshotsInSettings": "%{settings} › %{security} でスクリーンショットを有効にできます",
     "unableToLoadListOfCurrencies": "通貨リストを読み込みできません！",
     "pushNotifications": "プッシュ通知",
     "reRegisterForPushNotifications": "プッシュ通知の再登録",

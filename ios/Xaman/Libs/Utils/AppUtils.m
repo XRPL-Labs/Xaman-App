@@ -14,6 +14,8 @@
 
 #import <RNFBMessaging/RNFBMessaging+UNUserNotificationCenter.h>
 
+#import "../UI/ScreenshotCover/ScreenshotCover.h"
+
 @import UIKit;
 @import Darwin.sys.sysctl;
 
@@ -185,6 +187,8 @@ RCT_EXPORT_METHOD(getAccountLogo:(NSString *)uri
     @"buildNumber": [self getBuildNumber],
     @"isDebug": @(self.isDebug),
     @"isTestFlight": @(self.isTestFlight),
+    // NO: this iOS cannot keep the app out of a screenshot, and the setting for it is not shown
+    @"screenshotCover": @([ScreenshotCover shared].isSupported),
   };
 }
 
@@ -208,6 +212,27 @@ RCT_EXPORT_METHOD(getAccountLogo:(NSString *)uri
 - (BOOL) isTestFlight {
   NSURL *receiptURL = [[NSBundle mainBundle] appStoreReceiptURL];
   return [receiptURL.lastPathComponent isEqualToString:@"sandboxReceipt"];
+}
+
+// Screenshots, screen recordings and mirrored screens show the launch picture with a text in place of the app
+// (Libs/UI/ScreenshotCover). Same names as on Android, where the system does it (FLAG_SECURE).
+RCT_EXPORT_METHOD(setFlagSecure:(BOOL)enable
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+{
+  [[ScreenshotCover shared] setEnabled:enable];
+  resolve(@([ScreenshotCover shared].isEnabled));
+}
+
+RCT_EXPORT_METHOD(isFlagSecure:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+{
+  resolve(@([ScreenshotCover shared].isEnabled));
+}
+
+RCT_EXPORT_METHOD(setScreenshotCoverText:(NSString *)title hint:(NSString *)hint)
+{
+  [[ScreenshotCover shared] setTitle:title hint:hint];
 }
 
 RCT_EXPORT_METHOD(restartBundle) {

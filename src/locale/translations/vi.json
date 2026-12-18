@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Mặc định Ẩn số dư",
     "hideBalance": "Ẩn số dư",
     "blockTakingScreenshots": "Chặn chụp ảnh màn hình",
+    "screenshotsDisabledForPrivacy": "Ảnh chụp màn hình bị tắt vì lý do riêng tư",
+    "enableScreenshotsInSettings": "Bật ảnh chụp màn hình trong %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Không thể tải danh sách tiền tệ!",
     "pushNotifications": "Đẩy thông báo",
     "reRegisterForPushNotifications": "Đăng ký lại để nhận thông báo đẩy",

@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Ezkutatu saldoa lehenespenez",
     "hideBalance": "Ezkutatu saldoa",
     "blockTakingScreenshots": "Blokeatu pantaila-argazkiak ateratzea",
+    "screenshotsDisabledForPrivacy": "Pantaila-argazkiak desgaituta daude pribatutasunagatik",
+    "enableScreenshotsInSettings": "Gaitu pantaila-argazkiak hemen: %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Ezin da moneta zerrenda kargatu!",
     "pushNotifications": "bultzatu jakinarazpenak",
     "reRegisterForPushNotifications": "Berriro erregistratu bultzada jakinarazpenak",

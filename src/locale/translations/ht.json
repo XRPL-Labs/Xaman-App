@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Kache balans pa default",
     "hideBalance": "Kache balans",
     "blockTakingScreenshots": "Bloke pran Ekran",
+    "screenshotsDisabledForPrivacy": "Kapti ekran yo dezaktive pou vi prive",
+    "enableScreenshotsInSettings": "Aktive kapti ekran yo nan %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Kapab chaje lis lajan!",
     "pushNotifications": "Pouse Notifikasyon",
     "reRegisterForPushNotifications": "Re-enskri pou notifikasyon pouse",

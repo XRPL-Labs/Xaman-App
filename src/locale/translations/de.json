@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Meinen Kontostand standardmäßig ausblenden",
     "hideBalance": "Guthaben ausblenden",
     "blockTakingScreenshots": "Bildschirmaufnahmen blockieren",
+    "screenshotsDisabledForPrivacy": "Bildschirmaufnahmen sind aus Datenschutzgründen deaktiviert",
+    "enableScreenshotsInSettings": "Bildschirmaufnahmen aktivieren unter %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Die Liste der Währungen konnte nicht geladen werden!",
     "pushNotifications": "Mitteilungen",
     "reRegisterForPushNotifications": "Registrieren Sie sich erneut für Push-Benachrichtigungen",

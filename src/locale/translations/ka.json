@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "აპლიკაციის გახსნისას ბალანსი იყოს დამალული ",
     "hideBalance": "ბალანსის დამალვა",
     "blockTakingScreenshots": "სკრინშოტის გადაღების დაბლოკვა",
+    "screenshotsDisabledForPrivacy": "სკრინშოტები გამორთულია კონფიდენციალურობის მიზნით",
+    "enableScreenshotsInSettings": "ჩართეთ სკრინშოტები: %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "ვერ იტვირთება ვალუტის სია!",
     "pushNotifications": "Push შეტყობინებები ",
     "reRegisterForPushNotifications": "Push შეტყობინებების ხელახალი რეგისტრაცია",

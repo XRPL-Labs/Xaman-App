@@ -44,25 +44,47 @@ const IsTestFlightBuild = (): boolean => {
 };
 
 /**
- * Android: Check if flagSecure is set on current activity
+ * Whether the app can keep its content out of a screenshot, a screen recording and a mirrored screen.
+ * Android: always, the system does it (FLAG_SECURE: the capture is black).
+ * iOS: the capture shows the launch picture with a text. Not on an iOS that has nothing to do it with.
+ */
+const CanBlockScreenshots = (): boolean => {
+    if (Platform.OS === 'android') {
+        return true;
+    }
+    return AppUtilsModule?.screenshotCover === true;
+};
+
+/**
+ * Check if the content is kept out of a capture now (Android: flagSecure on the current activity)
  * @returns Promise<boolean>
  */
 const IsFlagSecure = (): Promise<boolean> => {
-    if (Platform.OS !== 'android' || IsDebugBuild()) {
+    if (!CanBlockScreenshots() || IsDebugBuild()) {
         return Promise.resolve(false);
     }
     return AppUtilsModule.isFlagSecure();
 };
 
 /**
- * Android: turn on/off flagSecure flag on current activity
+ * Keep the content out of a capture, or not (Android: flagSecure on the current activity)
  */
 const SetFlagSecure = (enable: boolean): void => {
-    if (Platform.OS !== 'android') {
+    if (!CanBlockScreenshots()) {
         return;
     }
-    // Debug APK never blocks screenshots. Release still uses FLAG_SECURE.
+    // A debug build never blocks screenshots. A release build does.
     AppUtilsModule.setFlagSecure(IsDebugBuild() ? false : enable);
+};
+
+/**
+ * iOS: the text on the picture that a capture shows in place of the app
+ */
+const SetScreenshotCoverText = (title: string, hint: string): void => {
+    if (Platform.OS !== 'ios' || !CanBlockScreenshots()) {
+        return;
+    }
+    AppUtilsModule.setScreenshotCoverText?.(title, hint);
 };
 
 /**
@@ -115,8 +137,10 @@ export {
     GetAppReadableVersion,
     IsDebugBuild,
     IsTestFlightBuild,
+    CanBlockScreenshots,
     IsFlagSecure,
     SetFlagSecure,
+    SetScreenshotCoverText,
     RestartBundle,
     ExitApp,
 };

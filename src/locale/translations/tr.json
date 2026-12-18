@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Varsayılan olarak harcanabilir miktarı gizle",
     "hideBalance": "Hide balance",
     "blockTakingScreenshots": "Ekran görüntüleri almayı engelle",
+    "screenshotsDisabledForPrivacy": "Ekran görüntüleri gizlilik nedeniyle devre dışı",
+    "enableScreenshotsInSettings": "Ekran görüntülerini %{settings} › %{security} bölümünden açın",
     "unableToLoadListOfCurrencies": "Para birimleri listesi yüklenemiyor!",
     "pushNotifications": "Anlık bildirimler",
     "reRegisterForPushNotifications": "Anlık bildirimler için yeniden kayıt yap",

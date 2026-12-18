@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "默认隐藏余额",
     "hideBalance": "隐藏余额",
     "blockTakingScreenshots": "禁止截屏",
+    "screenshotsDisabledForPrivacy": "为保护隐私，已禁用截屏",
+    "enableScreenshotsInSettings": "可在 %{settings} › %{security} 中启用截屏",
     "unableToLoadListOfCurrencies": "无法加载货币列表！",
     "pushNotifications": "推送通知",
     "reRegisterForPushNotifications": "重新注册推送通知",

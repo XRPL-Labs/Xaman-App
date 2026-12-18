@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "itago ang balanse bilang default",
     "hideBalance": "Hide balance",
     "blockTakingScreenshots": "Ipagbawal ang pagkuha ng mga screenshot",
+    "screenshotsDisabledForPrivacy": "Naka-disable ang mga screenshot para sa privacy",
+    "enableScreenshotsInSettings": "I-enable ang mga screenshot sa %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Hindi karga ang listahan ng mga pera!",
     "pushNotifications": "Itulak ang Mga Abiso",
     "reRegisterForPushNotifications": "Muling magparehistro para sa mga itulak mga abiso",

@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "הסתר יתרה כברירת מחדל",
     "hideBalance": "הסתר יתרה",
     "blockTakingScreenshots": "חסום צילומי מסך",
+    "screenshotsDisabledForPrivacy": "צילומי מסך מושבתים מטעמי פרטיות",
+    "enableScreenshotsInSettings": "אפשר צילומי מסך ב-%{settings} › %{security}",
     "unableToLoadListOfCurrencies": "לא ניתן לטעון את רשימת המטבעות!",
     "pushNotifications": "הודעות דחיפה",
     "reRegisterForPushNotifications": "הירשם מחדש להתראות דחיפה",

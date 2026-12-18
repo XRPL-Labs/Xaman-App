@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Piilota saldo oletuksena",
     "hideBalance": "Piilota saldo",
     "blockTakingScreenshots": "Estä ruutukaappausten ottaminen",
+    "screenshotsDisabledForPrivacy": "Ruutukaappaukset on estetty yksityisyyden suojaamiseksi",
+    "enableScreenshotsInSettings": "Salli ruutukaappaukset kohdassa %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Valuuttaluetteloa ei voi ladata!",
     "pushNotifications": "Push-ilmoitukset",
     "reRegisterForPushNotifications": "Rekisteröi uudelleen push-ilmoituksia varten",

@@ -3,7 +3,7 @@
  */
 import { find } from 'lodash';
 import React, { Component } from 'react';
-import { ScrollView, View, Alert, Platform } from 'react-native';
+import { ScrollView, View, Alert } from 'react-native';
 
 import { AppScreens } from '@common/constants';
 
@@ -14,7 +14,7 @@ import { BiometryType } from '@store/types';
 import { Biometric, BiometricErrors } from '@common/libs/biometric';
 
 import { Navigator } from '@common/helpers/navigator';
-import { IsDebugBuild, IsFlagSecure, SetFlagSecure } from '@common/helpers/app';
+import { CanBlockScreenshots, IsDebugBuild, IsFlagSecure, SetFlagSecure } from '@common/helpers/app';
 
 import { Header, Switch, InfoMessage } from '@components/General';
 
@@ -267,7 +267,7 @@ class SecuritySettingsView extends Component<Props, State> {
                                 onChange={this.onDiscreetModeToggle}
                             />
                         </SettingsRow>
-                        {Platform.OS === 'android' && (
+                        {CanBlockScreenshots() && (
                             <SettingsRow label={Localize.t('settings.blockTakingScreenshots')}>
                                 <Switch
                                     isDisabled={coreSettings.developerMode || IsDebugBuild()}
@@ -277,7 +277,7 @@ class SecuritySettingsView extends Component<Props, State> {
                             </SettingsRow>
                         )}
                     </SettingsSection>
-                    {Platform.OS === 'android' && coreSettings.developerMode && (
+                    {CanBlockScreenshots() && coreSettings.developerMode && (
                         <InfoMessage
                             flat
                             label={Localize.t('settings.blockingTakingScreenShotsIsDisabled')}

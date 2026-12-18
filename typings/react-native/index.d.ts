@@ -70,6 +70,16 @@ export interface AppUtilsModuleInterface extends NativeModule {
     isTestFlight?: boolean;
 
     /**
+     * iOS only: true when this system has what the screenshot cover needs. Android has the secure window flag.
+     */
+    screenshotCover?: boolean;
+
+    /**
+     * iOS only: the two texts on the picture that a screenshot shows while screenshots are blocked.
+     */
+    setScreenshotCoverText?: (title: string, hint: string) => void;
+
+    /**
      * Checks if blocking screenshots enabled
      * @returns A Promise that resolves to `true` if taking screenshot is blocked, otherwise `false`.
      * #### (Android specific)

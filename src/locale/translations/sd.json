@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "ڊفالٽ سان بيلنس لڪايو",
     "hideBalance": "بيلنس لڪايو",
     "blockTakingScreenshots": "اسڪرين شاٽ کي غير فعال ڪريو",
+    "screenshotsDisabledForPrivacy": "رازداري لاءِ اسڪرين شاٽ بند ٿيل آهن",
+    "enableScreenshotsInSettings": "%{settings} › %{security} ۾ اسڪرين شاٽ فعال ڪريو",
     "unableToLoadListOfCurrencies": "ڪرنسيءَ جي فهرست لوڊ ڪرڻ کان قاصر!",
     "pushNotifications": "زور ڏيڻ جي اطلاع",
     "reRegisterForPushNotifications": "پش نوٽس ڏيڻ لاءِ ٻيهر رجسٽر ٿيو",

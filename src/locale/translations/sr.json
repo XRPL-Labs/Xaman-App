@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Уобичајено је да се биланс не види ",
     "hideBalance": "Sakrij stanje",
     "blockTakingScreenshots": "Блокирај прављење снимака екрана",
+    "screenshotsDisabledForPrivacy": "Снимци екрана су онемогућени ради приватности",
+    "enableScreenshotsInSettings": "Омогућите снимке екрана у %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Није могуће учитати листу валута!",
     "pushNotifications": "Push обавештења",
     "reRegisterForPushNotifications": "Поново се региструјте за push обавештења",

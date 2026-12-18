@@ -28,6 +28,7 @@ import {
 } from '@common/helpers/device';
 
 import { SetFlagSecure, ExitApp, GetAppVersionCode, GetAppBuildNumber, IsDebugBuild } from '@common/helpers/app';
+import { applyScreenshotCoverText } from '@common/helpers/screenshotCover';
 
 import Vault from '@common/libs/vault';
 import { getKeychainGroupInfo } from '@common/libs/vaultInfo';
@@ -552,14 +553,16 @@ class Application {
                 }
 
                 /* ======================== FlagSecure & LayoutAnimationExperimental =============================== */
-                if (Platform.OS === 'android') {
-                    // Release: FLAG_SECURE unless developer mode. Debug APK never blocks screenshots.
-                    if (!IsDebugBuild() && !coreSettings?.developerMode) {
-                        SetFlagSecure(true);
-                    } else {
-                        SetFlagSecure(false);
-                    }
+                // Release: no screenshots of the app unless developer mode. A debug build never blocks screenshots.
+                // Android: FLAG_SECURE. iOS: a capture shows the launch picture with a text (the locale is set above).
+                applyScreenshotCoverText();
+                if (!IsDebugBuild() && !coreSettings?.developerMode) {
+                    SetFlagSecure(true);
+                } else {
+                    SetFlagSecure(false);
+                }
 
+                if (Platform.OS === 'android') {
                     // enable layout animation
                     if (UIManager.setLayoutAnimationEnabledExperimental) {
                         UIManager.setLayoutAnimationEnabledExperimental(true);

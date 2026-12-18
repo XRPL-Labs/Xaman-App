@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Απόκρυψη υπολοίπου από προεπιλογή",
     "hideBalance": "Απόκρυψη υπολοίπου",
     "blockTakingScreenshots": "Μπλοκ λήψη screenshots",
+    "screenshotsDisabledForPrivacy": "Τα screenshots είναι απενεργοποιημένα για λόγους απορρήτου",
+    "enableScreenshotsInSettings": "Ενεργοποιήστε τα screenshots στο %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Δεν είναι δυνατή η φόρτωση λίστας νομισμάτων!",
     "pushNotifications": "Ειδοποιήσεις προώθησης",
     "reRegisterForPushNotifications": "Επανεγγραφή για ειδοποιήσεις push",

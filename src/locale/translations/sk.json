@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Predvolene skryť zostatok",
     "hideBalance": "Skryť zostatok",
     "blockTakingScreenshots": "Blokovať vytváranie snímok obrazovky",
+    "screenshotsDisabledForPrivacy": "Snímky obrazovky sú z dôvodu súkromia vypnuté",
+    "enableScreenshotsInSettings": "Snímky obrazovky povolíte v %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Nie je možné načítať zoznam mien!",
     "pushNotifications": "Tlačiť Oznámenia",
     "reRegisterForPushNotifications": "Znova zaregistrujte tlačiť upozornenia",

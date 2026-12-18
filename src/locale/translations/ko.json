@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "기본적으로 잔액 숨기기",
     "hideBalance": "잔액 숨기기",
     "blockTakingScreenshots": "스크린샷 방지",
+    "screenshotsDisabledForPrivacy": "개인정보 보호를 위해 스크린샷이 비활성화되었습니다",
+    "enableScreenshotsInSettings": "%{settings} › %{security}에서 스크린샷을 허용하세요",
     "unableToLoadListOfCurrencies": "통화 목록을 가져올 수 없습니다!",
     "pushNotifications": "푸시 알림",
     "reRegisterForPushNotifications": "푸시 알림 재등록",

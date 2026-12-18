@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Приховати баланс за замовчуванням",
     "hideBalance": "Приховати баланс",
     "blockTakingScreenshots": "Заборонити скріншот екрана",
+    "screenshotsDisabledForPrivacy": "Скріншоти вимкнено з міркувань конфіденційності",
+    "enableScreenshotsInSettings": "Увімкніть скріншоти в розділі %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Неможливо завантажити список валют!",
     "pushNotifications": "Push-сповіщення",
     "reRegisterForPushNotifications": "Повторно зареєструвати для отримання push-сповіщень",

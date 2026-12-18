@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "ਮੂਲ ਰੂਪ ਵਿੱਚ ਬੈਲੇਂਸ ਲੁਕਾਓ",
     "hideBalance": "Hide balance",
     "blockTakingScreenshots": "ਸਕ੍ਰੀਨਸ਼ਾਟ ਲੈਣ ਨੂੰ ਰੋਕੋ",
+    "screenshotsDisabledForPrivacy": "ਪਰਦੇਦਾਰੀ ਲਈ ਸਕ੍ਰੀਨਸ਼ਾਟ ਬੰਦ ਹਨ",
+    "enableScreenshotsInSettings": "%{settings} › %{security} ਵਿੱਚ ਸਕ੍ਰੀਨਸ਼ਾਟ ਚਾਲੂ ਕਰੋ",
     "unableToLoadListOfCurrencies": "ਮੁਦਰਾ ਦੀ ਸੂਚੀ ਲੋਡ ਕਰਨ ਵਿੱਚ ਅਸਮਰੱਥ!",
     "pushNotifications": "ਪੁਸ਼ ਸੂਚਨਾਵਾਂ",
     "reRegisterForPushNotifications": "ਪੁਸ਼ ਸੂਚਨਾਵਾਂ ਲਈ ਦੁਬਾਰਾ ਰਜਿਸਟਰ ਕਰੋ",

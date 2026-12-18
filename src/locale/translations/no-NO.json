@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Skjul balansen som standard",
     "hideBalance": "Skjul saldo",
     "blockTakingScreenshots": "Blokker muligheten til å ta skjermbilder",
+    "screenshotsDisabledForPrivacy": "Skjermbilder er slått av av hensyn til personvernet",
+    "enableScreenshotsInSettings": "Slå på skjermbilder i %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Klarte ikke å hente liste over valutaer!",
     "pushNotifications": "Push-varsel",
     "reRegisterForPushNotifications": "Registrer deg på nytt for push-varsler",

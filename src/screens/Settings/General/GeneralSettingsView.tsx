@@ -9,6 +9,7 @@ import { View, Text, ScrollView, Appearance } from 'react-native';
 
 import { Navigator } from '@common/helpers/navigator';
 import { GetDeviceLocaleSettings } from '@common/helpers/device';
+import { applyScreenshotCoverText } from '@common/helpers/screenshotCover';
 
 import { AppScreens } from '@common/constants';
 
@@ -129,6 +130,9 @@ class GeneralSettingsView extends Component<Props, State> {
 
         // change it from local instance
         Localize.setLocale(value);
+
+        // iOS: the text on the picture that a screenshot shows
+        applyScreenshotCoverText();
 
         // re-render the app
         Navigator.reRender();

@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Sukut bo'yicha balansni yashirish",
     "hideBalance": "Balansni yashirish",
     "blockTakingScreenshots": "Skrinshotlarni blokirovka qilish",
+    "screenshotsDisabledForPrivacy": "Maxfiylik uchun skrinshotlar o‘chirilgan",
+    "enableScreenshotsInSettings": "Skrinshotlarni %{settings} › %{security} bo‘limida yoqing",
     "unableToLoadListOfCurrencies": "Valyutalar ro'yxatini yuklab bo'lmadi!",
     "pushNotifications": "Qushimcha Xabarlar",
     "reRegisterForPushNotifications": "Qushimcha xabarlarni qayta ro\"yxatdan o\"tkazing",

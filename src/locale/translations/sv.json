@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Dölj balans som standard",
     "hideBalance": "Dölj saldo",
     "blockTakingScreenshots": "Blockera skärmdumpar",
+    "screenshotsDisabledForPrivacy": "Skärmdumpar är avstängda av integritetsskäl",
+    "enableScreenshotsInSettings": "Slå på skärmdumpar i %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Kan inte ladda lista över valutor!",
     "pushNotifications": "Push-aviseringar",
     "reRegisterForPushNotifications": "Omregistrera för push-aviseringar",

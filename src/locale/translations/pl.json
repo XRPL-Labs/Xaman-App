@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Domyślnie ukryj saldo",
     "hideBalance": "Ukryj saldo",
     "blockTakingScreenshots": "Blokuj robienie zrzutów ekranu",
+    "screenshotsDisabledForPrivacy": "Zrzuty ekranu wyłączone ze względu na prywatność",
+    "enableScreenshotsInSettings": "Włącz zrzuty ekranu w %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Nie można załadować listy walut!",
     "pushNotifications": "Powiadomienia typu push",
     "reRegisterForPushNotifications": "Zarejestruj się ponownie w celu otrzymywania powiadomień push",

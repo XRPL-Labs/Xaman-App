@@ -1272,7 +1272,8 @@ final class PasskeyAuthorization: NSObject, ASAuthorizationControllerDelegate,
       .compactMap { $0 as? UIWindowScene }
       .filter { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }
       .flatMap { $0.windows }
-    return windows.first { $0.isKeyWindow } ?? windows.first
+    // not a window that can never be the key window (the screenshot cover at the back)
+    return windows.first { $0.isKeyWindow } ?? windows.first { $0.canBecomeKey }
   }
 
   private func finish(_ response: String?, _ code: String?, _ message: String?, _ native: [String: Any]? = nil) {

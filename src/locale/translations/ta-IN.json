@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "முன்னிருப்பாக சமநிலையை மறைக்க",
     "hideBalance": "இருப்பை மறை",
     "blockTakingScreenshots": "ஸ்கிரீன் ஷாட்களை எடுப்பதைத் தடு",
+    "screenshotsDisabledForPrivacy": "தனியுரிமைக்காக ஸ்கிரீன் ஷாட்கள் முடக்கப்பட்டுள்ளன",
+    "enableScreenshotsInSettings": "%{settings} › %{security} இல் ஸ்கிரீன் ஷாட்களை இயக்கவும்",
     "unableToLoadListOfCurrencies": "நாணயங்களின் பட்டியலை ஏற்ற முடியவில்லை!",
     "pushNotifications": "மிகுதி அறிவிப்புகள்",
     "reRegisterForPushNotifications": "தள்ளு அறிவிப்புகளுக்கு மீண்டும் பதிவு",

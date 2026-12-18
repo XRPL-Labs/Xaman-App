@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Slėpti balansą pagal nutylėjimą",
     "hideBalance": "Slėpti balansą",
     "blockTakingScreenshots": "Blokuoti ekrano kopijų darymą",
+    "screenshotsDisabledForPrivacy": "Ekrano kopijos išjungtos dėl privatumo",
+    "enableScreenshotsInSettings": "Įjunkite ekrano kopijas: %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Nepavyko įkelti valiutų sąrašo!",
     "pushNotifications": "Pranešimai",
     "reRegisterForPushNotifications": "Iš naujo registruotis pranešimams",

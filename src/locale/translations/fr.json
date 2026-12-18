@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Masquer le solde par défaut",
     "hideBalance": "Masquer le solde",
     "blockTakingScreenshots": "Bloquer les captures d'écran",
+    "screenshotsDisabledForPrivacy": "Captures d'écran désactivées pour protéger votre vie privée",
+    "enableScreenshotsInSettings": "Activez les captures d'écran dans %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Impossible de charger la liste des devises !",
     "pushNotifications": "Notifications push",
     "reRegisterForPushNotifications": "Réenregistrer pour les notifications push",

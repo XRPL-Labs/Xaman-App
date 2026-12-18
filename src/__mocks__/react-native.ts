@@ -112,6 +112,7 @@ ReactNative.NativeModules.AppUtilsModule = {
     isTestFlight: false,
     isFlagSecure: jest.fn(() => Promise.resolve(false)),
     setFlagSecure: jest.fn((value) => {}),
+    setScreenshotCoverText: jest.fn((title, hint) => {}),
     restartBundle: jest.fn(() => {}),
     exitApp: jest.fn(() => {}),
     timeoutEvent: jest.fn((key, delay) => {}),

@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Hide balance by default",
     "hideBalance": "Hide balance",
     "blockTakingScreenshots": "Képernyőfotók tiltása",
+    "screenshotsDisabledForPrivacy": "A képernyőfotók adatvédelmi okból le vannak tiltva",
+    "enableScreenshotsInSettings": "Képernyőfotók engedélyezése: %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Unable to load the list of currencies!",
     "pushNotifications": "Push értesítések",
     "reRegisterForPushNotifications": "Re-register for push notifications",

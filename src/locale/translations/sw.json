@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Hide salio by default",
     "hideBalance": "Hide salio",
     "blockTakingScreenshots": "Block taking screenshots",
+    "screenshotsDisabledForPrivacy": "Picha za skrini zimezimwa kwa ajili ya faragha",
+    "enableScreenshotsInSettings": "Washa picha za skrini katika %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Unable to load the list of currencies!",
     "pushNotifications": "Arifa za Kusukuma",
     "reRegisterForPushNotifications": "Re-register for push notifications",

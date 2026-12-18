@@ -39,8 +39,10 @@
 		A2A9F31428858F45009AE778 /* BlurViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A2A9F31328858F45009AE778 /* BlurViewManager.m */; };
 		8D7163D02F6DE10000D9B303 /* PinPadViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 8D7163D02F6DE10000D9B301 /* PinPadViewManager.m */; };
 		5EC0F1E12F00A10000C5E003 /* CaptureShieldViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F1E12F00A10000C5E001 /* CaptureShieldViewManager.m */; };
+		5EC0F1E12F00A10000C5E0A3 /* ScreenshotCover.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F1E12F00A10000C5E0A1 /* ScreenshotCover.m */; };
 		8D7163D02F6DE10000D9B306 /* PinPadViewTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 8D7163D02F6DE10000D9B305 /* PinPadViewTest.m */; };
 		5EC0F1E12F00A10000C5E006 /* CaptureShieldViewTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F1E12F00A10000C5E005 /* CaptureShieldViewTest.m */; };
+		5EC0F1E12F00A10000C5E0A6 /* ScreenshotCoverTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F1E12F00A10000C5E0A5 /* ScreenshotCoverTest.m */; };
 		5E583A110000000000C5E002 /* AllowedHostsTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 5E583A110000000000C5E001 /* AllowedHostsTest.m */; };
 		5EC0F5852F10A10000C5E005 /* PasskeyModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5852F10A10000C5E002 /* PasskeyModule.m */; };
 		5EC0F5852F10A10000C5E006 /* Passkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5852F10A10000C5E003 /* Passkey.swift */; };
@@ -182,10 +184,13 @@
 		A2A9F31528858FA0009AE778 /* BlurViewManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BlurViewManager.h; sourceTree = "<group>"; };
 		8D7163D02F6DE10000D9B301 /* PinPadViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PinPadViewManager.m; sourceTree = "<group>"; };
 		5EC0F1E12F00A10000C5E001 /* CaptureShieldViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CaptureShieldViewManager.m; sourceTree = "<group>"; };
+		5EC0F1E12F00A10000C5E0A1 /* ScreenshotCover.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScreenshotCover.m; sourceTree = "<group>"; };
+		5EC0F1E12F00A10000C5E0A2 /* ScreenshotCover.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScreenshotCover.h; sourceTree = "<group>"; };
 		8D7163D02F6DE10000D9B302 /* PinPadViewManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PinPadViewManager.h; sourceTree = "<group>"; };
 		5EC0F1E12F00A10000C5E002 /* CaptureShieldViewManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CaptureShieldViewManager.h; sourceTree = "<group>"; };
 		8D7163D02F6DE10000D9B305 /* PinPadViewTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PinPadViewTest.m; sourceTree = "<group>"; };
 		5EC0F1E12F00A10000C5E005 /* CaptureShieldViewTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CaptureShieldViewTest.m; sourceTree = "<group>"; };
+		5EC0F1E12F00A10000C5E0A5 /* ScreenshotCoverTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScreenshotCoverTest.m; sourceTree = "<group>"; };
 		5E583A110000000000C5E001 /* AllowedHostsTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AllowedHostsTest.m; sourceTree = "<group>"; };
 		5EC0F5852F10A10000C5E001 /* PasskeyModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PasskeyModule.h; sourceTree = "<group>"; };
 		5EC0F5852F10A10000C5E002 /* PasskeyModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PasskeyModule.m; sourceTree = "<group>"; };
@@ -335,6 +340,7 @@
 				5E588A110000000000C5E006 /* VaultStoreTest.swift */,
 				8D7163D02F6DE10000D9B305 /* PinPadViewTest.m */,
 				5EC0F1E12F00A10000C5E005 /* CaptureShieldViewTest.m */,
+				5EC0F1E12F00A10000C5E0A5 /* ScreenshotCoverTest.m */,
 				5E583A110000000000C5E001 /* AllowedHostsTest.m */,
 				5EC0F5852F10A10000C5E007 /* PasskeyTest.swift */,
 				5EC0F5852F10A10000C5E015 /* TextInputAutoFillGuardTest.m */,
@@ -543,6 +549,15 @@
 			path = PinPadView;
 			sourceTree = "<group>";
 		};
+		5EC0F1E12F00A10000C5E0A4 /* ScreenshotCover */ = {
+			isa = PBXGroup;
+			children = (
+				5EC0F1E12F00A10000C5E0A1 /* ScreenshotCover.m */,
+				5EC0F1E12F00A10000C5E0A2 /* ScreenshotCover.h */,
+			);
+			path = ScreenshotCover;
+			sourceTree = "<group>";
+		};
 		5EC0F1E12F00A10000C5E004 /* CaptureShieldView */ = {
 			isa = PBXGroup;
 			children = (
@@ -636,6 +651,7 @@
 				A2A9F31B28859A98009AE778 /* BlurView */,
 				8D7163D02F6DE10000D9B304 /* PinPadView */,
 				5EC0F1E12F00A10000C5E004 /* CaptureShieldView */,
+				5EC0F1E12F00A10000C5E0A4 /* ScreenshotCover */,
 				5EC0F5852F10A10000C5E014 /* TextInputAutoFillGuard */,
 				A2A9F31A28859A6B009AE778 /* ToastView */,
 				A2A9F31928859A3F009AE778 /* QRCodeView */,
@@ -1277,6 +1293,7 @@
 				5E588A110000000000C5E007 /* VaultStoreTest.swift in Sources */,
 				8D7163D02F6DE10000D9B306 /* PinPadViewTest.m in Sources */,
 				5EC0F1E12F00A10000C5E006 /* CaptureShieldViewTest.m in Sources */,
+				5EC0F1E12F00A10000C5E0A6 /* ScreenshotCoverTest.m in Sources */,
 				5E583A110000000000C5E002 /* AllowedHostsTest.m in Sources */,
 				5EC0F5852F10A10000C5E008 /* PasskeyTest.swift in Sources */,
 				5EC0F5852F10A10000C5E016 /* TextInputAutoFillGuardTest.m in Sources */,
@@ -1293,6 +1310,7 @@
 				A2A9F31428858F45009AE778 /* BlurViewManager.m in Sources */,
 				8D7163D02F6DE10000D9B303 /* PinPadViewManager.m in Sources */,
 				5EC0F1E12F00A10000C5E003 /* CaptureShieldViewManager.m in Sources */,
+				5EC0F1E12F00A10000C5E0A3 /* ScreenshotCover.m in Sources */,
 				5EC0F5852F10A10000C5E005 /* PasskeyModule.m in Sources */,
 				5EC0F5852F10A10000C5E006 /* Passkey.swift in Sources */,
 				5EC0F5852F10A10000C5E013 /* TextInputAutoFillGuard.m in Sources */,

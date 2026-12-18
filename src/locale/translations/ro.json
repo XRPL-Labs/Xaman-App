@@ -998,6 +998,8 @@
     "hideBalanceByDefault": "Ascundeți soldul în mod implicit",
     "hideBalance": "Ascunde soldul",
     "blockTakingScreenshots": "Blocați capturile de ecran.",
+    "screenshotsDisabledForPrivacy": "Capturile de ecran sunt dezactivate pentru confidențialitate",
+    "enableScreenshotsInSettings": "Activați capturile de ecran în %{settings} › %{security}",
     "unableToLoadListOfCurrencies": "Nu se poate încărca lista de monede!",
     "pushNotifications": "Notificări push",
     "reRegisterForPushNotifications": "Reaplicați pentru notificări push",
