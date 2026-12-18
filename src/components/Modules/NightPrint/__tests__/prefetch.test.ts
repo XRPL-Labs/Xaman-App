@@ -1,7 +1,7 @@
 import { NativeModules } from 'react-native';
 import AccountPicker from '@components/Modules/AccountPicker/AccountPicker';
 import { avatarUri, PICKER_ROWS, prefetchAccountPrints } from '../prefetch';
-import { cachedAccountPrint, getAccountPrint } from '../printPalette';
+import { accountPrintIsDue, cachedAccountPrint, getAccountPrint } from '../printPalette';
 import samples from './fixtures/pointSamples.json';
 
 jest.mock('@common/helpers/navigator', () => ({ Navigator: { showOverlay: jest.fn() } }));
@@ -65,6 +65,54 @@ it('keeps original-resolution artwork separate even when paper logos share their
     expect((await getAccountPrint('logo-2'))?.logo).toBe('png-logo-2');
     expect((await getAccountPrint('logo-1'))?.logo).toBe('png-logo-1');
     expect(getAccountLogo).toHaveBeenCalledTimes(2);
+});
+
+it('asks again for a logo that did not arrive, three times at most, and keeps the print meanwhile', async () => {
+    const getAccountLogo = jest.fn<Promise<string | null>, [string]>().mockResolvedValue(null);
+    NativeModules.AppUtilsModule.getAccountLogo = getAccountLogo;
+    const paper = new Array(1024).fill(0xffffffff);
+    paper.fill(0xff6465fe, 480, 512);
+    sample.mockResolvedValue(paper);
+    let time = 1e12;
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => time);
+    try {
+        const first = await getAccountPrint('late-logo');
+        expect(first?.paper).toBe(true);
+        expect(first?.logo).toBeUndefined();
+        expect(cachedAccountPrint('late-logo')).toBe(first);
+        // not in the first 30 seconds
+        expect(accountPrintIsDue('late-logo')).toBe(false);
+        expect(await getAccountPrint('late-logo')).toBe(first);
+        expect(getAccountLogo).toHaveBeenCalledTimes(1);
+        time += 31000;
+        expect(accountPrintIsDue('late-logo')).toBe(true);
+        getAccountLogo.mockResolvedValueOnce('png-late');
+        expect((await getAccountPrint('late-logo'))?.logo).toBe('png-late');
+        time += 31000;
+        expect(accountPrintIsDue('late-logo')).toBe(false);
+        expect(getAccountLogo).toHaveBeenCalledTimes(2);
+
+        // an image that never gives a logo is not asked for without end
+        for (let i = 0; i < 6; i++) {
+            // eslint-disable-next-line no-await-in-loop
+            expect((await getAccountPrint('no-logo'))?.logo).toBeUndefined();
+            time += 31000;
+        }
+        expect(getAccountLogo.mock.calls.filter(([uri]) => uri === 'no-logo')).toHaveLength(3);
+
+        // a later request that gives no sample does not take the print away
+        const kept = await getAccountPrint('kept');
+        expect(kept?.paper).toBe(true);
+        time += 31000;
+        sample.mockResolvedValueOnce([]);
+        expect(await getAccountPrint('kept')).toBeUndefined();
+        expect(cachedAccountPrint('kept')).toBe(kept);
+        expect(accountPrintIsDue('no-logo')).toBe(false);
+        expect(cachedAccountPrint('no-logo')?.paper).toBe(true);
+    } finally {
+        clock.mockRestore();
+        sample.mockResolvedValue(samples.pink);
+    }
 });
 
 it('skips hidden, removed and discreet accounts before asking native for any image', async () => {

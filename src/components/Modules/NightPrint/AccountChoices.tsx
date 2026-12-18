@@ -18,8 +18,15 @@ import { useAccountIcons } from './preference';
 import { printColors } from './colors';
 
 export const ROW_ITEM_HEIGHT = AppSizes.scale(80);
-const stride = ROW_ITEM_HEIGHT + 10;
-const layout = (_: unknown, index: number) => ({ index, length: stride, offset: stride * index });
+// The switcher row has a second line (access level and amount): higher, so that this line stays clear of the
+// address above it, also with a large amount or a name with a high character.
+export const SWITCHER_ROW_HEIGHT = AppSizes.scale(88);
+const strideOf = (switcher?: boolean) => (switcher ? SWITCHER_ROW_HEIGHT : ROW_ITEM_HEIGHT) + 10;
+const layoutOf = (switcher: boolean) => (_: unknown, index: number) => (
+    { index, length: strideOf(switcher), offset: strideOf(switcher) * index }
+);
+const layout = layoutOf(false);
+const switcherLayout = layoutOf(true);
 const keyExtractor = (item: AccountModel) => item.address;
 const viewability = { itemVisiblePercentThreshold: 50 };
 
@@ -38,12 +45,13 @@ export function listPanelEnd(inset = AppSizes.safeAreaBottomInset, android = Pla
 }
 
 // Size both sheets before their first render, leaving room for at least three rows.
-export function listPanelSize(count: number) {
-    const height = Math.max(3, count) * stride + AppSizes.scale(33) + 90 + listPanelEnd().fit;
+export function listPanelSize(count: number, switcher?: boolean) {
+    const height = Math.max(3, count) * strideOf(switcher) + AppSizes.scale(33) + 90 + listPanelEnd().fit;
     const limit = AppSizes.screen.height * 0.9;
+    const row = switcher ? SWITCHER_ROW_HEIGHT : ROW_ITEM_HEIGHT;
     return {
         contentHeight: Math.min(height, limit),
-        paddingBottom: height > limit ? ROW_ITEM_HEIGHT + AppSizes.safeAreaBottomInset : 0,
+        paddingBottom: height > limit ? row + AppSizes.safeAreaBottomInset : 0,
     };
 }
 
@@ -75,7 +83,7 @@ const styles = StyleService.create({
     // The switcher: name, address and the mark on top; the access level and the balance on one line below.
     // Centre the badge and balance on the same line, leaving space above and below the badge.
     switcherRow: {
-        height: ROW_ITEM_HEIGHT, marginBottom: 10, paddingRight: SWITCHER_END.right, paddingLeft: 13,
+        height: SWITCHER_ROW_HEIGHT, marginBottom: 10, paddingRight: SWITCHER_END.right, paddingLeft: 13,
         paddingTop: SWITCHER_TOP, paddingBottom: SWITCHER_END.bottom, justifyContent: 'space-between',
     },
     top: { flexDirection: 'row', alignItems: 'flex-start' },
@@ -275,7 +283,7 @@ const AccountChoices = ({
             extraData={balanceRevision}
             keyExtractor={keyExtractor}
             renderItem={renderItem}
-            getItemLayout={layout}
+            getItemLayout={details ? switcherLayout : layout}
             initialNumToRender={PICKER_ROWS}
             maxToRenderPerBatch={3}
             updateCellsBatchingPeriod={32}

@@ -22,12 +22,13 @@ const styles = StyleSheet.create({
 });
 
 /**
- * The amount as short text: at most 8 digits, so a large amount has fewer decimals. Decimals are cut, not rounded
- * up: the text never shows more than the account holds.
+ * The amount as short text: always a whole number, so that a list of amounts with and without decimals reads in
+ * one way, and a large amount shows in full. An amount with decimals goes up to the next whole number and gets
+ * "~" in front: the text is then not the exact amount. The exact amount is on Home.
  */
 export function balanceText(value: number) {
-    const whole = Math.trunc(Math.abs(value)).toString().length;
-    return Localize.formatNumber(value, Math.max(0, Math.min(6, 8 - whole)));
+    const whole = Math.ceil(value);
+    return `${whole === value ? '' : '~'}${Localize.formatNumber(whole, 0)}`;
 }
 
 type PrintProps = {

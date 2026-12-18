@@ -124,8 +124,9 @@ it('opens dismissible options over the list and keeps the selected filter on can
     expect(alert().text).toContain('Demo Dollar (USD)');
     expect((alert().textDetail as React.ReactElement).props.children).toBe(ADDRESS);
     expect(alert().title).toBe('Demo Dollar (USD)');
-    expect(alert().buttons.map(button => button.text)).toEqual(['Cancel', 'Settings', 'Send']);
-    expect(alert().buttons[0].onPress).toBeUndefined();
+    expect(alert().buttons.map(button => button.text)).toEqual(['Send', 'Cancel']);
+    expect(alert().buttons.at(-1)).toMatchObject({ testID: 'holder-cancel', light: true });
+    expect(alert().buttons.at(-1)!.onPress).toBeUndefined();
     expect(Navigator.dismissOverlay).not.toHaveBeenCalled();
     expect(rows()).toHaveLength(2);
     expect(onSend).not.toHaveBeenCalled();
@@ -143,7 +144,7 @@ it('only Send closes the list and passes the chosen address, including a zero ba
     expect(onManage).not.toHaveBeenCalled();
 });
 
-it.each(['rBlocked', 'rFrozen', ADDRESS])('opens %s settings from the row options, no row button', async peer => {
+it.each(['rBlocked', 'rFrozen'])('opens %s settings from the row options, no row button', async peer => {
     jest.mocked(AccountService.getIssuerHolders).mockReturnValue(indexOf([
         ledgerLine(ADDRESS), ledgerLine('rFrozen', '-7'), { ...ledgerLine('rBlocked'), no_ripple: true },
     ]));
@@ -155,11 +156,32 @@ it.each(['rBlocked', 'rFrozen', ADDRESS])('opens %s settings from the row option
     expect(tree.root.findAllByProps({ testID: `holder-settings-${id}` })).toHaveLength(0);
     act(() => row.props.onPress());
     expect(alert().buttons.map(button => button.testID)).toEqual([
-        'holder-cancel', `holder-settings-${id}`, 'holder-send',
+        'holder-send', `holder-settings-${id}`, 'holder-cancel',
     ]);
+    expect(alert().buttons.map(button => !!button.light)).toEqual([false, true, true]);
     await act(async () => { alert().buttons[1].onPress!(); });
     expect(onManage).toHaveBeenCalledWith(expect.objectContaining({ currency: expect.objectContaining({ id }) }));
     expect(onSend).not.toHaveBeenCalled();
+});
+
+it('gives a line that only the holder set up Send first and Cancel last, no Settings', () => {
+    jest.mocked(AccountService.getIssuerHolders).mockReturnValue(indexOf([
+        ledgerLine(ADDRESS), ledgerLine('rFrozen', '-7'), { ...ledgerLine('rBlocked'), no_ripple: true },
+    ]));
+    const { onManage } = open();
+    act(() => byId(`${ADDRESS}.USD`).props.onPress());
+    expect(alert().buttons.map(button => button.testID)).toEqual(['holder-send', 'holder-cancel']);
+    // one under the other: Send on top, Cancel at the bottom, also with two short texts
+    expect(alert().stackedButtons).toBe(true);
+    expect(alert().buttons.map(button => !!button.light)).toEqual([false, true]);
+    expect(onManage).not.toHaveBeenCalled();
+});
+
+it('keeps the scroll bar to the right of the balances', () => {
+    open();
+    const list = byId('token-holders-list');
+    expect(list.props.style.marginRight).toBe(-12);
+    expect(list.props.contentContainerStyle.paddingRight).toBe(12);
 });
 
 it('can start Send from anywhere on the same row even when line settings are available', async () => {

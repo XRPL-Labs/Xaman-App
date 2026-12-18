@@ -184,13 +184,13 @@ it('gives the whole amount and the asset icon one colour, black or white, by the
 
     // without the print of the card: black
     render(<AccountBalance value={36.140217} />);
-    expect(amount()).toEqual({ text: '36.140217', ...plain });
+    expect(amount()).toEqual({ text: '~37', ...plain });
     expect(iconTint()).toBe(printColors.amount);
 
     // light artwork: black, no shade
     render(<AccountBalance value={36.140217} shown={light} inset={inset} onShade={onShade} />);
     measure(118);
-    expect(amount()).toEqual({ text: '36.140217', ...plain });
+    expect(amount()).toEqual({ text: '~37', ...plain });
     expect(onShade.mock.calls.every(([shade]) => shade === undefined)).toBe(true);
 
     // a short amount is on the dark part only: white, a white icon, no shade
@@ -205,22 +205,22 @@ it('gives the whole amount and the asset icon one colour, black or white, by the
     // gets a dark shade that has its full strength from the icon to the end of the card
     render(<AccountBalance value={36.140217} shown={dark} inset={inset} onShade={onShade} />);
     measure(118);
-    expect(amount()).toEqual({ text: '36.140217', ...plain, color: printColors.light });
+    expect(amount()).toEqual({ text: '~37', ...plain, color: printColors.light });
     expect(iconTint()).toBe(printColors.light);
     expect(onShade).toHaveBeenLastCalledWith({ width: expect.any(Number), strength: expect.any(Number) });
 
     // the artwork behind it gets light: the shade goes away and the amount is black again
     act(() => tree.update(<AccountBalance value={36.140217} shown={light} inset={inset} onShade={onShade} />));
     expect(onShade).toHaveBeenLastCalledWith(undefined);
-    expect(amount()).toEqual({ text: '36.140217', ...plain });
+    expect(amount()).toEqual({ text: '~37', ...plain });
 
     // as on a phone: the amount is measured one time, at the start, and the print of the card arrives later
     onShade.mockClear();
     render(<AccountBalance value={36.140217} inset={inset} onShade={onShade} />);
     measure(118);
-    expect(amount()).toEqual({ text: '36.140217', ...plain });
+    expect(amount()).toEqual({ text: '~37', ...plain });
     act(() => tree.update(<AccountBalance value={36.140217} shown={dark} inset={inset} onShade={onShade} />));
-    expect(amount()).toEqual({ text: '36.140217', ...plain, color: printColors.light });
+    expect(amount()).toEqual({ text: '~37', ...plain, color: printColors.light });
     expect(onShade).toHaveBeenLastCalledWith({ width: expect.any(Number), strength: expect.any(Number) });
 
     // discreet mode: the dots get the same care
@@ -311,11 +311,14 @@ it.each(['dark', 'moonlight', 'royal'] as const)(
     },
 );
 
-it('shows the native asset balance only on the switcher, cut to a short text, and hides it in discreet mode', () => {
-    expect(balanceText(36.140217)).toBe('36.140217');
+it('shows the native asset balance only on the switcher, as a whole number, and hides it in discreet mode', () => {
+    // always a whole number; an amount with decimals goes up, with "~" in front
+    expect(balanceText(36.140217)).toBe('~37');
+    expect(balanceText(0.000001)).toBe('~1');
     expect(balanceText(2500)).toBe('2,500');
-    expect(balanceText(1234567.891234)).toBe('1,234,567.8');
-    expect(balanceText(123456789.99)).toBe('123,456,789');
+    expect(balanceText(1234567.891234)).toBe('~1,234,568');
+    expect(balanceText(123456789.99)).toBe('~123,456,790');
+    expect(balanceText(98765432109)).toBe('98,765,432,109');
     expect(balanceText(0)).toBe('0');
     jest.spyOn(NetworkService, 'getNativeAssetIcons').mockReturnValue({ currency: 'https://icon/c.png' } as any);
     const holders = [{ ...first, balance: 36.140217 }, { ...second, balance: 2500 }] as AccountModel[];
@@ -323,14 +326,14 @@ it('shows the native asset balance only on the switcher, cut to a short text, an
     render(<AccountChoices accounts={holders} selected={holders[0]} paddingBottom={0} details={details}
         onSelect={jest.fn()} />);
     expect(tree.root.findAllByType(TokenIcon)).toHaveLength(2);
-    expect(text()).toContain('36.140217');
+    expect(text()).toContain('~37');
     expect(text()).toContain('2,500');
     // Send and signing: no balance.
     render(<AccountChoices accounts={holders} selected={holders[0]} paddingBottom={0} onSelect={jest.fn()} />);
     expect(tree.root.findAllByType(TokenIcon)).toHaveLength(0);
     render(<AccountChoices accounts={holders} selected={holders[0]} paddingBottom={0} details={details} discreet
         onSelect={jest.fn()} />);
-    expect(text()).not.toContain('36.140217');
+    expect(text()).not.toContain('~37');
     expect(text()).toContain('••••');
 });
 

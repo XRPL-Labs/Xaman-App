@@ -229,7 +229,9 @@ function analyseOnce(pixels: number[]) {
 
 // Bounded session cache. iOS and Fresco manage image data across launches.
 // A remount can use the analysis synchronously, without a render-time native call.
-const cache = new Map<string, { print?: AccountPrint; expires: number }>();
+const cache = new Map<string, { print?: AccountPrint; expires: number; tries: number }>();
+// A logo that did not arrive (a slow image) is asked for again, this many times at most.
+const LOGO_TRIES = 3;
 type Consumer = () => boolean;
 const pending = new Map<string, { result: Promise<AccountPrint | undefined>; consumers: Consumer[] }>();
 const queue: Array<() => void> = [];
@@ -243,6 +245,12 @@ export const cachedAccountPrint = (uri: string) => {
         cache.set(uri, cached);
     }
     return cached?.print;
+};
+
+// A print that is shown from the cache, but that waits for its logo: time to ask again.
+export const accountPrintIsDue = (uri: string) => {
+    const cached = cache.get(uri);
+    return !!cached?.print && cached.expires <= Date.now();
 };
 
 export function getAccountPrint(uri: string, isVisible: Consumer = () => true): Promise<AccountPrint | undefined> {
@@ -281,8 +289,16 @@ export function getAccountPrint(uri: string, isVisible: Consumer = () => true): 
             } catch { /* Keep the fallback tint, or the original logo if paper removal failed. */ } finally {
                 clearTimeout(timer);
                 if (consumers.some(visible => visible())) {
+                    // A new request that gives nothing does not take away the print that the cache has.
+                    const before = cache.get(uri);
+                    const kept = print ?? before?.print;
+                    const noLogo = !!kept?.paper && !kept.logo && !!utils.getAccountLogo;
+                    const tries = (before?.tries ?? 0) + (print && noLogo ? 1 : 0);
+                    const askAgain = noLogo && tries < LOGO_TRIES;
                     cache.delete(uri);
-                    cache.set(uri, { print, expires: print ? Infinity : Date.now() + 30000 });
+                    cache.set(uri, {
+                        print: kept, expires: kept && !askAgain ? Infinity : Date.now() + 30000, tries,
+                    });
                     if (cache.size > 256) cache.delete(cache.keys().next().value!);
                 }
                 pending.delete(uri); active--; resolve(print); queue.shift()?.();

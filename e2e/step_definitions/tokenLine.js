@@ -89,13 +89,17 @@ const openSheet = async (peer, currency = CURRENCY) => {
     const row = rowOf(peer, currency);
     await until(() => has(row, 2000), 90000, `the line to the ${peer}`);
     if (fromHolders) {
-        await openHolderSettings(row, { has, tap, until });
+        // a line with nothing of the account on it has no Settings, and so no sheet
+        if (!(await openHolderSettings(row, { has, tap, until }))) {
+            return false;
+        }
     } else {
         await tap(row);
     }
     await until(() => has(SHEET), 15000, 'the token sheet');
     // the sheet asks the node for the transfer fee
     await sleep(2500);
+    return true;
 };
 const closeSheet = async () => {
     if (!(await has(SHEET, 500))) {
@@ -134,7 +138,7 @@ Then('I use the {string} of the token line', async (name) => {
 /* The token sheet ==================================================================== */
 // the account in the app is the other account of the line
 Then('I open the token sheet of the line to the {string}', { timeout: 3 * 60 * 1000 }, async (peer) => {
-    await openSheet(peer);
+    assert(await openSheet(peer), `the options of the ${peer} have no Settings`);
     takeNamedScreenshot(`token-line-sheet-of-the-${other(peer)}`);
 });
 
@@ -152,13 +156,13 @@ Given('the token sheet should not have the configuration warning', async () => {
 });
 
 // After the signed Fix the app reads the line again. The sheet shows the line of the moment it opened, so
-// open it again until the warning is gone.
+// open it again until the warning is gone. A line of a holder that has nothing of the issuer on it after the
+// Fix has no Settings in its options any more: that is the same result, with no sheet.
 Then('I open the token sheet of the line to the {string} until it has no warning', { timeout: 4 * 60 * 1000 },
     async (peer) => {
         const deadline = Date.now() + 120000;
         for (;;) {
-            await openSheet(peer);
-            if (!(await has(WARNING, 1500))) {
+            if (!(await openSheet(peer)) || !(await has(WARNING, 1500))) {
                 takeNamedScreenshot(`token-line-sheet-of-the-${other(peer)}-after-the-fix`);
                 return;
             }
@@ -278,7 +282,10 @@ Then('the total opens its three holders and the frozen holder opens the existing
         await tap('holder-cancel');
         await until(async () => !(await has('holder-send-alert', 500)), 10000, 'the prompt to close');
         assert(!(await has(`${otherHolder.address}.${CURRENCY}`)), 'Cancel reset the filter');
-        await openHolderSettings(`${frozenHolder.address}.${CURRENCY}`, { has, tap, until });
+        assert(
+            await openHolderSettings(`${frozenHolder.address}.${CURRENCY}`, { has, tap, until }),
+            'the options of the frozen holder have no Settings',
+        );
         await until(() => has('token-unfreeze-button'), 10000, 'Unfreeze on the frozen line');
         takeNamedScreenshot('issuer-frozen-holder-sheet');
         await closeSheet();

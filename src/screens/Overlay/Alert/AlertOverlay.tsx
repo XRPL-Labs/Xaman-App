@@ -305,8 +305,12 @@ class AlertOverlay extends Component<Props, State> {
             );
         }
 
-        const totalTextLength = buttons.reduce((acc, cur) => acc + cur.text.length, 0);
+        const { stackedButtons } = this.props;
+        // a caller that wants its buttons one under the other gets the layout of long texts
         const maxLengthForSideBySide = 15;
+        const totalTextLength = stackedButtons
+            ? maxLengthForSideBySide
+            : buttons.reduce((acc, cur) => acc + cur.text.length, 0);
 
         return (
             <>

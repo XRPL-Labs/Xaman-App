@@ -5,6 +5,20 @@ import TrustLine from '@store/models/objects/trustLine';
 const displayRows = new WeakSet<TrustLine>();
 export const isDisplayRow = (row: TrustLine) => displayRows.has(row);
 
+/**
+ * Has the account something of its own on this line to a holder? A stored row is a line with settings of the
+ * account. A display row is the line of the holder: only a freeze, a limit, a quality value or a balance of the
+ * account, or a configuration warning (a line that blocks transfers), gives the account something to look at
+ * or to change.
+ */
+export function hasOwnSide(row: TrustLine): boolean {
+    if (!isDisplayRow(row)) return true;
+    const line = row as TrustLine & { deep_freeze?: boolean; quality_in?: number; quality_out?: number };
+    return !!(line.freeze || line.deep_freeze || Number(line.limit) > 0 ||
+        Number(line.quality_in) > 0 || Number(line.quality_out) > 0 || Number(line.balance) > 0 ||
+        line.getConfigurationWarning());
+}
+
 // Only standard issued currencies reach this adapter. Reuse the model's formatting and side
 // rules for the token sheet without inserting a peer-owned line or a zero obligation in Realm.
 function displayRow(account: string, currency: string, peer: string, line?: AccountLinesTrustline): TrustLine {

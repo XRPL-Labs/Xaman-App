@@ -91,13 +91,17 @@ const openSheet = async (peer) => {
     const row = rowOf(peer);
     await until(() => has(row, 2000), 90000, `the line to the ${peer}`);
     if (peer !== 'issuer') {
-        await openHolderSettings(row, { has, tap, until });
+        // a line with nothing of the account on it has no Settings, and so no sheet
+        if (!(await openHolderSettings(row, { has, tap, until }))) {
+            return false;
+        }
     } else {
         await tap(row);
     }
     await until(() => has(SHEET), 15000, 'the token sheet');
     // the sheet asks the node for the line as the ledger has it now
     await sleep(2500);
+    return true;
 };
 const closeSheet = async () => {
     if (!(await has(SHEET, 500))) {
@@ -148,7 +152,7 @@ Then('I use the {string} of the frozen lines', async (name) => {
 /* The token sheet ==================================================================== */
 // the account in the app is the other account of the line
 Then('I open the token sheet of its line to the {string}', { timeout: 3 * 60 * 1000 }, async (peer) => {
-    await openSheet(peer);
+    assert(await openSheet(peer), `the options of the ${peer} have no Settings`);
 });
 
 Then('I close the token sheet of the line', { timeout: 60 * 1000 }, async () => {
@@ -313,8 +317,8 @@ Then('I open the token sheet of its line to the {string} until it has no "Unfree
     async (peer) => {
         const deadline = Date.now() + 120000;
         for (;;) {
-            await openSheet(peer);
-            if (!(await has(FROZEN_BOX, 1500))) {
+            // no Settings in the options of a holder: the account has nothing left on the line, so no freeze
+            if (!(await openSheet(peer)) || !(await has(FROZEN_BOX, 1500))) {
                 takeNamedScreenshot('unfreeze-sheet-after-the-unfreeze');
                 return;
             }
@@ -329,8 +333,7 @@ Then('I open the token sheet of its line to the {string} until it has "Unfreeze"
     async (peer) => {
         const deadline = Date.now() + 120000;
         for (;;) {
-            await openSheet(peer);
-            if ((await has(FROZEN_BOX, 1500)) && (await has(UNFREEZE, 1500))) {
+            if ((await openSheet(peer)) && (await has(FROZEN_BOX, 1500)) && (await has(UNFREEZE, 1500))) {
                 takeNamedScreenshot('unfreeze-sheet-of-a-holder-that-froze-its-side');
                 return;
             }
@@ -341,16 +344,20 @@ Then('I open the token sheet of its line to the {string} until it has "Unfreeze"
     });
 
 // The main token list of an issuer has no row of a holder (with fewer than 100 holders they are in the list
-// behind "Holders"). The checks: the row is not on Home, and Settings in the options of the holder opens a
-// sheet without the freeze of the account and without "Unfreeze". The list of holders comes from the account
-// sync after the unfreeze: open it again until it has the line as the ledger has it now.
+// behind "Holders"). The checks: the row is not on Home, and the options of the holder have no Settings any more
+// (the account has nothing left on the line), or Settings opens a sheet without the freeze of the account and
+// without "Unfreeze". The list of holders comes from the account sync after the unfreeze: open it again until
+// it has the line as the ledger has it now.
 Given('the line to the {string} should leave the token list', { timeout: 5 * 60 * 1000 }, async (peer) => {
     assert.notStrictEqual(peer, 'issuer', 'the line of a holder only');
     await until(async () => !(await has(rowOf(peer), 800)), 120000, `the row of the line to the ${peer} to go away`);
     takeNamedScreenshot('unfreeze-token-list-after-the-line-left');
     const deadline = Date.now() + 120000;
     for (;;) {
-        await openSheet(peer);
+        if (!(await openSheet(peer))) {
+            takeNamedScreenshot('unfreeze-holder-list-line-after-the-unfreeze');
+            return;
+        }
         const frozen = await has(FROZEN_BOX, 1500);
         const unfreeze = await has(UNFREEZE, 1500);
         if (!frozen && !unfreeze) {

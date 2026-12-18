@@ -70,3 +70,9 @@ it('puts buttons with long labels below each other', () => {
     expect(findAll(tree, 'Button')).toHaveLength(2);
     expect(findAll(tree, 'View').some((view) => flat(view.props.style).flexDirection === 'row')).toBe(false);
 });
+
+it('puts short buttons below each other when the caller asks for it, in the order given', () => {
+    const tree = render({ stackedButtons: true, buttons: [{ text: 'Send' }, { text: 'Cancel', light: true }] });
+    expect(findAll(tree, 'Button').map((button) => button.props.label)).toEqual(['Send', 'Cancel']);
+    expect(findAll(tree, 'View').some((view) => flat(view.props.style).flexDirection === 'row')).toBe(false);
+});

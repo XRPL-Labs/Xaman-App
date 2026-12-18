@@ -137,7 +137,8 @@ public class AppUtilsModule extends ReactContextBaseJavaModule {
                     if (asLogo) {
                         String logo = null;
                         if (original != null) {
-                            try { logo = accountLogo(original); } catch (Exception ignored) {}
+                            // Throwable: no memory for the picture is an Error, and the promise must still get its answer.
+                            try { logo = accountLogo(original); } catch (Throwable ignored) {}
                         }
                         promise.resolve(logo);
                         return;
@@ -163,7 +164,7 @@ public class AppUtilsModule extends ReactContextBaseJavaModule {
                             scaled.getPixels(pixels, 0, 32, 0, 0, 32, 32);
                             for (int pixel : pixels) sample.pushDouble(pixel & 0xffffffffL);
                         }
-                    } catch (Exception ignored) { sample = Arguments.createArray(); }
+                    } catch (Throwable ignored) { sample = Arguments.createArray(); }
                     finally {
                         if (scaled != null && scaled != original) scaled.recycle();
                     }

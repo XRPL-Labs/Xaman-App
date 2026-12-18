@@ -7,7 +7,8 @@ import { accountIconsEnabled } from './preference';
 import StyleService from '@services/StyleService';
 import type { Themes } from '@store/types';
 import {
-    AccountPrint, cachedAccountPrint, getAccountPrint, luminance, Place, printBackground, printPixelAt,
+    AccountPrint, accountPrintIsDue, cachedAccountPrint, getAccountPrint, luminance, Place, printBackground,
+    printPixelAt,
     rgbString, themedPrint,
 } from './printPalette';
 
@@ -97,6 +98,30 @@ export function lightChevron(shown?: PrintOnCard) {
     return [level(16, -2), level(22, 3), level(28, -2)].filter(value => value < 0.18).length >= 2;
 }
 
+// How far text that starts at the left of a compact card can go, in points from the left of the card.
+// A contained logo: up to its visible ink. Artwork with a fade: up to the middle of the fade at most, and
+// only as far as the text colour keeps a contrast of 4.5 to the artwork behind both text lines.
+const TEXT_GAP = 8;
+const TEXT_ON_FADE = 0.5;
+const TEXT_LINES = [0.25, 0.4, 0.6, 0.75];
+export function textRoom(shown: PrintOnCard, lightText: boolean) {
+    const { print, place, width, height } = shown;
+    if (!place.fade) {
+        // A logo that still has its white paper (the picture without paper did not arrive) shows all of its square.
+        const full = { x: 0.5, y: 0.5, size: 1 };
+        const bounds = (print.paper && !print.logo ? undefined : print.bounds) ?? full;
+        return place.left + place.side * (bounds.x - bounds.size / 2) - TEXT_GAP;
+    }
+    const end = width - place.fade * (1 - TEXT_ON_FADE);
+    const readable = (x: number) => TEXT_LINES.every(line => {
+        const level = luminance(printPixelAt(print, width, place, x, height * line));
+        return lightText ? level <= 0.18 : level >= 0.2;
+    });
+    let x = width - place.fade;
+    while (x < end && readable(x)) x += 2;
+    return Math.min(x, end) - TEXT_GAP / 2;
+}
+
 type ArtworkProps = Omit<Props, 'address'> & { uri: string; theme: Themes };
 const Artwork = memo(({ uri, variant, onPrint, shade, theme }: ArtworkProps) => {
     const [source, setSource] = useState<AccountPrint | null | undefined>(() => cachedAccountPrint(uri));
@@ -107,9 +132,12 @@ const Artwork = memo(({ uri, variant, onPrint, shade, theme }: ArtworkProps) => 
     });
     // Join any prefetch immediately. Never position a provisional image and then resize it.
     useEffect(() => {
-        if (!uri || source !== undefined) return undefined;
+        if (!uri || (source !== undefined && !accountPrintIsDue(uri))) return undefined;
         let live = true;
-        getAccountPrint(uri, () => live).then(result => { if (live) setSource(result ?? null); });
+        // A print that is on the card stays there when the new request gives nothing.
+        getAccountPrint(uri, () => live).then(result => {
+            if (live && (result || !source)) setSource(result ?? null);
+        });
         return () => { live = false; };
     }, [uri, source]);
 

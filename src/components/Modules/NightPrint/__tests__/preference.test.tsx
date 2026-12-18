@@ -70,6 +70,43 @@ it('notifies active subscribers only after the new value is stored', () => {
     expect(changed.mock.results.map(result => result.value)).toEqual([false, true]);
 });
 
+it('gives the default and no error when the lookup fails, and keeps a choice for the session', () => {
+    jest.spyOn(UserInteractionRepository, 'findOne').mockImplementation(() => { throw new Error('two records'); });
+    expect(accountIconsEnabled()).toBe(true);
+    expect(() => setAccountIconsEnabled(false)).not.toThrow();
+    expect(accountIconsEnabled()).toBe(false);
+    expect(accountIconsEnabled()).toBe(false);
+});
+
+it('keeps the choice of the user while storage does the write a moment later', () => {
+    const value = () => UserInteractionRepository.getInteractionValue(
+        InteractionTypes.APPEARANCE, 'iconsInAccountSwitcher',
+    );
+    jest.useFakeTimers();
+    try {
+        setAccountIconsEnabled(false);
+        realm.beginTransaction();
+        const changed = jest.fn(() => accountIconsEnabled());
+        const unsubscribe = subscribeAccountIcons(changed);
+        setAccountIconsEnabled(true);
+        unsubscribe();
+        // the write waits for the open transaction: the stored value is still the old one
+        expect(value()).toBe(false);
+        expect(changed.mock.results.map(result => result.value)).toEqual([true]);
+        expect(accountIconsEnabled()).toBe(true);
+        realm.commitTransaction();
+        jest.advanceTimersByTime(60);
+        expect(value()).toBe(true);
+        expect(accountIconsEnabled()).toBe(true);
+        // from here the stored value counts again: a reset in place gives the default
+        setAccountIconsEnabled(false);
+        realm.write(() => realm.deleteAll());
+        expect(accountIconsEnabled()).toBe(true);
+    } finally {
+        jest.useRealTimers();
+    }
+});
+
 it('places the accessible switch last in Theme and updates its value without a restart', () => {
     jest.spyOn(CoreRepository, 'getSettings').mockReturnValue({
         accountWorthInfo: '', language: Localize.getLocales()[0].code, theme: 'light',

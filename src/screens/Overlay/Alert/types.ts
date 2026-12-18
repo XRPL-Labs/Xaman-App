@@ -12,6 +12,8 @@ export interface Props {
         light?: boolean;
         destructive?: boolean;
     }[];
+    // the buttons one under the other, also when their texts are short enough for one row
+    stackedButtons?: boolean;
     dismissOnBackdropPress?: boolean;
     onDismissed?: () => void;
 }

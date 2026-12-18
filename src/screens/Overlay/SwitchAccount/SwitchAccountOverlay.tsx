@@ -52,7 +52,7 @@ class SwitchAccountOverlay extends Component<Props, State> {
             defaultAccount: CoreRepository.getDefaultAccount(),
             accounts,
             details: accountListDetails(accounts, AccountRepository.getSignableAccounts()),
-            ...listPanelSize(accounts.length),
+            ...listPanelSize(accounts.length, true),
             balanceRevision: 0,
         };
         this.actionPanelRef = React.createRef();
