@@ -4,7 +4,7 @@
 
 // TODO: refactor this code for better ref handling and anon functions
 
-import { get, set, isEmpty } from 'lodash';
+import { get, isEmpty } from 'lodash';
 
 import React, { Component } from 'react';
 import { SafeAreaView, View, Text, TextInput, Alert, Platform, TouchableOpacity } from 'react-native';
@@ -13,7 +13,14 @@ import { StringType, XrplSecret } from 'xumm-string-decode';
 
 import { Navigator } from '@common/helpers/navigator';
 import { Prompt } from '@common/helpers/interface';
-import { curveChoiceButtonLabel, MnemonicAlgorithm, pickMnemonicImport } from '@common/utils/mnemonicImport';
+import {
+    curveChoiceButtonLabel,
+    deriveMnemonicCandidates,
+    MnemonicAlgorithm,
+    MnemonicDeriveOptions,
+    mnemonicWordFromChange,
+    pickMnemonicImport,
+} from '@common/utils/mnemonicImport';
 
 import { AppScreens } from '@common/constants';
 
@@ -26,7 +33,9 @@ import {
     Spacer,
     Switch,
     Footer,
+    secretNoAutofillProps,
 } from '@components/General';
+import { SensitiveAccessibilityView } from '@components/General/SensitiveAccessibilityView';
 
 import Localize from '@locale';
 
@@ -92,6 +101,8 @@ class EnterMnemonicStep extends Component<Props, State> {
     private inputs: Array<TextInput | null>;
     private derivationPathInputRef: React.RefObject<DerivationPathInput>;
     private scrollToBottomY: number;
+    private unmounted = false;
+    private submitting = false;
 
     constructor(props: Props) {
         super(props);
@@ -118,11 +129,26 @@ class EnterMnemonicStep extends Component<Props, State> {
         this.inputs = [];
     }
 
+    componentWillUnmount() {
+        this.unmounted = true;
+    }
+
+    clearLoading = () => {
+        this.submitting = false;
+        if (!this.unmounted) {
+            this.setState({ isLoading: false });
+        }
+    };
+
     canPrefillDebugEdMnemonic = (overrides: Partial<State> = {}) => {
         const { length, words, useCurve, curve } = { ...this.state, ...overrides };
+        // The repositories barrel can still be unset while this screen module
+        // is first evaluated. Debug prefill must not take down Next.
+        const developerMode =
+            typeof CoreRepository?.isDeveloperModeEnabled === 'function' && CoreRepository.isDeveloperModeEnabled();
         return (
             __DEV__ &&
-            CoreRepository.isDeveloperModeEnabled() &&
+            developerMode &&
             length === 24 &&
             useCurve &&
             curve === 'ed25519' &&
@@ -132,37 +158,28 @@ class EnterMnemonicStep extends Component<Props, State> {
 
     debugEdMnemonicWords = () => DEBUG_ED25519_MNEMONIC.slice();
 
-    finishImport = (account: any) => {
+    finishImport = (account: any): Promise<void> => {
         const { goNext, setImportedAccount } = this.context;
 
-        setImportedAccount(account, () => {
-            goNext('ConfirmPublicKey');
+        return new Promise((resolve) => {
+            setImportedAccount(account, async () => {
+                try {
+                    await goNext('ConfirmPublicKey');
+                } finally {
+                    this.clearLoading();
+                    resolve();
+                }
+            });
         });
     };
 
-    goNext = async () => {
-        let { words, usePassphrase, passphrase, useAlternativePath, derivationPath, useCurve, curve } = this.state;
-
-        if (this.canPrefillDebugEdMnemonic()) {
-            words = this.debugEdMnemonicWords();
-            this.setState({ words });
-        }
-
-        if (words.filter(Boolean).length < 6) {
-            Alert.alert('Error', Localize.t('account.pleaseEnterAllWords'));
-            return;
-        }
-
-        this.setState({
-            isLoading: true,
-        });
-
-        const deriveOptions: {
-            passphrase?: string;
-            accountPath?: string;
-            changePath?: string;
-            addressIndex?: string;
-        } = {};
+    deriveOptionsFromState = (
+        usePassphrase: boolean,
+        passphrase: string,
+        useAlternativePath: boolean,
+        derivationPath: any,
+    ): MnemonicDeriveOptions => {
+        const deriveOptions: MnemonicDeriveOptions = {};
 
         if (usePassphrase && passphrase) {
             deriveOptions.passphrase = passphrase;
@@ -172,14 +189,44 @@ class EnterMnemonicStep extends Component<Props, State> {
             Object.assign(deriveOptions, derivationPath);
         }
 
+        return deriveOptions;
+    };
+
+    // Curve and address are resolved only here. Deriving while typing runs
+    // PBKDF2 on every character and freezes entry from the 6th word.
+    deriveAndContinue = async (
+        words: string[],
+        deriveOptions: MnemonicDeriveOptions,
+        explicitAlgorithm?: MnemonicAlgorithm,
+    ) => {
+        if (this.unmounted) {
+            return;
+        }
+
         try {
             const mnemonic = words.filter(Boolean).join(' ');
+
+            // an account the app already knows (the one being upgraded, or a read-only one) tells
+            // which curve is meant: no ledger lookup, no prompt
+            const { pickKnownAccount } = this.context;
+            const derived = deriveMnemonicCandidates(mnemonic, deriveOptions);
+            const known = pickKnownAccount([derived.secp, derived.ed], !!explicitAlgorithm);
+            if (known) {
+                await this.finishImport(known);
+                return;
+            }
+
             const picked = await pickMnemonicImport({
                 mnemonic,
                 deriveOptions,
-                explicitAlgorithm: useCurve ? curve : undefined,
+                explicitAlgorithm,
+                derived,
                 getAccountInfo: (address) => LedgerService.getAccountInfo(address),
             });
+
+            if (this.unmounted) {
+                return;
+            }
 
             if (picked.status === 'conflict' || picked.status === 'inconclusive') {
                 Prompt(
@@ -194,10 +241,7 @@ class EnterMnemonicStep extends Component<Props, State> {
                     })}`,
                     [
                         {
-                            text: curveChoiceButtonLabel(
-                                Localize.t('account.mnemonicCurveSecp'),
-                                picked.secp.address,
-                            ),
+                            text: curveChoiceButtonLabel(Localize.t('account.mnemonicCurveSecp'), picked.secp.address),
                             onPress: () => this.finishImport(picked.secp),
                         },
                         {
@@ -208,9 +252,7 @@ class EnterMnemonicStep extends Component<Props, State> {
                             text: Localize.t('global.cancel'),
                             style: 'cancel',
                             onPress: () => {
-                                this.setState({
-                                    isLoading: false,
-                                });
+                                this.clearLoading();
                             },
                         },
                     ],
@@ -218,13 +260,58 @@ class EnterMnemonicStep extends Component<Props, State> {
                 return;
             }
 
-            this.finishImport(picked.account);
+            await this.finishImport(picked.account);
         } catch (e) {
-            this.setState({
-                isLoading: false,
-            });
-            Alert.alert('Error', Localize.t('account.invalidMnemonic'));
+            this.clearLoading();
+            if (!this.unmounted) {
+                Alert.alert('Error', Localize.t('account.invalidMnemonic'));
+            }
         }
+    };
+
+    goNext = () => {
+        if (this.submitting) {
+            return;
+        }
+
+        let { words } = this.state;
+
+        if (this.canPrefillDebugEdMnemonic()) {
+            words = this.debugEdMnemonicWords();
+            this.setState({ words });
+        }
+
+        if (words.filter(Boolean).length < 6) {
+            Alert.alert('Error', Localize.t('account.pleaseEnterAllWords'));
+            return;
+        }
+
+        this.submitting = true;
+        this.setState({ isLoading: true }, () => {
+            // Paint the Next spinner before PBKDF2 blocks the JS thread.
+            // Re-read here so passphrase, path, and curve match the form.
+            requestAnimationFrame(() => {
+                if (this.unmounted) {
+                    return;
+                }
+
+                const {
+                    words: latestWords,
+                    usePassphrase,
+                    passphrase,
+                    useAlternativePath,
+                    derivationPath,
+                    useCurve,
+                    curve,
+                } = this.state;
+
+                this.deriveAndContinue(
+                    latestWords.filter(Boolean).length >= 6 ? latestWords : words,
+                    this.deriveOptionsFromState(usePassphrase, passphrase, useAlternativePath, derivationPath),
+                    useCurve ? curve : undefined,
+                );
+            });
+        });
     };
 
     onScannerRead = (decoded: XrplSecret) => {
@@ -269,12 +356,18 @@ class EnterMnemonicStep extends Component<Props, State> {
     };
 
     setValue = (col: number, value: string) => {
-        const { words } = this.state;
+        this.setState((prev) => {
+            const words = prev.words || [];
+            const current = get(words, `[${col}]`, '') || '';
+            const next = mnemonicWordFromChange(current, value, col === prev.activeRow);
 
-        const cleanValue = value.replace(/\s/g, '');
+            if (next === current) {
+                return null;
+            }
 
-        this.setState({
-            words: set(words, `[${col}]`, cleanValue),
+            const nextWords = words.slice();
+            nextWords[col] = next;
+            return { words: nextWords };
         });
     };
 
@@ -282,8 +375,7 @@ class EnterMnemonicStep extends Component<Props, State> {
         const { length, words } = this.state;
 
         if (newLength !== length) {
-            const nextWords =
-                newLength > length ? words.concat(Array(newLength - length)) : words.slice(0, newLength);
+            const nextWords = newLength > length ? words.concat(Array(newLength - length)) : words.slice(0, newLength);
             const nextState = { words: nextWords, length: newLength };
             if (this.canPrefillDebugEdMnemonic(nextState)) {
                 nextState.words = this.debugEdMnemonicWords();
@@ -341,7 +433,6 @@ class EnterMnemonicStep extends Component<Props, State> {
                             this.inputs[i] = r;
                         }}
                         autoCapitalize="none"
-                        autoCorrect={false}
                         keyboardType={Platform.OS === 'android' ? 'visible-password' : 'default'}
                         value={value}
                         style={[styles.input, isActive && styles.inputActive]}
@@ -363,6 +454,9 @@ class EnterMnemonicStep extends Component<Props, State> {
                                 activeRow: i,
                             });
                         }}
+                        // last, so that no prop above can take the guard away
+                        // eslint-disable-next-line react/jsx-props-no-spreading
+                        {...secretNoAutofillProps}
                     />
                 </TouchableOpacity>,
             );
@@ -453,13 +547,13 @@ class EnterMnemonicStep extends Component<Props, State> {
                             onChange={(enabled) => {
                                 const next = { useCurve: enabled };
                                 this.setState(
-                                    {
+                                    (state) => ({
                                         useCurve: enabled,
                                         words:
                                             enabled && this.canPrefillDebugEdMnemonic(next)
                                                 ? this.debugEdMnemonicWords()
-                                                : this.state.words,
-                                    },
+                                                : state.words,
+                                    }),
                                     this.scrollToBottom,
                                 );
                             }}
@@ -497,12 +591,12 @@ class EnterMnemonicStep extends Component<Props, State> {
                             light
                             onPress={() => {
                                 const next = { curve: 'ed25519' as MnemonicAlgorithm };
-                                this.setState({
+                                this.setState((state) => ({
                                     ...next,
                                     words: this.canPrefillDebugEdMnemonic(next)
                                         ? this.debugEdMnemonicWords()
-                                        : this.state.words,
-                                });
+                                        : state.words,
+                                }));
                             }}
                             roundedSmall
                             icon={curve === 'ed25519' ? 'IconCheck' : undefined}
@@ -600,8 +694,10 @@ class EnterMnemonicStep extends Component<Props, State> {
                     contentContainerStyle={[AppStyles.paddingHorizontal, styles.mnemonicScrollContent]}
                     onContentSizeChange={this.onContentSizeChange}
                 >
-                    {this.renderRows()}
-                    {this.renderPassphrase()}
+                    <SensitiveAccessibilityView>
+                        {this.renderRows()}
+                        {this.renderPassphrase()}
+                    </SensitiveAccessibilityView>
                     {this.renderDerivationPath()}
                     {this.renderCurve()}
                 </KeyboardAwareScrollView>

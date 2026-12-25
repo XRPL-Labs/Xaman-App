@@ -4,34 +4,55 @@
 
     <!-- Access to internet  -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- QR code scanning && Veriff KYC  -->
+    <!-- QR code scanning, and a page of an xApp that asks for the camera (the user is asked each time) -->
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
-    <!-- Veriff KYC -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Firebase messaging + analytics -->
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
     <!-- Biometric authentication -->
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Network state -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Wi-Fi is only read as part of the network state. Without this line the permission above counts as
+         "needs Wi-Fi hardware" and Google Play hides the app from devices without it. -->
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false" />
+    <!-- The app is shown in portrait, but does not need a screen that is portrait by nature. Without this line the
+         portrait lock of the activities counts as a hardware requirement and Google Play hides the app from
+         devices such as desktops, some tablets and Android XR. -->
+    <uses-feature
+        android:name="android.hardware.screen.portrait"
+        android:required="false" />
 
-    <!-- Tangem SDK && Veriff KYC-->
+    <!-- Tangem SDK -->
     <uses-permission android:name="android.permission.NFC" />
+    <!-- Bluetooth LE (libs/bluetoothle, issue 587), Android 12 and later. No feature uses it yet, and the user
+         gets the question ("Nearby devices") only when a feature calls requestPermission().
+         neverForLocation: the app does not use a scan to learn where the phone is, so the scan needs no location
+         permission. Android 11 and lower: a scan gives no result there without a location permission, so the
+         module reports "not supported" and the old BLUETOOTH / BLUETOOTH_ADMIN permissions are not here. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <!-- The app works without Bluetooth: Google Play must not hide it from devices without it. -->
+    <uses-feature
+        android:name="android.hardware.bluetooth"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="false" />
     <!-- in-app purchase -->
     <uses-permission android:name="com.android.vending.BILLING" />
-    <!-- in-app google play update && Veriff KYC -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <!-- Google App measurement -->
-    <uses-permission android:name="com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE" />
     <!-- Update app notification badges -->
     <uses-permission android:name="com.sec.android.provider.badge.permission.READ" />
     <uses-permission android:name="com.sec.android.provider.badge.permission.WRITE" />
@@ -40,15 +61,26 @@
     <uses-permission android:name="com.sonyericsson.home.permission.BROADCAST_BADGE" />
     <uses-permission android:name="com.sonymobile.home.permission.PROVIDER_INSERT_BADGE" />
     <uses-permission android:name="com.anddoes.launcher.permission.UPDATE_COUNT" />
-    <uses-permission android:name="com.majeur.launcher.permission.UPDATE_BADGE" />
     <uses-permission android:name="com.huawei.android.launcher.permission.CHANGE_BADGE" />
     <uses-permission android:name="com.huawei.android.launcher.permission.READ_SETTINGS" />
     <uses-permission android:name="com.huawei.android.launcher.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.READ_APP_BADGE" />
     <uses-permission android:name="com.oppo.launcher.permission.READ_SETTINGS" />
     <uses-permission android:name="com.oppo.launcher.permission.WRITE_SETTINGS" />
-    <uses-permission android:name="me.everything.badger.permission.BADGE_COUNT_READ" />
-    <uses-permission android:name="me.everything.badger.permission.BADGE_COUNT_WRITE" />
+
+    <!-- Permissions the app must not have. tools:node="remove" also takes out a line that a library adds, so
+         these stay out of the merged manifest. Checked by src/common/constants/__tests__/nativePermissions.test.js. -->
+    <!-- No microphone: a page of an xApp that asks for it gets a refusal (patches/react-native-webview). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <!-- No advertising ID. The Google Analytics libraries add these two lines. -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
+    <!-- No install source and no ad attribution in Google Analytics. Its libraries add these two lines. -->
+    <uses-permission android:name="com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
+    <!-- No shared storage. expo-file-system adds these two lines; the app only uses its own directories. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
 
     <queries>
         <package android:name="com.google.android.apps.maps" />
@@ -66,7 +98,7 @@
         android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:resizeableActivity="false"
+        android:resizeableActivity="true"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/AppTheme"
         
@@ -167,6 +199,56 @@
             android:resource="@color/push_notification"
             tools:replace="android:resource" />
 
+        <!-- The app shows the notifications of its push messages itself (libs/notification/PushMessagingService,
+             PushNotificationDisplay). Google Play services must not show one in the name of the app
+             ("notification delegation", Android 10 and later): such a notification does not come through the
+             service of the app. -->
+        <meta-data
+            android:name="firebase_messaging_notification_delegation_enabled"
+            android:value="false" />
+
+        <!-- Over-the-air JS updates (expo-updates). Checked by scripts/ota/check-config.js (pre-commit). -->
+        <meta-data
+            android:name="expo.modules.updates.ENABLED"
+            android:value="true" />
+        <meta-data
+            android:name="expo.modules.updates.EXPO_UPDATE_URL"
+            android:value="https://xaman.app/api/v1/app/ota/manifest" />
+        <!-- {version}.{build} of this native build; updates only install on this exact runtime -->
+        <meta-data
+            android:name="expo.modules.updates.EXPO_RUNTIME_VERSION"
+            android:value="@string/expo_runtime_version" />
+        <!-- the native side never checks by itself; the app checks from JS after launch -->
+        <meta-data
+            android:name="expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH"
+            android:value="NEVER" />
+        <meta-data
+            android:name="expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS"
+            android:value="0" />
+        <!-- only updates signed under the OTA root certificate run (certs/ota-root-certificate.pem) -->
+        <meta-data
+            android:name="expo.modules.updates.CODE_SIGNING_CERTIFICATE"
+            android:value="@string/expo_updates_code_signing_certificate" />
+        <meta-data
+            android:name="expo.modules.updates.CODE_SIGNING_METADATA"
+            android:value="{&quot;keyid&quot;:&quot;root&quot;,&quot;alg&quot;:&quot;rsa-v1_5-sha256&quot;}" />
+        <!-- the signing certificate comes with every signed update and must chain to the root above -->
+        <meta-data
+            android:name="expo.modules.updates.CODE_SIGNING_INCLUDE_MANIFEST_RESPONSE_CERTIFICATE_CHAIN"
+            android:value="true" />
+
+        <!-- The messaging service of the app, in the place of the service of the messaging library (the same
+             intent filter; the library entry is taken out so that one service gets the messages). -->
+        <service
+            android:name="io.invertase.firebase.messaging.ReactNativeFirebaseMessagingService"
+            tools:node="remove" />
+        <service
+            android:name="libs.notification.PushMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <receiver
             android:name="libs.notification.NotificationMessageReceiver"
             android:exported="true"
@@ -184,10 +266,17 @@
             </intent-filter>
         </receiver>
 
-        <!-- Android 16 (target 36): keep portrait lock and resizeableActivity=false honored on large screens; honored until API 37 -->
+        <!-- Retain the portrait compatibility request on Android 16. Split mode can still override it. -->
         <property
             android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
             android:value="true" />
+        <!-- Keep each Activity's own orientation request where the OS permits it. -->
+        <property
+            android:name="android.window.PROPERTY_COMPAT_ALLOW_ORIENTATION_OVERRIDE"
+            android:value="false" />
+        <property
+            android:name="android.window.PROPERTY_COMPAT_ALLOW_DISPLAY_ORIENTATION_OVERRIDE"
+            android:value="false" />
 
     </application>
 </manifest>

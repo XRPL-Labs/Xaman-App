@@ -24,3 +24,14 @@ process.env.REALM_DISABLE_ANALYTICS = true;
 // Localization
 Locale.setLocale('EN');
 moment.tz.setDefault('Europe/Amsterdam');
+
+/*
+ * The gate for work that waits for the user in the unlocked app (lockGate) is closed until the lock
+ * service opens it. The tests of other code run with the gate open; a test of the gate itself, or of
+ * the lock service, sets the gate as it needs.
+ */
+jest.mock('./src/common/helpers/lockGate', () => {
+    const actual = jest.requireActual('./src/common/helpers/lockGate');
+    actual.setUserInApp(true);
+    return actual;
+});

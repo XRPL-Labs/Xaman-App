@@ -1,92 +1,86 @@
-import { StyleSheet } from 'react-native';
-
+import { printColors } from '@components/Modules/NightPrint/colors';
 import StyleService from '@services/StyleService';
+import { AppFonts } from '@theme';
 
-import { AppSizes, AppFonts } from '@theme';
-
-/* Styles ==================================================================== */
-const styles = StyleService.create({
-    container: {
-        position: 'relative',
-        flex: 1,
-        flexDirection: 'column',
-        // backgroundColor: '$grey,
+export default StyleService.create({
+    container: { flex: 1, backgroundColor: '$background' },
+    identity: { padding: 17, marginBottom: 22, backgroundColor: '$tint', borderRadius: 16 },
+    accountName: {
+        maxWidth: '76%',
+        fontFamily: AppFonts.base.familyExtraBold,
+        fontSize: AppFonts.h5.size,
+        color: printColors.title,
     },
-    loaderInline: {
-        flexDirection: 'row',
-        // borderWidth: 1,
-        // borderColor: '#ffcc00',
-        // paddingHorizontal: 8,
-    },
-    switchRight: {
-        alignSelf: 'flex-end',
-        flex: 1,
-        // borderWidth: 2,
-        // borderColor: '#ffcc00',
-    },
-    inlineLoader: {
-        right: 60,
-        height: '100%',
-        position: 'absolute',
-        width: 35,
-        // borderWidth: 2,
-        // borderColor: 'purple',
-    },
-    accountIcon: {
-        width: AppSizes.screen.width * 0.07,
-        height: AppSizes.screen.width * 0.07,
-        tintColor: '$grey',
-        resizeMode: 'contain',
-    },
-    rowIcon: {
-        tintColor: '$blue',
-        marginRight: -10,
-    },
-    row: {
-        width: '100%',
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: AppSizes.paddingSml,
-        paddingVertical: AppSizes.paddingSml,
-        backgroundColor: '$background',
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderColor: '$tint',
-    },
-
-    label: {
+    addressLabel: {
         fontFamily: AppFonts.base.family,
-        fontSize: AppFonts.subtext.size,
-        color: '$textPrimary',
-        paddingRight: AppSizes.padding,
-    },
-    destructionLabel: {
-        fontFamily: AppFonts.base.family,
-        fontSize: AppFonts.subtext.size,
-        color: '$red',
-        textAlign: 'center',
-    },
-    value: {
-        flex: 1,
-        fontFamily: AppFonts.base.family,
-        fontSize: AppFonts.subtext.size,
-        textAlign: 'right',
-        color: '$grey',
+        fontSize: AppFonts.small.size,
+        color: printColors.secondary,
+        marginTop: 12,
     },
     address: {
-        flex: 1,
+        maxWidth: '76%',
         fontFamily: AppFonts.base.familyMono,
         fontSize: AppFonts.small.size,
-        textAlign: 'right',
-        color: '$grey',
+        color: printColors.secondary,
+        marginTop: 4,
+        writingDirection: 'ltr',
     },
-    descriptionText: {
-        padding: AppSizes.paddingSml,
-        fontFamily: AppFonts.base.familyBold,
-        fontSize: AppFonts.base.size,
+    cardRow: { padding: 15 },
+    cardIdLabel: {
+        fontFamily: AppFonts.base.family,
+        fontSize: AppFonts.small.size,
+        color: '$textSecondary',
+        marginBottom: 10,
+    },
+    cardControls: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+    // No wrap in the column: with it Android gives the card ID less height than its line (cut off).
+    cardControlsStacked: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'flex-start' },
+    cardDetailValue: {
+        flexGrow: 1,
+        flexShrink: 1,
+        fontFamily: AppFonts.base.familyMono,
+        fontSize: AppFonts.small.size,
         color: '$textPrimary',
+        writingDirection: 'ltr',
+        paddingVertical: 8,
+        marginRight: 10,
     },
+    identifyButton: { height: 'auto', minHeight: 44, paddingVertical: 9, marginVertical: 2 },
+    identifyButtonStacked: { alignSelf: 'flex-start' },
+    cardDetailValueStacked: { alignSelf: 'stretch', flexGrow: 0, flexShrink: 0, marginRight: 0, marginBottom: 6 },
+    reference: { padding: 12 },
+    referenceName: {
+        maxWidth: '76%',
+        fontFamily: AppFonts.base.familyBold, fontSize: AppFonts.base.size, color: printColors.title, marginBottom: 5,
+    },
+    referenceAddress: {
+        maxWidth: '76%',
+        fontFamily: AppFonts.base.familyMono, fontSize: AppFonts.small.size, color: printColors.secondary,
+        writingDirection: 'ltr',
+    },
+    backupNotSet: { fontFamily: AppFonts.base.family, fontSize: AppFonts.small.size,
+        color: StyleService.select({ light: '#8A591B', dark: '$orange' }) },
+    backupControls: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center',
+        justifyContent: 'space-between', columnGap: 10, rowGap: 6, marginBottom: 10 },
+    backupHeadingLabel: { flexGrow: 1, flexShrink: 1, minWidth: 0, marginBottom: 0 },
+    backupButton: { height: 'auto', minHeight: 28, paddingVertical: 3, paddingHorizontal: 12,
+        borderRadius: 8, maxWidth: '100%' },
+    backupButtonText: { fontSize: 12, lineHeight: 16, paddingHorizontal: 0 },
+    backupValue: { alignSelf: 'stretch' },
+    // a second card that this card is the back-up card of
+    backupOfNext: { marginTop: 10 },
+    backupNote: { fontFamily: AppFonts.base.family, fontSize: AppFonts.small.size,
+        color: '$textSecondary', marginTop: 6 },
+    inlineLoader: { marginRight: 10 },
+    removeButton: {
+        height: 'auto',
+        backgroundColor: '$tint',
+        minHeight: 50,
+        paddingVertical: 14,
+        borderRadius: 13,
+        marginTop: 8,
+        marginBottom: 12,
+    },
+    removeText: { color: '$red', fontSize: AppFonts.base.size },
+    removeIcon: { tintColor: '$red' },
 });
-
-export default styles;

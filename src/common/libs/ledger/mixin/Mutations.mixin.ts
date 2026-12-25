@@ -22,6 +22,8 @@ export function MutationsMixin<TBase extends Constructor>(Base: TBase) {
         private _BalanceChanges: Map<string, BalanceChanges>;
         private _OwnerCountChanges: Map<string, OwnerCountChangeType | undefined>;
         private _HookExecutions: HookExecution[] | undefined;
+        // the meta that the kept answers are from
+        private _memorizedFromMeta: unknown;
 
         constructor(...args: any[]) {
             super(...args);
@@ -30,6 +32,21 @@ export function MutationsMixin<TBase extends Constructor>(Base: TBase) {
             this._BalanceChanges = new Map();
             this._OwnerCountChanges = new Map();
             this._HookExecutions = undefined;
+            this._memorizedFromMeta = this._meta;
+        }
+
+        /**
+         * The kept answers are from the meta of the transaction. A transaction of a sign request has no meta
+         * at first: `verify` sets it when the ledger has the transaction. The answers from before are then
+         * not valid: without this, the result screen showed what the review knew (no change at all).
+         */
+        _dropAnswersOfOtherMeta() {
+            if (this._memorizedFromMeta !== this._meta) {
+                this._BalanceChanges.clear();
+                this._OwnerCountChanges.clear();
+                this._HookExecutions = undefined;
+                this._memorizedFromMeta = this._meta;
+            }
         }
 
         /**
@@ -40,6 +57,8 @@ export function MutationsMixin<TBase extends Constructor>(Base: TBase) {
             if (!owner) {
                 owner = this.Account!;
             }
+
+            this._dropAnswersOfOtherMeta();
 
             // if already calculated return value
             if (this._BalanceChanges.has(owner)) {
@@ -163,6 +182,8 @@ export function MutationsMixin<TBase extends Constructor>(Base: TBase) {
                 owner = this.Account!;
             }
 
+            this._dropAnswersOfOtherMeta();
+
             // if value is already set return
             if (this._OwnerCountChanges.has(owner)) {
                 return this._OwnerCountChanges.get(owner);
@@ -183,6 +204,8 @@ export function MutationsMixin<TBase extends Constructor>(Base: TBase) {
          * @returns changes
          */
         HookExecution() {
+            this._dropAnswersOfOtherMeta();
+
             // if value is already set return
             if (this._HookExecutions) {
                 return this._HookExecutions;

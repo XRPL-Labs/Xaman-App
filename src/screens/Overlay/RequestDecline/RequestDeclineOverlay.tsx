@@ -57,7 +57,7 @@ class RequestDeclineOverlay extends Component<Props, State> {
         }
 
         // close overlay
-        await Navigator.dismissOverlay();
+        await Navigator.dismissOverlay(AppScreens.Overlay.RequestDecline);
     };
 
     onDecline = async () => {
@@ -67,15 +67,16 @@ class RequestDeclineOverlay extends Component<Props, State> {
             onDecline();
         }
         // close overlay
-        await Navigator.dismissOverlay();
+        await Navigator.dismissOverlay(AppScreens.Overlay.RequestDecline);
     };
 
     render() {
         return (
             <ActionPanel
+                scrollableContent
                 ref={this.actionPanel}
                 height={AppSizes.moderateScale(370)}
-                onSlideDown={Navigator.dismissOverlay}
+                onSlideDown={() => Navigator.dismissOverlay(AppScreens.Overlay.RequestDecline)}
                 extraBottomInset
             >
                 <View style={[AppStyles.row, AppStyles.centerContent, AppStyles.paddingVerticalSml]}>
@@ -92,9 +93,16 @@ class RequestDeclineOverlay extends Component<Props, State> {
                     </Text>
                 </View>
                 <View style={[AppStyles.flex2, AppStyles.paddingHorizontalSml]}>
-                    <Button secondary numberOfLines={1} onPress={this.onClose} label={Localize.t('global.close')} />
+                    <Button
+                        testID="request-decline-close-button"
+                        secondary
+                        numberOfLines={1}
+                        onPress={this.onClose}
+                        label={Localize.t('global.close')}
+                    />
                     <Spacer size={20} />
                     <Button
+                        testID="request-decline-decline-button"
                         onPress={this.onDecline}
                         style={styles.declineButton}
                         label={Localize.t('global.decline')}

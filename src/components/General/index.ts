@@ -1,3 +1,5 @@
+export { SensitiveAccessibilityView } from './SensitiveAccessibilityView';
+
 export * from './Avatar';
 export * from './Badge';
 export * from './Spacer';
@@ -15,6 +17,7 @@ export * from './Footer';
 
 export * from './QRCode';
 export * from './TextAvatar';
+export * from './FoldPhoneExtraPanel';
 export * from './Icon';
 export * from './Header';
 export * from './SecurePinInput';
@@ -50,3 +53,4 @@ export * from './JsonTree';
 export * from './CountDown';
 
 export * from './ServiceFeeSpendable';
+export * from './ScreenReaderAnnouncement';

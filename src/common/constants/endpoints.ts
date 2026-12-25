@@ -44,6 +44,7 @@ export enum Endpoints {
     PrivateAccountInfo = '/v1/app/private-account-info',
     MultiAccountNativeInfo = '/v1/app/multi-account-info',
     AccountWorth = '/v1/app/account-worth/{account}/{network}/{currency}?hash={hash}&origin={origin}',
+    OtaUpdates = '/v1/app/ota/updates',
 }
 
 export enum WebLinks {
@@ -60,6 +61,7 @@ export enum WebLinks {
     // Blog and Help center
     FAQSecurityHardwareURL = `https://${HOSTNAME}/redir/faq/security-hardware`,
     FAQAccountSigningPasswordURL = `https://${HOSTNAME}/redir/faq/account-signing-password`,
+    HelpCenterURL = `https://${HOSTNAME}/redir/faq/help-center`,
 
     // Other
     AppleStoreLink = `https://apps.apple.com/us/app/id1492302343`,

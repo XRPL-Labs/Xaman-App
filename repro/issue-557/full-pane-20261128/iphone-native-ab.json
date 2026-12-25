@@ -1,0 +1,108 @@
+{
+  "pass": true,
+  "testedBeforeSource": "798ec8b693731bd61e09ab9e971dc6947ee0f53b",
+  "testedAfterSource": "0aca67045cb0641174ad1d104b05ca4e7478c337",
+  "caseNames": [
+    "Home",
+    "Settings",
+    "Passphrase authentication empty field focus/real keyboard/one Cancel",
+    "Empty Lock with shared SecurePinInput; no keypad interaction"
+  ],
+  "casesPassedPerVersion": 4,
+  "uniqueCasesPerVersion": 4,
+  "limits": "Bounded iPhone simulator production-component presentation/interaction proof using synthetic public data and optimized Hermes on an immutable common older native base. Not a current full-native build or full app bootstrap/E2E; no real account, funded, physical NFC, authentication, signing, iPad, dark-mode or large-font regression claim.",
+  "normalScreens": {
+    "home": {
+      "beforeSHA256": "7a761d490785b453db8bc216057fe331bbca483d7f0632cf088cebe296cfc701",
+      "afterSHA256": "7a761d490785b453db8bc216057fe331bbca483d7f0632cf088cebe296cfc701",
+      "rgbDifferingPixels": 0,
+      "differenceBoundsPixels": null,
+      "viewedCleanWholePhotos": true,
+      "noSystemPrompt": true
+    },
+    "settings": {
+      "beforeSHA256": "1481e379ceb3654524119e4fd9a097814d28defcbcd7d67b8ef7c9b0a2924dc9",
+      "afterSHA256": "1481e379ceb3654524119e4fd9a097814d28defcbcd7d67b8ef7c9b0a2924dc9",
+      "rgbDifferingPixels": 0,
+      "differenceBoundsPixels": null,
+      "viewedCleanWholePhotos": true,
+      "noSystemPrompt": true
+    },
+    "password": {
+      "beforeSHA256": "dc18b9fda53878cc5f022014924ce606f1c26222793bb90309fc74a4dfc3ac43",
+      "afterSHA256": "78917b3224c7a9305b6fa64d91f55acf6683f14ff0a7f1e9ee200a5d245a66d8",
+      "rgbDifferingPixels": 9,
+      "differenceBoundsPixels": [
+        1004,
+        1625,
+        1037,
+        1780
+      ],
+      "viewedCleanWholePhotos": true,
+      "noSystemPrompt": true
+    },
+    "password-keyboard": {
+      "beforeSHA256": "a2d0fc7b7898cfe0a7d5bcea972f14e0671b178afe9399c6ba867ed7373bbfa7",
+      "afterSHA256": "3a1f4c95d3349c0bd4441ad61c7aacf2d0604ff05e7ebe484d95aa38f66eb4ac",
+      "rgbDifferingPixels": 54570,
+      "differenceBoundsPixels": [
+        28,
+        483,
+        1178,
+        1610
+      ],
+      "viewedCleanWholePhotos": true,
+      "noSystemPrompt": true
+    },
+    "home-after-cancel": {
+      "beforeSHA256": "7a761d490785b453db8bc216057fe331bbca483d7f0632cf088cebe296cfc701",
+      "afterSHA256": "7a761d490785b453db8bc216057fe331bbca483d7f0632cf088cebe296cfc701",
+      "rgbDifferingPixels": 0,
+      "differenceBoundsPixels": null,
+      "viewedCleanWholePhotos": true,
+      "noSystemPrompt": true
+    },
+    "lock": {
+      "beforeSHA256": "3424dc8f6fed41c570d691c6c2a1d737d25aac577f998ed6a9cfbf0c98a85451",
+      "afterSHA256": "3424dc8f6fed41c570d691c6c2a1d737d25aac577f998ed6a9cfbf0c98a85451",
+      "rgbDifferingPixels": 0,
+      "differenceBoundsPixels": null,
+      "viewedCleanWholePhotos": true,
+      "noSystemPrompt": true
+    }
+  },
+  "password": {
+    "fieldYDeltaPhysicalPixels": -0.9999847412109375,
+    "sameSizeAndKeyboardTop": true,
+    "actualNativeFieldFocus": true,
+    "firstAndOnlyCancelTouchPerFreshOverlay": true,
+    "exactHomeReturned": true,
+    "passwordCharactersEntered": 0,
+    "authentication": 0,
+    "signing": 0,
+    "rpc": 0,
+    "writes": 0
+  },
+  "lock": {
+    "allElevenKeyFramesExactlyEqual": true,
+    "zeroAndDeleteBottomPoints": 835.3333435058594,
+    "windowHeightPoints": 874,
+    "allKeysVisibleAndPositive": true,
+    "digitsEntered": 0,
+    "authentication": 0,
+    "nativePixelDifferences": 0
+  },
+  "nativeBase": {
+    "version": "5.4.0 (442)",
+    "sameExecutableExceptPrivateSignature": true,
+    "sameFontsAndCompiledAssets": true,
+    "noCurrentFullNativeIOSBuild": true
+  },
+  "later835Delta": "Static iOS exclusion in source-audit.json; no native final-835 iPhone retest is claimed.",
+  "finalSourceExclusion": {
+    "source": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84",
+    "report": "source-audit.json",
+    "iosRuntimeGateUnchanged": true,
+    "nativeFinalIPhoneRetestClaimed": false
+  }
+}

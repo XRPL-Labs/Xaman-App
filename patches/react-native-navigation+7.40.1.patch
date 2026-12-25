@@ -109,3 +109,1519 @@ index a9e2c53..066cb11 100644
  
          WindowInsetsCompat finalInsets = new WindowInsetsCompat.Builder()
                  .setInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime(),
+diff --git a/node_modules/react-native-navigation/lib/ios/RNNCommandsHandler.m b/node_modules/react-native-navigation/lib/ios/RNNCommandsHandler.m
+--- a/node_modules/react-native-navigation/lib/ios/RNNCommandsHandler.m
++++ b/node_modules/react-native-navigation/lib/ios/RNNCommandsHandler.m
+@@ -455,8 +455,26 @@ static NSString *const setDefaultOptions = @"setDefaultOptions";
+ 
+     __weak UIViewController *weakOverlayVC = overlayVC;
+     [overlayVC setReactViewReadyCallback:^{
+-      UIWindow *overlayWindow =
+-          [[RNNOverlayWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
++      UIWindowScene *windowScene = nil;
++      for (UIScene *connectedScene in UIApplication.sharedApplication.connectedScenes) {
++          if (![connectedScene isKindOfClass:[UIWindowScene class]]) {
++              continue;
++          }
++          if (windowScene == nil ||
++              connectedScene.activationState == UISceneActivationStateForegroundActive) {
++              windowScene = (UIWindowScene *)connectedScene;
++          }
++          if (connectedScene.activationState == UISceneActivationStateForegroundActive) {
++              break;
++          }
++      }
++
++      RNNOverlayWindow *overlayWindow = windowScene != nil
++          ? [[RNNOverlayWindow alloc] initWithWindowScene:windowScene]
++          : [[RNNOverlayWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
++      if (windowScene != nil) {
++          overlayWindow.frame = windowScene.coordinateSpace.bounds;
++      }
+       overlayWindow.rootViewController = weakOverlayVC;
+       if ([weakOverlayVC.resolveOptionsWithDefault.overlay.handleKeyboardEvents withDefault:NO]) {
+           [self->_overlayManager showOverlayWindowAsKeyWindow:overlayWindow];
+diff --git a/node_modules/react-native-navigation/lib/ios/RNNBottomTabsController.m b/node_modules/react-native-navigation/lib/ios/RNNBottomTabsController.m
+--- a/node_modules/react-native-navigation/lib/ios/RNNBottomTabsController.m
++++ b/node_modules/react-native-navigation/lib/ios/RNNBottomTabsController.m
+@@ -1,7 +1,36 @@
+ #import "RNNBottomTabsController.h"
+ #import "UITabBarController+RNNUtils.h"
+ 
+-@interface RNNBottomTabsController ()
++@interface RNNKeepVisibleTabAnimator : NSObject <UIViewControllerAnimatedTransitioning>
++@end
++
++@implementation RNNKeepVisibleTabAnimator
++
++- (NSTimeInterval)transitionDuration:(id<UIViewControllerContextTransitioning>)transitionContext {
++    return 0;
++}
++
++- (void)animateTransition:(id<UIViewControllerContextTransitioning>)transitionContext {
++    UIViewController *fromVC = [transitionContext viewControllerForKey:UITransitionContextFromViewControllerKey];
++    UIViewController *toVC = [transitionContext viewControllerForKey:UITransitionContextToViewControllerKey];
++    UIView *fromView = fromVC.view;
++    UIView *toView = toVC.view;
++    UIView *container = transitionContext.containerView;
++    toView.frame = container.bounds;
++    [container addSubview:toView];
++    [transitionContext completeTransition:!transitionContext.transitionWasCancelled];
++    // UIKit removes the outgoing page when the transition ends. Put it back
++    // inside the actions screen so the sheet covers that page, not an empty one.
++    if (fromView != nil && toView != nil) {
++        fromView.frame = toView.bounds;
++        fromView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
++        [toView addSubview:fromView];
++    }
++}
++
++@end
++
++@interface RNNBottomTabsController () <UIGestureRecognizerDelegate>
+ @property(nonatomic, strong) BottomTabPresenter *bottomTabPresenter;
+ @property(nonatomic, strong) RNNDotIndicatorPresenter *dotIndicatorPresenter;
+ @property(nonatomic, strong) UILongPressGestureRecognizer *longPressRecognizer;
+@@ -13,6 +42,12 @@
+     NSUInteger _previousTabIndex;
+     BottomTabsBaseAttacher *_bottomTabsAttacher;
+     BOOL _tabBarNeedsRestore;
++    BOOL _restoreTabAfterOverlay;
++    NSUInteger _tabIndexToRestore;
++    // The names of the long press of each tab (bottomTab.longPressHint), "" for a tab without one.
++    NSArray<NSString *> *_longPressHints;
++    // A long press was sent for the touch that is on the tab bar now: its release is not a tap.
++    BOOL _longPressTookTouch;
+ }
+ 
+ - (instancetype)initWithLayoutInfo:(RNNLayoutInfo *)layoutInfo
+@@ -46,10 +81,12 @@
+ #endif
+ 
+     [self createTabBarItems:childViewControllers];
++    [self readLongPressHints];
+ 
+     self.longPressRecognizer =
+         [[UILongPressGestureRecognizer alloc] initWithTarget:self
+                                                       action:@selector(handleLongPressGesture:)];
++    self.longPressRecognizer.delegate = self;
+     [self.tabBar addGestureRecognizer:self.longPressRecognizer];
+ 
+     return self;
+@@ -68,6 +105,14 @@
+ 
+ - (void)viewDidLoad {
+     [super viewDidLoad];
++    [[NSNotificationCenter defaultCenter] addObserver:self
++                                             selector:@selector(releaseHeldTabSelection)
++                                                 name:@"RNNOverlayWindowDidDetach"
++                                               object:nil];
++}
++
++- (void)dealloc {
++    [[NSNotificationCenter defaultCenter] removeObserver:self];
+ }
+ 
+ - (void)createTabBarItems:(NSArray<UIViewController *> *)childViewControllers {
+@@ -85,6 +130,10 @@
+     [_dotIndicatorPresenter mergeOptions:options
+                          resolvedOptions:childViewController.resolveOptions
+                                    child:childViewController];
++    [self readLongPressHints];
++    // a tab item that the merge made again gets its button, and its action, at the next layout
++    [self applyLongPressAccessibility];
++    [self.view setNeedsLayout];
+ }
+ 
+ - (id<UITabBarControllerDelegate>)delegate {
+@@ -97,10 +146,22 @@
+ 
+ - (void)viewDidLayoutSubviews {
+     [super viewDidLayoutSubviews];
++    [self applyGlassTabBarAppearance];
++    [self applyLongPressAccessibility];
+     [self.presenter viewDidLayoutSubviews];
+     [_dotIndicatorPresenter bottomTabsDidLayoutSubviews:self];
+ }
+ 
++- (void)releaseHeldTabSelection {
++    if (!_restoreTabAfterOverlay) {
++        return;
++    }
++    _restoreTabAfterOverlay = NO;
++    if (_tabIndexToRestore < self.viewControllers.count && _tabIndexToRestore != self.selectedIndex) {
++        [self setSelectedIndex:_tabIndexToRestore];
++    }
++}
++
+ - (UIViewController *)getCurrentChild {
+     return self.selectedViewController;
+ }
+@@ -150,16 +211,111 @@
+     }
+ }
+ 
++#pragma mark - Long press on a tab
++
++- (void)readLongPressHints {
++    NSMutableArray<NSString *> *hints = [NSMutableArray new];
++    for (UIViewController *child in self.viewControllers) {
++        [hints addObject:[[child resolveOptions].bottomTab.longPressHint withDefault:@""] ?: @""];
++    }
++    _longPressHints = hints;
++}
++
++- (NSString *)longPressHintOfTabAtIndex:(NSUInteger)tabIndex {
++    return tabIndex < _longPressHints.count ? _longPressHints[tabIndex] : @"";
++}
++
++- (UIView *)viewOfTabBarItem:(UITabBarItem *)item {
++    @try {
++        id view = [item valueForKey:@"view"];
++        return [view isKindOfClass:UIView.class] ? view : nil;
++    } @catch (NSException *exception) {
++        return nil;
++    }
++}
++
++// The tab at a place of the tab bar, NSNotFound between and outside the tabs. The button of a tab is not
++// always a direct child of the tab bar (iOS 26 and later: it is inside the floating platter), so its
++// frame is taken in the coordinates of the tab bar.
++- (NSUInteger)tabIndexAtLocation:(CGPoint)locationInTabBar {
++    NSArray<UITabBarItem *> *items = self.tabBar.items;
++    for (NSUInteger tabIndex = 0; tabIndex < items.count; tabIndex++) {
++        UIView *view = [self viewOfTabBarItem:items[tabIndex]];
++        if (view.superview &&
++            CGRectContainsPoint([view convertRect:view.bounds toView:self.tabBar], locationInTabBar)) {
++            return tabIndex;
++        }
++    }
++    return NSNotFound;
++}
++
+ - (void)handleTabBarLongPress:(CGPoint)locationInTabBar {
+-    for (UITabBarItem *item in self.tabBar.items) {
+-        if (CGRectContainsPoint([[item valueForKey:@"view"] frame], locationInTabBar)) {
+-            NSUInteger tabIndex = [self.tabBar.items indexOfObject:item];
+-            [self.eventEmitter sendBottomTabLongPressed:@(tabIndex)];
+-            break;
++    NSUInteger tabIndex = [self tabIndexAtLocation:locationInTabBar];
++    if (tabIndex != NSNotFound) {
++        [self.eventEmitter sendBottomTabLongPressed:@(tabIndex)];
++    }
++}
++
++// Screen readers have no long press of their own on a tab: the long press is an action of the tab, with
++// the name from bottomTab.longPressHint.
++- (void)applyLongPressAccessibility {
++    NSArray<UITabBarItem *> *items = self.tabBar.items;
++    for (NSUInteger tabIndex = 0; tabIndex < items.count; tabIndex++) {
++        UIView *view = [self viewOfTabBarItem:items[tabIndex]];
++        NSString *hint = [self longPressHintOfTabAtIndex:tabIndex];
++        NSArray<UIAccessibilityCustomAction *> *actions = view.accessibilityCustomActions;
++        if (hint.length == 0) {
++            if (actions.count) view.accessibilityCustomActions = nil;
++            continue;
+         }
++        if (actions.count == 1 && [actions.firstObject.name isEqualToString:hint]) {
++            continue;
++        }
++        __weak RNNBottomTabsController *weakSelf = self;
++        view.accessibilityCustomActions = @[ [[UIAccessibilityCustomAction alloc]
++              initWithName:hint
++             actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
++               [weakSelf.eventEmitter sendBottomTabLongPressed:@(tabIndex)];
++               return YES;
++             }] ];
+     }
+ }
+ 
++#pragma mark UIGestureRecognizerDelegate
++
++// A new touch on the tab bar: nothing of an earlier long press stays.
++- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
++       shouldReceiveTouch:(UITouch *)touch {
++    if (gestureRecognizer == self.longPressRecognizer) {
++        _longPressTookTouch = NO;
++    }
++    return YES;
++}
++
++// Only a tab with a long press (bottomTab.longPressHint) takes one. On the other tabs the press stays
++// what it was: a tap on release, however long the finger was down.
++- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer {
++    if (gestureRecognizer != self.longPressRecognizer) {
++        return YES;
++    }
++    // At the accessibility text sizes the system shows the tab under a finger that holds it in large
++    // type (Large Content Viewer). That hold is the system's: it is not also a long press of the app.
++    if ([UILargeContentViewerInteraction isEnabled]) {
++        return NO;
++    }
++    NSUInteger tabIndex =
++        [self tabIndexAtLocation:[gestureRecognizer locationInView:self.tabBar]];
++    return tabIndex != NSNotFound && [self longPressHintOfTabAtIndex:tabIndex].length > 0;
++}
++
++// iOS 26 and later: the tab bar selects with a recogniser of its own, which begins at touch down. Next
++// to it the long press can never begin, unless the two may recognise together.
++- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
++    shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
++    return gestureRecognizer == self.longPressRecognizer &&
++           [otherGestureRecognizer.view isDescendantOfView:self.tabBar];
++}
++
+ #pragma mark UITabBarControllerDelegate
+ 
+ - (void)tabBarController:(UITabBarController *)tabBarController
+@@ -170,8 +326,17 @@
+ 
+ - (void)handleLongPressGesture:(UILongPressGestureRecognizer *)recognizer {
+     if (recognizer.state == UIGestureRecognizerStateBegan) {
++        _longPressTookTouch = YES;
+         CGPoint locationInTabBar = [recognizer locationInView:self.tabBar];
+         [self handleTabBarLongPress:locationInTabBar];
++    } else if (recognizer.state == UIGestureRecognizerStateEnded ||
++               recognizer.state == UIGestureRecognizerStateCancelled ||
++               recognizer.state == UIGestureRecognizerStateFailed) {
++        // The tab bar asks to select on this same release (iOS 26 and later), before or after this
++        // message: the mark stays until this turn of the run loop is over.
++        dispatch_async(dispatch_get_main_queue(), ^{
++            self->_longPressTookTouch = NO;
++        });
+     }
+ }
+ 
+@@ -180,12 +345,19 @@
+     NSUInteger _index = [tabBarController.viewControllers indexOfObject:viewController];
+     BOOL isMoreTab = ![tabBarController.viewControllers containsObject:viewController];
+ 
++    if (_longPressTookTouch) {
++        // The finger that comes up did a long press, and its event is sent: no tap and no selection.
++        return NO;
++    }
++
+     [self.eventEmitter sendBottomTabPressed:@(_index)];
+ 
+     if ([[viewController resolveOptions].bottomTab.selectTabOnPress withDefault:YES] || isMoreTab) {
+         return YES;
+     }
+ 
++    // This tab only opens an overlay. Selecting it would replace the visible
++    // page with the empty Actions screen. Leave the current tab selected.
+     return NO;
+ }
+ 
+diff --git a/node_modules/react-native-navigation/lib/ios/RNNOverlayManager.m b/node_modules/react-native-navigation/lib/ios/RNNOverlayManager.m
+--- a/node_modules/react-native-navigation/lib/ios/RNNOverlayManager.m
++++ b/node_modules/react-native-navigation/lib/ios/RNNOverlayManager.m
+@@ -1,11 +1,16 @@
+ #import "RNNOverlayManager.h"
+ #import "RNNOverlayWindow.h"
++#import "UIViewController+LayoutProtocol.h"
+ 
+-@implementation RNNOverlayManager
++@implementation RNNOverlayManager {
++    // the windows under a modal overlay, each with its values from before
++    NSMapTable<UIWindow *, NSArray<NSNumber *> *> *_underModal;
++}
+ 
+ - (instancetype)init {
+     self = [super init];
+     _overlayWindows = [[NSMutableArray alloc] init];
++    _underModal = [NSMapTable weakToStrongObjectsMapTable];
+     return self;
+ }
+ 
+@@ -17,6 +22,10 @@
+     overlayWindow.rootViewController.view.backgroundColor = [UIColor clearColor];
+     [overlayWindow setWindowLevel:UIWindowLevelNormal];
+     [overlayWindow setHidden:NO];
++    overlayWindow.accessibilityModal =
++        [[overlayWindow.rootViewController resolveOptionsWithDefault].overlay.accessibilityModal
++            withDefault:NO];
++    [self applyAccessibilityModal];
+ }
+ 
+ - (void)showOverlayWindowAsKeyWindow:(RNNOverlayWindow *)overlayWindow {
+@@ -42,6 +51,53 @@
+     [overlayWindow setHidden:YES];
+     [overlayWindow setRootViewController:nil];
+     [_overlayWindows removeObject:overlayWindow];
++    [self applyAccessibilityModal];
++    [[NSNotificationCenter defaultCenter] postNotificationName:@"RNNOverlayWindowDidDetach" object:overlayWindow];
++}
++
++// While an overlay with overlay.accessibilityModal is shown, it is the only content that takes input
++// and that assistive technology gets: the windows under it (the window of the app with its screens
++// and modals, and the overlays shown before it) hold no accessibility elements and take no user
++// interaction. An overlay that is shown after it is over it and stays reachable. The values from
++// before are stored per window and written back when the modal overlay goes.
++- (void)applyAccessibilityModal {
++    NSInteger top = -1;
++    for (NSInteger i = 0; i < (NSInteger)_overlayWindows.count; i++) {
++        if (((RNNOverlayWindow *)_overlayWindows[i]).accessibilityModal) {
++            top = i;
++        }
++    }
++    NSMutableArray<UIWindow *> *under = [NSMutableArray new];
++    for (NSInteger i = 0; i < top; i++) {
++        [under addObject:_overlayWindows[i]];
++    }
++    UIWindow *appWindow = UIApplication.sharedApplication.delegate.window;
++    if (top >= 0 && appWindow != nil) {
++        [under addObject:appWindow];
++    }
++    BOOL changed = NO;
++    for (UIWindow *window in [[_underModal keyEnumerator] allObjects]) {
++        if (![under containsObject:window]) {
++            NSArray<NSNumber *> *was = [_underModal objectForKey:window];
++            window.accessibilityElementsHidden = was[0].boolValue;
++            window.userInteractionEnabled = was[1].boolValue;
++            [_underModal removeObjectForKey:window];
++            changed = YES;
++        }
++    }
++    for (UIWindow *window in under) {
++        if ([_underModal objectForKey:window] == nil) {
++            [_underModal setObject:@[ @(window.accessibilityElementsHidden), @(window.userInteractionEnabled) ]
++                            forKey:window];
++            window.accessibilityElementsHidden = YES;
++            window.userInteractionEnabled = NO;
++            changed = YES;
++        }
++    }
++    if (changed) {
++        // assistive technology reads the screen again: at the show and at the restore
++        UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, nil);
++    }
+ }
+ 
+ - (RNNOverlayWindow *)findWindowByRootViewController:(UIViewController *)viewController {
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/modal/ModalPresenter.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/modal/ModalPresenter.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/modal/ModalPresenter.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/modal/ModalPresenter.java
+@@ -8,6 +8,7 @@
+ import com.reactnativenavigation.options.Options;
+ import com.reactnativenavigation.react.CommandListener;
+ import com.reactnativenavigation.utils.ScreenAnimationListener;
++import com.reactnativenavigation.utils.Functions.FuncR;
+ import com.reactnativenavigation.viewcontrollers.viewcontroller.ViewController;
+ 
+ import androidx.annotation.Nullable;
+@@ -41,6 +42,10 @@
+     }
+ 
+     void showModal(ViewController<?> appearing, ViewController<?> disappearing, CommandListener listener) {
++        showModal(appearing, disappearing, listener, () -> !appearing.isDestroyed());
++    }
++
++    void showModal(ViewController<?> appearing, ViewController<?> disappearing, CommandListener listener, FuncR<Boolean> isActive) {
+         if (modalsLayout == null) {
+             listener.onError("Can not show modal before activity is created");
+             return;
+@@ -52,39 +57,68 @@
+         appearing.setWaitForRender(enterAnimationOptions.waitForRender);
+         modalsLayout.setVisibility(View.VISIBLE);
+         modalsLayout.addView(appearing.getView(), matchParentLP());
++        ScreenAnimationListener animationListener = createListener(appearing, disappearing, listener, isActive);
++        Runnable showWhenActive = () -> {
++            // A root change/dismissal can destroy the controller while React is rendering.
++            // ModalAnimator reads its view before onStart, so guard before entering it.
++            if (appearing.isDestroyed() || !isActive.run()) {
++                animationListener.onCancel();
++                return;
++            }
++            modalAnimator.show(appearing, disappearing, options.animations.showModal, animationListener);
++        };
+ 
+         if (enterAnimationOptions.enabled.isTrueOrUndefined()) {
+             if (enterAnimationOptions.shouldWaitForRender().isTrue()) {
+-                appearing.addOnAppearedListener(() -> modalAnimator.show(appearing, disappearing, options.animations.showModal, createListener(appearing, disappearing, listener)));
++                appearing.addOnAppearedListener(showWhenActive);
+             } else {
+-                modalAnimator.show(appearing, disappearing, options.animations.showModal, createListener(appearing, disappearing, listener));
++                showWhenActive.run();
+             }
+         } else {
+             if (enterAnimationOptions.waitForRender.isTrue()) {
+-                appearing.addOnAppearedListener(() -> onShowModalEnd(appearing, disappearing, listener));
++                appearing.addOnAppearedListener(animationListener::onEnd);
+             } else {
+-                onShowModalEnd(appearing, disappearing, listener);
++                animationListener.onEnd();
+             }
+         }
+     }
+ 
+ 
+     @NotNull
+-    private ScreenAnimationListener createListener(ViewController<?> toAdd, ViewController<?> toRemove, CommandListener listener) {
++    private ScreenAnimationListener createListener(ViewController<?> toAdd, ViewController<?> toRemove, CommandListener listener, FuncR<Boolean> isActive) {
+         return new ScreenAnimationListener() {
++            private boolean completed;
++
++            private void completePresentation() {
++                if (completed) return;
++                completed = true;
++                if (toAdd.isDestroyed() || !isActive.run()) {
++                    listener.onError("Modal presentation cancelled");
++                    return;
++                }
++                onShowModalEnd(toAdd, toRemove, listener);
++            }
++
+             @Override
+             public void onStart() {
++                if (completed) return;
++                if (toAdd.isDestroyed() || !isActive.run()) {
++                    completePresentation();
++                    return;
++                }
+                 toAdd.getView().setAlpha(1);
+             }
+ 
+             @Override
+             public void onEnd() {
+-                onShowModalEnd(toAdd, toRemove, listener);
++                completePresentation();
+             }
+ 
+             @Override
+             public void onCancel() {
+-                listener.onSuccess(toAdd.getId());
++                // Canceling an animation does not cancel a live modal presentation.
++                // Finish its lifecycle; removed controllers instead reject above.
++                completePresentation();
+             }
+         };
+     }
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/modal/ModalStack.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/modal/ModalStack.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/modal/ModalStack.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/modal/ModalStack.java
+@@ -61,7 +61,8 @@
+         ViewController<?> toRemove = isEmpty() ? root : peek();
+         modals.add(viewController);
+         viewController.setOverlay(overlay);
+-        presenter.showModal(viewController, toRemove, listener);
++        presenter.showModal(viewController, toRemove, listener,
++                () -> modals.contains(viewController) && !viewController.isDestroyed());
+     }
+ 
+     public boolean dismissModal(String componentId, @Nullable ViewController<?> root, CommandListener listener) {
+@@ -111,8 +112,8 @@
+                     }
+                 });
+             } else {
+-                modals.get(0).destroy();
+-                modals.remove(0);
++                ViewController<?> removed = modals.remove(0);
++                removed.destroy();
+             }
+         }
+     }
+@@ -174,10 +175,11 @@
+     }
+ 
+     public void destroy() {
+-        for (ViewController<?> modal : modals) {
++        ArrayList<ViewController<?>> removed = new ArrayList<>(modals);
++        modals.clear();
++        for (ViewController<?> modal : removed) {
+             modal.destroy();
+         }
+-        modals.clear();
+     }
+ 
+     public void onConfigurationChanged(Configuration newConfig) {
+diff --git a/node_modules/react-native-navigation/lib/ios/UITabBarController+RNNOptions.h b/node_modules/react-native-navigation/lib/ios/UITabBarController+RNNOptions.h
+--- a/node_modules/react-native-navigation/lib/ios/UITabBarController+RNNOptions.h
++++ b/node_modules/react-native-navigation/lib/ios/UITabBarController+RNNOptions.h
+@@ -9,6 +9,7 @@
+ - (void)setTabBarTestID:(NSString *)testID;
+
+ - (void)setTabBarStyle:(UIBarStyle)barStyle;
++- (void)applyGlassTabBarAppearance;
+
+ - (void)setTabBarTranslucent:(BOOL)translucent;
+
+diff --git a/node_modules/react-native-navigation/lib/ios/UITabBarController+RNNOptions.m b/node_modules/react-native-navigation/lib/ios/UITabBarController+RNNOptions.m
+--- a/node_modules/react-native-navigation/lib/ios/UITabBarController+RNNOptions.m
++++ b/node_modules/react-native-navigation/lib/ios/UITabBarController+RNNOptions.m
+@@ -18,6 +18,85 @@
+
+ - (void)setTabBarStyle:(UIBarStyle)barStyle {
+     self.tabBar.barStyle = barStyle;
++    [self applyGlassTabBarAppearance];
++}
++
++- (void)applyGlassTabBarAppearance {
++    if (@available(iOS 26.0, *)) {
++        UIUserInterfaceStyle style = self.tabBar.barStyle == UIBarStyleBlack
++            ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270000
++        if (@available(iOS 27.0, *)) {
++            if (self.tabBar.standardAppearance.overrideUserInterfaceStyle != style) {
++                UITabBarAppearance *appearance = [self.tabBar.standardAppearance copy];
++                appearance.overrideUserInterfaceStyle = style;
++                self.tabBar.standardAppearance = appearance;
++            }
++            if (self.tabBar.scrollEdgeAppearance.overrideUserInterfaceStyle != style) {
++                UITabBarAppearance *appearance = [self.tabBar.scrollEdgeAppearance copy]
++                    ?: [self.tabBar.standardAppearance copy];
++                appearance.overrideUserInterfaceStyle = style;
++                self.tabBar.scrollEdgeAppearance = appearance;
++            }
++            for (UITabBarItem *item in self.tabBar.items) {
++                if (item.standardAppearance.overrideUserInterfaceStyle != style) {
++                    UITabBarAppearance *appearance = [item.standardAppearance copy]
++                        ?: [self.tabBar.standardAppearance copy];
++                    appearance.overrideUserInterfaceStyle = style;
++                    item.standardAppearance = appearance;
++                }
++                if (item.scrollEdgeAppearance.overrideUserInterfaceStyle != style) {
++                    UITabBarAppearance *appearance = [item.scrollEdgeAppearance copy]
++                        ?: [item.standardAppearance copy];
++                    appearance.overrideUserInterfaceStyle = style;
++                    item.scrollEdgeAppearance = appearance;
++                }
++            }
++        }
++#endif
++    }
++    if (@available(iOS 26.0, *)) {
++        __weak UITabBarController *weakSelf = self;
++        dispatch_async(dispatch_get_main_queue(), ^{
++            UITabBarController *controller = weakSelf;
++            if (!controller) return;
++            UIUserInterfaceStyle style = controller.tabBar.barStyle == UIBarStyleBlack
++                ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
++            [controller applyGlassTabBarStyle:style toView:controller.tabBar];
++        });
++    }
++}
++
++- (void)applyGlassTabBarStyle:(UIUserInterfaceStyle)style toView:(UIView *)view {
++    // Glass hosts parts of the bar in child controllers. Apply traits to its
++    // views only, leaving React roots and the OS Appearance observer untouched.
++    if (view.overrideUserInterfaceStyle != style) view.overrideUserInterfaceStyle = style;
++    if ([view isKindOfClass:UILabel.class]) {
++        UILabel *label = (UILabel *)view;
++        for (UITabBarItem *item in self.tabBar.items) {
++            if (item.title.length && [label.text isEqualToString:item.title]) {
++                UIControlState state = item == self.tabBar.selectedItem
++                    ? UIControlStateSelected : UIControlStateNormal;
++                UIColor *color = [item titleTextAttributesForState:state][NSForegroundColorAttributeName];
++                NSAttributedString *current = label.attributedText;
++                if (color && current.length) {
++                    UIColor *rendered = [current attribute:NSForegroundColorAttributeName
++                                                  atIndex:0 effectiveRange:nil];
++                    if (![rendered isEqual:color]) {
++                        NSMutableAttributedString *title = [current mutableCopy];
++                        [title addAttribute:NSForegroundColorAttributeName value:color
++                                      range:NSMakeRange(0, title.length)];
++                        label.attributedText = title;
++                    }
++                } else if (color && ![label.textColor isEqual:color]) {
++                    label.textColor = color;
++                }
++            }
++        }
++    }
++    for (UIView *child in view.subviews) {
++        [self applyGlassTabBarStyle:style toView:child];
++    }
+ }
+
+ - (void)setTabBarTranslucent:(BOOL)translucent {
+diff --git a/node_modules/react-native-navigation/lib/ios/TabBarItemAppearanceCreator.m b/node_modules/react-native-navigation/lib/ios/TabBarItemAppearanceCreator.m
+--- a/node_modules/react-native-navigation/lib/ios/TabBarItemAppearanceCreator.m
++++ b/node_modules/react-native-navigation/lib/ios/TabBarItemAppearanceCreator.m
+@@ -10,6 +10,9 @@
+ }
+
+ - (void)setTitleAttributes:(UITabBarItem *)tabItem titleAttributes:(NSDictionary *)titleAttributes {
++    if (@available(iOS 26.0, *)) {
++        [super setTitleAttributes:tabItem titleAttributes:titleAttributes];
++    }
+     tabItem.standardAppearance.stackedLayoutAppearance.normal.titleTextAttributes = titleAttributes;
+     tabItem.standardAppearance.compactInlineLayoutAppearance.normal.titleTextAttributes =
+         titleAttributes;
+@@ -18,6 +21,9 @@
+
+ - (void)setSelectedTitleAttributes:(UITabBarItem *)tabItem
+            selectedTitleAttributes:(NSDictionary *)selectedTitleAttributes {
++    if (@available(iOS 26.0, *)) {
++        [super setSelectedTitleAttributes:tabItem selectedTitleAttributes:selectedTitleAttributes];
++    }
+     tabItem.standardAppearance.stackedLayoutAppearance.selected.titleTextAttributes =
+         selectedTitleAttributes;
+     tabItem.standardAppearance.compactInlineLayoutAppearance.selected.titleTextAttributes =
+diff --git a/node_modules/react-native-navigation/lib/ios/UINavigationController+RNNCommands.m b/node_modules/react-native-navigation/lib/ios/UINavigationController+RNNCommands.m
+index e7a4f2d..dea19fc 100644
+--- a/node_modules/react-native-navigation/lib/ios/UINavigationController+RNNCommands.m
++++ b/node_modules/react-native-navigation/lib/ios/UINavigationController+RNNCommands.m
+@@ -113,16 +113,57 @@ - (void)performBlock:(RNNAnimationBlock)animationBlock
+         return;
+     }
+ 
+-    [CATransaction begin];
+-    [CATransaction setCompletionBlock:^{
++    // The completion comes from the Core Animation transaction: it ends when every animation that started in it
++    // has ended. On a phone with its tab bar on a side (a fold phone, iOS 27) an animation of the system keeps
++    // that transaction open until the app goes to the background or its window changes: the promise of a push
++    // or a pop did not resolve, and what waits for it (the Tangem scan after "add account") never started.
++    // There the end of the transition of UIKit completes the command too, after a short wait for the
++    // transaction. On every other phone nothing changes: the transaction is the only source.
++    __block BOOL done = NO;
++    void (^finish)(void) = ^{
++      if (done) {
++          return;
++      }
++      done = YES;
+       if (completion) {
+           completion();
+       }
+-    }];
++    };
++
++    [CATransaction begin];
++    [CATransaction setCompletionBlock:finish];
+ 
+     animationBlock();
+ 
+     [CATransaction commit];
++
++    if (![self rnn_barOnSide]) {
++        return;
++    }
++    void (^finishAfter)(NSTimeInterval) = ^(NSTimeInterval seconds) {
++      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)),
++                     dispatch_get_main_queue(), finish);
++    };
++    id<UIViewControllerTransitionCoordinator> coordinator = self.transitionCoordinator;
++    if (coordinator) {
++        [coordinator
++            animateAlongsideTransition:nil
++                            completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
++                              finishAfter(0.3);
++                            }];
++    } else {
++        finishAfter(1.0);
++    }
++}
++
++// The tab bar is a column on a side of the screen, or the window keeps a side clear for it.
++- (BOOL)rnn_barOnSide {
++    UIEdgeInsets insets = self.view.window.safeAreaInsets;
++    if (insets.left > 0 || insets.right > 0) {
++        return YES;
++    }
++    CGRect bar = self.tabBarController.tabBar.frame;
++    return bar.size.height > bar.size.width && bar.size.width > 0;
+ }
+ 
+ @end
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/BottomTabOptions.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/BottomTabOptions.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/BottomTabOptions.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/BottomTabOptions.java
+@@ -44,6 +44,8 @@ public class BottomTabOptions {
+         options.dotIndicator = DotIndicatorOptions.parse(context, json.optJSONObject("dotIndicator"));
+         options.selectTabOnPress = BoolParser.parse(json, "selectTabOnPress");
+         options.popToRoot = BoolParser.parse(json, "popToRoot");
++        options.longPressHint = TextParser.parse(json, "longPressHint");
++        options.accessibilityLabel = TextParser.parse(json, "accessibilityLabel");
+ 
+         return options;
+     }
+@@ -66,6 +68,8 @@ public class BottomTabOptions {
+     public Number selectedFontSize = new NullNumber();
+     public Bool selectTabOnPress = new NullBool();
+     public Bool popToRoot = new NullBool();
++    public Text longPressHint = new NullText();
++    public Text accessibilityLabel = new NullText();
+     public FontOptions font = new FontOptions();
+ 
+ 
+@@ -90,6 +94,8 @@ public class BottomTabOptions {
+         if (other.dotIndicator.hasValue()) dotIndicator = other.dotIndicator;
+         if (other.selectTabOnPress.hasValue()) selectTabOnPress = other.selectTabOnPress;
+         if (other.popToRoot.hasValue()) popToRoot = other.popToRoot;
++        if (other.longPressHint.hasValue()) longPressHint = other.longPressHint;
++        if (other.accessibilityLabel.hasValue()) accessibilityLabel = other.accessibilityLabel;
+     }
+ 
+     void mergeWithDefault(final BottomTabOptions defaultOptions) {
+@@ -113,6 +119,8 @@ public class BottomTabOptions {
+         if (!dotIndicator.hasValue()) dotIndicator = defaultOptions.dotIndicator;
+         if (!selectTabOnPress.hasValue()) selectTabOnPress = defaultOptions.selectTabOnPress;
+         if (!popToRoot.hasValue()) popToRoot = defaultOptions.popToRoot;
++        if (!longPressHint.hasValue()) longPressHint = defaultOptions.longPressHint;
++        if (!accessibilityLabel.hasValue()) accessibilityLabel = defaultOptions.accessibilityLabel;
+ 
+     }
+ 
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/react/events/EventEmitter.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/react/events/EventEmitter.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/react/events/EventEmitter.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/react/events/EventEmitter.java
+@@ -16,6 +16,7 @@ public class EventEmitter {
+     private static final String CommandCompleted = "RNN.CommandCompleted";
+     private static final String BottomTabSelected = "RNN.BottomTabSelected";
+     private static final String BottomTabPressed = "RNN.BottomTabPressed";
++    private static final String BottomTabLongPressed = "RNN.BottomTabLongPressed";
+     private static final String ComponentDidAppear = "RNN.ComponentDidAppear";
+     private static final String ComponentWillAppear = "RNN.ComponentWillAppear";
+     private static final String ComponentDidDisappear = "RNN.ComponentDidDisappear";
+@@ -77,6 +78,12 @@ public class EventEmitter {
+         emit(BottomTabPressed, event);
+     }
+ 
++    public void emitBottomTabLongPressed(int selectedTabIndex) {
++        WritableMap event = Arguments.createMap();
++        event.putInt("selectedTabIndex", selectedTabIndex);
++        emit(BottomTabLongPressed, event);
++    }
++
+     public void emitCommandCompleted(String commandName, String commandId, long completionTime) {
+         WritableMap event = Arguments.createMap();
+         event.putString("commandName", commandName);
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabPresenter.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabPresenter.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabPresenter.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabPresenter.java
+@@ -68,6 +68,8 @@ public class BottomTabPresenter {
+                 if (tab.fontSize.hasValue()) bottomTabs.setTitleInactiveTextSizeInSp(i, Float.valueOf(tab.fontSize.get()));
+                 if (tab.selectedFontSize.hasValue()) bottomTabs.setTitleActiveTextSizeInSp(i, Float.valueOf(tab.selectedFontSize.get()));
+                 if (tab.testId.hasValue()) bottomTabs.setTag(i, tab.testId.get());
++                bottomTabs.setLongPressHint(i, tab.longPressHint.get(null));
++                bottomTabs.setAccessibilityLabel(i, tab.accessibilityLabel.get(null));
+                 if (shouldApplyDot(tab)) applyDotIndicator(i, tab.dotIndicator);
+                 if (tab.badge.hasValue()) applyBadge(i, tab);
+             }
+@@ -108,6 +110,8 @@ public class BottomTabPresenter {
+                     }
+                 });
+                 if (tab.testId.hasValue()) bottomTabs.setTag(index, tab.testId.get());
++                if (tab.longPressHint.hasValue()) bottomTabs.setLongPressHint(index, tab.longPressHint.get());
++                if (tab.accessibilityLabel.hasValue()) bottomTabs.setAccessibilityLabel(index, tab.accessibilityLabel.get());
+                 if (shouldApplyDot(tab)) mergeDotIndicator(index, tab.dotIndicator); else mergeBadge(index, tab);
+             }
+         });
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsController.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsController.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsController.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsController.java
+@@ -91,6 +91,7 @@ public class BottomTabsController extends ParentController<BottomTabsLayout> imp
+         presenter.bindView(bottomTabsContainer, this);
+         tabPresenter.bindView(bottomTabs);
+         bottomTabs.setOnTabSelectedListener(this);
++        bottomTabs.setOnTabLongPressedListener(eventEmitter::emitBottomTabLongPressed);
+         root.addBottomTabsContainer(bottomTabsContainer);
+         bottomTabs.addItems(createTabs());
+         setInitialTab(resolveCurrentOptions);
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/views/bottomtabs/BottomTabs.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/views/bottomtabs/BottomTabs.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/views/bottomtabs/BottomTabs.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/views/bottomtabs/BottomTabs.java
+@@ -4,10 +4,12 @@
+ import android.content.Context;
+ import android.graphics.Color;
+ import android.graphics.drawable.Drawable;
++import android.util.SparseArray;
+ import android.view.View;
+ import android.widget.LinearLayout;
+ 
+ import com.aurelhubert.ahbottomnavigation.AHBottomNavigation;
+ import com.aurelhubert.ahbottomnavigation.AHBottomNavigationItem;
++import com.aurelhubert.ahbottomnavigation.notification.AHNotification;
+ import com.reactnativenavigation.R;
+ import com.reactnativenavigation.options.LayoutDirection;
+@@ -16,6 +18,11 @@
+ import java.util.List;
+ 
+ import androidx.annotation.IntRange;
++import androidx.annotation.Nullable;
++import androidx.core.view.AccessibilityDelegateCompat;
++import androidx.core.view.ViewCompat;
++import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
++import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
+ 
+ import static com.reactnativenavigation.utils.CollectionUtils.*;
+ import static com.reactnativenavigation.utils.ViewUtils.findChildByClass;
+@@ -25,9 +32,26 @@
+     private boolean itemsCreationEnabled = true;
+     private boolean shouldCreateItems = true;
+     private List<Runnable> onItemCreationEnabled = new ArrayList<>();
++    private final SparseArray<String> longPressHints = new SparseArray<>();
++    private final SparseArray<String> accessibilityLabels = new SparseArray<>();
++    private OnTabLongPressedListener tabLongPressedListener;
++
++    public interface OnTabLongPressedListener {
++        void onTabLongPressed(int index);
++    }
+ 
+     public BottomTabs(Context context) {
+         super(context);
+         setId(R.id.bottomTabs);
+         setDefaultBackgroundColor(Color.TRANSPARENT);
++    }
++
++    @Override
++    public void setNotification(AHNotification notification, int position) {
++        super.setNotification(notification, position);
++        // AHBottomNavigation refreshes badge text immediately, but only rebuilds the spoken
++        // descriptions of always-visible titles when it processes the current selection.
++        if (getTitleState() == TitleState.ALWAYS_SHOW && getCurrentItem() >= 0 && getCurrentItem() < getItemsCount()) {
++            super.setCurrentItem(getCurrentItem(), false);
++        }
+     }
+@@ -62,6 +86,90 @@
+ 
+     public void superCreateItems() {
+         super.createItems();
++        // The tab views are new after each creation: set their name and their long press again.
++        for (int i = 0; i < getItemsCount(); i++) {
++            applyAccessibilityLabel(i);
++            applyLongPress(i);
++        }
++    }
++
++    public void setOnTabLongPressedListener(@Nullable OnTabLongPressedListener listener) {
++        tabLongPressedListener = listener;
++    }
++
++    /**
++     * A tab with a hint has a long press: it sends the long press event and the tap that would
++     * follow is not done. A tab without a hint keeps the tap on release, however long the press.
++     * The hint is the name of the long press for accessibility services.
++     */
++    public void setLongPressHint(int index, @Nullable String hint) {
++        if (hint == null || hint.isEmpty()) {
++            longPressHints.remove(index);
++        } else {
++            longPressHints.put(index, hint);
++        }
++        applyLongPress(index);
++    }
++
++    /**
++     * The name of a tab for accessibility services. The description of a tab starts with its title
++     * ("Home, tab, 1 out of 5"); a tab with no title has no name there (", tab, 3 out of 5"). With a
++     * label the description starts with that label. A tab that has a title keeps its title (on iOS
++     * the label takes the place of the title).
++     */
++    public void setAccessibilityLabel(int index, @Nullable String label) {
++        if (label == null || label.isEmpty()) {
++            accessibilityLabels.remove(index);
++        } else {
++            accessibilityLabels.put(index, label);
++        }
++        applyAccessibilityLabel(index);
++    }
++
++    static String describeWithLabel(String description, String label) {
++        if (description.startsWith(", ")) return label + description;
++        int emptyTitle = description.indexOf(", , ");
++        if (emptyTitle >= 0) {
++            return description.substring(0, emptyTitle + 2) + label + description.substring(emptyTitle + 2);
++        }
++        return description;
++    }
++
++    private void applyAccessibilityLabel(int index) {
++        View tab = getViewAtPosition(index);
++        if (tab == null || accessibilityLabels.get(index) == null) return;
++        ViewCompat.setAccessibilityDelegate(tab, new AccessibilityDelegateCompat() {
++            @Override
++            public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfoCompat info) {
++                super.onInitializeAccessibilityNodeInfo(host, info);
++                // the label of now: a label that was taken away changes nothing
++                String label = accessibilityLabels.get(index);
++                CharSequence description = info.getContentDescription();
++                if (description != null && label != null) {
++                    info.setContentDescription(describeWithLabel(description.toString(), label));
++                }
++            }
++        });
++    }
++
++    private void applyLongPress(int index) {
++        View tab = getViewAtPosition(index);
++        if (tab == null) return;
++        String hint = longPressHints.get(index);
++        if (hint == null) {
++            tab.setOnLongClickListener(null);
++            tab.setLongClickable(false);
++            tab.setHapticFeedbackEnabled(true);
++            return;
++        }
++        // The haptic comes from the handler of the event, as on iOS: not a second one from the view.
++        tab.setHapticFeedbackEnabled(false);
++        tab.setOnLongClickListener(v -> {
++            if (tabLongPressedListener == null) return false;
++            tabLongPressedListener.onTabLongPressed(index);
++            return true;
++        });
++        ViewCompat.replaceAccessibilityAction(tab, AccessibilityActionCompat.ACTION_LONG_CLICK, hint, null);
+     }
+ 
+     @Override
+diff --git a/node_modules/react-native-navigation/lib/dist/src/interfaces/Options.d.ts b/node_modules/react-native-navigation/lib/dist/src/interfaces/Options.d.ts
+index c769c1a..1a0586f 100644
+--- a/node_modules/react-native-navigation/lib/dist/src/interfaces/Options.d.ts
++++ b/node_modules/react-native-navigation/lib/dist/src/interfaces/Options.d.ts
+@@ -951,6 +951,11 @@ export interface OptionsBottomTab {
+      * instead it will emit a bottomTabPressedEvent
+      */
+     selectTabOnPress?: boolean;
++    /**
++     * The tab has a long press: it emits a bottomTabLongPressed event and the press does not
++     * select the tab. The text names what the long press does, for screen readers.
++     */
++    longPressHint?: string;
+     /**
+      * Pop to root of stack by tapping on already selected tab
+      * #### (Android specific)
+@@ -1012,6 +1017,14 @@ export interface OverlayOptions {
+      * Capture touches outside of the Component View
+      */
+     interceptTouchOutside?: boolean;
++    /**
++     * While the overlay is shown, it is the only content that takes input and that assistive
++     * technology gets: what is under it (the screens, the modals, the overlays shown before it) is not
++     * in the accessibility tree and takes no key, pointer or Back.
++     */
++    accessibilityModal?: boolean;
++    /** Android: isolate the overlay while preserving its normal Back handler. */
++    isolateAccessibilityFocus?: boolean;
+     /**
+      * Control whether this Overlay should handle Keyboard events.
+      * Set this to true if your Overlay contains a TextInput.
+diff --git a/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.h b/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.h
+--- a/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.h
++++ b/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.h
+@@ -23,6 +23,7 @@
+ @property(nonatomic, strong) Number *fontSize;
+ @property(nonatomic, strong) Bool *visible;
+ @property(nonatomic, strong) Bool *selectTabOnPress;
++@property(nonatomic, strong) Text *longPressHint;
+ @property(nonatomic, strong) Text *sfSymbol;
+ @property(nonatomic, strong) Text *sfSelectedSymbol;
+ 
+diff --git a/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.m b/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.m
+--- a/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.m
++++ b/node_modules/react-native-navigation/lib/ios/RNNBottomTabOptions.m
+@@ -29,6 +29,7 @@
+     self.fontSize = [NumberParser parse:dict key:@"fontSize"];
+     self.visible = [BoolParser parse:dict key:@"visible"];
+     self.selectTabOnPress = [BoolParser parse:dict key:@"selectTabOnPress"];
++    self.longPressHint = [TextParser parse:dict key:@"longPressHint"];
+     self.sfSymbol = [TextParser parse:dict key:@"sfSymbol"];
+     self.sfSelectedSymbol = [TextParser parse:dict key:@"sfSelectedSymbol"];
+ 
+@@ -72,6 +73,8 @@
+         self.visible = options.visible;
+     if (options.selectTabOnPress.hasValue)
+         self.selectTabOnPress = options.selectTabOnPress;
++    if (options.longPressHint.hasValue)
++        self.longPressHint = options.longPressHint;
+     if (options.sfSymbol.hasValue)
+         self.sfSymbol = options.sfSymbol;
+     if (options.sfSelectedSymbol.hasValue)
+@@ -85,7 +88,7 @@
+            self.iconColor.hasValue || self.selectedIconColor.hasValue ||
+            self.selectedTextColor.hasValue || self.iconInsets.hasValue || self.textColor.hasValue ||
+            self.visible.hasValue || self.selectTabOnPress.hasValue || self.sfSymbol.hasValue ||
+-           self.sfSelectedSymbol.hasValue;
++           self.sfSelectedSymbol.hasValue || self.longPressHint.hasValue;
+ }
+ 
+ @end
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/NavigationActivity.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/NavigationActivity.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/NavigationActivity.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/NavigationActivity.java
+@@ -159,6 +159,9 @@ public class NavigationActivity extends AppCompatActivity implements DefaultHard
+         callback = new OnBackPressedCallback(true) {
+             @Override
+             public void handleOnBackPressed() {
++                // An overlay with overlay.accessibilityModal is the only content that takes input:
++                // Back is not given to JavaScript, so no Back listener of a screen gets it.
++                if (navigator != null && navigator.isAccessibilityModalShown()) return;
+                 getReactGateway().onBackPressed();
+             }
+         };
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/OverlayOptions.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/OverlayOptions.java
+index 4056b28..73757b4 100644
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/OverlayOptions.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/options/OverlayOptions.java
+@@ -8,12 +8,16 @@ import org.json.JSONObject;
+ 
+ public class OverlayOptions {
+     public Bool interceptTouchOutside = new NullBool();
++    public Bool accessibilityModal = new NullBool();
++    public Bool isolateAccessibilityFocus = new NullBool();
+ 
+     public static OverlayOptions parse(JSONObject json) {
+         OverlayOptions options = new OverlayOptions();
+         if (json == null) return options;
+ 
+         options.interceptTouchOutside = BoolParser.parse(json,"interceptTouchOutside");
++        options.accessibilityModal = BoolParser.parse(json,"accessibilityModal");
++        options.isolateAccessibilityFocus = BoolParser.parse(json,"isolateAccessibilityFocus");
+         return options;
+     }
+ }
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/react/modal/ModalLayoutController.kt b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/react/modal/ModalLayoutController.kt
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/react/modal/ModalLayoutController.kt
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/react/modal/ModalLayoutController.kt
+@@ -7,6 +7,7 @@ import com.reactnativenavigation.options.Options
+ import com.reactnativenavigation.react.Constants
+ import com.reactnativenavigation.viewcontrollers.viewcontroller.ViewController
+ import com.reactnativenavigation.viewcontrollers.viewcontroller.YellowBoxDelegate
++import com.reactnativenavigation.viewcontrollers.overlay.OverlayManager
+ import com.reactnativenavigation.viewcontrollers.viewcontroller.overlay.ViewControllerOverlay
+ 
+ class ModalLayoutController(
+@@ -19,7 +20,7 @@ class ModalLayoutController(
+     val getHostId: () -> Int
+ ) : ViewController<ModalFrameLayout>(activity, id, yellowBoxDelegate, initialOptions, overlay) {
+     override fun isViewShown(): Boolean {
+-        return !isDestroyed && view != null && view!!.isShown
++        return !isDestroyed && view != null && OverlayManager.isShownUnderModalOverlay(view)
+     }
+ 
+     override fun isRendered(): Boolean {
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/navigator/Navigator.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/navigator/Navigator.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/navigator/Navigator.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/navigator/Navigator.java
+@@ -67,6 +67,11 @@ public class Navigator extends ParentController<ViewGroup> {
+ 
+     public void setContentLayout(ViewGroup contentLayout) {
+         this.contentLayout = contentLayout;
++        // what the activity has in its content before the navigation (the launch splash) is not
++        // content of the navigation: a modal overlay does not hide it
++        for (int i = 0; i < contentLayout.getChildCount(); i++) {
++            overlayManager.leaveVisible(contentLayout.getChildAt(i));
++        }
+         contentLayout.addView(rootLayout);
+         modalsLayout.setVisibility(View.GONE);
+         contentLayout.addView(modalsLayout);
+@@ -104,8 +109,15 @@ public class Navigator extends ParentController<ViewGroup> {
+         return root == null ? Collections.emptyList() : Collections.singletonList(root);
+     }
+ 
++    public boolean isAccessibilityModalShown() {
++        return overlayManager.isAccessibilityModalShown();
++    }
++
+     @Override
+     public boolean handleBack(CommandListener listener) {
++        // an overlay with overlay.accessibilityModal is the only content that takes input: Back
++        // does not reach the screens and the modals under it
++        if (overlayManager.isAccessibilityModalShown()) return false;
+         if (modalStack.isEmpty() && root == null) return false;
+         if (modalStack.isEmpty()) return root.handleBack(listener);
+         return modalStack.handleBack(listener, root);
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/overlay/OverlayManager.kt b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/overlay/OverlayManager.kt
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/overlay/OverlayManager.kt
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/overlay/OverlayManager.kt
+@@ -1,15 +1,61 @@
+ package com.reactnativenavigation.viewcontrollers.overlay
+ 
+ import android.content.res.Configuration
++import android.graphics.Bitmap
++import android.graphics.Canvas
+ import android.view.View
+ import android.view.ViewGroup
++import android.view.ViewTreeObserver
++import android.widget.ImageView
++import java.lang.ref.WeakReference
++import java.util.Collections
++import java.util.WeakHashMap
++import androidx.coordinatorlayout.widget.CoordinatorLayout
+ import com.reactnativenavigation.react.CommandListener
+ import com.reactnativenavigation.utils.CoordinatorLayoutUtils
+ import com.reactnativenavigation.viewcontrollers.viewcontroller.ViewController
+ import com.reactnativenavigation.views.BehaviourDelegate
+ 
+ class OverlayManager {
++    companion object {
++        // views that are not visible only because a modal overlay is over them
++        private val hiddenByModal = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
++
++        /**
++         * "Shown" for the life of the screens: a view is visible, or only a modal overlay hides it.
++         * What is under a modal overlay keeps its place: no "disappear" when the overlay comes and
++         * no "appear" when it goes, a first render goes on, options and configuration changes are
++         * applied. (View.isShown() with that one difference.)
++         */
++        @JvmStatic
++        fun isShownUnderModalOverlay(view: View?): Boolean {
++            var current: View = view ?: return false
++            while (true) {
++                if (current.visibility != View.VISIBLE && current !in hiddenByModal) return false
++                val parent = current.parent ?: return false
++                if (parent !is View) return true
++                current = parent
++            }
++        }
++    }
++
+     private val overlayRegistry = mutableMapOf<String, ViewController<*>>()
++    // views of the activity that are not content of the navigation (the launch splash): never hidden
++    private val leftVisible = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
++    private val accessibilityModalViews = mutableSetOf<View>()
++    private val focusModalViews = mutableSetOf<View>()
++    // what is under a modal overlay, each view with its values from before (and the view in it that had
++    // the key focus: it gets the focus again when the view is free again)
++    private class FocusState(val importance: Int, val descendants: Int?, val focused: WeakReference<View>?)
++    private val blockedFocus = mutableMapOf<View, FocusState>()
++    // views that had the key focus in a view that is free again: the focus goes back to one of them
++    private val focusToGiveBack = mutableListOf<WeakReference<View>>()
++    private val previousVisibility = LinkedHashMap<View, Int>()
++    private var picture: ImageView? = null
++    private var pictureWidth = 0
++    private var pictureHeight = 0
++    private var guard: ViewTreeObserver.OnPreDrawListener? = null
++    private var guardedContainer: ViewGroup? = null
+     fun show(overlaysContainer: ViewGroup, overlay: ViewController<*>, listener: CommandListener) {
+         overlaysContainer.visibility = View.VISIBLE
+         overlayRegistry[overlay.id] = overlay
+@@ -21,6 +67,260 @@
+             overlay.view,
+             CoordinatorLayoutUtils.matchParentWithBehaviour(BehaviourDelegate(overlay))
+         )
++        if (overlay.resolveCurrentOptions().overlayOptions.accessibilityModal.isTrue) {
++            accessibilityModalViews.add(overlay.view)
++        } else if (overlay.resolveCurrentOptions().overlayOptions.isolateAccessibilityFocus.isTrue) {
++            // This overlay handles Android Back itself, while the review below stays visible.
++            focusModalViews.add(overlay.view)
++        }
++        applyAccessibilityModal(overlaysContainer)
++    }
++
++    /**
++     * While an overlay with overlay.accessibilityModal is shown, it is the only content that takes
++     * input and that assistive technology gets. What is under it (the screens and the modals, which
++     * are siblings of the overlays container, and the overlays shown before it) is not visible, is
++     * not important for accessibility and takes no key focus: no service gets its nodes, no key, no
++     * pointer and no action on an older node reaches it. A still picture of it stays under the
++     * overlay, so an overlay that shows what is behind it (a blur) looks the same. An overlay that
++     * is shown after the modal one is over it and stays reachable. Every value that is changed is
++     * stored per view and written back when the modal overlay goes.
++     */
++    private fun applyAccessibilityModal(overlaysContainer: ViewGroup) {
++        focusModalViews.retainAll { it.parent === overlaysContainer }
++        accessibilityModalViews.retainAll { it.parent === overlaysContainer }
++        updateFocus(overlaysContainer)
++        val now = viewsUnderModal(overlaysContainer)
++        previousVisibility.keys.filter { it !in now }.forEach { restoreVisibility(it) }
++        if (now.isEmpty()) {
++            removePicture()
++            if (focusModalViews.isEmpty()) removeGuard() else addGuard(overlaysContainer)
++            giveBackFocus(overlaysContainer)
++            return
++        }
++        val fresh = now.filter { it !in previousVisibility }
++        if (fresh.isNotEmpty()) {
++            // the picture first: it holds what the user saw until now
++            fresh.forEach { previousVisibility[it] = it.visibility }
++            takePicture(overlaysContainer)
++            fresh.forEach { hide(it) }
++        }
++        placePicture(overlaysContainer)
++        addGuard(overlaysContainer)
++        giveBackFocus(overlaysContainer)
++    }
++
++    /**
++     * The key focus goes back to the view that had it before an overlay blocked it (a hardware
++     * keyboard): without this it is nowhere when the overlay goes, and the next key
++     * starts again at the first view of the screen. Only out of touch mode (a touch gives no key
++     * focus to show; in touch mode nothing changes), only when no view has the key focus now, and
++     * only to a view that is still on the screen and can take it.
++     */
++    private fun giveBackFocus(overlaysContainer: ViewGroup) {
++        if (focusToGiveBack.isEmpty()) return
++        // the newest first: the view that was free last is the top one
++        val candidates = focusToGiveBack.mapNotNull { it.get() }.asReversed()
++        focusToGiveBack.clear()
++        if (overlaysContainer.isInTouchMode || overlaysContainer.rootView.findFocus() != null) return
++        for (view in candidates) {
++            if (view.isAttachedToWindow && view.isShown && view.requestFocus()) return
++        }
++    }
++
++    fun isAccessibilityModalShown() = accessibilityModalViews.any { it.parent != null }
++
++    fun leaveVisible(view: View) {
++        leftVisible.add(view)
++    }
++
++    private fun topModalIndex(overlaysContainer: ViewGroup, includeFocus: Boolean = false): Int {
++        var top = -1
++        for (i in 0 until overlaysContainer.childCount) {
++            val child = overlaysContainer.getChildAt(i)
++            if (child in accessibilityModalViews || (includeFocus && child in focusModalViews)) top = i
++        }
++        return top
++    }
++
++    private fun viewsUnderModal(overlaysContainer: ViewGroup, includeFocus: Boolean = false): LinkedHashSet<View> {
++        val views = LinkedHashSet<View>()
++        val top = topModalIndex(overlaysContainer, includeFocus)
++        if (top < 0) return views
++        val content = overlaysContainer.parent as? ViewGroup
++        if (content != null) {
++            for (i in 0 until content.childCount) {
++                val child = content.getChildAt(i)
++                if (child !== overlaysContainer && child !in leftVisible) views.add(child)
++            }
++        }
++        for (i in 0 until top) {
++            val child = overlaysContainer.getChildAt(i)
++            if (child !== picture) views.add(child)
++        }
++        return views
++    }
++
++    // Both kinds of overlay restrict focus. Only a full modal takes a picture and hides views.
++    private fun updateFocus(container: ViewGroup) {
++        val targets = viewsUnderModal(container, includeFocus = true)
++        val iterator = blockedFocus.iterator()
++        while (iterator.hasNext()) {
++            val (view, previous) = iterator.next()
++            if (view in targets) continue
++            view.importantForAccessibility = previous.importance
++            if (view is ViewGroup && previous.descendants != null) view.descendantFocusability = previous.descendants
++            previous.focused?.let { focusToGiveBack.add(it) }
++            iterator.remove()
++        }
++        targets.forEach { view ->
++            if (view !in blockedFocus) {
++                val focused = view.findFocus()
++                blockedFocus[view] = FocusState(
++                    view.importantForAccessibility,
++                    (view as? ViewGroup)?.descendantFocusability,
++                    focused?.let { WeakReference(it) }
++                )
++                view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
++                if (view is ViewGroup) view.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
++                // The key focus (hardware keyboard) does not stay under the overlay. In touch mode the
++                // focus stays under an overlay with isolateAccessibilityFocus: a text field under an
++                // alert keeps its keyboard, as before the option (under a modal overlay: see hide).
++                if (!view.isInTouchMode) focused?.clearFocus()
++            }
++        }
++    }
++
++    private fun hide(view: View) {
++        // under a modal overlay (the lock screen) no view keeps the focus, also in touch mode: no key
++        // and no text input reaches a screen under it
++        view.findFocus()?.clearFocus()
++        if (view.visibility == View.VISIBLE) {
++            hiddenByModal.add(view)
++            view.visibility = View.INVISIBLE
++        }
++    }
++
++    private fun restoreVisibility(view: View) {
++        val was = previousVisibility.remove(view) ?: return
++        if (was == View.VISIBLE && view.visibility == View.INVISIBLE) view.visibility = View.VISIBLE
++        hiddenByModal.remove(view)
++    }
++
++    /**
++     * The library (a modal that is shown or closed) or a new view in the content can change what is
++     * under the modal overlay while it is shown: before each draw, what must be hidden is hidden
++     * again, and the visibility that was asked for is kept for the restore.
++     */
++    private fun addGuard(overlaysContainer: ViewGroup) {
++        if (guard != null && guardedContainer === overlaysContainer) return
++        removeGuard()
++        val listener = ViewTreeObserver.OnPreDrawListener {
++            var draw = true
++            updateFocus(overlaysContainer)
++            // a view is free here only when it left the screen, not at a dismiss: no focus to give back
++            focusToGiveBack.clear()
++            viewsUnderModal(overlaysContainer).forEach { view ->
++                val was = previousVisibility[view]
++                if (was == null) {
++                    previousVisibility[view] = view.visibility
++                    if (view.visibility == View.VISIBLE) draw = false
++                    hide(view)
++                } else if (view.visibility == View.VISIBLE) {
++                    previousVisibility[view] = View.VISIBLE
++                    hiddenByModal.add(view)
++                    view.visibility = View.INVISIBLE
++                    draw = false
++                } else if (view.visibility == View.GONE) {
++                    previousVisibility[view] = View.GONE
++                    hiddenByModal.remove(view)
++                }
++            }
++            val content = overlaysContainer.parent as? ViewGroup
++            if (picture != null && content != null && pictureWidth > 0 &&
++                (content.width != pictureWidth || content.height != pictureHeight)) {
++                // the size of the window changed (a fold, a rotation): the picture is taken again
++                takePicture(overlaysContainer)
++            }
++            draw
++        }
++        overlaysContainer.viewTreeObserver.addOnPreDrawListener(listener)
++        guard = listener
++        guardedContainer = overlaysContainer
++    }
++
++    private fun removeGuard() {
++        val listener = guard ?: return
++        guardedContainer?.viewTreeObserver?.let { if (it.isAlive) it.removeOnPreDrawListener(listener) }
++        guard = null
++        guardedContainer = null
++    }
++
++    private fun placePicture(overlaysContainer: ViewGroup) {
++        val view = picture ?: return
++        val top = topModalIndex(overlaysContainer)
++        if (top < 0) return
++        val at = overlaysContainer.indexOfChild(view)
++        if (at >= 0 && at == top - 1) return
++        if (at >= 0) overlaysContainer.removeView(view)
++        overlaysContainer.addView(
++            view,
++            topModalIndex(overlaysContainer),
++            CoordinatorLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
++        )
++    }
++
++    private fun removePicture() {
++        val view = picture ?: return
++        (view.parent as? ViewGroup)?.removeView(view)
++        view.setImageBitmap(null)
++        picture = null
++    }
++
++    /**
++     * A still picture of what is under the modal overlay at the moment the overlay comes, drawn the
++     * way the window draws it, at an eighth of the size: small text can not be read in it. It is only
++     * in memory, and it goes with the modal overlay. Nothing was drawn yet (the start of the app) or
++     * a view can not draw itself here: the picture is empty.
++     */
++    private fun takePicture(overlaysContainer: ViewGroup) {
++        var bitmap: Bitmap? = null
++        // the size of the content view: the overlays container has no size before its first layout
++        val content = overlaysContainer.parent as? ViewGroup
++        val width = content?.width ?: overlaysContainer.width
++        val height = content?.height ?: overlaysContainer.height
++        pictureWidth = width
++        pictureHeight = height
++        if (width > 0 && height > 0) {
++            try {
++                val made = Bitmap.createBitmap(maxOf(1, width / 8), maxOf(1, height / 8), Bitmap.Config.ARGB_8888)
++                val canvas = Canvas(made)
++                canvas.scale(made.width / width.toFloat(), made.height / height.toFloat())
++                previousVisibility.forEach { (view, was) ->
++                    if (was == View.VISIBLE && view.width > 0 && view.height > 0) {
++                        val inOverlays = view.parent === overlaysContainer
++                        canvas.save()
++                        canvas.translate(
++                            (view.left + if (inOverlays) overlaysContainer.left else 0).toFloat(),
++                            (view.top + if (inOverlays) overlaysContainer.top else 0).toFloat()
++                        )
++                        view.draw(canvas)
++                        canvas.restore()
++                    }
++                }
++                bitmap = made
++            } catch (e: Throwable) {
++                bitmap = null
++            }
++        }
++        val view = picture ?: ImageView(overlaysContainer.context).also {
++            it.scaleType = ImageView.ScaleType.FIT_XY
++            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
++            it.isFocusable = false
++            it.isClickable = false
++            picture = it
++        }
++        view.setImageBitmap(bitmap)
+     }
+ 
+     fun onConfigurationChanged(configuration: Configuration?) {
+@@ -61,6 +361,7 @@
+     private fun destroyOverlay(overlaysContainer: ViewGroup, overlay: ViewController<*>) {
+         overlay.destroy()
+         if (isEmpty) overlaysContainer.visibility = View.GONE
++        applyAccessibilityModal(overlaysContainer)
+     }
+ 
+     private val isEmpty: Boolean
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/viewcontroller/ViewController.java b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/viewcontroller/ViewController.java
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/viewcontroller/ViewController.java
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/viewcontroller/ViewController.java
+@@ -25,6 +25,7 @@ import com.reactnativenavigation.utils.Functions.Func1;
+ import com.reactnativenavigation.utils.StringUtils;
+ import com.reactnativenavigation.utils.UiThread;
+ import com.reactnativenavigation.utils.UiUtils;
++import com.reactnativenavigation.viewcontrollers.overlay.OverlayManager;
+ import com.reactnativenavigation.viewcontrollers.parent.ParentController;
+ import com.reactnativenavigation.viewcontrollers.stack.StackController;
+ import com.reactnativenavigation.viewcontrollers.viewcontroller.overlay.ViewControllerOverlay;
+@@ -359,9 +360,10 @@ public abstract class ViewController<T extends ViewGroup> implements ViewTreeObs
+     public abstract void sendOnNavigationButtonPressed(String buttonId);
+ 
+     public boolean isViewShown() {
++        // (shown, or hidden only by a modal overlay: see OverlayManager)
+         return !isDestroyed &&
+                 view != null &&
+-                view.isShown() &&
++                OverlayManager.isShownUnderModalOverlay(view) &&
+                 isRendered();
+     }
+ 
+diff --git a/node_modules/react-native-navigation/lib/ios/RNNOverlayOptions.h b/node_modules/react-native-navigation/lib/ios/RNNOverlayOptions.h
+--- a/node_modules/react-native-navigation/lib/ios/RNNOverlayOptions.h
++++ b/node_modules/react-native-navigation/lib/ios/RNNOverlayOptions.h
+@@ -4,5 +4,6 @@
+ 
+ @property(nonatomic, strong) Bool *interceptTouchOutside;
+ @property(nonatomic, strong) Bool *handleKeyboardEvents;
++@property(nonatomic, strong) Bool *accessibilityModal;
+ 
+ @end
+diff --git a/node_modules/react-native-navigation/lib/ios/RNNOverlayOptions.m b/node_modules/react-native-navigation/lib/ios/RNNOverlayOptions.m
+--- a/node_modules/react-native-navigation/lib/ios/RNNOverlayOptions.m
++++ b/node_modules/react-native-navigation/lib/ios/RNNOverlayOptions.m
+@@ -8,6 +8,7 @@
+ 
+     self.interceptTouchOutside = [BoolParser parse:dict key:@"interceptTouchOutside"];
+     self.handleKeyboardEvents = [BoolParser parse:dict key:@"handleKeyboardEvents"];
++    self.accessibilityModal = [BoolParser parse:dict key:@"accessibilityModal"];
+ 
+     return self;
+ }
+@@ -17,6 +18,8 @@
+         self.interceptTouchOutside = options.interceptTouchOutside;
+     if (options.handleKeyboardEvents.hasValue)
+         self.handleKeyboardEvents = options.handleKeyboardEvents;
++    if (options.accessibilityModal.hasValue)
++        self.accessibilityModal = options.accessibilityModal;
+ }
+ 
+ @end
+diff --git a/node_modules/react-native-navigation/lib/ios/RNNOverlayWindow.h b/node_modules/react-native-navigation/lib/ios/RNNOverlayWindow.h
+--- a/node_modules/react-native-navigation/lib/ios/RNNOverlayWindow.h
++++ b/node_modules/react-native-navigation/lib/ios/RNNOverlayWindow.h
+@@ -2,4 +2,5 @@
+ 
+ @interface RNNOverlayWindow : UIWindow
+ @property(nonatomic, weak) UIWindow *previousWindow;
++@property(nonatomic) BOOL accessibilityModal;
+ @end
+diff --git a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsPresenter.kt b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsPresenter.kt
+--- a/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsPresenter.kt
++++ b/node_modules/react-native-navigation/lib/android/app/src/main/java/com/reactnativenavigation/viewcontrollers/bottomtabs/BottomTabsPresenter.kt
+@@ -247,5 +247,5 @@
+     fun onConfigurationChanged(options: Options) {
+         val bottomTabsOptions = options.withDefaultOptions(defaultOptions).bottomTabsOptions
+-        bottomTabs.setBackgroundColor(bottomTabsOptions.backgroundColor.get(Color.WHITE)!!)
++        bottomTabsContainer.setBackgroundColor(bottomTabsOptions.backgroundColor.get(Color.WHITE)!!)
+
+         if (bottomTabsOptions.shadowOptions.hasValue()) {

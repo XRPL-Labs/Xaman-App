@@ -19,6 +19,9 @@ import { Prompt } from '@common/helpers/interface';
 
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
 import { CalculateAvailableBalance } from '@common/utils/balance';
+import { spendableLineBalance } from '@common/utils/trustLineSide';
+import { mptDisplayToRaw, mptScaleFromCache } from '@common/utils/mptAmount';
+import { mptAmountMessage } from '../../mptAmountMessage';
 
 // components
 import { Button, KeyboardAwareScrollView, AmountInput, Footer } from '@components/General';
@@ -47,6 +50,7 @@ interface State {
 class DetailsStep extends Component<Props, State> {
     amountInput: React.RefObject<typeof AmountInput | null>;
     amountRateInput: React.RefObject<typeof AmountInput | null>;
+    currencyRateRequest: number;
 
     static contextType = StepsContext;
     declare context: React.ContextType<typeof StepsContext>;
@@ -63,19 +67,41 @@ class DetailsStep extends Component<Props, State> {
 
         this.amountInput = React.createRef();
         this.amountRateInput = React.createRef();
+        this.currencyRateRequest = 0;
     }
 
     componentDidMount() {
+        NetworkService.on('networkChange', this.onNetworkChange);
         InteractionManager.runAfterInteractions(this.fetchCurrencyRate);
     }
 
+    componentWillUnmount() {
+        NetworkService.off('networkChange', this.onNetworkChange);
+    }
+
+    onNetworkChange = () => {
+        this.currencyRateRequest += 1;
+        this.setState(
+            {
+                currencyRate: undefined,
+                amountRate: '',
+            },
+            () => {
+                InteractionManager.runAfterInteractions(this.fetchCurrencyRate);
+            },
+        );
+    };
+
     fetchCurrencyRate = () => {
         const { coreSettings } = this.context;
-
         const { currency } = coreSettings;
+        const requestId = this.currencyRateRequest;
 
         BackendService.getCurrencyRate(currency)
             .then((rate) => {
+                if (requestId !== this.currencyRateRequest) {
+                    return;
+                }
                 this.setState(
                     {
                         currencyRate: rate,
@@ -115,7 +141,8 @@ class DetailsStep extends Component<Props, State> {
                 })
                     .then((line) => {
                         if (line) {
-                            resolve(line.balance);
+                            // without the amount that an escrow locks: the ledger does not let it go (issue 718)
+                            resolve(spendableLineBalance(line));
                             return;
                         }
                         resolve(token.balance);
@@ -138,42 +165,26 @@ class DetailsStep extends Component<Props, State> {
             return;
         }
 
+        if (typeof token !== 'string' && token?.isMPToken()) {
+            try {
+                mptDisplayToRaw(amount, mptScaleFromCache(token.limit_peer));
+            } catch (error) {
+                Prompt(
+                    Localize.t('global.error'),
+                    mptAmountMessage(error),
+                    [{ text: Localize.t('global.cancel') }],
+                    { type: 'default' },
+                );
+                return;
+            }
+        }
+
         // check for exceed amount
         // if sending IOU and obligation can send unlimited
         if (typeof token !== 'string' && token.obligation) {
             // go to next screen
             goNext();
             return;
-        }
-
-        if (typeof token !== 'string' && token?.isMPToken()) {
-            let mpTokenAmount = 0;
-            try {
-                const mptIssuanceDetails = JSON.parse(
-                    String(token?.limit_peer || '|{}').split('|')?.[1] || '{}',
-                );
-                if (mptIssuanceDetails && typeof mptIssuanceDetails === 'object') {
-                    if (mptIssuanceDetails?.AssetScale && Number(mptIssuanceDetails?.AssetScale || 0) > 1) {
-                        mpTokenAmount = Number(amount);
-                        mpTokenAmount *= 10 ** (mptIssuanceDetails?.AssetScale || 1);
-                        if (String(mpTokenAmount).split('.').length > 1) {
-                            Prompt(
-                                Localize.t('global.error'),
-                                Localize.t('send.theMaxDecimalsYouCanSendIs', {
-                                    decimals: mptIssuanceDetails?.AssetScale || 1,
-                                }),
-                                [
-                                    { text: Localize.t('global.cancel') },
-                                ],
-                                { type: 'default' },
-                            );
-                            return;
-                        }
-                    }
-                }
-            } catch {
-                //
-            }
         }
 
         this.setState({
@@ -192,7 +203,9 @@ class DetailsStep extends Component<Props, State> {
             Prompt(
                 Localize.t('global.error'),
                 Localize.t('send.theMaxAmountYouCanSendIs', {
-                    spendable: Localize.formatNumber(Number(availableBalance)),
+                    spendable: typeof token !== 'string' && token?.isMPToken()
+                        ? Localize.formatNumber(String(availableBalance), 0, false)
+                        : Localize.formatNumber(Number(availableBalance)),
                     currency: this.getCurrencyName(),
                 }),
                 [
@@ -359,7 +372,13 @@ class DetailsStep extends Component<Props, State> {
                                 {Localize.t('global.from')}
                             </Text>
                         </View>
-                        <AccountPicker onSelect={this.onAccountChange} accounts={accounts} selectedItem={source} />
+                        <AccountPicker
+                            nightPrint="send"
+                            discreet={coreSettings?.discreetMode}
+                            onSelect={this.onAccountChange}
+                            accounts={accounts}
+                            selectedItem={source}
+                        />
                     </View>
                     {/* Currency */}
                     <View style={styles.rowItem}>

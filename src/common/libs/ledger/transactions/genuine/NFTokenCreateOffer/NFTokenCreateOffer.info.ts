@@ -20,6 +20,19 @@ class NFTokenCreateOfferInfo extends ExplainerAbstract<NFTokenCreateOffer, Mutat
     }
 
     getEventsLabel(): string {
+        const viewer = this.account?.address;
+
+        // An offer of another account, seen by the account it is for: the same labels as the offer object.
+        if (viewer && this.item.Account && this.item.Account !== viewer) {
+            const isSellOffer = !!(this.item.Flags?.tfSellToken || this.item.Flags?.tfSellNFToken);
+            if (isSellOffer && this.item.Destination === viewer) {
+                return Localize.t('events.nftOfferedToYou');
+            }
+            if (!isSellOffer && this.item.Owner === viewer) {
+                return Localize.t('events.offerOnYouNFT');
+            }
+        }
+
         return Localize.t('events.createNFTOffer');
     }
 

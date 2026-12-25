@@ -3,12 +3,20 @@
  */
 
 import { first, filter } from 'lodash';
-import React, { Component, Fragment } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import React, { Component } from 'react';
+import { Alert, Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
+import { Payload } from '@common/libs/payload';
+import { TransactionTypes } from '@common/libs/ledger/types/enums';
+import LedgerService from '@services/LedgerService';
+import AccountService from '@services/AccountService';
+import LoggerService from '@services/LoggerService';
+import NetworkService from '@services/NetworkService';
+import NavigationService from '@services/NavigationService';
+import { issuerDefaultRippleWarning } from '@common/utils/trustLineSide';
 import PushNotificationsService from '@services/PushNotificationsService';
 
-import { Prompt } from '@common/helpers/interface';
+import { ActionSheet, Prompt } from '@common/helpers/interface';
 import { Navigator } from '@common/helpers/navigator';
 
 import { GetCardEnforcedSecurity, GetCardId, TangemSecurity } from '@common/utils/tangem';
@@ -18,7 +26,7 @@ import { AccountRepository, CoreRepository } from '@store/repositories';
 import { AccountModel } from '@store/models';
 import { AccessLevels, AccountTypes, EncryptionLevels } from '@store/types';
 
-import { Button, Header, Icon, Spacer, Switch, TouchableDebounce, LoadingIndicator } from '@components/General';
+import { Button, Header, Switch, LoadingIndicator } from '@components/General';
 
 import Localize from '@locale';
 
@@ -26,11 +34,18 @@ import { PickerModalProps } from '@screens/Global/Picker';
 import { AccountImportViewProps } from '@screens/Account/Add/Import';
 import { ChangePassphraseViewProps } from '@screens/Account/Edit/ChangePassphrase';
 import { ChangeTangemSecurityViewProps } from '@screens/Account/Edit/ChangeTangemSecurity';
+import { IdentifyTangemCardViewProps } from '@screens/Account/Edit/IdentifyTangemCard';
 import { AuthenticateOverlayProps } from '@screens/Overlay/Authenticate';
 import { PassphraseAuthenticationOverlayProps } from '@screens/Overlay/PassphraseAuthentication';
 
-import { AppStyles } from '@theme';
 import styles from './styles';
+import sectionStyles from '@screens/Settings/sectionStyles';
+import { SettingsRow, SettingsSection } from '@screens/Settings/SettingsSection';
+import NightPrint from '@components/Modules/NightPrint/NightPrint';
+import { accountIconsEnabled } from '@components/Modules/NightPrint/preference';
+import plain from '@components/Modules/NightPrint/plainStyles';
+import { accountListLabel } from '@common/helpers/accountListLabel';
+import { accountsBackedUpBy } from '@common/helpers/tangemBackupOf';
 import BackendService from '@services/BackendService';
 
 /* types ==================================================================== */
@@ -45,11 +60,90 @@ export interface State {
     pushAvailable: boolean;
     pushEnabled: boolean;
     accountCanSign: boolean;
+    // issue 725: the AccountSet of DefaultRipple is being read / built
+    enablingDefaultRipple?: boolean;
 }
+
+const CardDetails = ({ cardId, onIdentify }: { cardId: string; onIdentify: () => void }) => {
+    const { fontScale } = useWindowDimensions();
+    return (
+        <View style={styles.cardRow}>
+            <Text style={styles.cardIdLabel} testID="tangem-card-id">{Localize.t('account.cardId')}</Text>
+            <View style={[styles.cardControls, fontScale > 1.2 && styles.cardControlsStacked]}>
+                <Text selectable textBreakStrategy="simple"
+                    style={[styles.cardDetailValue, fontScale > 1.2 && styles.cardDetailValueStacked]}>
+                    {cardId}
+                </Text>
+                <Button testID="identify-tangem-button" label={Localize.t('account.identify')}
+                    icon="IconScanCard" onPress={onIdentify} roundedMini nonBlock allowFontScaling
+                    style={[styles.identifyButton, fontScale > 1.2 && styles.identifyButtonStacked]} />
+            </View>
+        </View>
+    );
+};
+
+// Another account named in these settings (the back-up card, the card this one backs up): the same print
+// as everywhere else, so the account is recognised by its colour, artwork and name.
+const AccountReference = ({ address, label }: { address: string; label?: string }) => {
+    const icons = accountIconsEnabled();
+    return (
+        <View testID={`account-reference-${address}`} style={styles.reference}>
+            <NightPrint address={address} variant="reference" />
+            {!!label && <Text numberOfLines={1} style={[styles.referenceName, !icons && plain.primary]}>{label}</Text>}
+            <Text selectable numberOfLines={1} adjustsFontSizeToFit
+                style={[styles.referenceAddress, !icons && plain.secondary]}>{address}</Text>
+        </View>
+    );
+};
+
+// The cards in the app that this card is the back-up card of (issue 550). Without this, the set-up row below is all
+// a back-up card shows, as if it were no part of a back-up yet.
+const BackupOfDetails = ({ originals }: { originals: AccountModel[] }) => {
+    if (originals.length === 0) return null;
+    return <View testID="tangem-backup-of-details" style={styles.cardRow}>
+        <Text style={styles.cardIdLabel}>{Localize.t('tangemBackup.backupFor')}</Text>
+        {originals.map((original, index) => (
+            <View key={original.address} style={[styles.backupValue, index > 0 && styles.backupOfNext]}>
+                <AccountReference
+                    address={original.address}
+                    label={original.label ? accountListLabel(original) : undefined}
+                />
+            </View>
+        ))}
+    </View>;
+};
+
+const BackupCardDetails = ({ account, onSetup, isBackup }: {
+    account: AccountModel; onSetup: () => void; isBackup: boolean;
+}) => {
+    const key = account.regularKey;
+    const known = key ? AccountRepository.findOne({ address: key }) : undefined;
+    return <View testID="tangem-backup-details" style={styles.cardRow}>
+        <View style={styles.backupControls}>
+            <Text style={[styles.cardIdLabel, styles.backupHeadingLabel]}>
+                {Localize.t(isBackup ? 'tangemBackup.hasBackup' : 'tangemBackup.title')}
+            </Text>
+            <Button testID="tangem-backup-button"
+                label={Localize.t(key ? 'global.update' : 'tangemBackup.setUp')}
+                onPress={onSetup} roundedMini nonBlock allowFontScaling
+                hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                style={styles.backupButton} textStyle={styles.backupButtonText} />
+        </View>
+        <View style={styles.backupValue}>
+            {!!key && <AccountReference address={key} label={known?.label ? accountListLabel(known) : undefined} />}
+            {!!key && !known && <Text style={styles.backupNote}>{Localize.t('tangemBackup.notImported')}</Text>}
+            {!key && <Text style={styles.backupNotSet}>{Localize.t('tangemBackup.notSet')}</Text>}
+        </View>
+    </View>;
+};
 
 /* Component ==================================================================== */
 class AccountSettingsView extends Component<Props, State> {
     static screenName = AppScreens.Account.Edit.Settings;
+    private backupAlive = true;
+    private backupMenuOpen = false;
+    // issue 725: one AccountSet of DefaultRipple at a time (a second tap while the first one reads the ledger)
+    private enablingDefaultRipple = false;
 
     static options() {
         return {
@@ -74,6 +168,8 @@ class AccountSettingsView extends Component<Props, State> {
         const { account } = this.state;
 
         AccountRepository.on('accountUpdate', this.onAccountUpdate);
+        NetworkService.on('networkChange', this.refreshBackup);
+        this.refreshBackup();
 
         const accountCanSign = this.canAccountSign(account);
         this.setState({ accountCanSign });
@@ -93,7 +189,9 @@ class AccountSettingsView extends Component<Props, State> {
     }
 
     componentWillUnmount() {
+        this.backupAlive = false;
         AccountRepository.off('accountUpdate', this.onAccountUpdate);
+        NetworkService.off('networkChange', this.refreshBackup);
     }
 
     onAccountUpdate = (updateAccount: AccountModel) => {
@@ -104,6 +202,72 @@ class AccountSettingsView extends Component<Props, State> {
                 account: updateAccount,
             });
         }
+    };
+
+    refreshBackup = () => {
+        const { account } = this.state;
+        if (account.type === AccountTypes.Tangem) {
+            AccountService.updateAccountInfo(account.address).catch(error =>
+                LoggerService.recordError('Unable to refresh Tangem back-up details', error));
+        }
+    };
+
+    showTangemBackup = () => {
+        const { account } = this.state;
+        const key = account.regularKey;
+        if (!key) {
+            Navigator.push(AppScreens.Account.Edit.BackupTangemCard, { account });
+            return;
+        }
+        if (this.backupMenuOpen) return;
+        const network = NetworkService.getNetwork().id.toString();
+        const current = () => this.backupAlive && account.isValid() && account.regularKey === key &&
+            NavigationService.getCurrentOverlay() !== AppScreens.Overlay.Lock &&
+            NetworkService.getNetwork().id.toString() === network;
+        this.backupMenuOpen = true;
+        let selected = false;
+        ActionSheet({
+            options: [
+                Localize.t('tangemBackup.remove'),
+                Localize.t('tangemBackup.replaceAction'),
+                Localize.t('tangemBackup.identify'),
+                ...(Platform.OS === 'ios' ? [Localize.t('global.cancel')] : []),
+            ],
+            cancelButtonIndex: 3,
+            destructiveButtonIndex: 0,
+        }, (index: number) => {
+            if (selected) return;
+            selected = true;
+            this.backupMenuOpen = false;
+            if (!current()) return;
+            if (index === 0) {
+                let confirmed = false;
+                Navigator.showAlertModal({
+                    testID: 'backup-remove-warning',
+                    type: 'warning',
+                    title: Localize.t('tangemBackup.remove'),
+                    text: Localize.t('tangemBackup.removeWarning'),
+                    buttons: [
+                        { text: Localize.t('global.cancel'), testID: 'backup-remove-cancel', type: 'dismiss' },
+                        {
+                            text: Localize.t('global.remove'), testID: 'backup-remove-confirm',
+                            light: true, destructive: true,
+                            onPress: () => {
+                                if (confirmed || !current()) return;
+                                confirmed = true;
+                                Navigator.push(AppScreens.Account.Edit.BackupTangemCard, { account, removeKey: key });
+                            },
+                        },
+                    ],
+                }).catch(error => LoggerService.recordError('Unable to show back-up removal warning', error));
+            } else if (index === 1) {
+                Navigator.push(AppScreens.Account.Edit.BackupTangemCard, { account });
+            } else if (index === 2) {
+                Navigator.push<IdentifyTangemCardViewProps>(AppScreens.Account.Edit.IdentifyTangemCard, {
+                    account, backupAddress: key,
+                });
+            }
+        });
     };
 
     accountLabelPressed = () => {
@@ -237,6 +401,12 @@ class AccountSettingsView extends Component<Props, State> {
         Navigator.push<ChangePassphraseViewProps>(AppScreens.Account.Edit.ChangePassphrase, { account });
     };
 
+    showIdentifyTangemCard = () => {
+        const { account } = this.state;
+
+        Navigator.push<IdentifyTangemCardViewProps>(AppScreens.Account.Edit.IdentifyTangemCard, { account });
+    };
+
     showChangeTangemSecurity = () => {
         const { account } = this.props;
         Navigator.push<ChangeTangemSecurityViewProps>(AppScreens.Account.Edit.ChangeTangemSecurityEnforce, { account });
@@ -291,13 +461,16 @@ class AccountSettingsView extends Component<Props, State> {
     };
 
     onRemovePress = () => {
+        const { account } = this.state;
+        const tangemCard = account.type === AccountTypes.Tangem;
+
         Prompt(
             Localize.t('global.warning'),
-            Localize.t('account.accountRemoveWarning'),
+            Localize.t(tangemCard ? 'account.accountRemoveTangemWarning' : 'account.accountRemoveWarning'),
             [
                 { text: Localize.t('global.cancel') },
                 {
-                    text: Localize.t('global.doIt'),
+                    text: Localize.t(tangemCard ? 'global.ok' : 'global.doIt'),
                     onPress: this.onAccountRemoveRequest,
                     style: 'destructive',
                 },
@@ -392,190 +565,199 @@ class AccountSettingsView extends Component<Props, State> {
         return false;
     };
 
+    /**
+     * Issue 725: the AccountSet that sets DefaultRipple, into the review screen. The flag is read from the ledger
+     * first: when it is on already, the stored account details are updated (the section goes) and nothing is signed.
+     */
+    enableDefaultRipple = async () => {
+        const { account, accountCanSign } = this.state;
+        const network = NetworkService.getNetwork();
+        if (!accountCanSign || !network || this.enablingDefaultRipple) return;
+        this.enablingDefaultRipple = true;
+        this.setState({ enablingDefaultRipple: true });
+        try {
+            const info = await LedgerService.getAccountInfo(account.address);
+            const currentNetwork = NetworkService.getNetwork()?.id?.toString();
+            if (!this.backupAlive || !account.isValid() || currentNetwork !== network.id.toString()) return;
+            if (!info || 'error' in info || !info.account_flags) throw new Error('Ledger state unavailable');
+            if (info.account_flags.defaultRipple) {
+                await AccountService.updateAccountInfo(account.address);
+                return;
+            }
+            const payload = Payload.build({
+                TransactionType: TransactionTypes.AccountSet,
+                Account: account.address,
+                SetFlag: 8, // asfDefaultRipple
+            });
+            // display only: the review explains what DefaultRipple does (not signed)
+            payload.issuerRepair = 'defaultRipple';
+            Navigator.showModal(AppScreens.Modal.ReviewTransaction, { payload });
+        } catch {
+            if (this.backupAlive) {
+                Alert.alert(Localize.t('global.error'),
+                    Localize.t('global.unableToConnectToXRPLNodePleaseCheckYourConnection'));
+            }
+        } finally {
+            this.enablingDefaultRipple = false;
+            if (this.backupAlive) this.setState({ enablingDefaultRipple: false });
+        }
+    };
+
     render() {
-        const { account, fetchingPushState, pushAvailable, pushEnabled, accountCanSign } = this.state;
-
+        const icons = accountIconsEnabled();
+        const {
+            account, fetchingPushState, pushAvailable, pushEnabled, accountCanSign, enablingDefaultRipple,
+        } = this.state;
         if (!account?.isValid()) return null;
-
+        // The cards in the app that have this card as their back-up card. The regular key of an account is not a
+        // field of the database (it comes from the details of the account on the network that is in use), so every
+        // account is asked for it.
+        const backupOf = account.type === AccountTypes.Tangem
+            ? accountsBackedUpBy(account, AccountRepository.getAccounts()).filter((other) => other.isValid())
+            : [];
+        const cardSecurity = {
+            [TangemSecurity.Passcode]: Localize.t('global.passcode'),
+            [TangemSecurity.AccessCode]: Localize.t('global.accessCode'),
+            [TangemSecurity.LongTap]: Localize.t('global.longTap'),
+        };
         return (
             <View testID="account-settings-screen" style={styles.container}>
                 <Header
-                    leftComponent={{
-                        testID: 'back-button',
-                        icon: 'IconChevronLeft',
-                        onPress: Navigator.pop,
-                    }}
-                    centerComponent={{
-                        text: Localize.t('account.accountSettings'),
-                    }}
+                    leftComponent={{ testID: 'back-button', icon: 'IconChevronLeft', onPress: Navigator.pop }}
+                    centerComponent={{ text: Localize.t('account.accountSettings') }}
                 />
-
-                <View style={AppStyles.contentContainer}>
-                    <ScrollView>
-                        {/* Account Label */}
-                        <Text style={styles.descriptionText}>{Localize.t('account.accountSettingsDescription')}</Text>
-
-                        <View style={styles.row}>
-                            <Text numberOfLines={1} style={styles.label} testID="address-label">
-                                {Localize.t('global.address')}
-                            </Text>
-
-                            <Text numberOfLines={1} selectable style={styles.address}>
-                                {account.address}
-                            </Text>
-                        </View>
-
-                        {account.type === AccountTypes.Tangem && (
-                            <View style={styles.row}>
-                                <Text numberOfLines={1} style={styles.label} testID="tangem-card-id">
-                                    {Localize.t('account.cardId')}
-                                </Text>
-
-                                <Text selectable style={styles.address}>
-                                    {GetCardId(account.additionalInfo!)}
-                                </Text>
-                            </View>
-                        )}
-
-                        {/* Account Label */}
-                        <TouchableDebounce
-                            testID="account-label-button"
-                            style={styles.row}
-                            onPress={this.accountLabelPressed}
+                <ScrollView contentContainerStyle={sectionStyles.content}>
+                    <View style={[styles.identity, !icons && plain.card]}>
+                        {icons && <NightPrint address={account.address} variant="detail" />}
+                        <Text accessibilityRole="header" style={[styles.accountName, !icons && plain.primary]}>
+                            {accountListLabel(account)}
+                        </Text>
+                        <Text testID="address-label" style={[styles.addressLabel, !icons && plain.secondary]}>
+                            {Localize.t('global.address')}
+                        </Text>
+                        <Text selectable textBreakStrategy="simple" style={[styles.address, !icons && plain.secondary]}>
+                            {account.address}
+                        </Text>
+                    </View>
+                    {/* issue 725: an issuer without DefaultRipple */}
+                    {issuerDefaultRippleWarning(
+                        account.flags?.defaultRipple,
+                        account.lines,
+                    ) && (
+                        <SettingsSection
+                            title={Localize.t('account.transfersBetweenHolders')}
+                            footer={Localize.t('asset.issuerDefaultRippleOff')}
                         >
-                            <Text numberOfLines={1} style={styles.label}>
-                                {Localize.t('account.accountLabel')}
-                            </Text>
-                            <Text numberOfLines={1} style={styles.value}>
-                                {account.label}
-                            </Text>
-                            <Icon size={25} style={styles.rowIcon} name="IconChevronRight" />
-                        </TouchableDebounce>
-
-                        {/* Push notifications */}
-                        { accountCanSign && 
-                            (
-                                <View style={styles.row}>
-                                    <Text numberOfLines={1} style={styles.label}>
-                                        {Localize.t('global.accounttxpush')}
-                                    </Text>
-                                    <View style={[
-                                        AppStyles.flex1,
-                                        styles.loaderInline,
-                                    ]}>
-                                        { fetchingPushState && (
-                                            <LoadingIndicator style={styles.inlineLoader} />
-                                            )
-                                        }
-                                        <Switch
-                                            style={[
-                                                styles.switchRight,
-                                                AppStyles.rightAligned,
-                                            ]}
-                                            checked={pushEnabled}
-                                            isDisabled={fetchingPushState || !pushAvailable}
-                                            onChange={this.onTxPushChange}
-                                        /> 
-                                    </View>
-                                </View>
-                            )
-                        }
-
-                        {/* Account Access Level */}
-                        {account.type === AccountTypes.Regular && (
-                            <TouchableDebounce
-                                testID="account-access-level-button"
-                                style={styles.row}
-                                onPress={this.showAccessLevelPicker}
-                            >
-                                <Text numberOfLines={1} style={styles.label}>
-                                    {Localize.t('account.accessLevel')}
-                                </Text>
-                                <Text testID="account-access-level-value" style={styles.value}>
-                                    {account.accessLevel === AccessLevels.Full
-                                        ? Localize.t('account.fullAccess')
-                                        : Localize.t('account.readOnly')}
-                                </Text>
-                                <Icon size={25} style={styles.rowIcon} name="IconChevronRight" />
-                            </TouchableDebounce>
-                        )}
-                        {/* <Text style={styles.descriptionText}>{Localize.t('account.passwordOptionDesc')}</Text> */}
-                        {account.accessLevel === AccessLevels.Full && (
-                            <Fragment key="security">
-                                {/* Encryption Label */}
-                                <View style={styles.row}>
-                                    <Text numberOfLines={1} style={styles.label}>
-                                        {Localize.t('account.securityLevel')}
-                                    </Text>
-                                    <Text style={styles.value}>
-                                        {account.encryptionLevel === EncryptionLevels.Passphrase
-                                            ? 'Password'
-                                            : account.encryptionLevel}
-                                    </Text>
-                                </View>
-                                {/* Change passphrase */}
-                                {account.encryptionLevel === EncryptionLevels.Passphrase && (
-                                    <TouchableDebounce
-                                        testID="change-password-button"
-                                        style={styles.row}
-                                        onPress={this.showChangePassphrase}
-                                    >
-                                        <Text style={styles.label}>{Localize.t('account.changePassword')}</Text>
-                                        <Text style={styles.value} />
-                                        <Icon size={25} style={styles.rowIcon} name="IconChevronRight" />
-                                    </TouchableDebounce>
-                                )}
-                            </Fragment>
-                        )}
-
-                        {account.type === AccountTypes.Tangem && (
-                            <TouchableDebounce style={styles.row} onPress={this.showChangeTangemSecurity}>
-                                <Text numberOfLines={1} style={styles.label}>
-                                    {Localize.t('account.cardEnforcedSecurity')}
-                                </Text>
-                                <Text style={styles.value}>
-                                    {(() => {
-                                        switch (GetCardEnforcedSecurity(account.additionalInfo!)) {
-                                            case TangemSecurity.Passcode:
-                                                return Localize.t('global.passcode');
-                                            case TangemSecurity.AccessCode:
-                                                return Localize.t('global.accessCode');
-                                            case TangemSecurity.LongTap:
-                                                return Localize.t('global.longTap');
-                                            default:
-                                                return null;
-                                        }
-                                    })()}
-                                </Text>
-                                <Icon size={25} style={styles.rowIcon} name="IconChevronRight" />
-                            </TouchableDebounce>
-                        )}
-
-                        <View style={styles.row}>
-                            <Text numberOfLines={1} style={styles.label}>
-                                {Localize.t('global.hidden')}
-                            </Text>
-                            <View style={[AppStyles.flex1, AppStyles.rightAligned]}>
-                                <Switch checked={account.hidden} onChange={this.onHiddenChange} />
-                            </View>
-                        </View>
-
-                        <Spacer size={50} />
-
-                        <Button
-                            numberOfLines={1}
-                            label={Localize.t('account.removeFromXaman')}
-                            icon="IconTrash"
-                            iconStyle={AppStyles.imgColorWhite}
-                            style={[AppStyles.marginSml, AppStyles.buttonRed]}
-                            onPress={this.onRemovePress}
+                            {accountCanSign && (
+                                <SettingsRow
+                                    testID="enable-default-ripple"
+                                    label={Localize.t('account.turnOnDefaultRipple')}
+                                    onPress={this.enableDefaultRipple}
+                                >
+                                    {enablingDefaultRipple && <LoadingIndicator />}
+                                </SettingsRow>
+                            )}
+                        </SettingsSection>
+                    )}
+                    <SettingsSection title={Localize.t('global.general')}>
+                        <SettingsRow
+                            testID="account-label-button"
+                            label={Localize.t('account.accountLabel')}
+                            value={account.label}
+                            onPress={this.accountLabelPressed}
                         />
-                    </ScrollView>
-                </View>
+                        {account.type === AccountTypes.Tangem && (
+                            <CardDetails cardId={GetCardId(account.additionalInfo!)}
+                                onIdentify={this.showIdentifyTangemCard} />
+                        )}
+                    </SettingsSection>
+                    <SettingsSection title={Localize.t('global.security')}>
+                        {account.type === AccountTypes.Regular && (
+                            <SettingsRow
+                                testID="account-access-level-button"
+                                label={Localize.t('account.accessLevel')}
+                                valueTestID="account-access-level-value"
+                                onPress={this.showAccessLevelPicker}
+                                value={Localize.t(
+                                    account.accessLevel === AccessLevels.Full
+                                        ? 'account.fullAccess'
+                                        : 'account.readOnly',
+                                )}
+                            />
+                        )}
+                        {account.accessLevel === AccessLevels.Full &&
+                            account.type !== AccountTypes.Tangem && (
+                                <SettingsRow
+                                    label={Localize.t('account.securityLevel')}
+                                    value={
+                                        account.encryptionLevel === EncryptionLevels.Passphrase
+                                            ? 'Password'
+                                            : account.encryptionLevel
+                                    }
+                                />
+                            )}
+                        {account.accessLevel === AccessLevels.Full &&
+                            account.type !== AccountTypes.Tangem &&
+                            account.encryptionLevel === EncryptionLevels.Passphrase && (
+                                <SettingsRow
+                                    testID="change-password-button"
+                                    label={Localize.t('account.changePassword')}
+                                    onPress={this.showChangePassphrase}
+                                />
+                            )}
+                        {account.type === AccountTypes.Tangem && (
+                            <SettingsRow
+                                label={Localize.t('account.cardEnforcedSecurity')}
+                                onPress={this.showChangeTangemSecurity}
+                                value={
+                                    cardSecurity[
+                                        GetCardEnforcedSecurity(
+                                            account.additionalInfo!,
+                                        ) as keyof typeof cardSecurity
+                                    ]
+                                }
+                            />
+                        )}
+                        {account.type === AccountTypes.Tangem && (
+                            <BackupOfDetails originals={backupOf} />
+                        )}
+                        {account.type === AccountTypes.Tangem && (
+                            <BackupCardDetails
+                                account={account}
+                                onSetup={this.showTangemBackup}
+                                isBackup={backupOf.length > 0}
+                            />
+                        )}
+                    </SettingsSection>
+                    <SettingsSection title={Localize.t('global.settings')}>
+                        {accountCanSign && (
+                            <SettingsRow label={Localize.t('global.accounttxpush')}>
+                                {fetchingPushState && <LoadingIndicator style={styles.inlineLoader} />}
+                                <Switch
+                                    checked={pushEnabled}
+                                    isDisabled={fetchingPushState || !pushAvailable}
+                                    onChange={this.onTxPushChange}
+                                />
+                            </SettingsRow>
+                        )}
+                        <SettingsRow label={Localize.t('global.hidden')}>
+                            <Switch checked={account.hidden} onChange={this.onHiddenChange} />
+                        </SettingsRow>
+                    </SettingsSection>
+                    <Button
+                        label={Localize.t('account.removeFromXaman')}
+                        icon="IconTrash"
+                        light
+                        allowFontScaling
+                        iconStyle={styles.removeIcon}
+                        textStyle={styles.removeText}
+                        style={styles.removeButton}
+                        onPress={this.onRemovePress}
+                    />
+                </ScrollView>
             </View>
         );
     }
 }
 
-/* Export Component ==================================================================== */
 export default AccountSettingsView;

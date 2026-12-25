@@ -2,29 +2,29 @@
  * Select Account Overlay
  */
 
-import { sortBy } from 'lodash';
 import React, { Component } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text } from 'react-native';
 
 import { AccountModel } from '@store/models';
 
+import AccountChoices, { listPanelEnd, listPanelSize } from '@components/Modules/NightPrint/AccountChoices';
 import { Navigator } from '@common/helpers/navigator';
 
 import { AppScreens } from '@common/constants';
 
 // components
-import { TouchableDebounce, Button, ActionPanel } from '@components/General';
+import { Button, ActionPanel } from '@components/General';
 
 import Localize from '@locale';
 
 // style
-import { AppStyles, AppSizes } from '@theme';
-import styles from './styles';
+import { AppStyles } from '@theme';
 
 /* types ==================================================================== */
 export interface Props {
     accounts: Array<AccountModel>;
     selected: AccountModel;
+    discreet?: boolean;
     onSelect: (account: AccountModel) => void;
     onClose: () => void;
 }
@@ -34,7 +34,6 @@ export interface State {
     paddingBottom: number;
 }
 
-const ROW_ITEM_HEIGHT = AppSizes.scale(80);
 /* Component ==================================================================== */
 class SelectAccountOverlay extends Component<Props, State> {
     static screenName = AppScreens.Overlay.SelectAccount;
@@ -56,36 +55,8 @@ class SelectAccountOverlay extends Component<Props, State> {
     constructor(props: Props) {
         super(props);
 
-        this.state = {
-            contentHeight: 0,
-            paddingBottom: 0,
-        };
-
+        this.state = listPanelSize(props.accounts.length);
         this.actionPanelRef = React.createRef();
-    }
-
-    componentDidMount() {
-        const { accounts } = this.props;
-
-        // accounts count or as 3 item height
-        const count = accounts.length < 3 ? 3 : accounts.length;
-
-        // calculate the overlay height
-        const headerContentHeight = AppSizes.scale(33) + 90;
-
-        let contentHeight = count * (ROW_ITEM_HEIGHT + 10) + headerContentHeight;
-
-        let paddingBottom = 0;
-
-        if (contentHeight > AppSizes.screen.height * 0.9) {
-            contentHeight = AppSizes.screen.height * 0.9;
-            paddingBottom = ROW_ITEM_HEIGHT + AppSizes.safeAreaBottomInset;
-        }
-
-        this.setState({
-            contentHeight,
-            paddingBottom,
-        });
     }
 
     onSelect = (account: AccountModel) => {
@@ -105,83 +76,20 @@ class SelectAccountOverlay extends Component<Props, State> {
             onClose();
         }
 
-        Navigator.dismissOverlay();
+        Navigator.dismissOverlay(AppScreens.Overlay.SelectAccount);
     };
 
     onCancelPress = () => {
         this.actionPanelRef?.current?.slideDown();
     };
 
-    renderRow = (account: AccountModel) => {
-        const { selected } = this.props;
-
-        const isSelected = account.address === selected.address;
-
-        return (
-            <TouchableDebounce
-                key={account.address}
-                onPress={() => {
-                    this.onSelect(account);
-                }}
-                activeOpacity={0.9}
-            >
-                <View
-                    key={account.address}
-                    style={[
-                        AppStyles.row,
-                        AppStyles.centerAligned,
-                        styles.accountRow,
-                        isSelected && styles.accountRowSelected,
-                        { height: ROW_ITEM_HEIGHT },
-                    ]}
-                >
-                    <View style={[AppStyles.row, AppStyles.flex3, AppStyles.centerAligned]}>
-                        <View style={AppStyles.flex3}>
-                            <Text style={[styles.accountLabel, isSelected && styles.accountLabelSelected]}>
-                                {account.label}
-                            </Text>
-                            <Text style={[styles.accountAddress, isSelected && styles.accountAddressSelected]}>
-                                {account.address}
-                            </Text>
-                        </View>
-                        <View style={AppStyles.flex1}>
-                            <View
-                                style={[
-                                    isSelected ? styles.radioCircleSelected : styles.radioCircle,
-                                    AppStyles.rightSelf,
-                                ]}
-                            />
-                        </View>
-                    </View>
-                </View>
-            </TouchableDebounce>
-        );
-    };
-
-    renderContent = () => {
-        const { accounts } = this.props;
-
-        if (accounts.length === 0) {
-            return (
-                <View style={[AppStyles.centerContent, AppStyles.centerAligned, AppStyles.paddingTop]}>
-                    <Text style={[AppStyles.p, AppStyles.strong]}>{Localize.t('account.noAccountYet')}</Text>
-                </View>
-            );
-        }
-
-        return sortBy(accounts, ['order'], [false]).map((account) => {
-            return this.renderRow(account);
-        });
-    };
-
     render() {
         const { contentHeight, paddingBottom } = this.state;
-        const { accounts } = this.props;
-
-        if (!accounts || !contentHeight) return null;
+        const { accounts, selected, discreet } = this.props;
 
         return (
-            <ActionPanel height={contentHeight} onSlideDown={this.onClose} ref={this.actionPanelRef}>
+            <ActionPanel height={contentHeight} onSlideDown={this.onClose} ref={this.actionPanelRef}
+                contentStyle={listPanelEnd().panel}>
                 <View style={[AppStyles.row, AppStyles.centerAligned, AppStyles.paddingBottomSml]}>
                     <View style={[AppStyles.flex1, AppStyles.paddingLeftSml]}>
                         <Text numberOfLines={1} style={AppStyles.h5}>
@@ -200,9 +108,13 @@ class SelectAccountOverlay extends Component<Props, State> {
                         />
                     </View>
                 </View>
-                <ScrollView style={AppStyles.flex1} contentContainerStyle={{ paddingBottom }}>
-                    {this.renderContent()}
-                </ScrollView>
+                <AccountChoices
+                    accounts={accounts}
+                    selected={selected}
+                    hideArtwork={discreet}
+                    onSelect={this.onSelect}
+                    paddingBottom={paddingBottom + listPanelEnd().list}
+                />
             </ActionPanel>
         );
     }

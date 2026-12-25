@@ -19,6 +19,8 @@ import AccountList from './Account/List';
 import AccountEdit from './Account/Edit';
 import AccountChangePassphrase from './Account/Edit/ChangePassphrase';
 import AccountChangeTangemSecurity from './Account/Edit/ChangeTangemSecurity';
+import AccountBackupTangemCard from './Account/Edit/BackupTangemCard';
+import AccountIdentifyTangemCard from './Account/Edit/IdentifyTangemCard';
 import AccountCipherMigrationView from './Account/Migration/CipherMigration';
 
 // Modals
@@ -42,6 +44,8 @@ import Vault from './Overlay/Vault';
 import Auth from './Overlay/Authenticate';
 import Lock from './Overlay/Lock';
 import TokenSettings from './Overlay/TokenSettings';
+import NFTActions from './Overlay/NFTActions';
+import TokenHolders from './Overlay/TokenHolders';
 import Alert from './Overlay/Alert';
 import CriticalProcessing from './Overlay/CriticalProcessing';
 import FlaggedDestination from './Overlay/FlaggedDestination';
@@ -65,6 +69,7 @@ import NetworkRailsSync from './Overlay/NetworkRailsSync';
 
 // Transaction
 import Send from './Send';
+import NFTAction from './NFTAction';
 import Request from './Request';
 import Exchange from './Exchange';
 import TransactionDetails from './Events/Details';
@@ -87,13 +92,27 @@ import AdvancedSettings from './Settings/Advanced';
 import SecuritySettings from './Settings/Security';
 import TermOfUse from './Settings/TermOfUse';
 import Credits from './Settings/Credits';
+import OpenSourceLicenses from './Settings/OpenSourceLicenses';
 
 // security settings
 import ChangePasscode from './Settings/Security/ChangePasscode';
 
 // session log
 import SessionLog from './Settings/Advanced/Logs';
+import RuntimeUpdates from './Settings/Advanced/RuntimeUpdates';
 import DeveloperSettings from './Settings/Advanced/DeveloperSettings';
+import {
+    BluetoothTest,
+    NfcTransportTest,
+    AgeRangeTest,
+    PasskeysTest,
+    VaultStoreTest,
+    PostQuantumTest,
+    BiometricsTest,
+    FrontRecordTest,
+    CryptoPrimitivesTest,
+    ScreenFactsTest,
+} from './Settings/Advanced/DeveloperSettings/FeatureTests';
 
 // global screens
 import Placeholder from './Global/Placeholder';
@@ -114,6 +133,8 @@ export {
     AccountEdit,
     AccountChangePassphrase,
     AccountChangeTangemSecurity,
+    AccountIdentifyTangemCard,
+    AccountBackupTangemCard,
     AccountImport,
     AccountGenerate,
     AccountCipherMigrationView,
@@ -131,6 +152,8 @@ export {
     ShareAccount,
     AddToken,
     TokenSettings,
+    NFTActions,
+    TokenHolders,
     Vault,
     Auth,
     Lock,
@@ -155,6 +178,7 @@ export {
     NetworkRailsSync,
     PurchaseProduct,
     Send,
+    NFTAction,
     Request,
     Exchange,
     TransactionDetails,
@@ -166,12 +190,24 @@ export {
     SecuritySettings,
     TermOfUse,
     Credits,
+    OpenSourceLicenses,
     ChangePasscode,
     ThirdPartyAppsList,
     EditThirdPartyApp,
     NetworkList,
     SessionLog,
+    RuntimeUpdates,
     DeveloperSettings,
+    BluetoothTest,
+    NfcTransportTest,
+    AgeRangeTest,
+    PasskeysTest,
+    VaultStoreTest,
+    PostQuantumTest,
+    BiometricsTest,
+    FrontRecordTest,
+    CryptoPrimitivesTest,
+    ScreenFactsTest,
     Picker,
     Placeholder,
     AssetListFilter,

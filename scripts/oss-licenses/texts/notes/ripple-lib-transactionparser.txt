@@ -1,0 +1,3 @@
+ripple-lib-transactionparser states the licence "ISC" in its package.json.
+
+The package and its source repository (https://github.com/ripple/ripple-lib-extensions) hold no licence text and name no copyright holder.

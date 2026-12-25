@@ -19,6 +19,7 @@ import { PushNotificationsService, StyleService } from '@services';
 import { Button, Spacer, Footer } from '@components/General';
 
 import Localize from '@locale';
+import { biometricFailedText } from '@common/utils/biometricText';
 
 import { FinishSetupViewProps } from '@screens/Setup/Finish';
 import { PushNotificationSetupViewProps } from '@screens/Setup/PushNotification';
@@ -66,7 +67,7 @@ class BiometrySetupView extends Component<Props, State> {
             // go to next step
             this.nextStep(biometricMethod);
         } catch {
-            Alert.alert(Localize.t('global.invalidAuth'), Localize.t('global.invalidBiometryAuth'));
+            Alert.alert(Localize.t('global.invalidAuth'), biometricFailedText());
         }
     };
 
@@ -100,7 +101,8 @@ class BiometrySetupView extends Component<Props, State> {
         }
 
         // if push notification already granted then go to last part
-        PushNotificationsService.checkPermission()
+        // the set-up never waits long for the push token (issue 729): after the time limit it goes on
+        PushNotificationsService.checkPermission({ tokenWaitMs: PushNotificationsService.SETUP_TOKEN_WAIT_MS })
             .then((granted) => {
                 if (granted) {
                     Navigator.push<FinishSetupViewProps>(AppScreens.Setup.Finish, {});
@@ -130,7 +132,14 @@ class BiometrySetupView extends Component<Props, State> {
                 style={onboardingStyles.backgroundImageStyle}
                 imageStyle={onboardingStyles.backgroundImageStyle}
             >
-                <SafeAreaView style={[AppStyles.flex1, AppStyles.centerAligned, AppStyles.padding, AppStyles.androidSystemBarTop]}>
+                <SafeAreaView
+                    style={[
+                        AppStyles.flex1,
+                        AppStyles.centerAligned,
+                        AppStyles.padding,
+                        AppStyles.androidSystemBarTop,
+                    ]}
+                >
                     <Image
                         style={onboardingStyles.logo}
                         source={StyleService.getImageIfLightModeIfDarkMode('XamanLogo', 'XamanLogoLight')}

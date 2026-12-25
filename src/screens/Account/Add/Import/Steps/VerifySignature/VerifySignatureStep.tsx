@@ -7,11 +7,20 @@ import { SafeAreaView, View, Text, Alert, Image } from 'react-native';
 
 import * as AccountLib from 'xrpl-accountlib';
 
-import RNTangemSdk, { Card, OptionsSign } from 'tangem-sdk-react-native';
+import { Card, OptionsSign } from 'tangem-sdk-react-native';
 
 import { SHA256 } from '@common/libs/crypto';
 import { Images } from '@common/helpers/images';
 import { GetWalletDerivedPublicKey, GetSignOptions } from '@common/utils/tangem';
+import {
+    isTangemCardNotRead,
+    isTangemWrongCard,
+    startTangemOfflineSession,
+    stopTangemSessionLater,
+    TangemCard,
+} from '@common/utils/tangemSession';
+import { showTangemWrongCard } from '@common/helpers/tangemWrongCard';
+import { showTangemCardNotRead } from '@common/helpers/tangemCardNotRead';
 
 import { ProfileRepository } from '@store/repositories';
 
@@ -48,17 +57,13 @@ class VerifySignatureStep extends Component<Props, State> {
     }
 
     componentDidMount(): void {
-        RNTangemSdk.startSession({}).catch(() => {
+        startTangemOfflineSession().catch(() => {
             // ignore
         });
     }
 
     componentWillUnmount(): void {
-        setTimeout(() => {
-            RNTangemSdk.stopSession().catch(() => {
-                // ignore
-            });
-        }, 5000);
+        stopTangemSessionLater(5000);
     }
 
     goBack = () => {
@@ -92,7 +97,7 @@ class VerifySignatureStep extends Component<Props, State> {
         const tangemSignOptions = GetSignOptions(tangemCard, preparedTx.hashToSign) as OptionsSign;
 
         // sign with tangem card
-        const { signatures } = await RNTangemSdk.sign(tangemSignOptions).catch((e) => {
+        const { signatures } = await TangemCard.sign(tangemSignOptions).catch((e) => {
             throw e;
         });
 
@@ -134,6 +139,17 @@ class VerifySignatureStep extends Component<Props, State> {
         } catch (error: any) {
             // ignore use cancel operation
             if (error?.message && error?.message === 'The user cancelled the operation') {
+                return;
+            }
+            // another card than the one scanned in the step before: the Next button starts a new scan
+            if (isTangemWrongCard(error)) {
+                const { account } = this.context;
+                showTangemWrongCard(account?.label);
+                return;
+            }
+            // the card was not read (no answer, or no card in time): the Verify button starts a new scan
+            if (isTangemCardNotRead(error)) {
+                showTangemCardNotRead();
                 return;
             }
             Alert.alert(Localize.t('global.error'), Localize.t('account.unableToVerifyTheSignature'));

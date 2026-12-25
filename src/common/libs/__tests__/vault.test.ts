@@ -37,9 +37,9 @@ describe('Vault', () => {
             await expect(Vault.open(name, key)).resolves.toBe('clearText');
 
             const warn = LoggerService.getLogs().find(
-                (entry) =>
-                    entry.level === 'warn' &&
-                    entry.message.includes('LIVE DEVICE ID DID NOT DECRYPT'),
+                (log) =>
+                    log.level === 'warn' &&
+                    log.message.includes('LIVE DEVICE ID DID NOT DECRYPT'),
             );
             expect(warn).toBeDefined();
         });
@@ -54,9 +54,9 @@ describe('Vault', () => {
             await expect(Vault.open(name, key)).resolves.toBeUndefined();
 
             const sessionLog = LoggerService.getLogs().find(
-                (entry) =>
-                    entry.level === 'error' &&
-                    entry.message.includes('ORIGINALLY CONFIGURED ON ANOTHER PHONE'),
+                (log) =>
+                    log.level === 'error' &&
+                    log.message.includes('ORIGINALLY CONFIGURED ON ANOTHER PHONE'),
             );
             expect(sessionLog).toBeDefined();
         });
@@ -78,9 +78,9 @@ describe('Vault', () => {
             expect(UniqueIdProviderModule.backfillLastKnownFromReadableUniqueId).toHaveBeenCalled();
 
             const sessionLog = LoggerService.getLogs().find(
-                (entry) =>
-                    entry.level === 'error' &&
-                    entry.message.includes('DEVICE-UNIQUE-ID KEYCHAIN UNREADABLE AND NO LAST STORED DEVICE ID'),
+                (log) =>
+                    log.level === 'error' &&
+                    log.message.includes('DEVICE-UNIQUE-ID KEYCHAIN UNREADABLE AND NO LAST STORED DEVICE ID'),
             );
             expect(sessionLog).toBeDefined();
         });
@@ -97,16 +97,16 @@ describe('Vault', () => {
             await expect(Vault.getStorageEncryptionKey()).rejects.toBeDefined();
 
             const anotherPhone = LoggerService.getLogs().find(
-                (entry) =>
-                    entry.level === 'error' &&
-                    entry.message.includes('ORIGINALLY CONFIGURED ON ANOTHER PHONE'),
+                (log) =>
+                    log.level === 'error' &&
+                    log.message.includes('ORIGINALLY CONFIGURED ON ANOTHER PHONE'),
             );
             expect(anotherPhone).toBeUndefined();
 
             const wrapLog = LoggerService.getLogs().find(
-                (entry) =>
-                    entry.level === 'error' &&
-                    entry.message.includes('REALM KEYSTORE WRAP IS UNREADABLE'),
+                (log) =>
+                    log.level === 'error' &&
+                    log.message.includes('REALM KEYSTORE WRAP IS UNREADABLE'),
             );
             expect(wrapLog).toBeDefined();
         });

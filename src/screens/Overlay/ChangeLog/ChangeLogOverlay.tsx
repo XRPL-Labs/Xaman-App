@@ -2,11 +2,13 @@
  * App Change log modal
  */
 import React, { Component } from 'react';
+import { AnimatedAndroidPaneCard } from '@components/General/AndroidPaneCard/AndroidPaneCard';
 import { View, Text, Animated } from 'react-native';
 
 // import { CoreRepository } from '@store/repositories';
 
 import { Navigator } from '@common/helpers/navigator';
+import { SideSafeAreaFill } from '@common/helpers/sideSafeArea';
 
 import { AppScreens } from '@common/constants';
 import { WebLinks } from '@common/constants/endpoints';
@@ -63,7 +65,7 @@ class ChangeLogOverlay extends Component<Props, State> {
     }
 
     dismiss = () => {
-        Navigator.dismissOverlay();
+        Navigator.dismissOverlay(AppScreens.Overlay.ChangeLog);
     };
 
     getHeaders = () => {
@@ -92,7 +94,10 @@ class ChangeLogOverlay extends Component<Props, State> {
                 testID="change-log-overlay"
                 style={[styles.container, { backgroundColor: interpolateColor }]}
             >
-                <Animated.View style={[styles.visibleContent, { opacity: this.animatedOpacity }]}>
+                <SideSafeAreaFill style={{ backgroundColor: interpolateColor }} />
+                <AnimatedAndroidPaneCard
+                    scrollable={false} style={[styles.visibleContent, { opacity: this.animatedOpacity }]}
+                >
                     <View style={styles.headerContainer}>
                         <View style={AppStyles.flex1}>
                             <Text numberOfLines={1} style={[AppStyles.p, AppStyles.bold]}>
@@ -117,7 +122,7 @@ class ChangeLogOverlay extends Component<Props, State> {
                             errorMessage={Localize.t('errors.unableToLoadChangeLogs')}
                         />
                     </View>
-                </Animated.View>
+                </AnimatedAndroidPaneCard>
             </Animated.View>
         );
     }

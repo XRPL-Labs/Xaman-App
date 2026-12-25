@@ -1,8 +1,10 @@
+import BigNumber from 'bignumber.js';
 import React, { Component } from 'react';
 import { View, Text, TouchableOpacity, InteractionManager } from 'react-native';
 
 import SummaryStepStyle from '@screens/Send/Steps/Summary/styles';
-import { BackendService, LedgerService, NetworkService, StyleService } from '@services';
+import { BackendService, LedgerService, NetworkService } from '@services';
+import StyleService from '@services/StyleService';
 import { RatesType } from '@services/BackendService';
 
 import { CoreRepository } from '@store/repositories';
@@ -11,6 +13,7 @@ import { Payment } from '@common/libs/ledger/transactions';
 import { PathFindPathOption } from '@common/libs/ledger/types/methods';
 
 import { CalculateAvailableBalance } from '@common/utils/balance';
+import { MPT_MAX_AMOUNT, mptRawToDisplay } from '@common/utils/mptAmount';
 
 import { TrustLineModel } from '@store/models';
 
@@ -26,9 +29,14 @@ import { AppStyles } from '@theme';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
-import { DecodeMPTokenIssuanceToIssuer } from '@common/utils/codec';
 import { MPToken, MPTokenIssuance } from '@common/libs/ledger/objects';
 import { ComponentTypes } from '@services/NavigationService';
+import { paymentReceivesAmount, sendMaxIssuedBySender, showSpendableNextToSendMax } from './paymentReviewBalance';
+import { showMinimumReceiveFirst } from './paymentAmountPresentation';
+import AmountIssuer, {
+    anyIssuerOfPayment, classicAccount, classicIssuer, currencyCodesWithMoreIssuers, issuerOfMptIssuance,
+} from './AmountIssuer';
+import { settleLedgerFetches } from '@screens/Modal/ReviewTransaction/settleLedgerFetches';
 
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
@@ -46,16 +54,23 @@ export interface State {
     isLoadingIssuerFee: boolean;
     issuerFee: number;
     selectedPath?: PathFindPathOption;
+    mptLoading: boolean;
+    mptLookupKey: string;
     mptDetails?: MPToken;
     mptIssuanceDetails?: MPTokenIssuance;
     mptIssuanceError?: { error: string };
 }
+
+const mptLookupKey = (props: Props) =>
+    JSON.stringify([props.source?.address, props.transaction.Amount?.mpt_issuance_id]);
 
 /* Component ==================================================================== */
 class PaymentTemplate extends Component<Props, State> {
     amountInput: React.RefObject<typeof AmountInput | null>;
 
     private currentCurrency: TrustLineModel | undefined;
+    private mounted = false;
+    private mptGeneration = 0;
 
     constructor(props: Props) {
         super(props);
@@ -65,16 +80,7 @@ class PaymentTemplate extends Component<Props, State> {
 
         // console.log('transactiontransaction', transaction)
 
-        if (transaction.Amount?.currency && transaction.Amount?.issuer) {
-            this.currentCurrency = (source?.lines || [])
-                .filter(l => {
-                    return l.currency.currencyCode === transaction.Amount?.currency &&
-                        l.currency.issuer === transaction.Amount?.issuer;
-                })?.[0];
-
-            // console.log(this.currentCurrency?.balance);
-            // console.log(this.currentCurrency?.getFormattedCurrency());
-        };
+        this.bindCurrentCurrency(source, transaction);
 
         this.state = {
             account: undefined,
@@ -89,6 +95,8 @@ class PaymentTemplate extends Component<Props, State> {
             isLoadingIssuerFee: false,
             issuerFee: 0,
             selectedPath: undefined,
+            mptLoading: !!this.isMPTAmount(),
+            mptLookupKey: mptLookupKey(props),
             mptDetails: undefined,
             mptIssuanceDetails: undefined,
         };
@@ -97,7 +105,9 @@ class PaymentTemplate extends Component<Props, State> {
     }
 
     componentDidMount() {
+        this.mounted = true;
         InteractionManager.runAfterInteractions(() => {
+            if (!this.mounted) return;
             // if native currency then show equal amount in selected currency
             this.fetchCurrencyRate();
 
@@ -112,11 +122,50 @@ class PaymentTemplate extends Component<Props, State> {
         });
     }
 
+    componentWillUnmount() {
+        this.mounted = false;
+        this.mptGeneration += 1;
+    }
+
     static getDerivedStateFromProps(nextProps: Props, prevState: State) {
-        if (nextProps.source?.address !== prevState.account) {
-            return { account: nextProps.source?.address };
+        const key = mptLookupKey(nextProps);
+        if (key !== prevState.mptLookupKey) {
+            const id = nextProps.transaction.Amount?.mpt_issuance_id;
+            return {
+                account: nextProps.source?.address,
+                mptLookupKey: key,
+                mptLoading: typeof id === 'string' && id.length === 48,
+                mptDetails: undefined,
+                mptIssuanceDetails: undefined,
+                mptIssuanceError: undefined,
+            };
         }
+        if (nextProps.source?.address !== prevState.account) return { account: nextProps.source?.address };
         return null;
+    }
+
+    bindCurrentCurrency = (source: Props['source'], transaction: Props['transaction']) => {
+        if (transaction.Amount?.currency && transaction.Amount?.issuer) {
+            this.currentCurrency = (source?.lines || []).filter((l) => {
+                return (
+                    l.currency.currencyCode === transaction.Amount?.currency &&
+                    l.currency.issuer === transaction.Amount?.issuer
+                );
+            })?.[0];
+        } else {
+            this.currentCurrency = undefined;
+        }
+    };
+
+    componentDidUpdate(prevProps: Props, prevState: State) {
+        const { source, transaction } = this.props;
+        if (prevProps.source?.address !== source?.address) {
+            this.bindCurrentCurrency(source, transaction);
+        }
+        const { mptLookupKey: key } = this.state;
+        if (prevState.mptLookupKey !== key) {
+            this.fetchMPTDetails();
+        }
     }
 
     isMPTAmount = () => {
@@ -128,57 +177,60 @@ class PaymentTemplate extends Component<Props, State> {
     };
 
     fetchMPTDetails = async () => {
-        const { transaction } = this.props;
-        const { account } = this.state;
-
-        if (this.isMPTAmount()) {
-            const [issuance, mpt] = await Promise.all([
-                LedgerService.getLedgerEntry({
-                    command: 'ledger_entry',
-                    mpt_issuance: transaction?.Amount?.mpt_issuance_id,
-                }),
-                LedgerService.getLedgerEntry({
-                    command: 'ledger_entry',
-                    mptoken: {
-                        mpt_issuance_id: transaction?.Amount?.mpt_issuance_id,
-                        account,
-                    },
-                }),
-            ]);
-
-            if ((mpt as any)?.node) {
-                this.setState({
-                    mptDetails: (mpt as any).node as MPToken,
-                });
-            }
-
-            if ((issuance as any)?.node) {
-                this.setState({
-                    mptIssuanceDetails: (issuance as any).node as MPTokenIssuance,
-                });
-            } else if ((issuance as any)?.error) {
-                this.setState({
-                    mptIssuanceError: issuance as any,
-                });
-            }
-
-            this.setIsReady();
+        const generation = ++this.mptGeneration;
+        const key = mptLookupKey(this.props);
+        const { transaction, source, setReady } = this.props;
+        if (!this.mounted || !this.isMPTAmount() || !source?.address) return;
+        setReady(false);
+        this.setState({
+            mptLoading: true, mptDetails: undefined, mptIssuanceDetails: undefined, mptIssuanceError: undefined,
+        });
+        const fetched = await settleLedgerFetches([
+            LedgerService.getLedgerEntry({
+                command: 'ledger_entry', mpt_issuance: transaction.Amount?.mpt_issuance_id,
+            }),
+            LedgerService.getLedgerEntry({
+                command: 'ledger_entry',
+                mptoken: { mpt_issuance_id: transaction.Amount?.mpt_issuance_id, account: source.address },
+            }),
+        ]);
+        if (!this.mounted || generation !== this.mptGeneration || key !== mptLookupKey(this.props)) return;
+        if (!fetched.ok) {
+            this.setState({
+                mptLoading: false, mptIssuanceError: { error: 'fetch_failed' },
+            }, this.setIsReady);
+            return;
         }
+        const [issuance, holding] = fetched.values as any[];
+        // Issuers/new holders can legitimately have no MPToken object yet.
+        const holdingKnown = !!holding?.node || holding?.error === 'entryNotFound';
+        if (!issuance?.node || !holdingKnown) {
+            this.setState({
+                mptLoading: false,
+                mptIssuanceError: { error: (issuance?.node ? holding?.error : issuance?.error) || 'fetch_failed' },
+            }, this.setIsReady);
+            return;
+        }
+        this.setState({
+            mptLoading: false,
+            mptDetails: holding.node,
+            mptIssuanceDetails: issuance.node,
+            mptIssuanceError: undefined,
+        }, this.setIsReady);
     };
 
     setIsReady = () => {
-        const { payload, setReady } = this.props;
-        const { mptIssuanceDetails } = this.state;
-
-        // disable ready until user selects a payment option
+        const { payload, setReady, transaction } = this.props;
+        const { mptLoading, mptIssuanceDetails, mptLookupKey: key } = this.state;
         if (payload.isPathFinding()) {
             setReady(false);
+            return;
         }
-
         if (this.isMPTAmount()) {
-            if (mptIssuanceDetails) {                
-                setReady(true);
-            } else {
+            try {
+                mptRawToDisplay(transaction.Amount?.value ?? '0', mptIssuanceDetails?.AssetScale);
+                setReady(!mptLoading && !!mptIssuanceDetails && key === mptLookupKey(this.props));
+            } catch {
                 setReady(false);
             }
         }
@@ -338,13 +390,45 @@ class PaymentTemplate extends Component<Props, State> {
     };
 
 
-    renderAmountRate = () => {
-        const {
-            amount,
-            isLoadingRate,
-            currencyRate,
-            currencyName,
-        } = this.state;
+    renderSpendableBalance = (currency?: string, issuer?: string, anyIssuer = false) => {
+        const { source } = this.props;
+
+        if (!source) {
+            return null;
+        }
+
+        if (!currency || currency === NetworkService.getNativeAsset()) {
+            return (
+                <Text style={[AppStyles.monoBold]}>
+                    {Localize.formatNumber(CalculateAvailableBalance(source))}{' '}
+                    {NetworkService.getNativeAsset()}
+                </Text>
+            );
+        }
+
+        const lines = Array.from(source.lines || []);
+        const line = lines.find((item) => item.currency.currencyCode === currency && item.currency.issuer === issuer);
+        // "any issuer": every token with this code that the account holds counts
+        const held = anyIssuer
+            ? lines
+                .filter((item) => item.currency.currencyCode === currency)
+                .reduce((sum, item) => sum + Math.max(Number(item.balance || 0), 0), 0)
+            : Number(line?.balance || 0);
+        const balance = Math.floor(held * 100_000_000) / 100_000_000;
+
+        return (
+            <AmountText
+                value={balance}
+                style={[AppStyles.monoBold]}
+                currency={line?.getFormattedCurrency() || NormalizeCurrencyCode(currency)}
+                immutable
+            />
+        );
+    };
+
+    renderAmountRate = (displayAmount?: string) => {
+        const { amount, isLoadingRate, currencyRate, currencyName } = this.state;
+        const amountToDisplay = displayAmount ?? amount;
 
         if (isLoadingRate) {
             return (
@@ -355,8 +439,8 @@ class PaymentTemplate extends Component<Props, State> {
         }
 
         // only show rate for native asset
-        if (currencyRate && (amount || currencyName === NetworkService.getNativeAsset())) {
-            const rate = Number(amount || 1) * currencyRate.rate;
+        if (currencyRate && (amountToDisplay || currencyName === NetworkService.getNativeAsset())) {
+            const rate = Number(amountToDisplay || 1) * currencyRate.rate;
             if (rate > 0) {
                 return (
                     <View style={styles.rateContainer}>
@@ -369,6 +453,48 @@ class PaymentTemplate extends Component<Props, State> {
         }
 
         return null;
+    };
+
+    renderPaymentParties = () => {
+        const { transaction } = this.props;
+        const mptIssuer = issuerOfMptIssuance(transaction.Amount?.mpt_issuance_id);
+        return (
+            <>
+                {transaction.Amount?.mpt_issuance_id && (
+                    <View testID="payment-mpt-issuer">
+                        <View style={styles.label}>
+                            <Text style={[AppStyles.subtext, AppStyles.bold, AppStyles.colorGrey]}>
+                                {Localize.t('global.issuer')}
+                            </Text>
+                        </View>
+
+                        {mptIssuer ? (
+                            <AccountElement
+                                address={mptIssuer}
+                                containerStyle={[styles.contentBox, styles.addressContainer]}
+                            />
+                        ) : (
+                            // an id that has not the form of one: no issuer can be read from it
+                            <View testID="payment-mpt-issuer-invalid" style={styles.contentBox}>
+                                <Text style={styles.amountIssuerNoAddress}>{Localize.t('global.invalidAddress')}</Text>
+                            </View>
+                        )}
+                    </View>
+                )}
+
+                <View style={styles.label}>
+                    <Text style={[AppStyles.subtext, AppStyles.bold, AppStyles.colorGrey]}>
+                        {Localize.t('global.to')}
+                    </Text>
+                </View>
+
+                <AccountElement
+                    address={transaction.Destination}
+                    tag={transaction.DestinationTag}
+                    containerStyle={[styles.contentBox, styles.addressContainer]}
+                />
+            </>
+        );
     };
 
     render() {
@@ -389,22 +515,39 @@ class PaymentTemplate extends Component<Props, State> {
         } = this.state;
 
         const mptAmount = {
-            holding: 0,
-            transaction: 0,
-            availableForIssuance: 0,
+            holding: '0',
+            transaction: '0',
+            availableForIssuance: '0',
         };
 
         if (this.isMPTAmount()) {
-            mptAmount.holding = Number(mptDetails?.MPTAmount || 0);
-            mptAmount.transaction = Number(transaction?.Amount?.value || 0);
-
-            mptAmount.availableForIssuance = Number(mptIssuanceDetails?.MaximumAmount || 0) -
-                Number(mptIssuanceDetails?.OutstandingAmount || 0);
-
-            if ((mptIssuanceDetails?.AssetScale || 1) > 1) {
-                mptAmount.holding /= 10 ** (mptIssuanceDetails?.AssetScale || 1);
-                mptAmount.transaction /= 10 ** (mptIssuanceDetails?.AssetScale || 1);
-                mptAmount.availableForIssuance /= 10 ** (mptIssuanceDetails?.AssetScale || 1);
+            if (mptIssuanceError && !mptIssuanceDetails) {
+                const reason = mptIssuanceError.error === 'entryNotFound'
+                    ? `${Localize.t('global.mpTokenIssuanceID')}: ${Localize.t('global.notFound')}`
+                    : Localize.t('mptoken.errorLoading');
+                return (
+                    <>
+                        {this.renderPaymentParties()}
+                        <Text style={styles.label}>{Localize.t('global.amount')} (JSON)</Text>
+                        <View style={styles.contentBox}>
+                            <Text selectable style={styles.amountIssuerRaw} testID="payment-mpt-requested-amount">
+                                {JSON.stringify(transaction.Amount, null, 2)}
+                            </Text>
+                        </View>
+                        <InfoMessage type="error" label={reason} />
+                    </>
+                );
+            }
+            try {
+                const scale = mptIssuanceDetails?.AssetScale;
+                mptAmount.holding = mptRawToDisplay(mptDetails?.MPTAmount ?? '0', scale);
+                mptAmount.transaction = mptRawToDisplay(transaction.Amount?.value ?? '0', scale);
+                mptAmount.availableForIssuance = mptRawToDisplay(
+                    new BigNumber(mptIssuanceDetails?.MaximumAmount ?? MPT_MAX_AMOUNT)
+                        .minus(mptIssuanceDetails?.OutstandingAmount ?? '0'), scale,
+                );
+            } catch {
+                return <InfoMessage type="error" label={Localize.t('mptoken.errorLoading')} />;
             }
 
             if (!mptIssuanceDetails && !mptIssuanceError) {
@@ -417,23 +560,46 @@ class PaymentTemplate extends Component<Props, State> {
                     </>
                 );
             }
-
-            if (!mptIssuanceDetails && mptIssuanceError) {
-                return (
-                    <>
-                        <Text style={styles.label}>{Localize.t('mptoken.event')}</Text>
-                        <InfoMessage
-                            type="error"
-                            label={`${Localize.t('mptoken.errorLoading')}${mptIssuanceError?.error ? `\n"${mptIssuanceError?.error}"` : ''}`}
-                            containerStyle={AppStyles.marginBottomSml}
-                        />
-                    </>
-                );
-            }
         }
 
         const isNativeAsset = (currencyRate && amount) ||
             (currencyRate && !this.isMPTAmount() && currencyName === NetworkService.getNativeAsset());
+        const receivesAmount = paymentReceivesAmount(transaction.SendMax);
+        // Keep a user-entered amount editable; this presentation is for fixed receive caps.
+        const minimumReceiveFirst = !editableAmount && showMinimumReceiveFirst(transaction);
+        const displayAmount = minimumReceiveFirst ? transaction.DeliverMin!.value : amount;
+        const spendableNextToSendMax =
+            minimumReceiveFirst || showSpendableNextToSendMax(transaction.SendMax, Boolean(selectedPath));
+        // the issuer of the amount that is delivered (an MPT amount has its issuer block above)
+        const amountIssuer = this.isMPTAmount() ? undefined : transaction.Amount?.issuer;
+        // issuer values that mean "any issuer": SendMax with the sender, Amount / DeliverMin with the destination
+        const sender = transaction.Account || account;
+        const canonicalIssuer = classicIssuer(amountIssuer);
+        const senderIsIssuer = !!canonicalIssuer && canonicalIssuer === classicAccount(sender);
+        const anyOfAmount = anyIssuerOfPayment('amount', amountIssuer, sender, transaction.Destination);
+        const anyOfSendMax = anyIssuerOfPayment(
+            'sendmax', transaction.SendMax?.issuer, sender, transaction.Destination,
+        );
+        const anyOfDeliverMin = anyIssuerOfPayment(
+            'delivermin', transaction.DeliverMin?.issuer, sender, transaction.Destination,
+        );
+        // the Send Max row is not on screen when the user chose a payment option (the picker shows it)
+        const sendMaxRowShown = !!transaction.SendMax && (!selectedPath || minimumReceiveFirst);
+        // an issuer that pays with its own token: no "Available" in the Send Max row (it issues, it holds none)
+        const sendMaxOfIssuer = sendMaxIssuedBySender({
+            sendMaxOfSender: anyOfSendMax === 'sender',
+            sendMaxCurrency: transaction.SendMax?.currency,
+            amountCurrency: transaction.Amount?.currency,
+            amountOfSender: senderIsIssuer,
+            lines: source?.lines,
+        });
+        // the same currency code from two issuers, in the rows that are on screen and name one issuer:
+        // two different tokens that look the same
+        const sameCodeOtherIssuer = currencyCodesWithMoreIssuers([
+            anyOfAmount || this.isMPTAmount() ? undefined : transaction.Amount,
+            sendMaxRowShown && !anyOfSendMax ? transaction.SendMax : undefined,
+            anyOfDeliverMin ? undefined : transaction.DeliverMin,
+        ]);
 
         // TODO: better handling this part
         if (!account) {
@@ -442,36 +608,26 @@ class PaymentTemplate extends Component<Props, State> {
     
         return (
             <>
-                {transaction.Amount?.mpt_issuance_id && (
-                    <>
-                        <View style={styles.label}>
-                            <Text style={[AppStyles.subtext, AppStyles.bold, AppStyles.colorGrey]}>
-                                {Localize.t('global.issuer')}
-                            </Text>
-                        </View>
+                {this.renderPaymentParties()}
 
-                        <AccountElement
-                            address={DecodeMPTokenIssuanceToIssuer(transaction.Amount.mpt_issuance_id)}
-                            containerStyle={[styles.contentBox, styles.addressContainer]}
+                {sameCodeOtherIssuer.length > 0 && (
+                    <View testID="amount-same-code-warning" style={AppStyles.paddingBottomSml}>
+                        <InfoMessage
+                            type="warning"
+                            label={Localize.t('payload.sameCurrencyCodeDifferentIssuers', {
+                                currency: sameCodeOtherIssuer.join(', '),
+                            })}
                         />
-                    </>
+                    </View>
                 )}
-
-                <View style={styles.label}>
-                    <Text style={[AppStyles.subtext, AppStyles.bold, AppStyles.colorGrey]}>
-                        {Localize.t('global.to')}
-                    </Text>
-                </View>
-
-                <AccountElement
-                    address={transaction.Destination}
-                    tag={transaction.DestinationTag}
-                    containerStyle={[styles.contentBox, styles.addressContainer]}
-                />
 
                 {/* Amount */}
                 <>
-                    <Text style={styles.label}>{Localize.t('global.amount')}</Text>
+                    <Text style={styles.label}>
+                        {minimumReceiveFirst
+                            ? Localize.t('global.deliverMin')
+                            : Localize.t(receivesAmount ? 'global.amountToReceive' : 'global.amount')}
+                    </Text>
                     <View style={[
                         styles.contentBox,
                         // AppStyles.borderGreen,
@@ -512,7 +668,7 @@ class PaymentTemplate extends Component<Props, State> {
                             ) : (
                                 <View>
                                     <AmountText
-                                        value={this.isMPTAmount() ? mptAmount.transaction : amount!}
+                                        value={this.isMPTAmount() ? mptAmount.transaction : displayAmount!}
                                         currency={transaction.Amount?.currency}
                                         style={styles.amountInput}
                                         immutable
@@ -520,6 +676,13 @@ class PaymentTemplate extends Component<Props, State> {
                                 </View>
                             )}
                         </TouchableOpacity>
+                        <AmountIssuer
+                            row="amount"
+                            issuer={amountIssuer}
+                            amount={this.isMPTAmount() ? undefined : transaction.Amount}
+                            currency={transaction.Amount?.currency}
+                            anyIssuerOf={anyOfAmount}
+                        />
                         {/* <!-- 
                             Todo: native shows equivalent = right
                             non native = show below
@@ -533,7 +696,8 @@ class PaymentTemplate extends Component<Props, State> {
                             <View style={[
                                 AppStyles.flex1,
                                 AppStyles.flexStart,
-                            ]}>{this.renderAmountRate()}</View>
+                            ]}>{this.renderAmountRate(displayAmount)}</View>
+                            {!spendableNextToSendMax && !senderIsIssuer && (
                             <View style={[AppStyles.flex2, AppStyles.flexEnd]}>
                                 <Text style={[
                                     !isNativeAsset
@@ -551,18 +715,15 @@ class PaymentTemplate extends Component<Props, State> {
                                                     ) / 100_000_000
                                                 }
                                                 style={[AppStyles.monoBold]}
-                                                currency={this.currentCurrency?.getFormattedCurrency()}
+                                                currency={this.currentCurrency?.getFormattedCurrency() ||
+                                                    (amountIssuer && transaction.Amount?.currency)}
                                                 immutable
                                             />
                                             : this.isMPTAmount() ? (
                                                 <Text style={[AppStyles.monoBold]}>
                                                     {
                                                         source.address === mptIssuanceDetails?.Issuer
-                                                            ? (
-                                                                (mptIssuanceDetails?.MaximumAmount || 0) > 0
-                                                                    ? mptAmount.availableForIssuance
-                                                                    : 'N/A (issuer)'
-                                                            )
+                                                            ? mptAmount.availableForIssuance
                                                             : mptAmount.holding
                                                     }{' '}
                                                 </Text>
@@ -575,6 +736,7 @@ class PaymentTemplate extends Component<Props, State> {
                                     }
                                 </Text>
                             </View>
+                            )}
                         </View>
                     </View>
                 </>
@@ -600,7 +762,7 @@ class PaymentTemplate extends Component<Props, State> {
                     </>
                 )}
 
-                {transaction.SendMax && !selectedPath && (
+                {transaction.SendMax && sendMaxRowShown && (
                     <>
                         <Text style={styles.label}>{Localize.t('global.sendMax')}</Text>
                         <View style={styles.contentBox}>
@@ -610,11 +772,30 @@ class PaymentTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer
+                                row="sendmax"
+                                issuer={transaction.SendMax.issuer}
+                                amount={transaction.SendMax}
+                                currency={transaction.SendMax.currency}
+                                anyIssuerOf={anyOfSendMax}
+                            />
+                            {!sendMaxOfIssuer && (
+                                <View style={[AppStyles.flexEnd, AppStyles.stretchSelf]}>
+                                    <Text style={[AppStyles.textRightAligned, SummaryStepStyle.currencyBalance]}>
+                                        {Localize.t('global.available')}{': '}
+                                        {this.renderSpendableBalance(
+                                            transaction.SendMax.currency,
+                                            transaction.SendMax.issuer,
+                                            Boolean(anyOfSendMax),
+                                        )}
+                                    </Text>
+                                </View>
+                            )}
                         </View>
                     </>
                 )}
 
-                {transaction.DeliverMin && (
+                {transaction.DeliverMin && !minimumReceiveFirst && (
                     <>
                         <Text style={styles.label}>{Localize.t('global.deliverMin')}</Text>
                         <View style={styles.contentBox}>
@@ -623,6 +804,34 @@ class PaymentTemplate extends Component<Props, State> {
                                 currency={transaction.DeliverMin.currency}
                                 style={styles.amount}
                                 immutable
+                            />
+                            <AmountIssuer
+                                row="delivermin"
+                                issuer={transaction.DeliverMin.issuer}
+                                amount={transaction.DeliverMin}
+                                currency={transaction.DeliverMin.currency}
+                                anyIssuerOf={anyOfDeliverMin}
+                            />
+                        </View>
+                    </>
+                )}
+
+                {minimumReceiveFirst && (
+                    <>
+                        <Text style={styles.label}>{Localize.t('global.maximumReceiveLimit')}</Text>
+                        <View style={styles.contentBox}>
+                            <AmountText
+                                value={transaction.Amount!.value}
+                                currency={transaction.Amount!.currency}
+                                style={styles.value}
+                                immutable
+                            />
+                            <AmountIssuer
+                                row="limit"
+                                issuer={amountIssuer}
+                                amount={this.isMPTAmount() ? undefined : transaction.Amount}
+                                currency={transaction.Amount?.currency}
+                                anyIssuerOf={anyOfAmount}
                             />
                         </View>
                     </>

@@ -6,6 +6,8 @@ import { View, Text, InteractionManager } from 'react-native';
 import { LedgerService } from '@services';
 
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
+import { trustLineWarning } from '@common/utils/trustLineSide';
+import { AndroidWindowSurroundContext } from '@common/helpers/androidWindowContext';
 
 import { Button, AmountText, Icon, Badge, BadgeType } from '@components/General';
 
@@ -18,6 +20,10 @@ import { TrustLineModel } from '@store/models';
 
 import { AppStyles, AppSizes } from '@theme';
 import styles from './styles';
+import buyStyles from '../NativeItem/styles';
+import Localize from '@locale';
+
+const FULL_PANE_ROW = { width: '100%' as const };
 
 /* Types ==================================================================== */
 interface Props {
@@ -29,7 +35,8 @@ interface Props {
     saturate?: boolean;
     subPrice?: string | number;
     onPress: (token: TrustLineModel, index: number) => void;
-    onMoveTopPress: (token: TrustLineModel, index: number) => void;
+    onHoldersPress?: (token: TrustLineModel) => void;
+    onMoveTopPress?: (token: TrustLineModel, index: number) => void;
     subPrefix?: ReactNode;
 }
 
@@ -44,6 +51,8 @@ interface State {
 /* Component ==================================================================== */
 class TokenItem extends PureComponent<Props, State> {
     static Height = AppSizes.scale(55);
+    static contextType = AndroidWindowSurroundContext;
+    declare context: React.ContextType<typeof AndroidWindowSurroundContext>;
 
     private mounted = false;
 
@@ -125,14 +134,15 @@ class TokenItem extends PureComponent<Props, State> {
 
     getTokenAvatarBadge = () => {
         const { token } = this.props;
-        const { favorite, no_ripple, limit } = this.state;
+        const { balance, favorite, no_ripple, limit } = this.state;
 
-        // show alert on top of avatar if rippling set
+        // show alert on top of avatar if rippling set, or the limit is zero: only on the holding side of a
+        // line (the state values are the ones the row was drawn with)
         if (
-            (!no_ripple || Number(limit) === 0) &&
             !token.obligation &&
             !token.isLiquidityPoolToken() &&
-            !token?.isMPToken()
+            !token?.isMPToken() &&
+            trustLineWarning({ balance, limit, limit_peer: token.limit_peer, no_ripple })
         ) {
             return <Icon name="ImageTriangle" size={15} />;
         }
@@ -220,13 +230,18 @@ class TokenItem extends PureComponent<Props, State> {
     };
 
     render() {
-        const { token, saturate, reorderEnabled, subPrice, subPrefix } = this.props;
+        const { token, saturate, reorderEnabled, subPrice, subPrefix, onHoldersPress, selfIssued } = this.props;
         const { vaultInfo } = this.state;
+        const { context } = this;
 
         const isVaultShare = token.isMPToken() && vaultInfo;
 
         return (
-            <View testID={`${token.currency.id}`} style={[styles.currencyItem, { height: TokenItem.Height }]}>
+            <View testID={`${token.currency.id}`} style={[
+                styles.currencyItem,
+                ...(context?.fullPane ? [FULL_PANE_ROW] : []),
+                { height: TokenItem.Height },
+            ]}>
                 <View style={[AppStyles.flex1, AppStyles.row, AppStyles.centerAligned]}>
                     <View style={styles.tokenAvatarContainer}>
                         <TokenAvatar
@@ -237,67 +252,89 @@ class TokenItem extends PureComponent<Props, State> {
                             saturate={saturate}
                         />
                     </View>
-                    <View style={[AppStyles.column, AppStyles.centerContent]}>
-                        <Text numberOfLines={1} style={styles.currencyLabel} ellipsizeMode="middle">
-                            {this.getDisplayCurrency()}
-                            {
-                                token.isLiquidityPoolToken() && (
-                                    <View style={styles.lpBadgeContainer}>
-                                        <Badge
-                                            label="LP"
-                                            type={BadgeType.Planned}
-                                            containerStyle={styles.lpBadge}
-                                        />
-                                    </View>
-                                )
-                            }
-                            {
-                                token.isExternalAsset() && (
-                                    <View style={styles.lpBadgeContainer}>
-                                        <Badge
-                                            label={(
-                                                <Icon
-                                                    name='IconXApp'
-                                                    style={styles.externalAssetxApp}
-                                                    size={22}
-                                                />
-                                            )}
-                                            type={BadgeType.Planned}
-                                            containerStyle={[
-                                                styles.lpBadge,
-                                                styles.xAppBadge,
-                                            ]}
-                                        />
-                                    </View>
-                                )
-                            }
-                            {
-                                isVaultShare ? (
-                                    <View style={styles.lpBadgeContainer}>
-                                        <Badge
-                                            label="Vault"
-                                            type={BadgeType.Planned}
-                                            containerStyle={styles.lpBadge}
-                                        />
-                                    </View>
-                                ) : token?.isMPToken() && (
-                                    <View style={styles.lpBadgeContainer}>
-                                        <Badge
-                                            label="MPT"
-                                            type={BadgeType.Planned}
-                                            containerStyle={styles.lpBadge}
-                                        />
-                                    </View>
-                                )
-                            }
-                        </Text>
+                    <View style={[AppStyles.column, AppStyles.centerContent, onHoldersPress && AppStyles.flexShrink1]}>
+                        <View style={[AppStyles.row, AppStyles.centerAligned]}>
+                            <Text
+                                numberOfLines={1}
+                                style={[styles.currencyLabel, AppStyles.flexShrink1]}
+                                ellipsizeMode="middle"
+                            >
+                                {this.getDisplayCurrency()}
+                                {
+                                    token.isLiquidityPoolToken() && (
+                                        <View style={styles.lpBadgeContainer}>
+                                            <Badge
+                                                label="LP"
+                                                type={BadgeType.Planned}
+                                                containerStyle={styles.lpBadge}
+                                            />
+                                        </View>
+                                    )
+                                }
+                                {
+                                    token.isExternalAsset() && (
+                                        <View style={styles.lpBadgeContainer}>
+                                            <Badge
+                                                label={(
+                                                    <Icon
+                                                        name='IconXApp'
+                                                        style={styles.externalAssetxApp}
+                                                        size={22}
+                                                    />
+                                                )}
+                                                type={BadgeType.Planned}
+                                                containerStyle={[
+                                                    styles.lpBadge,
+                                                    styles.xAppBadge,
+                                                ]}
+                                            />
+                                        </View>
+                                    )
+                                }
+                                {
+                                    isVaultShare ? (
+                                        <View style={styles.lpBadgeContainer}>
+                                            <Badge
+                                                label="Vault"
+                                                type={BadgeType.Planned}
+                                                containerStyle={styles.lpBadge}
+                                            />
+                                        </View>
+                                    ) : token?.isMPToken() && (
+                                        <View style={styles.lpBadgeContainer}>
+                                            <Badge
+                                                label="MPT"
+                                                type={BadgeType.Planned}
+                                                containerStyle={styles.lpBadge}
+                                            />
+                                        </View>
+                                    )
+                                }
+                            </Text>
+                            {onHoldersPress && (
+                                <Button
+                                    roundedMini
+                                    light
+                                    numberOfLines={1}
+                                    adjustsFontSizeToFit
+                                    testID={`holders-button-${token.currency.currencyCode}`}
+                                    label={Localize.t('asset.holders')}
+                                    icon="IconProfile"
+                                    iconSize={14}
+                                    iconStyle={buyStyles.buyIcon}
+                                    onPress={() => onHoldersPress(token)}
+                                    style={[buyStyles.buyButton, styles.holdersButton]}
+                                    textStyle={[buyStyles.buyButtonText, AppStyles.flexShrink1]}
+                                />
+                            )}
+                        </View>
                         <Text numberOfLines={1} style={styles.issuerLabel}>
-                            {token.getFormattedIssuer(undefined, 20)}
+                            {token.getFormattedIssuer(selfIssued ? token.currency.issuer : undefined, 20, 12)}
                         </Text>
                     </View>
                 </View>
                 <View style={[
-                    styles.balanceContainer,
+                    onHoldersPress ? styles.issuedBalance : styles.balanceContainer,
                     AppStyles.column,
                     AppStyles.rightAligned,
                     AppStyles.centerContent,

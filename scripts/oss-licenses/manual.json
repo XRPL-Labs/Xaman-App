@@ -1,0 +1,375 @@
+{
+    "about": "Hand-kept part of the Open Source Licenses list (issue 645). scripts/oss-licenses.js reads it. scope (issue 678): base = part of React Native, transitive = inside a binary of another party; not shown. No scope = shown. components: what is in this repository or inside a prebuilt binary and has no lock file. npm / pods / maven: a licence text or a licence name for a component that ships without one (the key is a name; for Android libraries of one project, a group that ends with *). notListed: components and font files (font:<file name>) that ship and are not in the list. Every other entry says why. texts/SOURCES.md says where each text file comes from.",
+    "components": [
+        {
+            "name": "scrypt",
+            "version": "cbdef576",
+            "licence": "BSD-2-Clause",
+            "platform": "ios",
+            "kind": "vendored",
+            "origin": "https://github.com/Tarsnap/scrypt, reference implementation",
+            "texts": ["ios/Xaman/Libs/Security/Crypto/vendor/scrypt/COPYRIGHT"],
+            "present": ["ios/Xaman/Libs/Security/Crypto/vendor/scrypt/crypto_scrypt-ref.c"]
+        },
+        {
+            "name": "Argon2",
+            "version": "f57e61e1",
+            "licence": "CC0-1.0 OR Apache-2.0",
+            "platform": "ios",
+            "kind": "vendored",
+            "origin": "https://github.com/P-H-C/phc-winner-argon2, reference implementation",
+            "texts": ["ios/Xaman/Libs/Security/Crypto/vendor/argon2/LICENSE"],
+            "present": ["ios/Xaman/Libs/Security/Crypto/vendor/argon2/src/argon2.c"]
+        },
+        {
+            "name": "pqov (UOV signatures)",
+            "version": "fac2ec1f",
+            "licence": "CC0-1.0 OR Apache-2.0",
+            "platform": "both",
+            "kind": "vendored",
+            "origin": "https://github.com/pqov/pqov. Its LICENSE file names the two licences; their texts are the fixed texts",
+            "texts": [
+                "ios/Xaman/Libs/Security/Crypto/vendor/pqov/LICENSE",
+                "scripts/oss-licenses/texts/CC0-1.0.txt",
+                "scripts/oss-licenses/texts/Apache-2.0.txt"
+            ],
+            "present": ["ios/Xaman/Libs/Security/Crypto/vendor/pqov/src"]
+        },
+        {
+            "name": "Fixsliced AES (in pqov)",
+            "version": "",
+            "licence": "MIT",
+            "platform": "both",
+            "kind": "vendored",
+            "origin": "https://github.com/aadomn/aes, LICENSE (the files in pqov have no licence text)",
+            "texts": ["scripts/oss-licenses/texts/upstream/aes-fixsliced.txt"],
+            "present": ["ios/Xaman/Libs/Security/Crypto/vendor/pqov/utils/aes128_4r_ffs.c"]
+        },
+        {
+            "name": "mldsa-native",
+            "version": "2.1.0",
+            "licence": "Apache-2.0 OR ISC OR MIT",
+            "platform": "both",
+            "kind": "vendored",
+            "origin": "https://github.com/pq-code-package/mldsa-native",
+            "texts": ["ios/Xaman/Libs/Security/Crypto/vendor/mldsa-native/LICENSE"],
+            "present": ["ios/Xaman/Libs/Security/Crypto/vendor/mldsa-native/mldsa"]
+        },
+        {
+            "name": "libsecp256k1 (in the Tangem SDK)",
+            "version": "",
+            "licence": "MIT",
+            "platform": "ios",
+            "kind": "vendored",
+            "origin": "the copy inside vendor/tangem/ios/TangemSdk",
+            "texts": ["vendor/tangem/licenses/secp256k1-COPYING.txt"],
+            "present": ["vendor/tangem/ios/TangemSdk/TangemSdk/TangemSdk/Crypto/secp256k1"]
+        },
+        {
+            "name": "Toast",
+            "version": "",
+            "licence": "MIT",
+            "platform": "ios",
+            "kind": "vendored",
+            "origin": "the notice at the head of ios/Xaman/Libs/UI/ToastView/UIView+Toast.h",
+            "texts": ["scripts/oss-licenses/texts/upstream/toast.txt"],
+            "present": ["text:ios/Xaman/Libs/UI/ToastView/UIView+Toast.h::Charles Scalesse"]
+        },
+        {
+            "name": "QRCodeGenerator",
+            "version": "",
+            "licence": "MIT",
+            "platform": "ios",
+            "kind": "vendored",
+            "origin": "the notice at the head of ios/Xaman/Libs/UI/QRCodeView/QRCodeGenerator/QRCodeGenerator.h",
+            "texts": ["scripts/oss-licenses/texts/upstream/qrcodegenerator.txt"],
+            "present": ["text:ios/Xaman/Libs/UI/QRCodeView/QRCodeGenerator/QRCodeGenerator.h::Giovanni Scarrone"]
+        },
+        {
+            "name": "react-native-keychain (parts)",
+            "version": "",
+            "licence": "MIT",
+            "platform": "both",
+            "kind": "vendored",
+            "origin": "https://github.com/oblador/react-native-keychain, LICENSE (the files that come from it name the project and have no licence text)",
+            "texts": ["scripts/oss-licenses/texts/upstream/react-native-keychain.txt"],
+            "present": [
+                "text:ios/Xaman/Libs/Security/Vault/Storage/Keychain.m::Joel Arvidsson",
+                "text:android/app/src/main/java/libs/security/vault/storage/PrefsStorage.java::Joel Arvidsson"
+            ]
+        },
+        {
+            "name": "react-native-blur (parts)",
+            "version": "",
+            "licence": "MIT",
+            "platform": "ios",
+            "kind": "vendored",
+            "origin": "https://github.com/Kureev/react-native-blur, LICENSE (the file that comes from it names the project and has no licence text)",
+            "texts": ["scripts/oss-licenses/texts/upstream/react-native-blur.txt"],
+            "present": ["text:ios/Xaman/Libs/UI/BlurView/BlurViewManager.m::react-native-blur"]
+        },
+        {
+            "name": "react-native-haptic-feedback (parts)",
+            "version": "",
+            "licence": "MIT",
+            "platform": "both",
+            "kind": "vendored",
+            "origin": "https://github.com/junina-de/react-native-haptic-feedback, LICENSE (the files that come from it name the project and have no licence text)",
+            "texts": ["scripts/oss-licenses/texts/upstream/react-native-haptic-feedback.txt"],
+            "present": [
+                "text:ios/Xaman/Libs/UI/HapticFeedback/HapticFeedback.m::react-native-haptic-feedback",
+                "text:android/app/src/main/java/libs/ui/HapticFeedbackModule.java::react-native-haptic-feedback"
+            ]
+        },
+        {
+            "name": "react-native-action-sheet (parts)",
+            "version": "",
+            "licence": "MIT",
+            "platform": "android",
+            "kind": "vendored",
+            "origin": "https://github.com/yfuks/react-native-action-sheet, LICENSE (the file that comes from it names the project and has no licence text)",
+            "texts": ["scripts/oss-licenses/texts/upstream/react-native-action-sheet.txt"],
+            "present": ["text:android/app/src/main/java/libs/ui/ActionSheetModule.java::react-native-action-sheet"]
+        },
+        {
+            "name": "ShortcutBadger (parts)",
+            "version": "",
+            "licence": "Apache-2.0",
+            "platform": "android",
+            "kind": "vendored",
+            "origin": "https://github.com/leolin310148/ShortcutBadger, LICENSE (the file that comes from it names the project and has no licence text)",
+            "texts": ["scripts/oss-licenses/texts/upstream/shortcutbadger-notice.txt", "scripts/oss-licenses/texts/Apache-2.0.txt"],
+            "present": ["text:android/app/src/main/java/libs/notification/NotificationBadge.java::ShortcutBadger"]
+        },
+        {
+            "name": "Android Open Source Project (edit text drawable)",
+            "version": "",
+            "licence": "Apache-2.0",
+            "platform": "android",
+            "kind": "vendored",
+            "copyright": ["Copyright (C) 2014 The Android Open Source Project"],
+            "origin": "the notice at the head of android/app/src/main/res/drawable/rn_edit_text_material.xml",
+            "texts": ["scripts/oss-licenses/texts/Apache-2.0.txt"],
+            "present": ["text:android/app/src/main/res/drawable/rn_edit_text_material.xml::The Android Open Source Project"]
+        },
+        {
+            "name": "Public Suffix List",
+            "version": "2026-10-22",
+            "licence": "MPL-2.0",
+            "platform": "both",
+            "kind": "data",
+            "origin": "https://publicsuffix.org/list/public_suffix_list.dat. The notice is in the repository; the MPL-2.0 text is the fixed text",
+            "texts": ["src/common/libs/xapp/publicSuffixRules.NOTICE", "scripts/oss-licenses/texts/MPL-2.0.txt"],
+            "present": ["src/common/libs/xapp/publicSuffixRules.json", "text:src/common/libs/xapp/publicSuffixRules.NOTICE::version 2026-10-22"]
+        },
+        {
+            "name": "Lucide (icons)",
+            "version": "0.468.0",
+            "licence": "ISC",
+            "platform": "both",
+            "kind": "icons",
+            "origin": "https://github.com/lucide-icons/lucide (scripts/xapp-store-assets)",
+            "texts": ["scripts/xapp-store-assets/LICENSE-Lucide"],
+            "present": ["text:scripts/xapp-store-assets/source-provenance.json::\"version\": \"0.468.0\""]
+        },
+        {
+            "name": "Feather (icons)",
+            "version": "4.29.2",
+            "licence": "MIT",
+            "platform": "both",
+            "kind": "icons",
+            "origin": "https://github.com/feathericons/feather (Lucide comes from it; scripts/xapp-store-assets)",
+            "texts": ["scripts/xapp-store-assets/LICENSE-Feather"],
+            "present": ["text:scripts/xapp-store-assets/source-provenance.json::feather/blob/v4.29.2/LICENSE"]
+        },
+        {
+            "name": "Ubuntu Mono (font)",
+            "version": "0.80",
+            "licence": "UFL-1.0",
+            "platform": "both",
+            "kind": "font",
+            "copyright": ["Copyright 2011 Canonical Ltd."],
+            "origin": "the font files name the Ubuntu Font Licence 1.0; its text is the fixed text. The copyright line is in the font files",
+            "texts": ["scripts/oss-licenses/texts/UFL-1.0.txt"],
+            "fonts": ["UbuntuMono-*"],
+            "present": ["ios/Xaman/Fonts/UbuntuMono-Regular.ttf", "android/app/src/main/assets/fonts/UbuntuMono-Regular.ttf"]
+        },
+        {
+            "name": "react-native",
+            "scope": "base",
+            "version": "0.74.2",
+            "licence": "MIT",
+            "platform": "android",
+            "kind": "prebuilt",
+            "origin": "android/app/libs/ReactAndroid-release.aar is a build of React Native 0.74.2 (android/app/libs/readme.txt)",
+            "texts": ["npm:react-native"],
+            "covers": ["ReactAndroid-release.aar"],
+            "present": ["text:android/app/build.gradle::libs/ReactAndroid-release.aar", "text:package.json::\"react-native\": \"0.74.2\""]
+        },
+        {
+            "name": "hermes-engine",
+            "scope": "base",
+            "version": "0.74.2",
+            "licence": "MIT",
+            "platform": "android",
+            "kind": "prebuilt",
+            "origin": "android/app/libs/hermes-engine-release.aar is a build of Hermes for React Native 0.74.2. Text: https://github.com/facebook/hermes, LICENSE at the tag of that release",
+            "texts": ["scripts/oss-licenses/texts/upstream/hermes.txt"],
+            "covers": ["hermes-engine-release.aar"],
+            "present": ["text:android/app/build.gradle::libs/hermes-engine-release.aar", "text:package.json::\"react-native\": \"0.74.2\""]
+        },
+        {
+            "name": "boost",
+            "scope": "base",
+            "version": "1.83.0",
+            "licence": "BSL-1.0",
+            "platform": "android",
+            "kind": "prebuilt",
+            "origin": "inside the React Native Android library (node_modules/react-native/gradle/libs.versions.toml). Text: the file of the same version in the iOS pod",
+            "texts": ["scripts/oss-licenses/texts/upstream/boost.txt"],
+            "present": ["text:android/app/build.gradle::libs/ReactAndroid-release.aar", "text:package.json::\"react-native\": \"0.74.2\""]
+        },
+        {
+            "name": "DoubleConversion",
+            "scope": "base",
+            "version": "1.1.6",
+            "licence": "BSD-3-Clause",
+            "platform": "android",
+            "kind": "prebuilt",
+            "origin": "inside the React Native Android library (node_modules/react-native/gradle/libs.versions.toml). Text: the file of the same version in the iOS pod",
+            "texts": ["scripts/oss-licenses/texts/upstream/double-conversion.txt"],
+            "present": ["text:android/app/build.gradle::libs/ReactAndroid-release.aar", "text:package.json::\"react-native\": \"0.74.2\""]
+        },
+        {
+            "name": "fmt",
+            "scope": "base",
+            "version": "9.1.0",
+            "licence": "MIT",
+            "platform": "android",
+            "kind": "prebuilt",
+            "origin": "inside the React Native Android library (node_modules/react-native/gradle/libs.versions.toml). Text: the file of the same version in the iOS pod",
+            "texts": ["scripts/oss-licenses/texts/upstream/fmt.txt"],
+            "present": ["text:android/app/build.gradle::libs/ReactAndroid-release.aar", "text:package.json::\"react-native\": \"0.74.2\""]
+        },
+        {
+            "name": "glog",
+            "scope": "base",
+            "version": "0.3.5",
+            "licence": "BSD-3-Clause",
+            "platform": "android",
+            "kind": "prebuilt",
+            "origin": "inside the React Native Android library (node_modules/react-native/gradle/libs.versions.toml). Text: the file of the same version in the iOS pod",
+            "texts": ["scripts/oss-licenses/texts/upstream/glog.txt"],
+            "present": ["text:android/app/build.gradle::libs/ReactAndroid-release.aar", "text:package.json::\"react-native\": \"0.74.2\""]
+        },
+        {
+            "name": "folly",
+            "scope": "base",
+            "version": "2024.01.01.00",
+            "licence": "Apache-2.0",
+            "platform": "android",
+            "kind": "prebuilt",
+            "origin": "inside the React Native Android library (node_modules/react-native/gradle/libs.versions.toml)",
+            "texts": ["scripts/oss-licenses/texts/Apache-2.0.txt"],
+            "present": ["text:android/app/build.gradle::libs/ReactAndroid-release.aar", "text:package.json::\"react-native\": \"0.74.2\""]
+        },
+        {
+            "name": "Realm Core",
+            "version": "14.12.0",
+            "licence": "Apache-2.0",
+            "platform": "both",
+            "kind": "prebuilt",
+            "origin": "the database library inside the realm package 12.13.0. Texts: https://github.com/realm/realm-core at the commit that realm 12.13.0 names (LICENSE = Apache-2.0, THIRD-PARTY-NOTICES)",
+            "texts": ["scripts/oss-licenses/texts/Apache-2.0.txt", "scripts/oss-licenses/texts/upstream/realm-core-third-party-notices.txt"],
+            "present": ["text:package.json::\"realm\": \"12.13.0\""]
+        },
+        {
+            "name": "OpenSSL (in Realm Core)",
+            "scope": "transitive",
+            "version": "3.3.1",
+            "licence": "Apache-2.0",
+            "platform": "android",
+            "kind": "prebuilt",
+            "origin": "the Android library of Realm Core 14.12.0 has OpenSSL 3.3.1 inside (dependencies.yml of realm-core)",
+            "texts": ["scripts/oss-licenses/texts/Apache-2.0.txt"],
+            "present": ["text:package.json::\"realm\": \"12.13.0\""]
+        },
+        {
+            "name": "libjpeg-turbo (in Fresco)",
+            "scope": "transitive",
+            "version": "2.1.5.1",
+            "licence": "IJG AND BSD-3-Clause AND Zlib",
+            "platform": "android",
+            "kind": "prebuilt",
+            "origin": "inside the native libraries of Fresco 3.6.0 (gradle.properties of Fresco). Text: https://github.com/libjpeg-turbo/libjpeg-turbo, LICENSE.md at 2.1.5.1",
+            "texts": ["scripts/oss-licenses/texts/upstream/libjpeg-turbo.txt"],
+            "present": ["text:android/app/build.gradle::com.facebook.fresco:imagepipeline:3.6.0"]
+        },
+        {
+            "name": "giflib (in Fresco)",
+            "scope": "transitive",
+            "version": "5.2.1",
+            "licence": "MIT",
+            "platform": "android",
+            "kind": "prebuilt",
+            "origin": "inside the native library of Fresco 3.6.0 animated-gif (gradle.properties of Fresco). Text: the COPYING file of giflib",
+            "texts": ["scripts/oss-licenses/texts/upstream/giflib.txt"],
+            "present": ["text:android/app/build.gradle::com.facebook.fresco:animated-gif:3.6.0"]
+        }
+    ],
+    "npm": {
+        "@react-native/assets-registry": { "textFrom": "npm:react-native", "reason": "published from the React Native repository; the package has no licence file" },
+        "@react-native/js-polyfills": { "textFrom": "npm:react-native", "reason": "published from the React Native repository; the package has no licence file" },
+        "@react-native/normalize-colors": { "textFrom": "npm:react-native", "reason": "published from the React Native repository; the package has no licence file" },
+        "@react-native/virtualized-lists": { "textFrom": "npm:react-native", "reason": "published from the React Native repository; the package has no licence file" },
+        "react-devtools-core": { "textFrom": "npm:react", "reason": "published from the React repository; the package has no licence file" },
+        "metro-runtime": { "texts": ["scripts/oss-licenses/texts/upstream/metro.txt"], "reason": "the package has no licence file; text of its repository at v0.80.3" },
+        "expo": { "texts": ["scripts/oss-licenses/texts/upstream/expo.txt"], "reason": "the package has no licence file; text of the Expo repository at sdk-51" },
+        "expo-asset": { "texts": ["scripts/oss-licenses/texts/upstream/expo.txt"], "reason": "the package has no licence file; text of the Expo repository at sdk-51" },
+        "expo-constants": { "texts": ["scripts/oss-licenses/texts/upstream/expo.txt"], "reason": "the package has no licence file; text of the Expo repository at sdk-51" },
+        "expo-eas-client": { "texts": ["scripts/oss-licenses/texts/upstream/expo.txt"], "reason": "the package has no licence file; text of the Expo repository at sdk-51" },
+        "expo-file-system": { "texts": ["scripts/oss-licenses/texts/upstream/expo.txt"], "reason": "the package has no licence file; text of the Expo repository at sdk-51" },
+        "expo-font": { "texts": ["scripts/oss-licenses/texts/upstream/expo.txt"], "reason": "the package has no licence file; text of the Expo repository at sdk-51" },
+        "expo-json-utils": { "texts": ["scripts/oss-licenses/texts/upstream/expo.txt"], "reason": "the package has no licence file; text of the Expo repository at sdk-51" },
+        "expo-keep-awake": { "texts": ["scripts/oss-licenses/texts/upstream/expo.txt"], "reason": "the package has no licence file; text of the Expo repository at sdk-51" },
+        "expo-manifests": { "texts": ["scripts/oss-licenses/texts/upstream/expo.txt"], "reason": "the package has no licence file; text of the Expo repository at sdk-51" },
+        "expo-modules-core": { "texts": ["scripts/oss-licenses/texts/upstream/expo.txt"], "reason": "the package has no licence file; text of the Expo repository at sdk-51" },
+        "expo-structured-headers": { "texts": ["scripts/oss-licenses/texts/upstream/expo.txt"], "reason": "the package has no licence file; text of the Expo repository at sdk-51" },
+        "expo-updates": { "texts": ["scripts/oss-licenses/texts/upstream/expo.txt"], "reason": "the package has no licence file; text of the Expo repository at sdk-51" },
+        "expo-updates-interface": { "texts": ["scripts/oss-licenses/texts/upstream/expo.txt"], "reason": "the package has no licence file; text of the Expo repository at sdk-51" },
+        "react-native-vision-camera": { "texts": ["scripts/oss-licenses/texts/upstream/react-native-vision-camera.txt"], "reason": "the package has no licence file; text of its repository at v4.6.4" },
+        "bs58": { "texts": ["scripts/oss-licenses/texts/upstream/bs58.txt"], "reason": "the package has no licence file; text of its repository" },
+        "ripple-lib-transactionparser": { "licence": "ISC", "texts": ["scripts/oss-licenses/texts/notes/ripple-lib-transactionparser.txt"], "reason": "the package states ISC; the package and its repository have no licence text. The entry shows a note" },
+        "@realm/fetch": { "licence": "Apache-2.0", "texts": ["scripts/oss-licenses/texts/notes/realm-fetch.txt", "scripts/oss-licenses/texts/Apache-2.0.txt"], "reason": "the package states no licence; it is part of the realm-js repository (Apache-2.0)" }
+    },
+    "pods": {},
+    "maven": {
+        "com.facebook.fresco:*": { "texts": ["scripts/oss-licenses/texts/upstream/fresco.txt"], "reason": "the POM names MIT with a link; text of the Fresco repository at v3.6.0" },
+        "com.facebook.infer.annotation:infer-annotation": { "texts": ["scripts/oss-licenses/texts/upstream/infer.txt"], "reason": "the POM names MIT with a link; text of the Infer repository" },
+        "com.facebook.yoga:proguard-annotations": { "texts": ["scripts/oss-licenses/texts/upstream/yoga.txt"], "reason": "the POM names MIT with a link; text of the Yoga repository at v1.19.0" },
+        "com.github.Dimezis:BlurView": { "licence": "Apache-2.0", "reason": "the POM names no licence; LICENSE.md of the repository at version-2.0.6 is Apache-2.0" },
+        "com.github.wix-playground:reflow-animator": { "licence": "Apache-2.0", "reason": "the POM names no licence; LICENSE of the repository is Apache-2.0" },
+        "com.github.tangem.tangem-sdk-android:*": { "texts": ["vendor/tangem/licenses/android-3.7.2-MIT.txt"], "reason": "the archives have no licence file; the text is in vendor/tangem/licenses" },
+        "com.madgag.spongycastle:*": { "texts": ["scripts/oss-licenses/texts/upstream/spongycastle-1.58.txt"], "reason": "the POM names the Bouncy Castle Licence with a link; LICENSE.html of the repository at sc-v1.58.0.0, as text" },
+        "org.bouncycastle:*": { "texts": ["scripts/oss-licenses/texts/upstream/bouncycastle-1.76.txt"], "reason": "the POM names the Bouncy Castle Licence with a link; LICENSE.html of the repository at r1rv76, as text" },
+        "com.parse.bolts:bolts-tasks": { "texts": ["scripts/oss-licenses/texts/upstream/bolts-android.txt"], "reason": "the POM names a BSD licence with a link; text of the repository at 1.4.0" },
+        "com.skyfishjy.ripplebackground:library": { "texts": ["scripts/oss-licenses/texts/upstream/android-ripple-background.txt"], "reason": "the POM names MIT; text of the repository" },
+        "org.brotli:dec": { "texts": ["scripts/oss-licenses/texts/upstream/brotli.txt"], "reason": "the POM names MIT; text of the Brotli repository" },
+        "androidx.datastore:datastore-preferences-external-protobuf": { "texts": ["scripts/oss-licenses/texts/upstream/protobuf.txt"], "reason": "the POM names BSD-3-Clause; it is a copy of Protocol Buffers, text of that repository" },
+        "androidx.camera:camera-core": { "texts": ["scripts/oss-licenses/texts/upstream/libyuv.txt"], "reason": "the POM names a second licence (BSD, libyuv) that is not in the archive; text of the libyuv repository" }
+    },
+    "notListed": [
+        { "match": "font:Proxima*", "reason": "not open source: used under its own terms" },
+        { "match": "pod:FirebaseAnalytics", "reason": "not open source: used under its own terms" },
+        { "match": "pod:GoogleAppMeasurement", "reason": "not open source: used under its own terms" },
+        { "match": "maven:com.google.android.gms:*", "reason": "not open source: used under its own terms" },
+        { "match": "maven:com.google.mlkit:*", "reason": "not open source: used under its own terms" },
+        { "match": "maven:com.google.android.play:*", "reason": "not open source: used under its own terms" },
+        { "match": "maven:com.android.billingclient:billing", "reason": "not open source: used under its own terms" },
+        { "match": "maven:com.google.android.libraries.identity.googleid:googleid", "reason": "not open source: used under its own terms" },
+        { "match": "maven:com.google.android.odml:image", "reason": "not open source: used under its own terms" },
+        { "match": "maven:com.google.firebase:firebase-analytics*", "reason": "not open source: used under its own terms" },
+        { "match": "maven:com.google.firebase:firebase-iid-interop", "reason": "not open source: used under its own terms" },
+        { "match": "maven:com.google.firebase:firebase-measurement-connector", "reason": "not open source: used under its own terms" }
+    ]
+}

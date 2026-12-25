@@ -4,9 +4,7 @@
  * and show status of submitting the transaction to the ledger
  */
 
-// FIXME: refactor this screen and other similar screens
-
-import React, { Component, Fragment } from 'react';
+import React, { Component } from 'react';
 import {
     View,
     Text,
@@ -19,20 +17,19 @@ import {
 
 import { AppScreens } from '@common/constants';
 
-import { Toast } from '@common/helpers/interface';
 import { Navigator } from '@common/helpers/navigator';
-import { Clipboard } from '@common/helpers/clipboard';
 
 import { LedgerService, StyleService, NetworkService } from '@services';
 import { SubmitResultType, VerifyResultType } from '@common/libs/ledger/types';
 
 // components
-import { Footer, Button, Icon, Spacer, LoadingIndicator } from '@components/General';
+import { Icon, Spacer, LoadingIndicator } from '@components/General';
+import TransactionOutcome, { ResultMessage, TransactionID } from '@components/Modules/TransactionOutcome';
 
 import Localize from '@locale';
 
 // style
-import { AppStyles, AppColors } from '@theme';
+import { AppStyles } from '@theme';
 import styles from './styles';
 
 /* types ==================================================================== */
@@ -158,127 +155,25 @@ class SubmitModal extends Component<Props, State> {
     renderResult = () => {
         const { verifyResult, submitResult } = this.state;
 
-        const isQueued = submitResult?.engineResult === 'terQUEUED';
-
-        const containerStyle = verifyResult?.success
-            ? styles.containerSuccess
-            : isQueued
-            ? styles.containerQueued
-            : styles.containerFailed;
-        
-        const btnBgColor = verifyResult?.success
-            ? AppColors.green
-            : isQueued
-            ? AppColors.blue
-            : AppColors.red;
-
-        const txtColor = verifyResult?.success
-            ? AppStyles.colorGreen
-            : isQueued
-            ? AppStyles.colorBlue
-            : AppStyles.colorRed;
+        // A pre-signed submission has its own precedence: verification wins over a queued submit.
+        const kind = verifyResult?.success
+            ? 'confirmed'
+            : submitResult?.engineResult === 'terQUEUED'
+              ? 'queued'
+              : 'failed';
+        const hash = verifyResult?.transaction?.hash;
 
         return (
-            <SafeAreaView
+            <TransactionOutcome
+                screen={AppScreens.Modal.Submit}
                 testID="result-view"
-                style={[AppStyles.container, containerStyle]}
+                kind={kind}
+                subtitle={NetworkService.getNetwork().name}
+                onFinish={this.handleClose}
             >
-                <View style={[AppStyles.flex1, AppStyles.centerContent, AppStyles.centerContent]}>
-                    {verifyResult?.success ? (
-                        <Fragment key="success">
-                            <Text
-                                style={[
-                                    AppStyles.h3,
-                                    AppStyles.strong,
-                                    txtColor,
-                                    AppStyles.textCenterAligned,
-                                ]}
-                            >
-                                {Localize.t('send.submittingDone')}
-                            </Text>
-                            <Text
-                                style={[AppStyles.p, AppStyles.bold, txtColor, AppStyles.textCenterAligned]}
-                            >
-                                {Localize.t('send.transactionSubmittedSuccessfully')}
-                            </Text>
-                        </Fragment>
-                    ) : (
-                        isQueued ? (
-                            <Fragment key="failed">
-                                <Text style={[AppStyles.h3, AppStyles.strong, txtColor]}>
-                                    {Localize.t('send.txResultQueued')}
-                                </Text>
-                                <Text
-                                    style={[AppStyles.p, AppStyles.bold, txtColor, AppStyles.textCenterAligned]}
-                                >
-                                    {Localize.t('send.txResultQueuedExplain')}
-                                </Text>
-                            </Fragment>
-                        ) : (
-                            <Fragment key="failed">
-                                <Text style={[AppStyles.h3, AppStyles.strong, txtColor]}>
-                                    {Localize.t('send.submitFailed')}
-                                </Text>
-                                <Text
-                                    style={[AppStyles.p, AppStyles.bold, txtColor, AppStyles.textCenterAligned]}
-                                >
-                                    {Localize.t('send.somethingWentWrong')}
-                                </Text>
-                            </Fragment>
-                        )
-                    )}
-                </View>
-
-                <View style={AppStyles.flex3}>
-                    <View style={styles.detailsCard}>
-                        <Text style={[AppStyles.subtext, AppStyles.bold]}>{Localize.t('global.code')}:</Text>
-                        <Spacer />
-                        <Text style={[AppStyles.p, AppStyles.monoBold]}>{submitResult?.engineResult || '-'}</Text>
-
-                        <Spacer />
-                        <View style={AppStyles.hr} />
-                        <Spacer />
-                        <Text style={[AppStyles.subtext, AppStyles.bold]}>{Localize.t('global.description')}:</Text>
-                        <Spacer />
-
-                        <Text style={[AppStyles.subtext]}>{submitResult?.message}</Text>
-                        <Spacer />
-
-                        {verifyResult?.transaction && (
-                            <>
-                                <View style={AppStyles.hr} />
-                                <Spacer />
-
-                                <Text style={[AppStyles.subtext, AppStyles.bold]}>
-                                    {Localize.t('send.transactionID')}:
-                                </Text>
-                                <Spacer />
-                                <Text style={AppStyles.subtext}>{verifyResult.transaction.hash}</Text>
-
-                                <Spacer size={50} />
-                                <Button
-                                    secondary
-                                    roundedSmall
-                                    label={Localize.t('global.copy')}
-                                    style={AppStyles.stretchSelf}
-                                    onPress={() => {
-                                        Clipboard.setString(verifyResult.transaction.hash);
-                                        Toast(Localize.t('send.txIdCopiedToClipboard'));
-                                    }}
-                                />
-                            </>
-                        )}
-                    </View>
-                </View>
-
-                <Footer>
-                    <Button
-                        onPress={this.handleClose}
-                        style={{ backgroundColor: btnBgColor }}
-                        label={Localize.t('global.close')}
-                    />
-                </Footer>
-            </SafeAreaView>
+                <ResultMessage code={submitResult?.engineResult} message={submitResult?.message} />
+                {!!hash && <TransactionID hash={hash} />}
+            </TransactionOutcome>
         );
     };
 

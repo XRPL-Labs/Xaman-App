@@ -6,6 +6,7 @@ import { MutationsMixin } from '@common/libs/ledger/mixin';
 
 import { OfferCreate, OfferCreateInfo } from '../OfferCreate';
 import offerCreateTemplates from './fixtures/OfferCreateTx.json';
+import realCases from '../../__tests__/fixtures/OfferCreateThirdPartyCases.json';
 
 jest.mock('@services/NetworkService');
 
@@ -428,6 +429,57 @@ The exchange rate for this offer is 674274.1104345 SOLO/XRP`;
                     },
                 });
             });
+        });
+    });
+
+    // The OfferCreate of another account. Real transactions with their real results (see the note in the
+    // fixture). "Swapped tokens" only when the transaction traded for the account that looks at it.
+    describe('Info: the OfferCreate of another account', () => {
+        const Mixed = MutationsMixin(OfferCreate);
+        const SWAPPED = Localize.t('events.exchangedAssets');
+        const CREATE = Localize.t('events.createOffer');
+        const of = (entry: { tx: any; meta: any }) => new Mixed(entry.tx, entry.meta);
+        const labelFor = (entry: { tx: any; meta: any }, viewer: string) =>
+            new OfferCreateInfo(of(entry), { address: viewer } as any).getEventsLabel();
+        const changesOf = (entry: { tx: any; meta: any }, viewer: string) => {
+            const changes = of(entry).BalanceChange(viewer);
+            return changes.INC.length + changes.DEC.length;
+        };
+        const removedOfferOf = (entry: { meta: any }, viewer: string) =>
+            entry.meta.AffectedNodes.some(
+                (node: any) =>
+                    node.DeletedNode?.LedgerEntryType === 'Offer' && node.DeletedNode.FinalFields.Account === viewer,
+            );
+
+        it('it only removes an offer of the account (no balance change): "Create offer", not "Swapped tokens"', () => {
+            const { removesOnly } = realCases;
+            expect(removesOnly.tx.Account).not.toBe(removesOnly.viewerRemoved);
+            expect(removedOfferOf(removesOnly, removesOnly.viewerRemoved)).toBe(true);
+            expect(changesOf(removesOnly, removesOnly.viewerRemoved)).toBe(0);
+            // the status alone says "partially filled" for every account that is not the sender
+            expect(of(removesOnly).GetOfferStatus(removesOnly.viewerRemoved)).toBe('PARTIALLY_FILLED');
+
+            expect(labelFor(removesOnly, removesOnly.viewerRemoved)).toEqual(CREATE);
+            expect(CREATE).toEqual('Create offer');
+        });
+
+        it('it trades with the offer of the account: "Swapped tokens", as before', () => {
+            const { tradesAndRemoves } = realCases;
+            expect(changesOf(tradesAndRemoves, tradesAndRemoves.viewerTraded)).toBeGreaterThan(0);
+            expect(labelFor(tradesAndRemoves, tradesAndRemoves.viewerTraded)).toEqual(SWAPPED);
+            // in the same transaction: the offer of another account is only removed
+            expect(removedOfferOf(tradesAndRemoves, tradesAndRemoves.viewerRemoved)).toBe(true);
+            expect(changesOf(tradesAndRemoves, tradesAndRemoves.viewerRemoved)).toBe(0);
+            expect(labelFor(tradesAndRemoves, tradesAndRemoves.viewerRemoved)).toEqual(CREATE);
+        });
+
+        it('the label of the sender does not change: from the status of its offer', () => {
+            const { removesOnly } = realCases;
+            const status = of(removesOnly).GetOfferStatus(removesOnly.tx.Account);
+            expect(labelFor(removesOnly, removesOnly.tx.Account)).toEqual(
+                ['FILLED', 'PARTIALLY_FILLED'].includes(status) ? SWAPPED : CREATE,
+            );
+            expect(status).toBe('CREATED');
         });
     });
 

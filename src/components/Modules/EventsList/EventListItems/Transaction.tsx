@@ -36,9 +36,15 @@ import * as Blocks from './Blocks';
 import { AppSizes, AppStyles } from '@theme';
 import styles from './styles';
 import lpStyles from '@components/Modules/AssetsList/Tokens/TokenItem/styles';
+import ContactRepository from '@store/repositories/contact';
 import trustLine from '@store/repositories/trustLine';
-import { OperationActions } from '@common/libs/ledger/parser/types';
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
+
+import { ContactAddressSource, createContactAddressFanout } from './contactAddressFanout';
+import { hasOwnEffect, hasRightColumnContent, thirdPartyTitle } from './thirdParty';
+
+// One subscription for the whole list. Rows compare the address themselves.
+const contactAddressChanges = createContactAddressFanout(ContactRepository as unknown as ContactAddressSource);
 
 /* types ==================================================================== */
 export interface cachedTokenDetailsState {
@@ -80,6 +86,10 @@ class TransactionItem extends Component<Props, State> {
 
     private mounted = false;
 
+    private resolveGeneration = 0;
+
+    private unsubscribeContact?: () => void;
+
     constructor(props: Props) {
         super(props);
 
@@ -97,18 +107,16 @@ class TransactionItem extends Component<Props, State> {
     }
 
     shouldComponentUpdate(nextProps: Props, nextState: State) {
-        // const { item, timestamp } = this.props;
-        // const { isLoading, participant, explainer } = this.state;
-        const { isLoading, cachedTokenDetails, vaultInfo } = this.state;
+        const { isLoading, cachedTokenDetails, vaultInfo, participant } = this.state;
 
         return (
-            // !isEqual(nextProps.item?.hash, item?.hash) ||
             !isEqual(nextState.isLoading, isLoading) ||
             !isEqual(nextState.cachedTokenDetails.account, cachedTokenDetails.account) ||
-            !isEqual(nextState.vaultInfo, vaultInfo)
-            // !isEqual(nextState.participant, participant) ||
-            // !isEqual(nextState.explainer, explainer) // ||
-            // !isEqual(nextProps.timestamp, timestamp)
+            !isEqual(nextState.vaultInfo, vaultInfo) ||
+            nextState.participant?.name !== participant?.name ||
+            nextState.participant?.address !== participant?.address ||
+            nextState.cachedTokenDetails.title !== cachedTokenDetails.title ||
+            nextState.cachedTokenDetails.icon !== cachedTokenDetails.icon
         );
     }
 
@@ -118,6 +126,8 @@ class TransactionItem extends Component<Props, State> {
 
         // fetch recipient details
         InteractionManager.runAfterInteractions(this.setDetails);
+        // Same function reference for the life of this row, removed on unmount.
+        this.unsubscribeContact = contactAddressChanges.subscribe(this.onContactAddress);
     }
 
     componentDidUpdate(prevProps: Props) {
@@ -131,9 +141,66 @@ class TransactionItem extends Component<Props, State> {
 
     componentWillUnmount() {
         this.mounted = false;
+        this.unsubscribeContact?.();
+        this.unsubscribeContact = undefined;
     }
 
+    private beginResolve = () => {
+        this.resolveGeneration += 1;
+        return this.resolveGeneration;
+    };
+
+    private isCurrentResolve = (generation: number) => {
+        return this.mounted && generation === this.resolveGeneration;
+    };
+
+    // Address book add/rename/remove. Other rows keep the name they already resolved.
+    private onContactAddress = (address: string) => {
+        const { participant } = this.state;
+        if (!this.mounted || address !== participant?.address) {
+            return;
+        }
+
+        this.refreshMatchingParticipant();
+    };
+
+    private refreshMatchingParticipant = () => {
+        const { participant } = this.state;
+        const address = participant?.address;
+        const tag = participant?.tag;
+        if (!address) {
+            return;
+        }
+
+        const generation = this.beginResolve();
+
+        ResolverService.getAccountName(address, tag)
+            .then((resp) => {
+                if (!this.isCurrentResolve(generation) || resp?.address !== address) {
+                    return;
+                }
+
+                // Compare with the previous participant before setState can commit.
+                this.getTokenDetails(resp);
+                this.setState({
+                    participant: resp,
+                    isLoading: false,
+                });
+            })
+            .catch(() => {
+                const { isLoading } = this.state;
+                if (this.isCurrentResolve(generation) && isLoading) {
+                    this.setState({ isLoading: false });
+                }
+            });
+    };
+
     setDetails = async () => {
+        if (!this.mounted) {
+            return;
+        }
+
+        const generation = this.beginResolve();
         const { item, account } = this.props;
         const { isLoading } = this.state;
 
@@ -165,9 +232,18 @@ class TransactionItem extends Component<Props, State> {
                   ? participants.end
                   : { address: account.address };        
 
+        let resolved: AccountNameResolveType | undefined;
+
         try {
             // get participant details
             const resp = await ResolverService.getAccountName(otherParty.address, otherParty.tag);
+
+            // A newer contact refresh or a newer item owns the row now.
+            if (!this.isCurrentResolve(generation)) {
+                return;
+            }
+
+            resolved = resp;
 
             const isFeeTransaction = resp?.address && AppConfig?.feeAccount &&
                 String(resp?.address || '') === String(AppConfig?.feeAccount || '') &&
@@ -195,7 +271,7 @@ class TransactionItem extends Component<Props, State> {
                 }
             }
 
-            if (!isEmpty(resp) && this.mounted) {
+            if (!isEmpty(resp)) {
                 this.setState({
                     explainer,
                     participant: resp,
@@ -205,16 +281,23 @@ class TransactionItem extends Component<Props, State> {
                 });
             }
         } catch (error) {
-            if (this.mounted) {
-                this.setState({
-                    explainer,
-                    participant: { ...otherParty },
-                    isLoading: false,
-                });
+            if (!this.isCurrentResolve(generation)) {
+                return;
             }
+
+            resolved = { ...otherParty };
+            this.setState({
+                explainer,
+                participant: resolved,
+                isLoading: false,
+            });
         }
 
-        this.getTokenDetails();
+        if (!this.isCurrentResolve(generation)) {
+            return;
+        }
+
+        this.getTokenDetails(resolved);
         this.checkVaultShare();
     };
 
@@ -258,11 +341,20 @@ class TransactionItem extends Component<Props, State> {
         // });
     };
 
-    getTokenDetails() {
+    getTokenDetails(resolved?: AccountNameResolveType) {
         const { item, account } = this.props;
-        const { participant, cachedTokenDetails } = this.state;
+        const { participant: shown, cachedTokenDetails } = this.state;
+        const participant = resolved ?? shown;
 
-        if (cachedTokenDetails?.icon) return;
+        // The label element is created once. Rebuild it when this address's name changes.
+        const shownNameChanged =
+            !!resolved &&
+            (resolved.name !== shown?.name ||
+                resolved.address !== shown?.address ||
+                resolved.kycApproved !== shown?.kycApproved ||
+                resolved.blocked !== shown?.blocked);
+
+        if (cachedTokenDetails?.icon && !shownNameChanged) return;
 
         let changesToAmmLine;
         let changesSwap;
@@ -310,7 +402,7 @@ class TransactionItem extends Component<Props, State> {
                 account: changesToAmmLine.currency.issuer,
                 participant: changesToAmmLine.currency.issuer,
                 title: (
-                    <Text style={styles.boldTitle}>
+                    <Text numberOfLines={1} ellipsizeMode="tail" style={styles.boldTitle}>
                         {changesToAmmLine.getFormattedCurrency()}
                         {
                             changesToAmmLine.isLiquidityPoolToken() && (
@@ -365,7 +457,7 @@ class TransactionItem extends Component<Props, State> {
                 account: item.Account,
                 participant: participant?.address,
                 title: (
-                    <Text style={styles.boldTitle}>
+                    <Text numberOfLines={1} ellipsizeMode="tail" style={styles.boldTitle}>
                         {tokenNames}
                     </Text>
                 ),
@@ -406,23 +498,7 @@ class TransactionItem extends Component<Props, State> {
 
         const isRejected = item.MetaData?.TransactionResult === 'tecHOOK_REJECTED';
 
-        let hasBalanceChanges = true;
-        const mutations = item.BalanceChange(account.address);
-        if (!mutations?.[OperationActions.INC]?.[0] && !mutations?.[OperationActions.DEC]?.[0]) {
-            // if (item.Account !== account.address) {
-            //     if (!showDespiteThirdParty) {
-            //         hasBalanceChanges = false;
-            //     }
-            // }
-            if (
-                !showDespiteThirdParty &&
-                item?.Account !== account.address &&
-                (item as any)?.Issuer !== account.address && // credential
-                (item as any)?.Holder !== account.address // clawback
-            ) {
-                hasBalanceChanges = false;
-            }
-        }
+        const hasBalanceChanges = hasOwnEffect(item, account.address, showDespiteThirdParty);
 
         const batchInfo = {
             txCount: 0,
@@ -433,6 +509,15 @@ class TransactionItem extends Component<Props, State> {
             batchInfo.txCount = item.RawTransactions?.length || 0;
             batchInfo.signerCount = item.BatchSigners?.length || 0;
         }
+
+        // The right column (amount, failed texts, rejected icon, Batch count) has its width only when it has
+        // something to show: in a row without it (a third party transaction) the title has the full width.
+        const showRightColumn = hasRightColumnContent({
+            isFeeTransaction,
+            isRejected,
+            hasOwnEffect: hasBalanceChanges,
+            batchTxCount: batchInfo.txCount,
+        });
 
         const press = typeof onPress === 'undefined' ? this.onPress : onPress;
 
@@ -471,9 +556,12 @@ class TransactionItem extends Component<Props, State> {
                         </View>
                     )}
                 </View>
-                <View style={[AppStyles.flex3, AppStyles.centerContent, opacity]}>
+                <View
+                    testID="transaction-row-title-column"
+                    style={[showRightColumn ? AppStyles.flex3 : AppStyles.flex5, AppStyles.centerContent, opacity]}
+                >
                     { !isFeeTransaction && hasBalanceChanges && vaultInfo && (
-                        <Text style={styles.boldTitle}>
+                        <Text numberOfLines={1} ellipsizeMode="tail" style={styles.boldTitle}>
                             {NormalizeCurrencyCode(vaultInfo.asset?.currency || '')}
                         </Text>
                     )}
@@ -481,84 +569,103 @@ class TransactionItem extends Component<Props, State> {
                         cachedTokenDetails?.title
                     )}
                     { !isFeeTransaction && !hasBalanceChanges && (
-                        <Text style={[
-                            styles.feeTxText,
-                            styles.actionText,
-                            styles.label,
-                        ]}>{item.TransactionType}</Text>
+                        <Text
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
+                            style={[
+                                styles.feeTxText,
+                                styles.actionText,
+                                styles.label,
+                            ]}
+                        >{thirdPartyTitle(item, account, explainer)}</Text>
                     )}
                     { isFeeTransaction && (
-                        <Text style={styles.feeTxText}>{Localize.t('events.serviceFee')}</Text>
+                        <Text numberOfLines={1} ellipsizeMode="tail" style={styles.feeTxText}>
+                            {Localize.t('events.serviceFee')}
+                        </Text>
                     )}
                     { !isFeeTransaction && !participant?.blocked && (
                         <View style={[AppStyles.row, AppStyles.centerAligned]}>
                             {hasBalanceChanges && vaultInfo && (
-                                <Text style={styles.actionText}>{Localize.t('vault.title')}</Text>
+                                <Text numberOfLines={1} ellipsizeMode="tail" style={styles.actionText}>
+                                    {Localize.t('vault.title')}
+                                </Text>
                             )}
                             {hasBalanceChanges && !vaultInfo && (
                                 <Blocks.ActionBlock item={item} explainer={explainer} participant={participant} />
                             )}
                             {!hasBalanceChanges && (
-                                <Text style={[
-                                    styles.actionText,
-                                ]}>{Localize.t('events.thirdPartyTx')}</Text>
+                                <Text
+                                    numberOfLines={1}
+                                    ellipsizeMode="tail"
+                                    style={[
+                                        styles.actionText,
+                                    ]}
+                                >{Localize.t('events.thirdPartyTx')}</Text>
                             )}
                             <Blocks.IndicatorIconBlock item={item} account={account} />
                         </View>
                     )}
                     { !isFeeTransaction && participant?.blocked && (
-                        <Text style={styles.feeTxText}>{Localize.t('global.unusualTransaction')}</Text>
-                    )}
-                </View>
-                <View style={[AppStyles.flex2, AppStyles.rightAligned, AppStyles.centerContent, opacity]}>
-                    { isFeeTransaction && (
-                        <Text style={[ styles.requestTimeText, styles.naturalColor, styles.currency ]}>
-                            { feeText }
+                        <Text numberOfLines={2} ellipsizeMode="tail" style={styles.feeTxText}>
+                            {Localize.t('global.unusualTransaction')}
                         </Text>
                     )}
-                    {!isFeeTransaction && !isRejected && hasBalanceChanges && batchInfo.txCount === 0 && (
-                        notFound || isReplayed ? (
-                            <>
-                                <Text style={[
-                                    AppStyles.pbold,
-                                    isReplayed
-                                        ? AppStyles.colorOrange
-                                        : AppStyles.colorRed,
-                                ]}>{
-                                    isReplayed
-                                        ? Localize.t('global.failed')
-                                        : Localize.t('global.failed')
-                                    }</Text>
-                                {!isReplayed && (
-                                    <Text style={[
-                                        AppStyles.smalltext,
-                                        AppStyles.colorRed,
-                                    ]}>{Localize.t('global.notFound')}</Text>
-                                )}
-                                {isReplayed && (
-                                    <Text style={[
-                                        AppStyles.smalltext,
-                                        AppStyles.colorOrange,
-                                    ]}>{Localize.t('global.foreign')}</Text>
-                                )}
-                            </>
-                        ) : (
-                            <Blocks.MonetaryBlock explainer={explainer} />
-                        )
-                    )}
-                    { !isFeeTransaction && isRejected && batchInfo.txCount === 0 && (
-                        <Icon name="IconAlertTriangle" size={20} style={styles.iconHookRejcted} />
-                    )}
-                    {!isFeeTransaction && !isRejected && batchInfo.txCount > 0 && (
-                        <View style={[
-                            styles.batchCountCircle,
-                        ]}>
-                            <Text style={[
-                                styles.batchCountText,
-                            ]}>{batchInfo.txCount}</Text>
-                        </View>
-                    )}
                 </View>
+                {showRightColumn && (
+                    <View
+                        testID="transaction-row-right-column"
+                        style={[AppStyles.flex2, AppStyles.rightAligned, AppStyles.centerContent, opacity]}
+                    >
+                        { isFeeTransaction && (
+                            <Text style={[ styles.requestTimeText, styles.naturalColor, styles.currency ]}>
+                                { feeText }
+                            </Text>
+                        )}
+                        {!isFeeTransaction && !isRejected && hasBalanceChanges && batchInfo.txCount === 0 && (
+                            notFound || isReplayed ? (
+                                <>
+                                    <Text style={[
+                                        AppStyles.pbold,
+                                        isReplayed
+                                            ? AppStyles.colorOrange
+                                            : AppStyles.colorRed,
+                                    ]}>{
+                                        isReplayed
+                                            ? Localize.t('global.failed')
+                                            : Localize.t('global.failed')
+                                        }</Text>
+                                    {!isReplayed && (
+                                        <Text style={[
+                                            AppStyles.smalltext,
+                                            AppStyles.colorRed,
+                                        ]}>{Localize.t('global.notFound')}</Text>
+                                    )}
+                                    {isReplayed && (
+                                        <Text style={[
+                                            AppStyles.smalltext,
+                                            AppStyles.colorOrange,
+                                        ]}>{Localize.t('global.foreign')}</Text>
+                                    )}
+                                </>
+                            ) : (
+                                <Blocks.MonetaryBlock explainer={explainer} />
+                            )
+                        )}
+                        { !isFeeTransaction && isRejected && batchInfo.txCount === 0 && (
+                            <Icon name="IconAlertTriangle" size={20} style={styles.iconHookRejcted} />
+                        )}
+                        {!isFeeTransaction && !isRejected && batchInfo.txCount > 0 && (
+                            <View style={[
+                                styles.batchCountCircle,
+                            ]}>
+                                <Text style={[
+                                    styles.batchCountText,
+                                ]}>{batchInfo.txCount}</Text>
+                            </View>
+                        )}
+                    </View>
+                )}
             </TouchableDebounce>
         );
     }

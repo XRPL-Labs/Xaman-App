@@ -19,6 +19,8 @@ class Core extends Realm.Object<Core> {
     public declare initialized: boolean;
     /** hashed passcode. */
     public declare passcode?: string;
+    /** How the passcode hash was made (@common/libs/passcodeScheme). Empty: scheme 1. */
+    public declare passcodeScheme?: string | null;
     /** Minutes after which auto-locking should occur. */
     public declare minutesAutoLock: number;
     /** Timestamp of the last failed passcode attempt. */

@@ -17,9 +17,10 @@ import { AppScreens } from '@common/constants';
 import { Destination } from '@common/libs/ledger/parser/types';
 
 import { Toast } from '@common/helpers/interface';
+import { accountListLabel, sortAccountsByLabel } from '@common/helpers/accountListLabel';
 import { Navigator } from '@common/helpers/navigator';
 
-import { NormalizeDestination } from '@common/utils/codec';
+import { tryNormalizeDestination } from '@common/utils/codec';
 
 import BackendService from '@services/BackendService';
 import ResolverService, { AccountAdvisoryResolveType } from '@services/ResolverService';
@@ -34,6 +35,7 @@ import { FlaggedDestinationOverlayProps } from '@screens/Overlay/FlaggedDestinat
 
 import { AppStyles, AppSizes } from '@theme';
 import styles from './styles';
+import { appendServerMatches } from './appendServerMatches';
 
 /* types ==================================================================== */
 export interface Props {
@@ -99,7 +101,9 @@ class DestinationPickerModal extends Component<Props, State> {
             isSearching: true,
         });
 
-        const { to, tag } = NormalizeDestination(result);
+        const normalized = tryNormalizeDestination(result);
+        const to = normalized?.to;
+        const tag = normalized?.tag;
 
         if (to) {
             const accountInfo = await ResolverService.getAccountName(to, tag);
@@ -190,12 +194,14 @@ class DestinationPickerModal extends Component<Props, State> {
 
             // search for accounts
             accounts.forEach((item) => {
+                const name = accountListLabel(item);
+
                 if (
-                    item.label?.toLowerCase().indexOf(searchText?.toLowerCase()) !== -1 ||
+                    name.toLowerCase().indexOf(searchText?.toLowerCase()) !== -1 ||
                     item.address?.toLowerCase().indexOf(searchText?.toLowerCase()) !== -1
                 ) {
                     searchResult.push({
-                        name: item.label,
+                        name,
                         address: item.address,
                         source: 'accounts',
                     });
@@ -205,45 +211,22 @@ class DestinationPickerModal extends Component<Props, State> {
             // if text length is more than 4 do server lookup
             if (searchText?.length >= 4) {
                 BackendService.lookup(searchText)
-                    .then((res: any) => {
-                        if (!isEmpty(res) && res.error !== true) {
-                            if (!isEmpty(res.matches)) {
-                                res.matches.forEach(async (element: any) => {
-                                    // if payid in result, then look for payId in local source as well
-                                    if (element.source === 'payid') {
-                                        const internalResult = await ResolverService.getAccountName(
-                                            element.account,
-                                            element.tag,
-                                            true,
-                                        );
+                    .then(async (res: any) => {
+                        if (!isEmpty(res) && res.error !== true && !isEmpty(res.matches)) {
+                            await appendServerMatches(
+                                searchResult,
+                                res.matches,
+                                sequence,
+                                () => this.sequence,
+                                (account, tag) => ResolverService.getAccountName(account, tag, true),
+                            );
+                        }
 
-                                        // found in local source
-                                        if (internalResult.name) {
-                                            searchResult.push({
-                                                name: internalResult.name || '',
-                                                address: element.account,
-                                                tag: element.tag,
-                                                source: internalResult.source,
-                                            });
-
-                                            return;
-                                        }
-                                    }
-
-                                    searchResult.push({
-                                        name: element.alias === element.account ? '' : element.alias,
-                                        address: element.account,
-                                        source: element.source,
-                                        tag: element.tag,
-                                        kycApproved: element.kycApproved,
-                                    });
-                                });
-                            }
+                        if (sequence === this.sequence) {
+                            this.setSearchResult(searchResult);
                         }
                     })
-                    .catch(() => {})
-                    .finally(() => {
-                        // this will make sure the latest call will apply
+                    .catch(() => {
                         if (sequence === this.sequence) {
                             this.setSearchResult(searchResult);
                         }
@@ -261,16 +244,11 @@ class DestinationPickerModal extends Component<Props, State> {
         });
 
         if (searchText && searchText.length > 0) {
-            // check if it's a xrp address
-            // eslint-disable-next-line prefer-regex-literals
-            const possibleAccountAddress = new RegExp(
-                /[rX][rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz]{23,50}/,
-            );
-
-            if (possibleAccountAddress.test(searchText)) {
-                this.doAccountLookUp({ to: searchText });
+            const normalized = tryNormalizeDestination({ to: searchText });
+            if (normalized?.to) {
+                this.doAccountLookUp({ to: normalized.to, tag: normalized.tag });
             } else {
-                this.doLookUp(searchText);
+                this.doLookUp(searchText.trim() || searchText);
             }
         } else {
             clearTimeout(this.lookupTimeout);
@@ -305,8 +283,8 @@ class DestinationPickerModal extends Component<Props, State> {
         if (accounts && accounts.length !== 0) {
             dataSource.push({
                 title: Localize.t('account.myAccounts'),
-                data: flatMap(accounts, (a) => {
-                    return { name: a.label, address: a.address };
+                data: flatMap(sortAccountsByLabel(Array.from(accounts)), (a) => {
+                    return { name: accountListLabel(a), address: a.address };
                 }),
             });
         }

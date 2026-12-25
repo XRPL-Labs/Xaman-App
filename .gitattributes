@@ -1,3 +1,15 @@
 # Windows files should use crlf line endings
 # https://help.github.com/articles/dealing-with-line-endings/
 *.bat text eol=crlf
+
+# The native SDK recovery snapshot must contain its exact bytes in every clone.
+vendor/tangem/** -text -filter
+# Preserve whitespace in the original cached iOS sources as well.
+vendor/tangem/ios/TangemSdk/** -whitespace
+
+# The Open Source Licenses list is compared byte for byte with what its generator gives (issue 645):
+# the same line ends on every machine.
+src/screens/Settings/OpenSourceLicenses/licenses.json text eol=lf
+scripts/oss-licenses/state.json text eol=lf
+scripts/oss-licenses/manual.json text eol=lf
+scripts/oss-licenses/texts/** text eol=lf

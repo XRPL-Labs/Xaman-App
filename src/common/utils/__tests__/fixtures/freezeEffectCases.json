@@ -1,0 +1,81 @@
+{
+    "about": "Payments of 1 UNF on two test networks, by script, with the validated result of the ledger. ISS issues UNF (DefaultRipple). H and H2 are holders with a limit of 1000 and 50 UNF each. The freeze and the deep freeze are on the line of ISS and H; the line of ISS and H2 has no freeze. A payment between the two holders goes through the issuer.",
+    "networks": {
+        "xahau": {
+            "noFreeze": {
+                "holderSendsToOtherHolder": "tesSUCCESS",
+                "holderReceivesFromOtherHolder": "tesSUCCESS",
+                "issuerSendsToHolder": "tesSUCCESS",
+                "holderSendsToIssuer": "tesSUCCESS"
+            },
+            "freezeByHolder": {
+                "holderSendsToOtherHolder": "tesSUCCESS",
+                "holderReceivesFromOtherHolder": "tecPATH_DRY",
+                "issuerSendsToHolder": "tesSUCCESS",
+                "holderSendsToIssuer": "tesSUCCESS"
+            },
+            "deepFreezeByHolder": {
+                "holderSendsToOtherHolder": "tecPATH_DRY",
+                "holderReceivesFromOtherHolder": "tecPATH_DRY",
+                "issuerSendsToHolder": "tesSUCCESS",
+                "holderSendsToIssuer": "tesSUCCESS"
+            },
+            "noFreezeAgain": {
+                "holderSendsToOtherHolder": "tesSUCCESS",
+                "holderReceivesFromOtherHolder": "tesSUCCESS",
+                "issuerSendsToHolder": "tesSUCCESS",
+                "holderSendsToIssuer": "tesSUCCESS"
+            },
+            "freezeByIssuer": {
+                "holderSendsToOtherHolder": "tecPATH_DRY",
+                "holderReceivesFromOtherHolder": "tesSUCCESS",
+                "issuerSendsToHolder": "tesSUCCESS",
+                "holderSendsToIssuer": "tesSUCCESS"
+            },
+            "deepFreezeByIssuer": {
+                "holderSendsToOtherHolder": "tecPATH_DRY",
+                "holderReceivesFromOtherHolder": "tecPATH_DRY",
+                "issuerSendsToHolder": "tesSUCCESS",
+                "holderSendsToIssuer": "tesSUCCESS"
+            }
+        },
+        "xrpl": {
+            "noFreeze": {
+                "holderSendsToOtherHolder": "tesSUCCESS",
+                "holderReceivesFromOtherHolder": "tesSUCCESS",
+                "issuerSendsToHolder": "tesSUCCESS",
+                "holderSendsToIssuer": "tesSUCCESS"
+            },
+            "freezeByHolder": {
+                "holderSendsToOtherHolder": "tesSUCCESS",
+                "holderReceivesFromOtherHolder": "tecPATH_DRY",
+                "issuerSendsToHolder": "tesSUCCESS",
+                "holderSendsToIssuer": "tesSUCCESS"
+            },
+            "deepFreezeByHolder": {
+                "holderSendsToOtherHolder": "tecPATH_DRY",
+                "holderReceivesFromOtherHolder": "tecPATH_DRY",
+                "issuerSendsToHolder": "tesSUCCESS",
+                "holderSendsToIssuer": "tesSUCCESS"
+            },
+            "noFreezeAgain": {
+                "holderSendsToOtherHolder": "tesSUCCESS",
+                "holderReceivesFromOtherHolder": "tesSUCCESS",
+                "issuerSendsToHolder": "tesSUCCESS",
+                "holderSendsToIssuer": "tesSUCCESS"
+            },
+            "freezeByIssuer": {
+                "holderSendsToOtherHolder": "tecPATH_DRY",
+                "holderReceivesFromOtherHolder": "tesSUCCESS",
+                "issuerSendsToHolder": "tesSUCCESS",
+                "holderSendsToIssuer": "tesSUCCESS"
+            },
+            "deepFreezeByIssuer": {
+                "holderSendsToOtherHolder": "tecPATH_DRY",
+                "holderReceivesFromOtherHolder": "tecPATH_DRY",
+                "issuerSendsToHolder": "tesSUCCESS",
+                "holderSendsToIssuer": "tesSUCCESS"
+            }
+        }
+    }
+}

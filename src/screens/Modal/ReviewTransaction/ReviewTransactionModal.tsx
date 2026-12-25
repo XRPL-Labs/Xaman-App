@@ -7,20 +7,23 @@ import { Alert, BackHandler, Keyboard, Linking, NativeEventSubscription } from '
 
 import { AppScreens } from '@common/constants';
 
-import { NetworkService, PushNotificationsService, ResolverService } from '@services';
+import { LoggerService, NetworkService, PushNotificationsService, ResolverService } from '@services';
 
 import { AccountRepository, CoreRepository } from '@store/repositories';
 import { AccountModel } from '@store/models';
 
 import { TransactionTypes } from '@common/libs/ledger/types/enums';
+import { transactionHasCriticalDelegation } from '@common/libs/ledger/utils/delegationDetails';
 
 import { MutatedTransaction, SignableTransaction } from '@common/libs/ledger/transactions/types';
 import ValidationFactory from '@common/libs/ledger/factory/validation';
+import { PaymentFreezeWarning } from '@common/libs/ledger/transactions/genuine/Payment';
 
 import { PatchSuccessType, PayloadOrigin } from '@common/libs/payload';
 
 import { Toast, VibrateHapticFeedback } from '@common/helpers/interface';
 import { Navigator } from '@common/helpers/navigator';
+import Advisory from '@common/helpers/advisory';
 
 import Localize from '@locale';
 
@@ -31,6 +34,7 @@ import ErrorView from './Shared/ErrorView';
 
 import { StepsContext } from './Context';
 import { Props, State, Steps } from './types';
+import { shouldIgnoreSourceChange } from './settleLedgerFetches';
 import LedgerService from '@services/LedgerService';
 import BackendService from '@services/BackendService';
 import { VerifyResultType } from '@common/libs/ledger/types';
@@ -41,6 +45,11 @@ class ReviewTransactionModal extends Component<Props, State> {
 
     private backHandler: NativeEventSubscription | undefined;
     private mounted = false;
+    private signing = false;
+
+    canEditAmount = () => !this.signing;
+    // Batch: the Batch Account from the payload (setSource can change transaction.Account)
+    private payloadBatchAccount?: string;
 
     static options() {
         return {
@@ -75,6 +84,11 @@ class ReviewTransactionModal extends Component<Props, State> {
     static getDerivedStateFromError(error: any): Partial<State> {
         // Update state so the next render will show the fallback UI.
         return { hasError: true, errorMessage: error?.message };
+    }
+
+    componentDidCatch(error: Error) {
+        // a render crash here only shows the fallback and rejects the payload: report it (scrubbed)
+        LoggerService.recordError('ReviewTransaction render error', error);
     }
 
     componentDidMount() {
@@ -121,40 +135,48 @@ class ReviewTransactionModal extends Component<Props, State> {
         const { payload } = this.props;
 
         // if not mounted return
-        if (!this.mounted) {
+        if (!this.mounted || this.signing) {
             return;
         }
 
-        this.setState({
-            isLoading: true,
-        });
-
-        // console.log({serviceFee}, transaction?.ServiceFee, transaction?.ServiceFeeTx);
-        if (serviceFee) {
-            transaction?.setServiceFee(serviceFee);
-        }
-
-        // TODO: transaction!
-        await transaction!
-            // TODO: source!
-            .sign(source!, payload.isMultiSign())
-            .then(this.submit)
-            .catch((error: Error) => {
-                if (this.mounted) {
-                    if (error) {
-                        if (error?.message) {
-                            Alert.alert(Localize.t('global.error'), error.message);
-                        } else {
-                            Alert.alert(Localize.t('global.error'), Localize.t('global.unexpectedErrorOccurred'));
-                        }
-                    }
-
-                    this.setState({
-                        currentStep: Steps.Review,
-                        isLoading: false,
-                    });
-                }
+        // Set the lock synchronously, before React renders the busy state or a
+        // password manager sends another event to the underlying amount field.
+        this.signing = true;
+        try {
+            this.setState({
+                isLoading: true,
             });
+
+            // console.log({serviceFee}, transaction?.ServiceFee, transaction?.ServiceFeeTx);
+            if (serviceFee) {
+                transaction?.setServiceFee(serviceFee);
+            }
+
+            // TODO: transaction!
+            await transaction!
+                // TODO: source!
+                .sign(source!, payload.isMultiSign())
+                .then(this.submit)
+                .catch((error: Error) => {
+                    this.signing = false;
+                    if (this.mounted) {
+                        if (error) {
+                            if (error?.message) {
+                                Alert.alert(Localize.t('global.error'), error.message);
+                            } else {
+                                Alert.alert(Localize.t('global.error'), Localize.t('global.unexpectedErrorOccurred'));
+                            }
+                        }
+
+                        this.setState({
+                            currentStep: Steps.Review,
+                            isLoading: false,
+                        });
+                    }
+                });
+        } finally {
+            this.signing = false;
+        }
     };
 
     onDecline = () => {
@@ -342,6 +364,7 @@ class ReviewTransactionModal extends Component<Props, State> {
             // check for account delete and alert user
             if (transaction.Type === TransactionTypes.AccountDelete) {
                 Navigator.showAlertModal({
+                    testID: 'account-delete-warning',
                     type: 'error',
                     title: Localize.t('global.danger'),
                     text: Localize.t('account.deleteAccountWarning', {
@@ -350,10 +373,12 @@ class ReviewTransactionModal extends Component<Props, State> {
                     }),
                     buttons: [
                         {
+                            testID: 'account-delete-back-button',
                             text: Localize.t('global.back'),
                             light: false,
                         },
                         {
+                            testID: 'account-delete-continue-button',
                             text: Localize.t('global.continue'),
                             onPress: this.prepareAndSignTransaction,
                             type: 'dismiss',
@@ -500,8 +525,8 @@ class ReviewTransactionModal extends Component<Props, State> {
                         return;
                     }
 
-                    // if sending to a blackHoled account
-                    if (destinationInfo.blackHole) {
+                    // if sending to a blackHoled account (not one that is whitelisted and controlled by its Hook)
+                    if (Advisory.shouldWarnBlackHole(destinationInfo)) {
                         Navigator.showAlertModal({
                             type: 'warning',
                             text: Localize.t('payload.paymentToBlackHoledAccountWarning'),
@@ -512,7 +537,7 @@ class ReviewTransactionModal extends Component<Props, State> {
                                 },
                                 {
                                     text: Localize.t('global.doIt'),
-                                    onPress: this.prepareAndSignTransaction,
+                                    onPress: this.paymentFreezeWarningThenSign,
                                     type: 'dismiss',
                                     light: true,
                                 },
@@ -541,7 +566,7 @@ class ReviewTransactionModal extends Component<Props, State> {
                                 },
                                 {
                                     text: Localize.t('global.continue'),
-                                    onPress: this.prepareAndSignTransaction,
+                                    onPress: this.paymentFreezeWarningThenSign,
                                     type: 'dismiss',
                                     light: true,
                                 },
@@ -558,8 +583,30 @@ class ReviewTransactionModal extends Component<Props, State> {
                 }
             }
 
-            // if everything is fine prepare the transaction for signing
-            await this.prepareAndSignTransaction();
+            // A red delegation permission uses the same pause as the other dangerous requests.
+            if (transactionHasCriticalDelegation(transaction)) {
+                Navigator.showAlertModal({
+                    type: 'error',
+                    title: Localize.t('global.danger'),
+                    text: Localize.t('delegation.acceptConfirm'),
+                    buttons: [
+                        {
+                            text: Localize.t('global.cancel'),
+                            light: false,
+                        },
+                        {
+                            text: Localize.t('global.continue'),
+                            onPress: this.paymentFreezeWarningThenSign,
+                            type: 'dismiss',
+                            light: true,
+                        },
+                    ],
+                });
+                return;
+            }
+
+            // The warning of a Global Freeze (issue 718), the last of the warnings, then the signature
+            await this.paymentFreezeWarningThenSign();
         } finally {
             if (this.mounted) {
                 this.setState({
@@ -567,6 +614,66 @@ class ReviewTransactionModal extends Component<Props, State> {
                 });
             }
         }
+    };
+
+    /**
+     * The last step before the signature of a Payment (issue 718): the warning when the Amount is a token of an
+     * issuer with a Global Freeze and the payment pays with another asset. The ledger most likely refuses such a
+     * payment, and the fee is then gone. Not certain: a warning with Back / Continue, the user can go on.
+     *
+     * The Continue of each warning that can show for a Payment before this one comes here too, so that warning
+     * never hides this one. For any other transaction (and a request that is not submitted, a multi sign request)
+     * it goes on to the signature at once, as before.
+     */
+    paymentFreezeWarningThenSign = async () => {
+        const { payload } = this.props;
+        const { transaction } = this.state;
+
+        if (!this.mounted) {
+            return;
+        }
+
+        if (transaction?.Type === TransactionTypes.Payment && !payload.isMultiSign() && payload.shouldSubmit()) {
+            // busy while the app asks the node (also after the Continue of a warning before this one)
+            this.setState({ isLoading: true });
+
+            const freezeWarning = await PaymentFreezeWarning(transaction).catch((): undefined => undefined);
+
+            if (!this.mounted) {
+                return;
+            }
+
+            if (freezeWarning) {
+                this.setState({ isLoading: false });
+
+                Navigator.showAlertModal({
+                    testID: 'payment-global-freeze-warning',
+                    type: 'warning',
+                    title: Localize.t('global.warning'),
+                    text: freezeWarning,
+                    buttons: [
+                        {
+                            testID: 'back-button',
+                            text: Localize.t('global.back'),
+                            light: false,
+                        },
+                        {
+                            testID: 'continue-button',
+                            text: Localize.t('global.continue'),
+                            onPress: this.prepareAndSignTransaction,
+                            type: 'dismiss',
+                            light: true,
+                        },
+                    ],
+                });
+
+                // do not continue
+                return;
+            }
+        }
+
+        // if everything is fine prepare the transaction for signing
+        await this.prepareAndSignTransaction();
     };
 
     setError = (error: Error) => {
@@ -584,6 +691,10 @@ class ReviewTransactionModal extends Component<Props, State> {
             throw new Error('Transaction is already set and cannot be overwritten!');
             // console.log('old', transaction);
             // console.log('new', tx);
+        }
+
+        if (!forced) {
+            this.payloadBatchAccount = tx.Type === TransactionTypes.Batch ? tx.Account : undefined;
         }
 
         this.setState({
@@ -605,7 +716,11 @@ class ReviewTransactionModal extends Component<Props, State> {
     */
     setSource = (account: AccountModel) => {
         const { payload } = this.props;
-        const { transaction } = this.state;
+        const { transaction, isLoading } = this.state;
+
+        if (shouldIgnoreSourceChange(isLoading)) {
+            return;
+        }
 
         if (!transaction) {
             throw new Error('Transaction is not set and cannot set source account!');
@@ -620,26 +735,16 @@ class ReviewTransactionModal extends Component<Props, State> {
 
         // console.log('isinneedofsigners', transaction.isBatchInNeedOfMultipleSigners())
 
-        if (
-            !payload.isMultiSign() &&
-            transaction.Type !== TransactionTypes.Import &&
-            !transaction.isBatchInNeedOfMultipleSigners()
-            // ^^ Only if the batch is already fully inner satisfied it's OK to update the
-            // outer parent account, as we don't care anymore who signs and submits it then.
-        ) {
-            transaction.Account = account.address;
-        }
-
-        if (transaction.Type === TransactionTypes.Batch) {
-            const innerSigners = transaction.innerBatchSigners();
-            if (innerSigners.length === 1) {
-                // Just one signer, that's the top level one then
-                // no need for individual signatures
-                if (payload.shouldSubmit()) {
-                    // eslint-disable-next-line prefer-destructuring
-                    transaction.Account = account.address;
-                }
+        if (!payload.isMultiSign() && transaction.Type === TransactionTypes.Batch) {
+            // Batch (BatchV1_1): keep the payload Batch Account when other inner accounts sign (their
+            // BatchSigner signatures bind it), else the selected account becomes the Batch Account when it
+            // signs all inner transactions
+            const batchAccount = transaction.batchAccountForSource(account.address, this.payloadBatchAccount);
+            if (typeof batchAccount !== 'undefined') {
+                transaction.Account = batchAccount;
             }
+        } else if (!payload.isMultiSign() && transaction.Type !== TransactionTypes.Import) {
+            transaction.Account = account.address;
         }
 
         // change state
@@ -673,7 +778,7 @@ class ReviewTransactionModal extends Component<Props, State> {
 
     submit = async () => {
         const { payload } = this.props;
-        const { transaction, coreSettings } = this.state;
+        const { transaction, coreSettings, source } = this.state;
 
         // if not mounted
         if (!this.mounted) {
@@ -705,10 +810,12 @@ class ReviewTransactionModal extends Component<Props, State> {
             payload.patch(payloadPatch);
 
             // check if we need to submit the payload to the Ledger
-            if (payload.shouldSubmit() && (
-                !transaction.isBatchInNeedOfMultipleSigners() ||
-                transaction.innerBatchSigners().length === 1
-            )) {
+            // Batch: only the Batch Account submits, and only when no BatchSigner signatures are missing
+            if (
+                payload.shouldSubmit() &&
+                !transaction.isBatchInNeedOfMultipleSigners() &&
+                !(source && transaction.isBatchCoSigner(source.address))
+            ) {
                 this.setState({
                     currentStep: Steps.Submitting,
                 });
@@ -857,6 +964,7 @@ class ReviewTransactionModal extends Component<Props, State> {
                 value={{
                     ...this.state,
                     timestamp,
+                    canEditAmount: this.canEditAmount,
                     setTransaction: this.setTransaction,
                     setAccounts: this.setAccounts,
                     setSource: this.setSource,

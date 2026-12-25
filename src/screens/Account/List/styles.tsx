@@ -1,109 +1,65 @@
+import { printColors } from '@components/Modules/NightPrint/colors';
 import StyleService from '@services/StyleService';
-
 import { AppSizes, AppFonts } from '@theme';
 
-/* Styles ==================================================================== */
-const styles = StyleService.create({
-    rowContainer: {
-        width: AppSizes.screen.width * 0.9,
-        height: AppSizes.scale(110),
-        paddingLeft: AppSizes.paddingSml / 1.3,
-        paddingRight: AppSizes.paddingSml / 2,
-        paddingVertical: AppSizes.paddingSml / 1.8,
-        borderWidth: 2,
-        borderColor: '$tint',
-        borderRadius: 14,
-        marginHorizontal: 20,
-        backgroundColor: '$background',
+export default StyleService.create({
+    list: { flex: 1, alignSelf: 'stretch' },
+    listContent: { paddingHorizontal: AppSizes.paddingSml, paddingBottom: AppSizes.safeAreaBottomInset + 16 },
+    listItem: { paddingBottom: 10, zIndex: 0 },
+    draggedItem: { zIndex: 10, elevation: 8 },
+    rowContainer: { paddingHorizontal: 15, paddingTop: 15, borderRadius: 16, backgroundColor: '$tint' },
+    accountHeading: { flex: 1, paddingRight: 8, paddingBottom: 14 },
+    // Reserve room for the artwork above Edit and the full tap target around its smaller visible button.
+    editContainer: {
+        alignSelf: 'flex-end', justifyContent: 'center', minHeight: 44, minWidth: '24%', maxWidth: '36%',
     },
-    hasProBorder: {
-        borderColor: '#ffcc00',
-        backgroundColor: '#FDEFA6',
+    editButton: {
+        height: 'auto',
+        alignSelf: 'flex-end',
+        minHeight: 30,
+        minWidth: 44,
+        maxWidth: '100%',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        backgroundColor: printColors.badge,
+        borderRadius: 10,
     },
-    rowAddContainer: {
-        marginBottom: 10,
-        height: AppSizes.scale(90),
-        paddingTop: 5,
-        paddingBottom: 15,
-        // borderWidth: 2,
-        // borderColor: '$tint',
-        // borderRadius: 15,
-        marginHorizontal: 20,
-        backgroundColor: '$background',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    rowMigrationContainer: {
-        marginBottom: 10,
-        borderWidth: 2,
-        borderColor: '$blue',
-        borderRadius: 15,
-        marginHorizontal: 20,
-        paddingVertical: 20,
-        backgroundColor: '$lightBlue',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    rowHeader: {
-        paddingTop: 0,
-        // paddingBottom: 15,
-        // borderBottomWidth: 1,
-        // borderBottomColor: '$tint',
-        paddingRight: 0,
-    },
-    buttonEditIcon: {
-        tintColor: '$textPrimary',
-        marginLeft: 10,
-    },
-    proBadge: {
-        position: 'absolute',
-        right: -3,
-        bottom: -2,
-    },
-    buttonEditText: {
-        // color: '$textPrimary',
-    },
-    reorderIcon: {
-        tintColor: '$grey',
-    },
-    rowText: {
-        color: '$blue',
-    },
-    subRow: {
-        // paddingTop: 14,
-        flexDirection: 'row',
-        position: 'absolute',
-        bottom: 0,
-        paddingHorizontal: AppSizes.paddingSml / 1.3,
-        paddingBottom: 13,
-    },
-    subLabel: {
-        paddingBottom: 3,
-        lineHeight: 20,
+    buttonEditText: { fontSize: AppFonts.small.size, paddingHorizontal: 2, flexShrink: 1, color: printColors.title },
+    reorderHandle: {
+        alignSelf: 'flex-end', alignItems: 'center', justifyContent: 'center',
+        width: 44, height: 30, borderRadius: 10, backgroundColor: printColors.badge,
     },
     accountLabel: {
-        fontFamily: AppFonts.h5.family,
+        fontFamily: AppFonts.base.familyExtraBold,
         fontSize: AppFonts.p.size,
-        lineHeight: AppFonts.p.size * 1.4,
-        color: '$textPrimary',
+        color: printColors.title,
     },
-    accountLabelDark: {
-        color: '$dark',
-    },
-    accessLevelContainer: {
-        left: 0,
-        right: 0,
-        flexDirection: 'row',
-        marginTop: 3,
-    },
+    statusIcon: { tintColor: printColors.secondary, flexShrink: 0 },
+    accessLevelContainer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 5 },
+    trait: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, maxWidth: '100%', paddingEnd: 8 },
     accessLevelLabel: {
+        flexShrink: 1,
         marginLeft: 5,
-        fontSize: AppFonts.base.size * 0.7,
-        fontFamily: AppFonts.base.familyBold,
-        lineHeight: AppFonts.base.size * 1,
-        color: '$grey',
-        includeFontPadding: false,
+        fontSize: AppFonts.small.size,
+        fontFamily: AppFonts.base.family,
+        color: printColors.secondary,
+    },
+    address: {
+        fontFamily: AppFonts.base.familyMono,
+        fontSize: AppFonts.small.size,
+        color: printColors.secondary,
+        marginTop: 16,
+        writingDirection: 'ltr',
+    },
+    rowAddContainer: { paddingHorizontal: AppSizes.paddingSml, paddingTop: 6, paddingBottom: 16 },
+    addButton: { height: 'auto', minHeight: 48, borderRadius: 13, paddingVertical: 12 },
+    rowMigrationContainer: {
+        marginHorizontal: AppSizes.paddingSml,
+        padding: 16,
+        marginBottom: 14,
+        borderWidth: 1,
+        borderColor: '$blue',
+        borderRadius: 16,
+        backgroundColor: '$lightBlue',
     },
 });
-
-export default styles;

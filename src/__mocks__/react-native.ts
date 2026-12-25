@@ -30,6 +30,7 @@ ReactNative.NativeModules.LocalNotificationModule = {
     setBadge: jest.fn((badge: number) => Promise.resolve()),
     getBadge: jest.fn(() => Promise.resolve(1)),
     complete: jest.fn((messageId: string, show: boolean) => true),
+    startIntentRead: jest.fn(),
 };
 
 ReactNative.NativeModules.AppUpdateModule = {
@@ -54,6 +55,10 @@ ReactNative.NativeModules.DeviceUtilsModule = {
     model: 'iPhone13,4',
     osVersion: '15,5',
     getElapsedRealtime: jest.fn(() => Promise.resolve(0)),
+    getBootId: jest.fn(() => Promise.resolve('boot-of-the-tests')),
+    getFrontRecord: jest.fn(() =>
+        Promise.resolve({ leaves: 0, lastLeaveAt: -1, now: 1000, asleep: 0, lastLeaveAsleep: -1 }),
+    ),
     isJailBroken: jest.fn(() => Promise.resolve(false)),
     isRooted: jest.fn(() => Promise.resolve(false)),
     getTimeZone: jest.fn(() => Promise.resolve('Europe/Amsterdam')),
@@ -63,15 +68,56 @@ ReactNative.NativeModules.DeviceUtilsModule = {
     hideLaunchSplash: jest.fn(),
 };
 
+// passkeys (src/common/libs/passkey.ts): a device without them, until a test says otherwise
+ReactNative.NativeModules.PasskeyModule = {
+    isSupported: jest.fn(() => Promise.resolve(false)),
+    isPrfSupported: jest.fn(() => Promise.resolve(false)),
+    isLargeBlobSupported: jest.fn(() => Promise.resolve(false)),
+    cancel: jest.fn(() => Promise.resolve('NOTHING_OPEN')),
+    create: jest.fn((requestJson: string, settings: any) =>
+        Promise.reject(Object.assign(new Error('NOT_SUPPORTED'), { code: 'NOT_SUPPORTED' })),
+    ),
+    get: jest.fn((requestJson: string, settings: any) =>
+        Promise.reject(Object.assign(new Error('NOT_SUPPORTED'), { code: 'NOT_SUPPORTED' })),
+    ),
+};
+
+// age range of the app store (src/common/libs/ageRange.ts): a device without it, until a test says otherwise
+ReactNative.NativeModules.AgeRangeModule = {
+    isAvailable: jest.fn(() => Promise.resolve(false)),
+    requestAgeRange: jest.fn((options: any) => Promise.resolve({ status: 'notAvailable', reason: 'NOT_SUPPORTED' })),
+};
+
+// over-the-air update safety net (XamanOta): nothing blocked or reverted
+ReactNative.NativeModules.OtaRecoveryModule = {
+    markHealthy: jest.fn(),
+    scheduleRevert: jest.fn(() => Promise.resolve(true)),
+    getState: jest.fn(() =>
+        Promise.resolve({
+            blockedUpdateIds: [],
+            blockedOtaIds: [],
+            revertedUpdateId: null,
+            revertPending: false,
+            unhealthyLaunches: 0,
+            watchdogLimit: 3,
+            automatedTest: false,
+        }),
+    ),
+};
+
 ReactNative.NativeModules.AppUtilsModule = {
     appVersion: '0.0.1',
     buildNumber: '1',
     isDebug: false,
+    isTestFlight: false,
     isFlagSecure: jest.fn(() => Promise.resolve(false)),
     setFlagSecure: jest.fn((value) => {}),
+    setScreenshotCoverText: jest.fn((title, hint) => {}),
     restartBundle: jest.fn(() => {}),
     exitApp: jest.fn(() => {}),
     timeoutEvent: jest.fn((key, delay) => {}),
+    closeOpenDialogs: jest.fn(() => Promise.resolve(0)),
+    refuseWebDialogs: jest.fn((refuse) => {}),
 };
 
 ReactNative.NativeModules.UniqueIdProviderModule = {
@@ -95,6 +141,14 @@ ReactNative.NativeModules.VaultManagerModule = {
         ),
     ),
     isStorageEncryptionKeyExist: jest.fn(() => Promise.resolve(true)),
+    getKeychainGroupInfo: jest.fn(() =>
+        Promise.resolve({
+            sharedGroup: 'group.app.xaman',
+            groups: { 'group.app.xaman': 3 },
+            moved: 0,
+            lastError: 0,
+        }),
+    ),
     inspectVaultHealth: jest.fn(() =>
         Promise.resolve({
             lastKnownPresent: true,
@@ -107,7 +161,7 @@ ReactNative.NativeModules.VaultManagerModule = {
     ),
     createVault: jest.fn((vaultName: string, entry: string, key: string) => Promise.resolve(true)),
     openVault: jest.fn((vaultName: string, key: string) => Promise.resolve('clearText')),
-    vaultExist: jest.fn((vaultName: string) => Promise.resolve(true)),
+    vaultExist: jest.fn((vaultName: string) => Promise.resolve(vaultName !== 'xaman-passcode-change-v1')),
     purgeVault: jest.fn((vaultName: string) => Promise.resolve(true)),
     reKeyVault: jest.fn((vaultName: string, oldKey: string, newKey: string) => Promise.resolve(true)),
     reKeyBatchVaults: jest.fn((vaultNames: string[], oldKey: string, newKey: string) => Promise.resolve(true)),

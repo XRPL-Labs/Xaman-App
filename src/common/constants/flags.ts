@@ -27,6 +27,8 @@ const LedgerEntryFlags = {
         lsfHighNoRipple: 0x00200000,
         lsfLowFreeze: 0x00400000,
         lsfHighFreeze: 0x00800000,
+        lsfLowDeepFreeze: 0x02000000,
+        lsfHighDeepFreeze: 0x04000000,
     },
     [LedgerEntryTypes.SignerList]: {
         lsfOneOwnerCount: 0x00010000,

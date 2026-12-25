@@ -1,0 +1,262 @@
+{
+    "note": "Xahau Mainnet, 2026-12-11. A sell offer of a URIToken for an account (Amount 0), then the URITokenBuy of that account. Remarks of the token left out.",
+    "account": "rwietsevLFg8XSmG3bEZzFein1g8RBqWDZ",
+    "sellOffer": {
+        "tx": {
+            "Account": "rBadgerMyWvgSMLxh87tbFVCykXqMzZzP9",
+            "Amount": "0",
+            "Destination": "rwietsevLFg8XSmG3bEZzFein1g8RBqWDZ",
+            "Fee": "27",
+            "LastLedgerSequence": 27785150,
+            "Memos": [
+                {
+                    "Memo": {
+                        "MemoData": "78616861756578706C6F7265722E636F6D"
+                    }
+                }
+            ],
+            "NetworkID": 21337,
+            "Sequence": 849745915,
+            "SigningPubKey": "ED3152AD04C0B968E287DC9079021324EAD8102624887713C21062E09C29B2F613",
+            "SourceTag": 2606210014,
+            "TransactionType": "URITokenCreateSellOffer",
+            "TxnSignature": "C0540CC090698FA5736EA415B3E56E388DA2F01AA08CDAF40E63CF773AE1E19A1FB1171C030123B1A378948FE52212DA95B93B56E6E0BC79170F32664D62CE09",
+            "URITokenID": "F22310B0CEFC2FED3A7A20617CAAE7862898D92FA3347C95DF1B4295787CCD0C",
+            "ctid": "C1A7F7AC00165359",
+            "date": 850301191,
+            "hash": "0B8C07A1FAB9E12257480C83C6DE375D300A50D973F924CE1770A3E634E6CFEE",
+            "inLedger": 27785132,
+            "ledger_index": 27785132
+        },
+        "meta": {
+            "AffectedNodes": [
+                {
+                    "ModifiedNode": {
+                        "FinalFields": {
+                            "Account": "rwietsevLFg8XSmG3bEZzFein1g8RBqWDZ",
+                            "AccountIndex": "7",
+                            "Balance": "1836082087",
+                            "Domain": "7769657473652E636F6D",
+                            "EmailHash": "AC143BF8B62329B70917F5BA2347BC99",
+                            "Flags": 1073741824,
+                            "OwnerCount": 111,
+                            "RegularKey": "r9PfV3sQpKLWxccdg3HL2FXKxGW2orAcLE",
+                            "RewardAccumulator": "5189bc6a",
+                            "RewardLgrFirst": 27010720,
+                            "RewardLgrLast": 27707385,
+                            "RewardTime": 847057701,
+                            "Sequence": 751998810,
+                            "TicketCount": 10,
+                            "TouchCount": "1be"
+                        },
+                        "LedgerEntryType": "AccountRoot",
+                        "LedgerIndex": "8C4F456312F02D5199BCB1FB8F657BF19675288E3F4EBF2AFCFB5A1253788404",
+                        "PreviousFields": {
+                            "TouchCount": "1bd"
+                        },
+                        "PreviousTxnID": "2C55AAEEBC2DE5CF960B8E61A31C0E0F50FF7D164C148CDF310A564F1ADAE5B1",
+                        "PreviousTxnLgrSeq": 27707385
+                    }
+                },
+                {
+                    "ModifiedNode": {
+                        "FinalFields": {
+                            "Account": "rBadgerMyWvgSMLxh87tbFVCykXqMzZzP9",
+                            "AccountIndex": "35963",
+                            "Balance": "4991782876",
+                            "Flags": 3221225472,
+                            "OwnerCount": 16384,
+                            "Sequence": 849745916,
+                            "TouchCount": "80a8"
+                        },
+                        "LedgerEntryType": "AccountRoot",
+                        "LedgerIndex": "90395A53EAEF5778550088CE1B07F67C24AE4025D4B664B5D06F8B1730ADF634",
+                        "PreviousFields": {
+                            "Balance": "4991782903",
+                            "Sequence": 849745915,
+                            "TouchCount": "80a7"
+                        },
+                        "PreviousTxnID": "016F89C9F71EB3AF8EEC60991366417B80349122BB2CABF32022B439D2E1EB07",
+                        "PreviousTxnLgrSeq": 27652466
+                    }
+                },
+                {
+                    "ModifiedNode": {
+                        "FinalFields": {
+                            "Amount": "0",
+                            "Destination": "rwietsevLFg8XSmG3bEZzFein1g8RBqWDZ",
+                            "Digest": "502CC799A1315D088FF15EB26E8BA3AC1379A919A5B5A1F4BB5BEC26980F139E",
+                            "Flags": 0,
+                            "Issuer": "rBadgerMyWvgSMLxh87tbFVCykXqMzZzP9",
+                            "Owner": "rBadgerMyWvgSMLxh87tbFVCykXqMzZzP9",
+                            "OwnerNode": "5ff",
+                            "URI": "697066733A2F2F516D616D484475324D5875665473373563484E4E767A544D484247755834764D6437446131524653736A424E57552F6261646765725F31363338342E6A736F6E"
+                        },
+                        "LedgerEntryType": "URIToken",
+                        "LedgerIndex": "F22310B0CEFC2FED3A7A20617CAAE7862898D92FA3347C95DF1B4295787CCD0C",
+                        "PreviousFields": {},
+                        "PreviousTxnID": "016F89C9F71EB3AF8EEC60991366417B80349122BB2CABF32022B439D2E1EB07",
+                        "PreviousTxnLgrSeq": 27652466
+                    }
+                }
+            ],
+            "TransactionIndex": 22,
+            "TransactionResult": "tesSUCCESS"
+        }
+    },
+    "buy": {
+        "tx": {
+            "Account": "rwietsevLFg8XSmG3bEZzFein1g8RBqWDZ",
+            "Amount": "0",
+            "Fee": "12",
+            "LastLedgerSequence": 27785253,
+            "NetworkID": 21337,
+            "Sequence": 751998810,
+            "SigningPubKey": "0350714189757DA0403CE1FF2025522337EA1B60D9796B11D5559EE914982D6AC3",
+            "TransactionType": "URITokenBuy",
+            "TxnSignature": "3045022100BFB95E8C5C2B0DA75DC0059905EE04CE58C2020C7639F2FC6DC582A0B86AFF00022039AAE5561D8FFEF146AD7A3634E8712BB1C31D91F562B15F0D4FFF8EA1241F3D",
+            "URITokenID": "F22310B0CEFC2FED3A7A20617CAAE7862898D92FA3347C95DF1B4295787CCD0C",
+            "ctid": "C1A7F81300185359",
+            "date": 850301690,
+            "hash": "5E31022AA6DB28ABA6CCBBBDC8026C9074176ADB28D29DCA9BE06147D8EE8FEA",
+            "inLedger": 27785235,
+            "ledger_index": 27785235
+        },
+        "meta": {
+            "AffectedNodes": [
+                {
+                    "ModifiedNode": {
+                        "FinalFields": {
+                            "Flags": 0,
+                            "IndexPrevious": "5fe",
+                            "Owner": "rBadgerMyWvgSMLxh87tbFVCykXqMzZzP9",
+                            "RootIndex": "36D56EF2E85944112834AF1679860E1B6F13EF4C1E2F91A26B560F2CD18C0D56"
+                        },
+                        "LedgerEntryType": "DirectoryNode",
+                        "LedgerIndex": "42013452C2BAFD85DE6AD2437C4EA8A9FDCD510DB50F27C5A59691263559AD34",
+                        "PreviousTxnID": "C8A9486EADE2EE8EC94B72BE04B4105157BC6DAD9A3BF4E90F5323D9CAAE0118",
+                        "PreviousTxnLgrSeq": 27652458
+                    }
+                },
+                {
+                    "ModifiedNode": {
+                        "FinalFields": {
+                            "Flags": 0,
+                            "IndexPrevious": "2",
+                            "Owner": "rwietsevLFg8XSmG3bEZzFein1g8RBqWDZ",
+                            "RootIndex": "66CAF9683F970A7D479B311FC5B7B5297A0DD265C801D997E81C051E9B4BBA4C"
+                        },
+                        "LedgerEntryType": "DirectoryNode",
+                        "LedgerIndex": "7CCA0E1E5BC54D99C98055DA34AA1B832F0E4AC3C19986ACD8467EF53A81D7DF",
+                        "PreviousTxnID": "E9FEC64E5451B5AD5C900BEBA4E7B4F450BDA310D9D1B1C4BFB66F4205D7A828",
+                        "PreviousTxnLgrSeq": 26836161
+                    }
+                },
+                {
+                    "ModifiedNode": {
+                        "FinalFields": {
+                            "Account": "rwietsevLFg8XSmG3bEZzFein1g8RBqWDZ",
+                            "AccountIndex": "7",
+                            "Balance": "1836082075",
+                            "Domain": "7769657473652E636F6D",
+                            "EmailHash": "AC143BF8B62329B70917F5BA2347BC99",
+                            "Flags": 1073741824,
+                            "OwnerCount": 112,
+                            "RegularKey": "r9PfV3sQpKLWxccdg3HL2FXKxGW2orAcLE",
+                            "RewardAccumulator": "5a0eb6e2",
+                            "RewardLgrFirst": 27010720,
+                            "RewardLgrLast": 27785235,
+                            "RewardTime": 847057701,
+                            "Sequence": 751998811,
+                            "TicketCount": 10,
+                            "TouchCount": "1bf"
+                        },
+                        "LedgerEntryType": "AccountRoot",
+                        "LedgerIndex": "8C4F456312F02D5199BCB1FB8F657BF19675288E3F4EBF2AFCFB5A1253788404",
+                        "PreviousFields": {
+                            "Balance": "1836082087",
+                            "OwnerCount": 111,
+                            "RewardAccumulator": "5189bc6a",
+                            "RewardLgrLast": 27707385,
+                            "Sequence": 751998810,
+                            "TouchCount": "1be"
+                        },
+                        "PreviousTxnID": "0B8C07A1FAB9E12257480C83C6DE375D300A50D973F924CE1770A3E634E6CFEE",
+                        "PreviousTxnLgrSeq": 27785132
+                    }
+                },
+                {
+                    "ModifiedNode": {
+                        "FinalFields": {
+                            "Account": "rBadgerMyWvgSMLxh87tbFVCykXqMzZzP9",
+                            "AccountIndex": "35963",
+                            "Balance": "4991782876",
+                            "Flags": 3221225472,
+                            "OwnerCount": 16383,
+                            "Sequence": 849745916,
+                            "TouchCount": "80a9"
+                        },
+                        "LedgerEntryType": "AccountRoot",
+                        "LedgerIndex": "90395A53EAEF5778550088CE1B07F67C24AE4025D4B664B5D06F8B1730ADF634",
+                        "PreviousFields": {
+                            "OwnerCount": 16384,
+                            "TouchCount": "80a8"
+                        },
+                        "PreviousTxnID": "0B8C07A1FAB9E12257480C83C6DE375D300A50D973F924CE1770A3E634E6CFEE",
+                        "PreviousTxnLgrSeq": 27785132
+                    }
+                },
+                {
+                    "ModifiedNode": {
+                        "FinalFields": {
+                            "Digest": "502CC799A1315D088FF15EB26E8BA3AC1379A919A5B5A1F4BB5BEC26980F139E",
+                            "Flags": 0,
+                            "Issuer": "rBadgerMyWvgSMLxh87tbFVCykXqMzZzP9",
+                            "Owner": "rwietsevLFg8XSmG3bEZzFein1g8RBqWDZ",
+                            "OwnerNode": "3",
+                            "URI": "697066733A2F2F516D616D484475324D5875665473373563484E4E767A544D484247755834764D6437446131524653736A424E57552F6261646765725F31363338342E6A736F6E"
+                        },
+                        "LedgerEntryType": "URIToken",
+                        "LedgerIndex": "F22310B0CEFC2FED3A7A20617CAAE7862898D92FA3347C95DF1B4295787CCD0C",
+                        "PreviousFields": {
+                            "Amount": "0",
+                            "Destination": "rwietsevLFg8XSmG3bEZzFein1g8RBqWDZ",
+                            "Owner": "rBadgerMyWvgSMLxh87tbFVCykXqMzZzP9",
+                            "OwnerNode": "5ff"
+                        },
+                        "PreviousTxnID": "0B8C07A1FAB9E12257480C83C6DE375D300A50D973F924CE1770A3E634E6CFEE",
+                        "PreviousTxnLgrSeq": 27785132
+                    }
+                }
+            ],
+            "TransactionIndex": 24,
+            "TransactionResult": "tesSUCCESS"
+        }
+    },
+    "entryAfterBuy": {
+        "Digest": "502CC799A1315D088FF15EB26E8BA3AC1379A919A5B5A1F4BB5BEC26980F139E",
+        "Flags": 0,
+        "Issuer": "rBadgerMyWvgSMLxh87tbFVCykXqMzZzP9",
+        "LedgerEntryType": "URIToken",
+        "Owner": "rwietsevLFg8XSmG3bEZzFein1g8RBqWDZ",
+        "OwnerNode": "3",
+        "PreviousTxnID": "5E31022AA6DB28ABA6CCBBBDC8026C9074176ADB28D29DCA9BE06147D8EE8FEA",
+        "PreviousTxnLgrSeq": 27785235,
+        "URI": "697066733A2F2F516D616D484475324D5875665473373563484E4E767A544D484247755834764D6437446131524653736A424E57552F6261646765725F31363338342E6A736F6E",
+        "index": "F22310B0CEFC2FED3A7A20617CAAE7862898D92FA3347C95DF1B4295787CCD0C"
+    },
+    "entryWhileOffered": {
+        "Amount": "0",
+        "Destination": "rwietsevLFg8XSmG3bEZzFein1g8RBqWDZ",
+        "Digest": "502CC799A1315D088FF15EB26E8BA3AC1379A919A5B5A1F4BB5BEC26980F139E",
+        "Flags": 0,
+        "Issuer": "rBadgerMyWvgSMLxh87tbFVCykXqMzZzP9",
+        "Owner": "rBadgerMyWvgSMLxh87tbFVCykXqMzZzP9",
+        "OwnerNode": "5ff",
+        "URI": "697066733A2F2F516D616D484475324D5875665473373563484E4E767A544D484247755834764D6437446131524653736A424E57552F6261646765725F31363338342E6A736F6E",
+        "LedgerEntryType": "URIToken",
+        "index": "F22310B0CEFC2FED3A7A20617CAAE7862898D92FA3347C95DF1B4295787CCD0C",
+        "PreviousTxnID": "0B8C07A1FAB9E12257480C83C6DE375D300A50D973F924CE1770A3E634E6CFEE",
+        "PreviousTxnLgrSeq": 27785132
+    }
+}

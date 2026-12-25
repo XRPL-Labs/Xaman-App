@@ -16,6 +16,12 @@ class URITokenCreateSellOfferInfo extends ExplainerAbstract<URITokenCreateSellOf
     }
 
     getEventsLabel(): string {
+        // Another account offers its token to the account that looks at it.
+        const viewer = this.account?.address;
+        if (viewer && this.item.Account && this.item.Account !== viewer && this.item.Destination === viewer) {
+            return Localize.t('events.uriTokenOfferedToYou');
+        }
+
         return Localize.t('events.createURITokenSellOffer');
     }
 

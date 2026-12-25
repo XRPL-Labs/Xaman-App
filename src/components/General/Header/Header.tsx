@@ -2,6 +2,8 @@ import React, { PureComponent } from 'react';
 import { Platform, Text, TextStyle, View, ViewStyle, ImageStyle } from 'react-native';
 
 import { Images } from '@common/helpers/images';
+import { IconAccessibilityLabel } from '@common/helpers/accessibility';
+import { AndroidWindowSurroundContext } from '@common/helpers/androidWindowContext';
 
 import { TouchableDebounce } from '@components/General/TouchableDebounce';
 import { Icon } from '@components/General/Icon';
@@ -15,6 +17,8 @@ type placementType = 'left' | 'right' | 'center';
 
 export interface ChildrenProps {
     testID?: string;
+    // what screen readers say; defaults to the text, or to what the icon does
+    accessibilityLabel?: string;
     text?: string;
     textStyle?: TextStyle | TextStyle[];
     icon?: Extract<keyof typeof Images, string>;
@@ -85,9 +89,24 @@ const Children = ({
         return children?.element;
     };
 
+    // Screen readers: the title is the screen's heading; the sides are buttons when they do something.
+    // Custom elements keep reading their own content.
+    const pressable = typeof children.onPress === 'function';
+    let accessibilityRole: 'header' | 'button' | 'none' = pressable ? 'button' : 'none';
+    if (placement === 'center' && !pressable) {
+        accessibilityRole = 'header';
+    }
+    const accessibilityLabel =
+        children.accessibilityLabel ??
+        (children.element || children.extraComponent
+            ? undefined
+            : children.text || IconAccessibilityLabel(children.icon));
+
     return (
         <TouchableDebounce
             testID={children.testID}
+            accessibilityRole={accessibilityRole}
+            accessibilityLabel={accessibilityLabel}
             style={[
                 {
                     alignItems: ALIGN_STYLE[placement],
@@ -141,6 +160,10 @@ const Children = ({
 class Header extends PureComponent<Props> {
     static Height = AppSizes.heightPercentageToDP(9);
 
+    static contextType = AndroidWindowSurroundContext;
+
+    declare context: React.ContextType<typeof AndroidWindowSurroundContext>;
+
     declare readonly props: Props & Required<Pick<Props, keyof typeof Header.defaultProps>>;
 
     static defaultProps: Partial<Props> = {
@@ -165,13 +188,19 @@ class Header extends PureComponent<Props> {
     render() {
         const { leftComponent, centerComponent, rightComponent, backgroundColor, placement, containerStyle } =
             this.props;
+        const { context } = this;
+        const fullPane = Platform.OS === 'android' && context?.fullPane;
+        const liveTop = context?.topInset;
+        const topInset = typeof liveTop === 'number' && Number.isFinite(liveTop) && liveTop >= 0 &&
+            liveTop <= (context?.height ?? 0) ? liveTop : AppSizes.statusBarHeight;
+        const sizeStyle = fullPane ? { height: 56, marginTop: topInset } : { height: Header.Height };
 
         return (
             <View
                 style={[
                     styles.container,
                     backgroundColor ? { backgroundColor } : {},
-                    { height: Header.Height },
+                    sizeStyle,
                     containerStyle,
                 ]}
             >

@@ -5,7 +5,7 @@
 import { groupBy } from 'lodash';
 
 import React, { Component, Fragment } from 'react';
-import { View, Text, ScrollView, InteractionManager } from 'react-native';
+import { View, Text, ScrollView, InteractionManager, Platform } from 'react-native';
 
 import { CoreRepository, NetworkRepository } from '@store/repositories';
 import { NetworkModel, CoreModel } from '@store/models';
@@ -93,7 +93,9 @@ class SwitchNetworkOverlay extends Component<Props, State> {
         const groupCounts = Object.keys(networksGrouped).length;
         const itemsCount = networks.length < 3 ? 3 : networks.length;
         const headerContentHeight = AppSizes.scale(33) + groupCounts * 40 + 70;
-        let contentHeight = itemsCount * (ROW_ITEM_HEIGHT + 10) + headerContentHeight;
+        // Android: a list that fits ends above a high navigation area (3 buttons)
+        const fit = Platform.OS === 'android' ? Math.max(0, AppSizes.safeAreaBottomInset - 16) : 0;
+        let contentHeight = itemsCount * (ROW_ITEM_HEIGHT + 10) + headerContentHeight + fit;
         let paddingBottom = 0;
 
         if (contentHeight > AppSizes.screen.height * 0.9) {
@@ -135,7 +137,7 @@ class SwitchNetworkOverlay extends Component<Props, State> {
         const { onClose } = this.props;
 
         // dismiss overlay
-        Navigator.dismissOverlay();
+        Navigator.dismissOverlay(AppScreens.Overlay.SwitchNetwork);
 
         // callback
         if (typeof onClose === 'function') {
@@ -180,12 +182,18 @@ class SwitchNetworkOverlay extends Component<Props, State> {
 
         if (!networks || !contentHeight) return null;
 
+        // Android: the list goes on to the end of the panel, behind the navigation area, and has the space of
+        // that area after its last row
+        const android = Platform.OS === 'android';
+        const listEnd = paddingBottom + (android ? AppSizes.safeAreaBottomInset : 0);
+
         return (
             <ActionPanel
                 height={contentHeight}
                 onSlideDown={this.onPanelSlideDown}
                 ref={this.actionPanelRef}
                 testID="switch-network-overlay"
+                contentStyle={android ? styles.panelToEnd : undefined}
             >
                 <View style={AppStyles.paddingBottomSml}>
                     <Text numberOfLines={1} style={AppStyles.h5}>
@@ -195,7 +203,7 @@ class SwitchNetworkOverlay extends Component<Props, State> {
                 <ScrollView
                     style={AppStyles.flex1}
                     showsVerticalScrollIndicator={false}
-                    contentContainerStyle={{ paddingBottom }}
+                    contentContainerStyle={{ paddingBottom: listEnd }}
                 >
                     {Object.keys(networks).map((type: string) => {
                         return (

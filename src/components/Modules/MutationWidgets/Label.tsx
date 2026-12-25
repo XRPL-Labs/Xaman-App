@@ -14,6 +14,7 @@ import Localize from '@locale';
 
 import { Props } from './types';
 import { OperationActions } from '@common/libs/ledger/parser/types';
+import { getEventTitle } from '@common/utils/transactionTypeTitle';
 
 /* Types ==================================================================== */
 interface State {
@@ -38,7 +39,7 @@ class Label extends PureComponent<Props, State> {
         const { item, explainer } = this.props;
 
         this.setState({
-            label: explainer?.getEventsLabel() ?? item.Type,
+            label: getEventTitle(item, explainer),
         });
     };
 
@@ -54,6 +55,8 @@ class Label extends PureComponent<Props, State> {
         
         if (
             noMutation &&
+            // not while the outcome still has to be loaded (the inner transactions of a Batch)
+            explainer?.isBalanceEffectKnown?.() !== false &&
             !item.Type.match(/Credential/) &&
             !item.Type.match(/Cron/) &&
             !item.Type.match(/Vault/)

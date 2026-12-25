@@ -3,11 +3,13 @@
  */
 
 import React, { Component } from 'react';
+import { AnimatedAndroidPaneCard } from '@components/General/AndroidPaneCard/AndroidPaneCard';
 import { Animated, Text } from 'react-native';
 
 import StyleService from '@services/StyleService';
 
 import { Navigator } from '@common/helpers/navigator';
+import { SideSafeAreaFill } from '@common/helpers/sideSafeArea';
 import { AppScreens } from '@common/constants';
 
 // components
@@ -64,7 +66,7 @@ class ConnectionIssueOverlay extends Component<Props, State> {
                 useNativeDriver: false,
             }),
         ]).start(() => {
-            Navigator.dismissOverlay();
+            Navigator.dismissOverlay(AppScreens.Overlay.ConnectionIssue);
         });
     };
 
@@ -76,7 +78,8 @@ class ConnectionIssueOverlay extends Component<Props, State> {
 
         return (
             <Animated.View style={[styles.container, { backgroundColor: interpolateColor }]}>
-                <Animated.View style={[styles.visibleContent, { opacity: this.animatedOpacity }]}>
+                <SideSafeAreaFill style={{ backgroundColor: interpolateColor }} />
+                <AnimatedAndroidPaneCard style={[styles.visibleContent, { opacity: this.animatedOpacity }]}>
                     <Icon name={StyleService.isDarkMode() ? 'ImageCloudAlertLight' : 'ImageCloudAlert'} size={100} />
                     <Spacer size={30} />
 
@@ -91,7 +94,7 @@ class ConnectionIssueOverlay extends Component<Props, State> {
                     <Spacer size={30} />
 
                     <Button onPress={this.dismiss} label={Localize.t('global.close')} light />
-                </Animated.View>
+                </AnimatedAndroidPaneCard>
             </Animated.View>
         );
     }

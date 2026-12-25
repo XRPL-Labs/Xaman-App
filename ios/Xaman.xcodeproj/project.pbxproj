@@ -11,10 +11,14 @@
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		13B07FC11A68108700A75B9A /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 13B07FB71A68108700A75B9A /* main.m */; };
 		559A5D08536F62959115419B /* libPods-Xaman.a in Frameworks */ = {isa = PBXBuildFile; fileRef = E970B0A9270522FB0AF008B0 /* libPods-Xaman.a */; };
+		7561E9D7D704E790023BE093 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70123610EC56B54A789AC3DC /* ExpoModulesProvider.swift */; };
 		A2021F6A28E591F300506772 /* CryptoTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2021F6928E591F300506772 /* CryptoTest.swift */; };
+		5E589A110000000000C5E007 /* CryptoPrimitivesTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E589A110000000000C5E006 /* CryptoPrimitivesTest.swift */; };
 		A2021F7528E5C53000506772 /* CipherTest.m in Sources */ = {isa = PBXBuildFile; fileRef = A2021F7428E5C53000506772 /* CipherTest.m */; };
 		A2021F7728E6DF9700506772 /* VaultMangerTest.m in Sources */ = {isa = PBXBuildFile; fileRef = A2021F7628E6DF9700506772 /* VaultMangerTest.m */; };
+		5E588A110000000000C5E007 /* VaultStoreTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E588A110000000000C5E006 /* VaultStoreTest.swift */; };
 		A20B9293256FCE670066FECA /* Empty.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20B9292256FCE670066FECA /* Empty.swift */; };
+		B3D36FA443CF41C4938D1501 /* DeviceAttestation.m in Sources */ = {isa = PBXBuildFile; fileRef = B3D36FA443CF41C4938D1502 /* DeviceAttestation.m */; };
 		A20C14202524C8A000686A2A /* AppUpdate.m in Sources */ = {isa = PBXBuildFile; fileRef = A20C141F2524C8A000686A2A /* AppUpdate.m */; };
 		A21FD5D928EDA7D900030EF0 /* PerformanceLogger.m in Sources */ = {isa = PBXBuildFile; fileRef = A21FD5D828EDA7D900030EF0 /* PerformanceLogger.m */; };
 		A22A151328BF7F9F001A632E /* V1+AesCbc.m in Sources */ = {isa = PBXBuildFile; fileRef = A22A151128BF7F9F001A632E /* V1+AesCbc.m */; };
@@ -22,15 +26,35 @@
 		A22A151A28C0BECA001A632E /* Cipher.m in Sources */ = {isa = PBXBuildFile; fileRef = A22A151928C0BECA001A632E /* Cipher.m */; };
 		A22A151E28C20014001A632E /* V2+AesGcm.m in Sources */ = {isa = PBXBuildFile; fileRef = A22A151D28C20014001A632E /* V2+AesGcm.m */; };
 		A22A152028C61E97001A632E /* Crypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22A151F28C61E97001A632E /* Crypto.swift */; };
+		5E589A110000000000C5E002 /* CryptoPrimitives.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E589A110000000000C5E001 /* CryptoPrimitives.swift */; };
+		5E589A110000000000C5E005 /* Secp256k1.m in Sources */ = {isa = PBXBuildFile; fileRef = 5E589A110000000000C5E004 /* Secp256k1.m */; };
+		5E589A110000000000C5E00A /* Kdf.c in Sources */ = {isa = PBXBuildFile; fileRef = 5E589A110000000000C5E009 /* Kdf.c */; settings = {COMPILER_FLAGS = "-I\"$(SRCROOT)/Xaman/Libs/Security/Crypto/vendor/argon2/include\""; }; };
+		5E614A110000000000C5E004 /* Uov.c in Sources */ = {isa = PBXBuildFile; fileRef = 5E614A110000000000C5E003 /* Uov.c */; settings = {COMPILER_FLAGS = "-O2 -fwrapv -iquote \"$(SRCROOT)/Xaman/Libs/Security/Crypto/vendor/pqov/src\" -iquote \"$(SRCROOT)/Xaman/Libs/Security/Crypto/vendor/pqov/src/ref\" -iquote \"$(SRCROOT)/Xaman/Libs/Security/Crypto/vendor/pqov/src/amd64\" -iquote \"$(SRCROOT)/Xaman/Libs/Security/Crypto/vendor/pqov/utils\""; }; };
+		5E631A110000000000C5E004 /* Mldsa.c in Sources */ = {isa = PBXBuildFile; fileRef = 5E631A110000000000C5E003 /* Mldsa.c */; settings = {COMPILER_FLAGS = "-O2 -iquote \"$(SRCROOT)/Xaman/Libs/Security/Crypto\""; }; };
 		A248635D28229379004633C9 /* BiometricModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A248635C28229379004633C9 /* BiometricModule.m */; };
 		A2771FC229828E33008A95E3 /* security.txt in Resources */ = {isa = PBXBuildFile; fileRef = A2771FC129828E33008A95E3 /* security.txt */; };
 		A27996282BB5AFCE00998100 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A27996272BB5AFCE00998100 /* PrivacyInfo.xcprivacy */; };
 		A2805CE224D1982400B5552E /* LocalNotification.m in Sources */ = {isa = PBXBuildFile; fileRef = A2805CE124D1982400B5552E /* LocalNotification.m */; };
 		A28BA8A6282409B600109CC8 /* SecurityProvider.m in Sources */ = {isa = PBXBuildFile; fileRef = A28BA8A5282409B600109CC8 /* SecurityProvider.m */; };
 		A2A9F31428858F45009AE778 /* BlurViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A2A9F31328858F45009AE778 /* BlurViewManager.m */; };
+		8D7163D02F6DE10000D9B303 /* PinPadViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 8D7163D02F6DE10000D9B301 /* PinPadViewManager.m */; };
+		5EC0F1E12F00A10000C5E003 /* CaptureShieldViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F1E12F00A10000C5E001 /* CaptureShieldViewManager.m */; };
+		5EC0F1E12F00A10000C5E0A3 /* ScreenshotCover.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F1E12F00A10000C5E0A1 /* ScreenshotCover.m */; };
+		8D7163D02F6DE10000D9B306 /* PinPadViewTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 8D7163D02F6DE10000D9B305 /* PinPadViewTest.m */; };
+		5EC0F1E12F00A10000C5E006 /* CaptureShieldViewTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F1E12F00A10000C5E005 /* CaptureShieldViewTest.m */; };
+		5EC0F1E12F00A10000C5E0A6 /* ScreenshotCoverTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F1E12F00A10000C5E0A5 /* ScreenshotCoverTest.m */; };
+		5E583A110000000000C5E002 /* AllowedHostsTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 5E583A110000000000C5E001 /* AllowedHostsTest.m */; };
+		5EC0F5852F10A10000C5E005 /* PasskeyModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5852F10A10000C5E002 /* PasskeyModule.m */; };
+		5EC0F5852F10A10000C5E006 /* Passkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5852F10A10000C5E003 /* Passkey.swift */; };
+		5EC0F5852F10A10000C5E008 /* PasskeyTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5852F10A10000C5E007 /* PasskeyTest.swift */; };
+		5EC0F5852F10A10000C5E013 /* TextInputAutoFillGuard.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5852F10A10000C5E012 /* TextInputAutoFillGuard.m */; };
+		5EC0F5852F10A10000C5E016 /* TextInputAutoFillGuardTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5852F10A10000C5E015 /* TextInputAutoFillGuardTest.m */; };
+		5EC0F5852F10A10000C5E022 /* SwiftUITextFieldAutoFillTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5852F10A10000C5E021 /* SwiftUITextFieldAutoFillTest.swift */; };
 		A2A9F3182885965C009AE778 /* UIView+Blur.m in Sources */ = {isa = PBXBuildFile; fileRef = A2A9F3172885965C009AE778 /* UIView+Blur.m */; };
 		A2A9F31E28859AF4009AE778 /* BlurEffectWithAmount.m in Sources */ = {isa = PBXBuildFile; fileRef = A2A9F31D28859AF4009AE778 /* BlurEffectWithAmount.m */; };
 		A2A9F32D28AA460D009AE778 /* VaultManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A2A9F32B28AA460D009AE778 /* VaultManager.m */; };
+		5E588A110000000000C5E002 /* VaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E588A110000000000C5E001 /* VaultStore.swift */; };
+		5E588A110000000000C5E004 /* VaultManager+Store.m in Sources */ = {isa = PBXBuildFile; fileRef = 5E588A110000000000C5E003 /* VaultManager+Store.m */; };
 		A2AFF12E243E79C30007005E /* Proxima Nova Alt Thin.otf in Resources */ = {isa = PBXBuildFile; fileRef = A2AFF10A243E79C30007005E /* Proxima Nova Alt Thin.otf */; };
 		A2AFF12F243E79C30007005E /* UbuntuMono-BoldItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A2AFF10B243E79C30007005E /* UbuntuMono-BoldItalic.ttf */; };
 		A2AFF130243E79C30007005E /* UbuntuMono-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A2AFF10C243E79C30007005E /* UbuntuMono-Bold.ttf */; };
@@ -53,6 +77,13 @@
 		A2AFF141243E79C30007005E /* UIView+Toast.m in Sources */ = {isa = PBXBuildFile; fileRef = A2AFF127243E79C30007005E /* UIView+Toast.m */; };
 		A2AFF142243E79C30007005E /* Crypto.m in Sources */ = {isa = PBXBuildFile; fileRef = A2AFF12A243E79C30007005E /* Crypto.m */; };
 		A2AFF143243E79C30007005E /* DeviceUtils.m in Sources */ = {isa = PBXBuildFile; fileRef = A2AFF12D243E79C30007005E /* DeviceUtils.m */; };
+		5EC0F6062F10A10000C5E00A /* ScreenFactsModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F6062F10A10000C5E002 /* ScreenFactsModule.m */; };
+		5EC0F6062F10A10000C5E00B /* ScreenFactsReader.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F6062F10A10000C5E004 /* ScreenFactsReader.m */; };
+		5EC0F6062F10A10000C5E00C /* ScreenFactsSnapshot.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F6062F10A10000C5E006 /* ScreenFactsSnapshot.m */; };
+		5EC0F6062F10A10000C5E00D /* ScreenFactsLayoutRules.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F6062F10A10000C5E008 /* ScreenFactsLayoutRules.m */; };
+		5EC0F6062F10A10000C5E012 /* ScreenFactsChangeGate.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F6062F10A10000C5E011 /* ScreenFactsChangeGate.m */; };
+		5EC0F6062F10A10000C5E00E /* ScreenFactsTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F6062F10A10000C5E009 /* ScreenFactsTest.m */; };
+		5EC0F6602F20A10000C5E00E /* DeviceClockTest.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F6602F20A10000C5E009 /* DeviceClockTest.m */; };
 		A2B145CB243E935F00E952B6 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = A2B145CA243E935F00E952B6 /* LaunchScreen.storyboard */; };
 		A2B9D13E2449BAA400259841 /* SharedPreferences.m in Sources */ = {isa = PBXBuildFile; fileRef = A2B9D13D2449B83C00259841 /* SharedPreferences.m */; };
 		A2BE295B2C0C977600F66E10 /* InAppPurchase+ProductRequestHandler.m in Sources */ = {isa = PBXBuildFile; fileRef = A2BE295A2C0C977600F66E10 /* InAppPurchase+ProductRequestHandler.m */; };
@@ -63,6 +94,23 @@
 		A2ED131C252F113A002AFC09 /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2ED131B252F113A002AFC09 /* StoreKit.framework */; };
 		A2F4F39528802A4600444302 /* UniqueIdProvider.m in Sources */ = {isa = PBXBuildFile; fileRef = A2F4F39428802A4600444302 /* UniqueIdProvider.m */; };
 		A2F4F398288168CB00444302 /* Clipboard.m in Sources */ = {isa = PBXBuildFile; fileRef = A2F4F397288168CB00444302 /* Clipboard.m */; };
+		A2OTA0000000000000000002 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = A2OTA0000000000000000001 /* Expo.plist */; };
+		A2OTA0000000000000000004 /* XamanOta.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2OTA0000000000000000003 /* XamanOta.swift */; };
+		A2OTA0000000000000000006 /* OtaRecovery.m in Sources */ = {isa = PBXBuildFile; fileRef = A2OTA0000000000000000005 /* OtaRecovery.m */; };
+		5EC0F5862F10A10000C5E006 /* NFCTransportModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5862F10A10000C5E002 /* NFCTransportModule.m */; };
+		5EC0F5862F10A10000C5E007 /* NFCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5862F10A10000C5E003 /* NFCTransport.swift */; };
+		5EC0F5862F10A10000C5E008 /* NFCTransportCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5862F10A10000C5E004 /* NFCTransportCodec.swift */; };
+		5EC0F5862F10A10000C5E00A /* NFCTransportTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5862F10A10000C5E009 /* NFCTransportTest.swift */; };
+		5EC0F5872F10A10000C5E006 /* BluetoothLeModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5872F10A10000C5E002 /* BluetoothLeModule.m */; };
+		5EC0F5872F10A10000C5E007 /* BluetoothLe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5872F10A10000C5E003 /* BluetoothLe.swift */; };
+		5EC0F5872F10A10000C5E008 /* BluetoothLeCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5872F10A10000C5E004 /* BluetoothLeCodec.swift */; };
+		5EC0F5872F10A10000C5E00C /* BluetoothLeDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5872F10A10000C5E00B /* BluetoothLeDriver.swift */; };
+		5EC0F5872F10A10000C5E00A /* BluetoothLeTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0F5872F10A10000C5E009 /* BluetoothLeTest.swift */; };
+		5EA9E5902F20A10000A9E005 /* AgeRangeModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 5EA9E5902F20A10000A9E002 /* AgeRangeModule.m */; };
+		5EA9E5902F20A10000A9E006 /* AgeRange.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA9E5902F20A10000A9E003 /* AgeRange.swift */; };
+		5EA9E5902F20A10000A9E008 /* AgeRangeTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA9E5902F20A10000A9E007 /* AgeRangeTest.swift */; };
+		A2SC0E012710000300A75B9A /* SceneDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = A2SC0E012710000200A75B9A /* SceneDelegate.m */; };
+		BDFF48F99E375F02C4E7E26D /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 743A6DDE2E9FC8B600BF711C /* ExpoModulesProvider.swift */; };
 		CE2349EA1CF53D755A66BD4C /* libPods-Xaman-XamanTests.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7AB54F464B5BCA7B88FD9167 /* libPods-Xaman-XamanTests.a */; };
 /* End PBXBuildFile section */
 
@@ -87,14 +135,19 @@
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = Xaman/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = Xaman/Info.plist; sourceTree = "<group>"; };
 		13B07FB71A68108700A75B9A /* main.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = main.m; path = Xaman/main.m; sourceTree = "<group>"; };
+		70123610EC56B54A789AC3DC /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-Xaman/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
+		743A6DDE2E9FC8B600BF711C /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-Xaman-XamanTests/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		7AB54F464B5BCA7B88FD9167 /* libPods-Xaman-XamanTests.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-Xaman-XamanTests.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A2021F6828E591F300506772 /* XamanTests-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "XamanTests-Bridging-Header.h"; sourceTree = "<group>"; };
 		A2021F6928E591F300506772 /* CryptoTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CryptoTest.swift; sourceTree = "<group>"; };
+		5E589A110000000000C5E006 /* CryptoPrimitivesTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CryptoPrimitivesTest.swift; sourceTree = "<group>"; };
 		A2021F7428E5C53000506772 /* CipherTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CipherTest.m; sourceTree = "<group>"; };
 		A2021F7628E6DF9700506772 /* VaultMangerTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VaultMangerTest.m; sourceTree = "<group>"; };
+		5E588A110000000000C5E006 /* VaultStoreTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultStoreTest.swift; sourceTree = "<group>"; };
 		A20B9291256FCE670066FECA /* Xaman-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Xaman-Bridging-Header.h"; sourceTree = "<group>"; };
 		A20B9292256FCE670066FECA /* Empty.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Empty.swift; sourceTree = "<group>"; };
 		A20C141E2524C8A000686A2A /* AppUpdate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AppUpdate.h; sourceTree = "<group>"; };
+		B3D36FA443CF41C4938D1502 /* DeviceAttestation.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = DeviceAttestation.m; sourceTree = "<group>"; };
 		A20C141F2524C8A000686A2A /* AppUpdate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = AppUpdate.m; sourceTree = "<group>"; };
 		A21FD5D828EDA7D900030EF0 /* PerformanceLogger.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PerformanceLogger.m; sourceTree = "<group>"; };
 		A22A151128BF7F9F001A632E /* V1+AesCbc.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "V1+AesCbc.m"; sourceTree = "<group>"; };
@@ -106,6 +159,19 @@
 		A22A151C28C20014001A632E /* V2+AesGcm.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "V2+AesGcm.h"; sourceTree = "<group>"; };
 		A22A151D28C20014001A632E /* V2+AesGcm.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "V2+AesGcm.m"; sourceTree = "<group>"; };
 		A22A151F28C61E97001A632E /* Crypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Crypto.swift; sourceTree = "<group>"; };
+		5E589A110000000000C5E001 /* CryptoPrimitives.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CryptoPrimitives.swift; sourceTree = "<group>"; };
+		5E589A110000000000C5E003 /* Secp256k1.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Secp256k1.h; sourceTree = "<group>"; };
+		5E589A110000000000C5E004 /* Secp256k1.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Secp256k1.m; sourceTree = "<group>"; };
+		5E589A110000000000C5E008 /* Kdf.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Kdf.h; sourceTree = "<group>"; };
+		5E589A110000000000C5E00C /* KdfSymbols.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = KdfSymbols.h; sourceTree = "<group>"; };
+		5E589A110000000000C5E009 /* Kdf.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Kdf.c; sourceTree = "<group>"; };
+		5E614A110000000000C5E001 /* Uov.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Uov.h; sourceTree = "<group>"; };
+		5E614A110000000000C5E002 /* UovSymbols.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UovSymbols.h; sourceTree = "<group>"; };
+		5E614A110000000000C5E003 /* Uov.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Uov.c; sourceTree = "<group>"; };
+		5E631A110000000000C5E001 /* Mldsa.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Mldsa.h; sourceTree = "<group>"; };
+		5E631A110000000000C5E002 /* MldsaConfig.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MldsaConfig.h; sourceTree = "<group>"; };
+		5E631A110000000000C5E003 /* Mldsa.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Mldsa.c; sourceTree = "<group>"; };
+		5E589A110000000000C5E00B /* vendor */ = {isa = PBXFileReference; lastKnownFileType = folder; path = vendor; sourceTree = "<group>"; };
 		A248635C28229379004633C9 /* BiometricModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BiometricModule.m; sourceTree = "<group>"; };
 		A248635E2822939E004633C9 /* BiometricModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BiometricModule.h; sourceTree = "<group>"; };
 		A2771FC129828E33008A95E3 /* security.txt */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = security.txt; sourceTree = "<group>"; };
@@ -116,11 +182,32 @@
 		A28BA8A728240A4500109CC8 /* SecurityProvider.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SecurityProvider.h; sourceTree = "<group>"; };
 		A2A9F31328858F45009AE778 /* BlurViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BlurViewManager.m; sourceTree = "<group>"; };
 		A2A9F31528858FA0009AE778 /* BlurViewManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BlurViewManager.h; sourceTree = "<group>"; };
+		8D7163D02F6DE10000D9B301 /* PinPadViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PinPadViewManager.m; sourceTree = "<group>"; };
+		5EC0F1E12F00A10000C5E001 /* CaptureShieldViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CaptureShieldViewManager.m; sourceTree = "<group>"; };
+		5EC0F1E12F00A10000C5E0A1 /* ScreenshotCover.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScreenshotCover.m; sourceTree = "<group>"; };
+		5EC0F1E12F00A10000C5E0A2 /* ScreenshotCover.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScreenshotCover.h; sourceTree = "<group>"; };
+		8D7163D02F6DE10000D9B302 /* PinPadViewManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PinPadViewManager.h; sourceTree = "<group>"; };
+		5EC0F1E12F00A10000C5E002 /* CaptureShieldViewManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CaptureShieldViewManager.h; sourceTree = "<group>"; };
+		8D7163D02F6DE10000D9B305 /* PinPadViewTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PinPadViewTest.m; sourceTree = "<group>"; };
+		5EC0F1E12F00A10000C5E005 /* CaptureShieldViewTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CaptureShieldViewTest.m; sourceTree = "<group>"; };
+		5EC0F1E12F00A10000C5E0A5 /* ScreenshotCoverTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScreenshotCoverTest.m; sourceTree = "<group>"; };
+		5E583A110000000000C5E001 /* AllowedHostsTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AllowedHostsTest.m; sourceTree = "<group>"; };
+		5EC0F5852F10A10000C5E001 /* PasskeyModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PasskeyModule.h; sourceTree = "<group>"; };
+		5EC0F5852F10A10000C5E002 /* PasskeyModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PasskeyModule.m; sourceTree = "<group>"; };
+		5EC0F5852F10A10000C5E003 /* Passkey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Passkey.swift; sourceTree = "<group>"; };
+		5EC0F5852F10A10000C5E007 /* PasskeyTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeyTest.swift; sourceTree = "<group>"; };
+		5EC0F5852F10A10000C5E011 /* TextInputAutoFillGuard.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TextInputAutoFillGuard.h; sourceTree = "<group>"; };
+		5EC0F5852F10A10000C5E012 /* TextInputAutoFillGuard.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TextInputAutoFillGuard.m; sourceTree = "<group>"; };
+		5EC0F5852F10A10000C5E015 /* TextInputAutoFillGuardTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = TextInputAutoFillGuardTest.m; sourceTree = "<group>"; };
+		5EC0F5852F10A10000C5E021 /* SwiftUITextFieldAutoFillTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftUITextFieldAutoFillTest.swift; sourceTree = "<group>"; };
+		5EC0F5852F10A10000C5E023 /* RecordingMenuBuilder.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RecordingMenuBuilder.h; sourceTree = "<group>"; };
 		A2A9F31628859650009AE778 /* UIView+Blur.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "UIView+Blur.h"; sourceTree = "<group>"; };
 		A2A9F3172885965C009AE778 /* UIView+Blur.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "UIView+Blur.m"; sourceTree = "<group>"; };
 		A2A9F31D28859AF4009AE778 /* BlurEffectWithAmount.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BlurEffectWithAmount.m; sourceTree = "<group>"; };
 		A2A9F31F28859B0B009AE778 /* BlurEffectWithAmount.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BlurEffectWithAmount.h; sourceTree = "<group>"; };
 		A2A9F32B28AA460D009AE778 /* VaultManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = VaultManager.m; sourceTree = "<group>"; };
+		5E588A110000000000C5E001 /* VaultStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VaultStore.swift; path = Store/VaultStore.swift; sourceTree = "<group>"; };
+		5E588A110000000000C5E003 /* VaultManager+Store.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = "VaultManager+Store.m"; path = "Store/VaultManager+Store.m"; sourceTree = "<group>"; };
 		A2A9F32C28AA460D009AE778 /* VaultManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = VaultManager.h; sourceTree = "<group>"; };
 		A2AFF10A243E79C30007005E /* Proxima Nova Alt Thin.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Proxima Nova Alt Thin.otf"; sourceTree = "<group>"; };
 		A2AFF10B243E79C30007005E /* UbuntuMono-BoldItalic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "UbuntuMono-BoldItalic.ttf"; sourceTree = "<group>"; };
@@ -153,6 +240,18 @@
 		A2AFF12A243E79C30007005E /* Crypto.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = Crypto.m; sourceTree = "<group>"; };
 		A2AFF12C243E79C30007005E /* DeviceUtils.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DeviceUtils.h; sourceTree = "<group>"; };
 		A2AFF12D243E79C30007005E /* DeviceUtils.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = DeviceUtils.m; sourceTree = "<group>"; };
+		5EC0F6062F10A10000C5E001 /* ScreenFactsModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScreenFactsModule.h; sourceTree = "<group>"; };
+		5EC0F6062F10A10000C5E002 /* ScreenFactsModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScreenFactsModule.m; sourceTree = "<group>"; };
+		5EC0F6062F10A10000C5E003 /* ScreenFactsReader.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScreenFactsReader.h; sourceTree = "<group>"; };
+		5EC0F6062F10A10000C5E004 /* ScreenFactsReader.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScreenFactsReader.m; sourceTree = "<group>"; };
+		5EC0F6062F10A10000C5E005 /* ScreenFactsSnapshot.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScreenFactsSnapshot.h; sourceTree = "<group>"; };
+		5EC0F6062F10A10000C5E006 /* ScreenFactsSnapshot.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScreenFactsSnapshot.m; sourceTree = "<group>"; };
+		5EC0F6062F10A10000C5E007 /* ScreenFactsLayoutRules.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScreenFactsLayoutRules.h; sourceTree = "<group>"; };
+		5EC0F6062F10A10000C5E008 /* ScreenFactsLayoutRules.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScreenFactsLayoutRules.m; sourceTree = "<group>"; };
+		5EC0F6062F10A10000C5E010 /* ScreenFactsChangeGate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScreenFactsChangeGate.h; sourceTree = "<group>"; };
+		5EC0F6062F10A10000C5E011 /* ScreenFactsChangeGate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScreenFactsChangeGate.m; sourceTree = "<group>"; };
+		5EC0F6062F10A10000C5E009 /* ScreenFactsTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ScreenFactsTest.m; sourceTree = "<group>"; };
+		5EC0F6602F20A10000C5E009 /* DeviceClockTest.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = DeviceClockTest.m; sourceTree = "<group>"; };
 		A2B145CA243E935F00E952B6 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		A2B145CC243F734600E952B6 /* Xaman.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = Xaman.entitlements; path = Xaman/Xaman.entitlements; sourceTree = "<group>"; };
 		A2B9D13C2449B83900259841 /* SharedPreferences.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SharedPreferences.h; sourceTree = "<group>"; };
@@ -173,6 +272,27 @@
 		A2F4F39428802A4600444302 /* UniqueIdProvider.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UniqueIdProvider.m; sourceTree = "<group>"; };
 		A2F4F396288168BC00444302 /* Clipboard.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Clipboard.h; sourceTree = "<group>"; };
 		A2F4F397288168CB00444302 /* Clipboard.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Clipboard.m; sourceTree = "<group>"; };
+		A2OTA0000000000000000001 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Expo.plist; path = Xaman/Expo.plist; sourceTree = "<group>"; };
+		A2OTA0000000000000000003 /* XamanOta.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = XamanOta.swift; path = Xaman/Libs/Common/Ota/XamanOta.swift; sourceTree = "<group>"; };
+		A2OTA0000000000000000005 /* OtaRecovery.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = OtaRecovery.m; path = Xaman/Libs/Common/Ota/OtaRecovery.m; sourceTree = "<group>"; };
+		5EC0F5862F10A10000C5E001 /* NFCTransportModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NFCTransportModule.h; sourceTree = "<group>"; };
+		5EC0F5862F10A10000C5E002 /* NFCTransportModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = NFCTransportModule.m; sourceTree = "<group>"; };
+		5EC0F5862F10A10000C5E003 /* NFCTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCTransport.swift; sourceTree = "<group>"; };
+		5EC0F5862F10A10000C5E004 /* NFCTransportCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCTransportCodec.swift; sourceTree = "<group>"; };
+		5EC0F5862F10A10000C5E009 /* NFCTransportTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCTransportTest.swift; sourceTree = "<group>"; };
+		5EC0F5872F10A10000C5E001 /* BluetoothLeModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BluetoothLeModule.h; sourceTree = "<group>"; };
+		5EC0F5872F10A10000C5E002 /* BluetoothLeModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BluetoothLeModule.m; sourceTree = "<group>"; };
+		5EC0F5872F10A10000C5E003 /* BluetoothLe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothLe.swift; sourceTree = "<group>"; };
+		5EC0F5872F10A10000C5E004 /* BluetoothLeCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothLeCodec.swift; sourceTree = "<group>"; };
+		5EC0F5872F10A10000C5E00B /* BluetoothLeDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothLeDriver.swift; sourceTree = "<group>"; };
+		5EC0F5872F10A10000C5E009 /* BluetoothLeTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothLeTest.swift; sourceTree = "<group>"; };
+		5EA9E5902F20A10000A9E001 /* AgeRangeModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AgeRangeModule.h; sourceTree = "<group>"; };
+		5EA9E5902F20A10000A9E002 /* AgeRangeModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AgeRangeModule.m; sourceTree = "<group>"; };
+		5EA9E5902F20A10000A9E003 /* AgeRange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgeRange.swift; sourceTree = "<group>"; };
+		5EA9E5902F20A10000A9E007 /* AgeRangeTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgeRangeTest.swift; sourceTree = "<group>"; };
+		A2OTA0000000000000000007 /* OtaRecovery.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = OtaRecovery.h; path = Xaman/Libs/Common/Ota/OtaRecovery.h; sourceTree = "<group>"; };
+		A2SC0E012710000100A75B9A /* SceneDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SceneDelegate.h; path = Xaman/SceneDelegate.h; sourceTree = "<group>"; };
+		A2SC0E012710000200A75B9A /* SceneDelegate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = SceneDelegate.m; path = Xaman/SceneDelegate.m; sourceTree = "<group>"; };
 		B712F110E060129D749043CD /* Pods-Xaman.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Xaman.debug.xcconfig"; path = "Target Support Files/Pods-Xaman/Pods-Xaman.debug.xcconfig"; sourceTree = "<group>"; };
 		CA7812F0C935F7652256C087 /* Pods-Xaman-XamanTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Xaman-XamanTests.debug.xcconfig"; path = "Target Support Files/Pods-Xaman-XamanTests/Pods-Xaman-XamanTests.debug.xcconfig"; sourceTree = "<group>"; };
 		E970B0A9270522FB0AF008B0 /* libPods-Xaman.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-Xaman.a"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -208,9 +328,24 @@
 				A21FD5D728EDA7C400030EF0 /* extentions */,
 				00E356F01AD99517003FC87E /* Supporting Files */,
 				A2021F6928E591F300506772 /* CryptoTest.swift */,
+				5E589A110000000000C5E006 /* CryptoPrimitivesTest.swift */,
+				5EC0F5862F10A10000C5E009 /* NFCTransportTest.swift */,
+				5EC0F5872F10A10000C5E009 /* BluetoothLeTest.swift */,
+				5EA9E5902F20A10000A9E007 /* AgeRangeTest.swift */,
 				A2021F6828E591F300506772 /* XamanTests-Bridging-Header.h */,
 				A2021F7428E5C53000506772 /* CipherTest.m */,
+				5EC0F6062F10A10000C5E009 /* ScreenFactsTest.m */,
+				5EC0F6602F20A10000C5E009 /* DeviceClockTest.m */,
 				A2021F7628E6DF9700506772 /* VaultMangerTest.m */,
+				5E588A110000000000C5E006 /* VaultStoreTest.swift */,
+				8D7163D02F6DE10000D9B305 /* PinPadViewTest.m */,
+				5EC0F1E12F00A10000C5E005 /* CaptureShieldViewTest.m */,
+				5EC0F1E12F00A10000C5E0A5 /* ScreenshotCoverTest.m */,
+				5E583A110000000000C5E001 /* AllowedHostsTest.m */,
+				5EC0F5852F10A10000C5E007 /* PasskeyTest.swift */,
+				5EC0F5852F10A10000C5E015 /* TextInputAutoFillGuardTest.m */,
+				5EC0F5852F10A10000C5E021 /* SwiftUITextFieldAutoFillTest.swift */,
+				5EC0F5852F10A10000C5E023 /* RecordingMenuBuilder.h */,
 			);
 			path = XamanTests;
 			sourceTree = "<group>";
@@ -234,6 +369,12 @@
 				008F07F21AC5B25A0029DE68 /* main.jsbundle */,
 				13B07FAF1A68108700A75B9A /* AppDelegate.h */,
 				13B07FB01A68108700A75B9A /* AppDelegate.m */,
+				A2SC0E012710000100A75B9A /* SceneDelegate.h */,
+				A2SC0E012710000200A75B9A /* SceneDelegate.m */,
+				A2OTA0000000000000000001 /* Expo.plist */,
+				A2OTA0000000000000000003 /* XamanOta.swift */,
+				A2OTA0000000000000000007 /* OtaRecovery.h */,
+				A2OTA0000000000000000005 /* OtaRecovery.m */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				A2B145CA243E935F00E952B6 /* LaunchScreen.storyboard */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
@@ -257,6 +398,15 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
+		57DB9F0B63AACF6F1419F8B0 /* ExpoModulesProviders */ = {
+			isa = PBXGroup;
+			children = (
+				9DE3208E7AC151F209084C07 /* Xaman */,
+				A939BE5C829A0380C6AD085C /* XamanTests */,
+			);
+			name = ExpoModulesProviders;
+			sourceTree = "<group>";
+		};
 		832341AE1AAA6A7D00B99B32 /* Libraries */ = {
 			isa = PBXGroup;
 			children = (
@@ -273,6 +423,7 @@
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				ED14F17356ED5A81E9920E69 /* Pods */,
+				57DB9F0B63AACF6F1419F8B0 /* ExpoModulesProviders */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -286,6 +437,14 @@
 				00E356EE1AD99517003FC87E /* XamanTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		9DE3208E7AC151F209084C07 /* Xaman */ = {
+			isa = PBXGroup;
+			children = (
+				70123610EC56B54A789AC3DC /* ExpoModulesProvider.swift */,
+			);
+			name = Xaman;
 			sourceTree = "<group>";
 		};
 		A21FD5D728EDA7C400030EF0 /* extentions */ = {
@@ -310,6 +469,7 @@
 			isa = PBXGroup;
 			children = (
 				A28BA8A42824098F00109CC8 /* Biometric */,
+				5EC0F5852F10A10000C5E004 /* Passkey */,
 			);
 			path = Authentication;
 			sourceTree = "<group>";
@@ -332,6 +492,16 @@
 				A28BA8A728240A4500109CC8 /* SecurityProvider.h */,
 			);
 			path = Biometric;
+			sourceTree = "<group>";
+		};
+		5EC0F5852F10A10000C5E004 /* Passkey */ = {
+			isa = PBXGroup;
+			children = (
+				5EC0F5852F10A10000C5E001 /* PasskeyModule.h */,
+				5EC0F5852F10A10000C5E002 /* PasskeyModule.m */,
+				5EC0F5852F10A10000C5E003 /* Passkey.swift */,
+			);
+			path = Passkey;
 			sourceTree = "<group>";
 		};
 		A2A9F31928859A3F009AE778 /* QRCodeView */ = {
@@ -370,6 +540,42 @@
 			path = BlurView;
 			sourceTree = "<group>";
 		};
+		8D7163D02F6DE10000D9B304 /* PinPadView */ = {
+			isa = PBXGroup;
+			children = (
+				8D7163D02F6DE10000D9B301 /* PinPadViewManager.m */,
+				8D7163D02F6DE10000D9B302 /* PinPadViewManager.h */,
+			);
+			path = PinPadView;
+			sourceTree = "<group>";
+		};
+		5EC0F1E12F00A10000C5E0A4 /* ScreenshotCover */ = {
+			isa = PBXGroup;
+			children = (
+				5EC0F1E12F00A10000C5E0A1 /* ScreenshotCover.m */,
+				5EC0F1E12F00A10000C5E0A2 /* ScreenshotCover.h */,
+			);
+			path = ScreenshotCover;
+			sourceTree = "<group>";
+		};
+		5EC0F1E12F00A10000C5E004 /* CaptureShieldView */ = {
+			isa = PBXGroup;
+			children = (
+				5EC0F1E12F00A10000C5E001 /* CaptureShieldViewManager.m */,
+				5EC0F1E12F00A10000C5E002 /* CaptureShieldViewManager.h */,
+			);
+			path = CaptureShieldView;
+			sourceTree = "<group>";
+		};
+		5EC0F5852F10A10000C5E014 /* TextInputAutoFillGuard */ = {
+			isa = PBXGroup;
+			children = (
+				5EC0F5852F10A10000C5E011 /* TextInputAutoFillGuard.h */,
+				5EC0F5852F10A10000C5E012 /* TextInputAutoFillGuard.m */,
+			);
+			path = TextInputAutoFillGuard;
+			sourceTree = "<group>";
+		};
 		A2A9F31C28859AB0009AE778 /* HapticFeedback */ = {
 			isa = PBXGroup;
 			children = (
@@ -386,6 +592,8 @@
 				A2A9F32E28AD15DE009AE778 /* Cipher */,
 				A2A9F32C28AA460D009AE778 /* VaultManager.h */,
 				A2A9F32B28AA460D009AE778 /* VaultManager.m */,
+				5E588A110000000000C5E001 /* VaultStore.swift */,
+				5E588A110000000000C5E003 /* VaultManager+Store.m */,
 			);
 			path = Vault;
 			sourceTree = "<group>";
@@ -441,6 +649,10 @@
 			children = (
 				A2A9F31C28859AB0009AE778 /* HapticFeedback */,
 				A2A9F31B28859A98009AE778 /* BlurView */,
+				8D7163D02F6DE10000D9B304 /* PinPadView */,
+				5EC0F1E12F00A10000C5E004 /* CaptureShieldView */,
+				5EC0F1E12F00A10000C5E0A4 /* ScreenshotCover */,
+				5EC0F5852F10A10000C5E014 /* TextInputAutoFillGuard */,
 				A2A9F31A28859A6B009AE778 /* ToastView */,
 				A2A9F31928859A3F009AE778 /* QRCodeView */,
 			);
@@ -466,8 +678,38 @@
 				A2AFF129243E79C30007005E /* Crypto.h */,
 				A2AFF12A243E79C30007005E /* Crypto.m */,
 				A22A151F28C61E97001A632E /* Crypto.swift */,
+				5E589A110000000000C5E001 /* CryptoPrimitives.swift */,
+				5E589A110000000000C5E003 /* Secp256k1.h */,
+				5E589A110000000000C5E004 /* Secp256k1.m */,
+				5E589A110000000000C5E008 /* Kdf.h */,
+				5E589A110000000000C5E00C /* KdfSymbols.h */,
+				5E589A110000000000C5E009 /* Kdf.c */,
+				5E614A110000000000C5E001 /* Uov.h */,
+				5E614A110000000000C5E002 /* UovSymbols.h */,
+				5E614A110000000000C5E003 /* Uov.c */,
+				5E631A110000000000C5E001 /* Mldsa.h */,
+				5E631A110000000000C5E002 /* MldsaConfig.h */,
+				5E631A110000000000C5E003 /* Mldsa.c */,
+				5E589A110000000000C5E00B /* vendor */,
 			);
 			path = Crypto;
+			sourceTree = "<group>";
+		};
+		5EC0F6062F10A10000C5E00F /* ScreenFacts */ = {
+			isa = PBXGroup;
+			children = (
+				5EC0F6062F10A10000C5E001 /* ScreenFactsModule.h */,
+				5EC0F6062F10A10000C5E002 /* ScreenFactsModule.m */,
+				5EC0F6062F10A10000C5E003 /* ScreenFactsReader.h */,
+				5EC0F6062F10A10000C5E004 /* ScreenFactsReader.m */,
+				5EC0F6062F10A10000C5E005 /* ScreenFactsSnapshot.h */,
+				5EC0F6062F10A10000C5E006 /* ScreenFactsSnapshot.m */,
+				5EC0F6062F10A10000C5E007 /* ScreenFactsLayoutRules.h */,
+				5EC0F6062F10A10000C5E008 /* ScreenFactsLayoutRules.m */,
+				5EC0F6062F10A10000C5E010 /* ScreenFactsChangeGate.h */,
+				5EC0F6062F10A10000C5E011 /* ScreenFactsChangeGate.m */,
+			);
+			path = ScreenFacts;
 			sourceTree = "<group>";
 		};
 		A2AFF12B243E79C30007005E /* Utils */ = {
@@ -475,6 +717,7 @@
 			children = (
 				A2AFF12C243E79C30007005E /* DeviceUtils.h */,
 				A2AFF12D243E79C30007005E /* DeviceUtils.m */,
+				5EC0F6062F10A10000C5E00F /* ScreenFacts */,
 				A2D856BE28801643003717BC /* AppUtils.h */,
 				A2D856BF2880166A003717BC /* AppUtils.m */,
 			);
@@ -486,13 +729,50 @@
 			children = (
 				A2BE29592C0C973300F66E10 /* InAppPurchase */,
 				A20C141E2524C8A000686A2A /* AppUpdate.h */,
+				B3D36FA443CF41C4938D1502 /* DeviceAttestation.m */,
 				A20C141F2524C8A000686A2A /* AppUpdate.m */,
 				A2B9D13D2449B83C00259841 /* SharedPreferences.m */,
 				A2B9D13C2449B83900259841 /* SharedPreferences.h */,
 				A2F4F396288168BC00444302 /* Clipboard.h */,
 				A2F4F397288168CB00444302 /* Clipboard.m */,
+				5EC0F5862F10A10000C5E005 /* NFCTransport */,
+				5EC0F5872F10A10000C5E005 /* BluetoothLE */,
+				5EA9E5902F20A10000A9E004 /* AgeRange */,
 			);
 			path = Common;
+			sourceTree = "<group>";
+		};
+		5EA9E5902F20A10000A9E004 /* AgeRange */ = {
+			isa = PBXGroup;
+			children = (
+				5EA9E5902F20A10000A9E001 /* AgeRangeModule.h */,
+				5EA9E5902F20A10000A9E002 /* AgeRangeModule.m */,
+				5EA9E5902F20A10000A9E003 /* AgeRange.swift */,
+			);
+			path = AgeRange;
+			sourceTree = "<group>";
+		};
+		5EC0F5872F10A10000C5E005 /* BluetoothLE */ = {
+			isa = PBXGroup;
+			children = (
+				5EC0F5872F10A10000C5E001 /* BluetoothLeModule.h */,
+				5EC0F5872F10A10000C5E002 /* BluetoothLeModule.m */,
+				5EC0F5872F10A10000C5E003 /* BluetoothLe.swift */,
+				5EC0F5872F10A10000C5E004 /* BluetoothLeCodec.swift */,
+				5EC0F5872F10A10000C5E00B /* BluetoothLeDriver.swift */,
+			);
+			path = BluetoothLE;
+			sourceTree = "<group>";
+		};
+		5EC0F5862F10A10000C5E005 /* NFCTransport */ = {
+			isa = PBXGroup;
+			children = (
+				5EC0F5862F10A10000C5E001 /* NFCTransportModule.h */,
+				5EC0F5862F10A10000C5E002 /* NFCTransportModule.m */,
+				5EC0F5862F10A10000C5E003 /* NFCTransport.swift */,
+				5EC0F5862F10A10000C5E004 /* NFCTransportCodec.swift */,
+			);
+			path = NFCTransport;
 			sourceTree = "<group>";
 		};
 		A2BE29592C0C973300F66E10 /* InAppPurchase */ = {
@@ -528,6 +808,14 @@
 			path = Providers;
 			sourceTree = "<group>";
 		};
+		A939BE5C829A0380C6AD085C /* XamanTests */ = {
+			isa = PBXGroup;
+			children = (
+				743A6DDE2E9FC8B600BF711C /* ExpoModulesProvider.swift */,
+			);
+			name = XamanTests;
+			sourceTree = "<group>";
+		};
 		ED14F17356ED5A81E9920E69 /* Pods */ = {
 			isa = PBXGroup;
 			children = (
@@ -547,6 +835,7 @@
 			buildConfigurationList = 00E357021AD99517003FC87E /* Build configuration list for PBXNativeTarget "XamanTests" */;
 			buildPhases = (
 				E9D62753F665C0D1637F6639 /* [CP] Check Pods Manifest.lock */,
+				A270234048F961D6D972F18F /* [Expo] Configure project */,
 				00E356EA1AD99517003FC87E /* Sources */,
 				00E356EB1AD99517003FC87E /* Frameworks */,
 				00E356EC1AD99517003FC87E /* Resources */,
@@ -569,6 +858,7 @@
 			buildPhases = (
 				A3F03C47283A8EFCD65408F9 /* [CP] Check Pods Manifest.lock */,
 				FD10A7F022414F080027D42C /* Start Packager */,
+				4877DEE6562FE149E2DD809D /* [Expo] Configure project */,
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
@@ -649,6 +939,7 @@
 				A2AFF12F243E79C30007005E /* UbuntuMono-BoldItalic.ttf in Resources */,
 				A2AFF131243E79C30007005E /* Proxima Nova Alt Bold.otf in Resources */,
 				A27996282BB5AFCE00998100 /* PrivacyInfo.xcprivacy in Resources */,
+				A2OTA0000000000000000002 /* Expo.plist in Resources */,
 				A2AFF136243E79C30007005E /* Proxima Nova Black.otf in Resources */,
 				A2AFF130243E79C30007005E /* UbuntuMono-Bold.ttf in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
@@ -675,7 +966,26 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\n\nWITH_ENVIRONMENT=\"../node_modules/react-native/scripts/xcode/with-environment.sh\"\nREACT_NATIVE_XCODE=\"../node_modules/react-native/scripts/react-native-xcode.sh\"\n\n/bin/sh -c \"$WITH_ENVIRONMENT $REACT_NATIVE_XCODE\"\n";
+			shellScript = "set -e\n\nWITH_ENVIRONMENT=\"../node_modules/react-native/scripts/xcode/with-environment.sh\"\nREACT_NATIVE_XCODE=\"../node_modules/react-native/scripts/react-native-xcode.sh\"\n\n# Bundle with Expo CLI (export:embed): same asset hashing as over-the-air updates\nexport BUNDLE_COMMAND=\"export:embed\"\nexport CLI_PATH=\"$PROJECT_DIR/../node_modules/@expo/cli/build/bin/cli\"\n\n# Release: archive the Hermes source map of every build outside the repo, to symbolicate Crashlytics JS stacks (scripts/archive-sourcemap.sh, docs/crash-reporting.md)\nif [ \"$CONFIGURATION\" = \"Release\" ]; then\n  export SOURCEMAP_FILE=\"$DERIVED_FILE_DIR/main.jsbundle.map\"\n  mkdir -p \"$DERIVED_FILE_DIR\"\n  rm -f \"$SOURCEMAP_FILE\"\nfi\n\n/bin/sh -c \"$WITH_ENVIRONMENT $REACT_NATIVE_XCODE\"\n\nif [ \"$CONFIGURATION\" = \"Release\" ]; then\n  /bin/bash \"$PROJECT_DIR/../scripts/archive-sourcemap.sh\" ios \"$MARKETING_VERSION\" \"$CURRENT_PROJECT_VERSION\" \"$SOURCEMAP_FILE\"\nfi\n";
+		};
+		4877DEE6562FE149E2DD809D /* [Expo] Configure project */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "[Expo] Configure project";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-Xaman/expo-configure-project.sh\"\n";
 		};
 		590E29A235634955291A8083 /* [CP-User] [RNFB] Core Configuration */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -711,6 +1021,10 @@
 			);
 			inputPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Xaman/Pods-Xaman-resources.sh",
+				"${PODS_CONFIGURATION_BUILD_DIR}/EXConstants/EXConstants.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/EXConstants/ExpoConstants_privacy.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/EXUpdates/EXUpdates.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/ExpoFileSystem/ExpoFileSystem_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/FirebaseCore/FirebaseCore_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/FirebaseCoreExtension/FirebaseCoreExtension_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/FirebaseCoreInternal/FirebaseCoreInternal_Privacy.bundle",
@@ -721,6 +1035,7 @@
 				"${PODS_CONFIGURATION_BUILD_DIR}/GoogleUtilities/GoogleUtilities_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/PromisesObjC/FBLPromises_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/PromisesSwift/Promises_Privacy.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/ReachabilitySwift/ReachabilitySwift.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/React-Core/RCTI18nStrings.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/RealmJS/RealmJS.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/TangemSdk/TangemSdk.bundle",
@@ -728,6 +1043,10 @@
 			);
 			name = "[CP] Copy Pods Resources";
 			outputPaths = (
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/EXConstants.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoConstants_privacy.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/EXUpdates.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoFileSystem_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/FirebaseCore_Privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/FirebaseCoreExtension_Privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/FirebaseCoreInternal_Privacy.bundle",
@@ -738,6 +1057,7 @@
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleUtilities_Privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/FBLPromises_Privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Promises_Privacy.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ReachabilitySwift.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RCTI18nStrings.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RealmJS.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/TangemSdk.bundle",
@@ -747,6 +1067,25 @@
 			shellPath = /bin/sh;
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Xaman/Pods-Xaman-resources.sh\"\n";
 			showEnvVarsInLog = 0;
+		};
+		A270234048F961D6D972F18F /* [Expo] Configure project */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "[Expo] Configure project";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-Xaman-XamanTests/expo-configure-project.sh\"\n";
 		};
 		A275AAF3297057150055DFD6 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -779,7 +1118,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DEST=\"${DWARF_DSYM_FOLDER_PATH}\"\nif [ -z \"${DEST}\" ] || [ ! -d \"${DEST}\" ]; then\n  echo \"info: no dSYM dest, skip vendor dSYMs\"\n  exit 0\nfi\nHERMES=\"${SRCROOT}/vendor-dSYMs/hermes-extract/iphoneos/hermes.framework.dSYM\"\nif [ -d \"${HERMES}\" ]; then\n  echo \"info: copying Hermes dSYM into ${DEST}\"\n  rsync -a \"${HERMES}\" \"${DEST}/\"\nfi\nVERIFF=\"${SRCROOT}/vendor-dSYMs/veriff/Veriff.framework.dSYM\"\nif [ -d \"${VERIFF}\" ]; then\n  echo \"info: copying Veriff dSYM into ${DEST}\"\n  rsync -a \"${VERIFF}\" \"${DEST}/\"\nfi\n";
+			shellScript = "DEST=\"${DWARF_DSYM_FOLDER_PATH}\"\nif [ -z \"${DEST}\" ] || [ ! -d \"${DEST}\" ]; then\n  echo \"info: no dSYM dest, skip vendor dSYMs\"\n  exit 0\nfi\nHERMES=\"${SRCROOT}/vendor-dSYMs/hermes-extract/iphoneos/hermes.framework.dSYM\"\nif [ -d \"${HERMES}\" ]; then\n  echo \"info: copying Hermes dSYM into ${DEST}\"\n  rsync -a \"${HERMES}\" \"${DEST}/\"\nfi\n";
 		};
 		A3F03C47283A8EFCD65408F9 /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -810,12 +1149,10 @@
 			);
 			inputPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Xaman-XamanTests/Pods-Xaman-XamanTests-frameworks.sh",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/VeriffSDK/Veriff.framework/Veriff",
 				"${PODS_XCFRAMEWORKS_BUILD_DIR}/hermes-engine/Pre-built/hermes.framework/hermes",
 			);
 			name = "[CP] Embed Pods Frameworks";
 			outputPaths = (
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/Veriff.framework",
 				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/hermes.framework",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -830,6 +1167,10 @@
 			);
 			inputPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Xaman-XamanTests/Pods-Xaman-XamanTests-resources.sh",
+				"${PODS_CONFIGURATION_BUILD_DIR}/EXConstants/EXConstants.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/EXConstants/ExpoConstants_privacy.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/EXUpdates/EXUpdates.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/ExpoFileSystem/ExpoFileSystem_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/FirebaseCore/FirebaseCore_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/FirebaseCoreExtension/FirebaseCoreExtension_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/FirebaseCoreInternal/FirebaseCoreInternal_Privacy.bundle",
@@ -840,6 +1181,7 @@
 				"${PODS_CONFIGURATION_BUILD_DIR}/GoogleUtilities/GoogleUtilities_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/PromisesObjC/FBLPromises_Privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/PromisesSwift/Promises_Privacy.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/ReachabilitySwift/ReachabilitySwift.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/React-Core/RCTI18nStrings.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/RealmJS/RealmJS.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/TangemSdk/TangemSdk.bundle",
@@ -847,6 +1189,10 @@
 			);
 			name = "[CP] Copy Pods Resources";
 			outputPaths = (
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/EXConstants.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoConstants_privacy.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/EXUpdates.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoFileSystem_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/FirebaseCore_Privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/FirebaseCoreExtension_Privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/FirebaseCoreInternal_Privacy.bundle",
@@ -857,6 +1203,7 @@
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleUtilities_Privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/FBLPromises_Privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Promises_Privacy.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ReachabilitySwift.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RCTI18nStrings.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/RealmJS.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/TangemSdk.bundle",
@@ -896,12 +1243,10 @@
 			);
 			inputPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Xaman/Pods-Xaman-frameworks.sh",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/VeriffSDK/Veriff.framework/Veriff",
 				"${PODS_XCFRAMEWORKS_BUILD_DIR}/hermes-engine/Pre-built/hermes.framework/hermes",
 			);
 			name = "[CP] Embed Pods Frameworks";
 			outputPaths = (
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/Veriff.framework",
 				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/hermes.framework",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -937,8 +1282,23 @@
 			files = (
 				A21FD5D928EDA7D900030EF0 /* PerformanceLogger.m in Sources */,
 				A2021F7528E5C53000506772 /* CipherTest.m in Sources */,
+				5EC0F6062F10A10000C5E00E /* ScreenFactsTest.m in Sources */,
+				5EC0F6602F20A10000C5E00E /* DeviceClockTest.m in Sources */,
 				A2021F6A28E591F300506772 /* CryptoTest.swift in Sources */,
+				5E589A110000000000C5E007 /* CryptoPrimitivesTest.swift in Sources */,
+				5EC0F5862F10A10000C5E00A /* NFCTransportTest.swift in Sources */,
+				5EC0F5872F10A10000C5E00A /* BluetoothLeTest.swift in Sources */,
+				5EA9E5902F20A10000A9E008 /* AgeRangeTest.swift in Sources */,
 				A2021F7728E6DF9700506772 /* VaultMangerTest.m in Sources */,
+				5E588A110000000000C5E007 /* VaultStoreTest.swift in Sources */,
+				8D7163D02F6DE10000D9B306 /* PinPadViewTest.m in Sources */,
+				5EC0F1E12F00A10000C5E006 /* CaptureShieldViewTest.m in Sources */,
+				5EC0F1E12F00A10000C5E0A6 /* ScreenshotCoverTest.m in Sources */,
+				5E583A110000000000C5E002 /* AllowedHostsTest.m in Sources */,
+				5EC0F5852F10A10000C5E008 /* PasskeyTest.swift in Sources */,
+				5EC0F5852F10A10000C5E016 /* TextInputAutoFillGuardTest.m in Sources */,
+				5EC0F5852F10A10000C5E022 /* SwiftUITextFieldAutoFillTest.swift in Sources */,
+				BDFF48F99E375F02C4E7E26D /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -948,14 +1308,33 @@
 			files = (
 				A248635D28229379004633C9 /* BiometricModule.m in Sources */,
 				A2A9F31428858F45009AE778 /* BlurViewManager.m in Sources */,
+				8D7163D02F6DE10000D9B303 /* PinPadViewManager.m in Sources */,
+				5EC0F1E12F00A10000C5E003 /* CaptureShieldViewManager.m in Sources */,
+				5EC0F1E12F00A10000C5E0A3 /* ScreenshotCover.m in Sources */,
+				5EC0F5852F10A10000C5E005 /* PasskeyModule.m in Sources */,
+				5EC0F5852F10A10000C5E006 /* Passkey.swift in Sources */,
+				5EC0F5852F10A10000C5E013 /* TextInputAutoFillGuard.m in Sources */,
 				A2B9D13E2449BAA400259841 /* SharedPreferences.m in Sources */,
+				B3D36FA443CF41C4938D1501 /* DeviceAttestation.m in Sources */,
 				A20C14202524C8A000686A2A /* AppUpdate.m in Sources */,
 				A22A152028C61E97001A632E /* Crypto.swift in Sources */,
+				5E589A110000000000C5E002 /* CryptoPrimitives.swift in Sources */,
+				5E589A110000000000C5E005 /* Secp256k1.m in Sources */,
+				5E589A110000000000C5E00A /* Kdf.c in Sources */,
+				5E614A110000000000C5E004 /* Uov.c in Sources */,
+				5E631A110000000000C5E004 /* Mldsa.c in Sources */,
 				A2AFF142243E79C30007005E /* Crypto.m in Sources */,
 				A2A9F32D28AA460D009AE778 /* VaultManager.m in Sources */,
+				5E588A110000000000C5E002 /* VaultStore.swift in Sources */,
+				5E588A110000000000C5E004 /* VaultManager+Store.m in Sources */,
 				A2ED1312252DC717002AFC09 /* InAppPurchase.m in Sources */,
 				A22A151728C0AAAF001A632E /* Keychain.m in Sources */,
 				A2AFF143243E79C30007005E /* DeviceUtils.m in Sources */,
+				5EC0F6062F10A10000C5E00A /* ScreenFactsModule.m in Sources */,
+				5EC0F6062F10A10000C5E00B /* ScreenFactsReader.m in Sources */,
+				5EC0F6062F10A10000C5E00C /* ScreenFactsSnapshot.m in Sources */,
+				5EC0F6062F10A10000C5E00D /* ScreenFactsLayoutRules.m in Sources */,
+				5EC0F6062F10A10000C5E012 /* ScreenFactsChangeGate.m in Sources */,
 				A2D856C02880166A003717BC /* AppUtils.m in Sources */,
 				A28BA8A6282409B600109CC8 /* SecurityProvider.m in Sources */,
 				A22A151328BF7F9F001A632E /* V1+AesCbc.m in Sources */,
@@ -966,6 +1345,18 @@
 				A2AFF13C243E79C30007005E /* UIView+QRCode.m in Sources */,
 				A2805CE224D1982400B5552E /* LocalNotification.m in Sources */,
 				13B07FBC1A68108700A75B9A /* AppDelegate.m in Sources */,
+				A2SC0E012710000300A75B9A /* SceneDelegate.m in Sources */,
+				A2OTA0000000000000000004 /* XamanOta.swift in Sources */,
+				A2OTA0000000000000000006 /* OtaRecovery.m in Sources */,
+				5EC0F5862F10A10000C5E006 /* NFCTransportModule.m in Sources */,
+				5EC0F5862F10A10000C5E007 /* NFCTransport.swift in Sources */,
+				5EC0F5862F10A10000C5E008 /* NFCTransportCodec.swift in Sources */,
+				5EC0F5872F10A10000C5E006 /* BluetoothLeModule.m in Sources */,
+				5EC0F5872F10A10000C5E007 /* BluetoothLe.swift in Sources */,
+				5EC0F5872F10A10000C5E008 /* BluetoothLeCodec.swift in Sources */,
+				5EC0F5872F10A10000C5E00C /* BluetoothLeDriver.swift in Sources */,
+				5EA9E5902F20A10000A9E005 /* AgeRangeModule.m in Sources */,
+				5EA9E5902F20A10000A9E006 /* AgeRange.swift in Sources */,
 				A2BE295B2C0C977600F66E10 /* InAppPurchase+ProductRequestHandler.m in Sources */,
 				A2AFF13B243E79C30007005E /* QRCode.m in Sources */,
 				A2AFF13F243E79C30007005E /* CIColor+QRCode.m in Sources */,
@@ -979,6 +1370,7 @@
 				A2AFF140243E79C30007005E /* NSString+Utils.m in Sources */,
 				A22A151A28C0BECA001A632E /* Cipher.m in Sources */,
 				A2BE295E2C0D028E00F66E10 /* InAppPurchase+TransactionObserver.m in Sources */,
+				7561E9D7D704E790023BE093 /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1069,7 +1461,10 @@
 					"-ObjC",
 					"-lc++",
 					"$(inherited)",
+					"-weak_framework",
+					DeclaredAgeRange,
 				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = com.xrpllabs.xumm.XamanTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "XamanTests/XamanTests-Bridging-Header.h";
@@ -1154,7 +1549,10 @@
 					"-ObjC",
 					"-lc++",
 					"$(inherited)",
+					"-weak_framework",
+					DeclaredAgeRange,
 				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = com.xrpllabs.xumm.XamanTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "XamanTests/XamanTests-Bridging-Header.h";
@@ -1170,10 +1568,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				APP_ATTEST_ENVIRONMENT = development;
 				CODE_SIGN_ENTITLEMENTS = Xaman/Xaman.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 189;
+				CURRENT_PROJECT_VERSION = 881;
 				DEVELOPMENT_TEAM = LK5BBJNJZ6;
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = i386;
@@ -1184,12 +1583,15 @@
 				INFOPLIST_FILE = Xaman/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 5.3.0;
+				MARKETING_VERSION = 5.5.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
+					"-weak_framework",
+					DeclaredAgeRange,
 				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = com.xrpllabs.xumm;
 				PRODUCT_NAME = Xaman;
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1206,21 +1608,25 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				APP_ATTEST_ENVIRONMENT = production;
 				CODE_SIGN_ENTITLEMENTS = Xaman/Xaman.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 189;
+				CURRENT_PROJECT_VERSION = 881;
 				DEVELOPMENT_TEAM = LK5BBJNJZ6;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = i386;
 				INFOPLIST_FILE = Xaman/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 5.3.0;
+				MARKETING_VERSION = 5.5.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
 					"-lc++",
+					"-weak_framework",
+					DeclaredAgeRange,
 				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = com.xrpllabs.xumm;
 				PRODUCT_NAME = Xaman;
 				PROVISIONING_PROFILE_SPECIFIER = "";

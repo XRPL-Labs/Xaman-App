@@ -83,7 +83,7 @@ class SelectCurrencyOverlay extends Component<Props, State> {
             onClose();
         }
 
-        Navigator.dismissOverlay();
+        Navigator.dismissOverlay(AppScreens.Overlay.SelectCurrency);
     };
 
     onFilter = (text: string) => {

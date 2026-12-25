@@ -17,6 +17,7 @@ import StyleService from '@services/StyleService';
 
 import { TouchableDebounce } from '@components/General/TouchableDebounce';
 import { Icon } from '@components/General/Icon';
+import { secretNoAutofillProps } from '@components/General/TextInput';
 
 import Localize from '@locale';
 
@@ -319,14 +320,22 @@ export default class PasswordInput extends Component<Props, State> {
                     placeholderTextColor={StyleService.value('$grey')}
                     secureTextEntry={hidePassword}
                     autoCapitalize="none"
-                    autoCorrect={false}
                     multiline={false}
                     style={[styles.input, inputStyle]}
                     onChangeText={(text) => this.onChangeText(text)}
                     placeholder={placeholder}
                     selectTextOnFocus={selectTextOnFocus}
+                    // a passphrase is a secret: the system never offers to save, suggest or fill it
+                    // eslint-disable-next-line react/jsx-props-no-spreading
+                    {...secretNoAutofillProps}
                 />
-                <TouchableDebounce disabled={!editable} onPress={this.toggleSwitch}>
+                <TouchableDebounce
+                    disabled={!editable}
+                    onPress={this.toggleSwitch}
+                    accessibilityLabel={Localize.t(
+                        hidePassword ? 'accessibility.showPassword' : 'accessibility.hidePassword',
+                    )}
+                >
                     <Icon
                         size={22}
                         name={hidePassword ? 'IconEye' : 'IconEyeOff'}

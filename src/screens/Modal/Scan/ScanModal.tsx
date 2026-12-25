@@ -3,7 +3,16 @@
  */
 
 import React, { Component } from 'react';
-import { View, ImageBackground, Text, Linking, BackHandler, NativeEventSubscription } from 'react-native';
+import {
+    AppState,
+    View,
+    ImageBackground,
+    Text,
+    Linking,
+    BackHandler,
+    NativeEventSubscription,
+    Platform,
+} from 'react-native';
 
 import {
     Navigation,
@@ -14,14 +23,17 @@ import {
 import { StringTypeDetector, StringDecoder, StringType, XrplDestination, PayId } from 'xumm-string-decode';
 
 import { StyleService, BackendService, NetworkService, LinkingService } from '@services';
+import AuthenticationService, { LockStatus } from '@services/AuthenticationService';
 
 import { AccountRepository, CoreRepository, NetworkRepository } from '@store/repositories';
 
 import { AppScreens } from '@common/constants';
 
-import { VibrateHapticFeedback, Prompt } from '@common/helpers/interface';
+import { VibrateHapticFeedback, Prompt, Toast } from '@common/helpers/interface';
+import { Announce } from '@common/helpers/accessibility';
 import { AppScreenKeys, Navigator } from '@common/helpers/navigator';
 import { Clipboard } from '@common/helpers/clipboard';
+import CrashReporter from '@common/libs/crash';
 
 import { NormalizeDestination } from '@common/utils/codec';
 import { StringTypeCheck } from '@common/utils/string';
@@ -40,6 +52,7 @@ import styles from './styles';
 /* types ==================================================================== */
 import { Props, State } from './types';
 import CameraScanner from './CameraScanner';
+import { isTrustedXamanUrl, isXamanTangemUrl } from './trustedUrl';
 import { AccountSet, Invoke, TrustSet } from '@common/libs/ledger/transactions';
 import { ReviewTransactionModalProps } from '../ReviewTransaction';
 
@@ -52,6 +65,10 @@ class ScanModal extends Component<Props, State> {
     private backHandler: NativeEventSubscription | undefined;
     private shouldReadTimeout: NodeJS.Timeout | undefined;
     private navigationListener?: EventSubscription;
+    private mounted = false;
+    private closing = false;
+    private readGeneration = 0;
+    private cameraActivityEpoch = 0;
 
     static options() {
         return {
@@ -69,6 +86,9 @@ class ScanModal extends Component<Props, State> {
         this.state = {
             isLoading: false,
             coreSettings: CoreRepository.getSettings(),
+            torchEnabled: false,
+            hasTorch: false,
+            cameraVisible: false,
         };
 
         // flag to check if we need to read the QR
@@ -79,11 +99,20 @@ class ScanModal extends Component<Props, State> {
     }
 
     componentDidMount() {
+        this.mounted = true;
+        AuthenticationService.on('lockStateChange', this.onAuthenticationChange);
         this.backHandler = BackHandler.addEventListener('hardwareBackPress', this.onClose);
         this.navigationListener = Navigation.events().bindComponent(this);
     }
 
     componentWillUnmount() {
+        this.mounted = false;
+        this.closing = true;
+        this.screenVisible = false;
+        this.shouldRead = false;
+        this.readGeneration++;
+        this.cameraActivityEpoch++;
+        AuthenticationService.off('lockStateChange', this.onAuthenticationChange);
         if (this.backHandler) {
             this.backHandler.remove();
         }
@@ -96,47 +125,114 @@ class ScanModal extends Component<Props, State> {
     }
 
     componentDidAppear() {
+        if (!this.mounted || this.closing) return;
         this.screenVisible = true;
+        this.setState({ cameraVisible: !AuthenticationService.isLocked });
     }
 
     componentDidDisappear() {
         // disable qr code reading if component is not visible
         this.screenVisible = false;
+        this.readGeneration++;
+        this.cameraActivityEpoch++;
+        if (this.mounted) this.setState({ cameraVisible: false });
     }
 
-    setShouldRead = (value: boolean) => {
-        this.shouldRead = value;
+    /**
+     * A dialog of the scanner. Its buttons start the reading again. When it goes with no button (the
+     * app locks while it is open), the scanner reads again too: after the unlock.
+     */
+    prompt = (title: string, message: string, buttons: any[], options?: any) => {
+        Prompt(title, message, buttons, {
+            type: 'default',
+            ...options,
+            onDismiss: () => this.setShouldRead(true),
+        });
     };
 
-    routeUser = async (screen: AppScreenKeys, passProps?: any, options?: any) => {
-        // close scan modal
-        await Navigator.dismissModal();
+    setShouldRead = (value: boolean) => {
+        this.shouldRead = value && this.mounted && !this.closing;
+        if (!value) this.readGeneration++;
+    };
 
-        // got to the root, this is for fallback option
-        try {
-            await Navigator.popToRoot();
-        } catch {
-            // ignore
+    canUseCamera = (epoch?: number) => this.mounted && this.screenVisible && !this.closing &&
+        !AuthenticationService.isLocked && (epoch === undefined || epoch === this.cameraActivityEpoch);
+
+    onAuthenticationChange = (status: LockStatus) => {
+        if (!this.mounted || this.closing) return;
+        if (status === LockStatus.LOCKED) {
+            // Invalidate work before React commits the paused camera view.
+            this.readGeneration++;
+            this.cameraActivityEpoch++;
+            // (a dialog of the scanner that is open goes when the app locks: see `prompt`)
+            const { isLoading } = this.state;
+            if (isLoading) this.shouldRead = true;
+            this.setState({ cameraVisible: false, torchEnabled: false, isLoading: false });
+        } else if (status === LockStatus.UNLOCKED) {
+            this.setState({ cameraVisible: this.screenVisible });
         }
+    };
 
-        if (screen.indexOf('modal.') !== -1) {
+    canContinueRead = (generation: number) => !this.closing && !AuthenticationService.isLocked &&
+        generation === this.readGeneration;
+
+    routeUser = async (screen: AppScreenKeys, passProps?: any, options?: any) => {
+        if (this.closing || AuthenticationService.isLocked) return;
+        let interrupted = false;
+        let queued = false;
+        let released = false;
+        const onLock = (status: LockStatus) => {
+            if (status !== LockStatus.LOCKED) return;
+            interrupted = true;
+            released = true;
+            AuthenticationService.off('lockStateChange', onLock);
+        };
+        const release = () => {
+            if (released) return;
+            released = true;
+            AuthenticationService.off('lockStateChange', onLock);
+        };
+        const canRoute = () => !interrupted && !AuthenticationService.isLocked;
+        AuthenticationService.on('lockStateChange', onLock);
+        try {
+            if (!canRoute()) return;
+            // This route owns Scan's dismissal, including its normal unmount.
+            await Navigator.dismissModal();
+            if (!canRoute()) return;
+
+            // go to the root, this is for fallback option
+            try {
+                await Navigator.popToRoot();
+            } catch {
+                // ignore
+            }
+            if (!canRoute()) return;
+
             setTimeout(() => {
-                Navigator.showModal(screen, passProps, options);
+                try {
+                    if (!canRoute()) return;
+                    if (screen.indexOf('modal.') !== -1) Navigator.showModal(screen, passProps, options);
+                    else Navigator.push(screen, passProps, options);
+                } finally {
+                    release();
+                }
             }, 10);
-        } else {
-            setTimeout(() => {
-                Navigator.push(screen, passProps, options);
-            }, 10);
+            queued = true;
+        } finally {
+            if (!queued) release();
         }
     };
 
     loadTranslation = (uuid: string) => {
+        if (this.closing || AuthenticationService.isLocked) return;
+        const generation = this.readGeneration;
         this.setState({
             isLoading: true,
         });
 
         BackendService.getTranslation(uuid)
             .then((res: any) => {
+                if (!this.canContinueRead(generation)) return;
                 const { meta, translation } = res;
 
                 if (meta && meta.valid) {
@@ -147,7 +243,7 @@ class ScanModal extends Component<Props, State> {
                     // close scan modal
                     Navigator.dismissModal();
                 } else {
-                    Prompt(
+                    this.prompt(
                         'Error',
                         'Unable to load the translations, the request is not valid!',
                         [{ text: 'OK', onPress: () => this.setShouldRead(true) }],
@@ -156,8 +252,9 @@ class ScanModal extends Component<Props, State> {
                 }
             })
             .catch(() => {
+                if (!this.canContinueRead(generation)) return;
                 // ignore
-                Prompt(
+                this.prompt(
                     'Error',
                     'Unable to load the translations, Please try again!',
                     [{ text: 'OK', onPress: () => this.setShouldRead(true) }],
@@ -165,6 +262,7 @@ class ScanModal extends Component<Props, State> {
                 );
             })
             .finally(() => {
+                if (!this.canContinueRead(generation)) return;
                 this.setState({
                     isLoading: false,
                 });
@@ -178,7 +276,7 @@ class ScanModal extends Component<Props, State> {
             return;
         }
 
-        Prompt(
+        this.prompt(
             'Translation detected',
             'XUMM Translation Portal language file detected. Do you want to load it into the app?' +
                 '(To revert to the default translation, force quit XUMM and start XUMM again)',
@@ -202,6 +300,8 @@ class ScanModal extends Component<Props, State> {
     };
 
     handlePayloadReference = async (uuid: string) => {
+        if (this.closing || AuthenticationService.isLocked) return;
+        const generation = this.readGeneration;
         // double check if uuid is valid string
         if (!StringTypeCheck.isValidUUID(uuid)) {
             return;
@@ -214,6 +314,7 @@ class ScanModal extends Component<Props, State> {
         try {
             // fetch the payload
             const payload = await Payload.from(uuid, PayloadOrigin.QR);
+            if (!this.canContinueRead(generation)) return;
 
             // review the transaction
             await this.routeUser(
@@ -224,10 +325,13 @@ class ScanModal extends Component<Props, State> {
                 { modalPresentationStyle: 'fullScreen' },
             );
         } catch (e: any) {
-            Prompt(Localize.t('global.error'), e.message, [{ text: 'OK', onPress: () => this.setShouldRead(true) }], {
-                cancelable: false,
-                type: 'default',
-            });
+            if (!this.canContinueRead(generation)) return;
+            this.prompt(
+                Localize.t('global.error'),
+                e.message,
+                [{ text: 'OK', onPress: () => this.setShouldRead(true) }],
+                { cancelable: false, type: 'default' },
+            );
             this.setState({
                 isLoading: false,
             });
@@ -263,10 +367,9 @@ class ScanModal extends Component<Props, State> {
             }
 
             if (json?.TransactionType === 'TrustSet') {
-                const trustSet = new TrustSet(json);
-
+                // the template unaltered: sign() refuses a ledger field the review cannot show
                 const payload = Payload.build(
-                    trustSet.JsonForSigning,
+                    { ...json },
                     Localize.t('asset.addingAssetReserveDescription', {
                         ownerReserve: NetworkService.getNetworkReserve().OwnerReserve,
                         nativeAsset: NetworkService.getNativeAsset(),
@@ -303,10 +406,8 @@ class ScanModal extends Component<Props, State> {
                 __DEV__ &&
                 CoreRepository.isDeveloperModeEnabled()
             ) {
-                const transaction =
-                    json.TransactionType === 'Invoke' ? new Invoke(json) : new AccountSet(json);
-
-                const payload = Payload.build(transaction.JsonForSigning);
+                // the template unaltered: sign() refuses a ledger field the review cannot show
+                const payload = Payload.build({ ...json });
 
                 if (templateNetwork) {
                     payload.meta.force_network = templateNetwork.key;
@@ -334,7 +435,7 @@ class ScanModal extends Component<Props, State> {
             //
         }
 
-        Prompt(
+        this.prompt(
             Localize.t('global.error'),
             errorMsg,
             [{ text: 'OK', onPress: () => this.setShouldRead(true) }],
@@ -357,7 +458,7 @@ class ScanModal extends Component<Props, State> {
             // ignore
         }
 
-        Prompt(
+        this.prompt(
             Localize.t('global.signedTransaction'),
             Localize.t('global.signedTransactionDetectedSubmit'),
             [
@@ -412,7 +513,7 @@ class ScanModal extends Component<Props, State> {
 
             // unable to parse the address, probably not a valid address
             if (!to) {
-                Prompt(
+                this.prompt(
                     Localize.t('global.warning'),
                     Localize.t('scan.invalidQRTryNewOneOrTryAgain'),
                     [{ text: 'OK', onPress: () => this.setShouldRead(true) }],
@@ -497,7 +598,7 @@ class ScanModal extends Component<Props, State> {
 
             _continue();
         } else {
-            Prompt(
+            this.prompt(
                 Localize.t('global.error'),
                 Localize.t('global.noSpendableAccountIsAvailableForSendingPayment'),
                 [{ text: 'OK', onPress: () => this.setShouldRead(true) }],
@@ -547,7 +648,7 @@ class ScanModal extends Component<Props, State> {
 
         // Feature: allow import of Secret Numbers without Checksum
         if (feature === 'secret' && type === 'offline-secret-numbers') {
-            Prompt(
+            this.prompt(
                 Localize.t('global.warning'),
                 Localize.t('account.importSecretWithoutChecksumWarning'),
                 [
@@ -576,26 +677,26 @@ class ScanModal extends Component<Props, State> {
 
     handleUndetectedType = (content?: string, clipboard?: boolean) => {
         // some users scan QR on tangem card, navigate them to the account add screen
-        if (content && ['https://xumm.app/tangem', 'https://xaman.app/tangem'].some((url) => content.startsWith(url))) {
-            this.routeUser(AppScreens.Account.Add);
+        if (content && isXamanTangemUrl(content)) {
+            this.routeUser(AppScreens.Account.Add, {});
             return;
         }
 
-        // To make sure users scanning our Knowledge Base / etc QRs with Xumm instead of OS (regular URLs)
-        if (
-            content &&
-            ['https://xumm.app', 'https://help.xumm.app', 'https://xaman.app', 'https://help.xaman.app'].some((url) =>
-                content.startsWith(url),
-            )
-        ) {
-            if (StringTypeCheck.isValidURL(content)) {
-                Linking.openURL(content);
-                return;
-            }
+        // Knowledge Base / site QRs: match hostname, not a URL prefix
+        // (https://xaman.app.evil.example/ must not pass)
+        if (content && isTrustedXamanUrl(content) && StringTypeCheck.isValidURL(content)) {
+            Linking.openURL(content).catch(() => {
+                // the system has nothing that opens the address: say so (the scanner is closed by then)
+                Toast(Localize.t('global.cannotOpenLink'));
+            });
+            // The browser has the page now. The scanner closes, as after each other read that leaves it:
+            // before, it stayed open and did not read again (no answer from the camera or the clipboard).
+            this.onClose();
+            return;
         }
 
         // show error message base on origin
-        Prompt(
+        this.prompt(
             Localize.t('global.warning'),
             clipboard
                 ? Localize.t('scan.invalidClipboardDateTryNewOneOrTryAgain')
@@ -620,13 +721,19 @@ class ScanModal extends Component<Props, State> {
             detectedType = StringType.XrplDestination;
         }
 
+        // the type only: scanned content can be a secret
+        CrashReporter.breadcrumb(`scan ${detectedType}${clipboard ? ' (clipboard)' : ''}`);
+
         // if any black list defined check in the list
         if (!type && typeof onRead === 'function' && blackList) {
             if (blackList.indexOf(detectedType) === -1) {
                 Navigator.dismissModal();
                 onRead(content);
             } else {
-                // if detected in black list just return and enable reading after 1 sec
+                // a type that the caller does not take. The camera reads on without a word (the code
+                // stays in view); a tap on the clipboard button gets an answer.
+                if (clipboard) Toast(Localize.t('scan.theClipboardDataIsNotWhatWeExpect'));
+                // enable reading after 1 sec
                 this.shouldReadTimeout = setTimeout(() => {
                     this.setShouldRead(true);
                 }, 1000);
@@ -676,10 +783,12 @@ class ScanModal extends Component<Props, State> {
                         : Localize.t('scan.theQRIsNotWhatWeExpect');
             }
 
-            Prompt(Localize.t('global.error'), message, [{ text: 'OK', onPress: () => this.setShouldRead(true) }], {
-                cancelable: false,
-                type: 'default',
-            });
+            this.prompt(
+                Localize.t('global.error'),
+                message,
+                [{ text: 'OK', onPress: () => this.setShouldRead(true) }],
+                { cancelable: false, type: 'default' },
+            );
             return;
         }
 
@@ -720,7 +829,7 @@ class ScanModal extends Component<Props, State> {
 
         if (data) {
             // return if we don't need to read again
-            if (!this.shouldRead || !this.screenVisible) return;
+            if (!this.shouldRead || !this.canUseCamera() || AppState.currentState !== 'active') return;
 
             // should not read anymore until we decide about detect value
             this.setShouldRead(false);
@@ -730,29 +839,105 @@ class ScanModal extends Component<Props, State> {
                 VibrateHapticFeedback('impactLight');
             }
 
+            // screen readers: the code was read; never what it says (it can be a secret)
+            Announce(Localize.t('accessibility.qrCodeScanned'));
+
             // handle the content
             this.handle(data);
         }
     };
 
+    /**
+     * iOS asks "Allow Paste" in a system dialog. The app is 'inactive' while that dialog is open, and
+     * the reply of the clipboard can reach us before the app is active again: without this wait the
+     * reply was dropped and the tap got no answer at all. The wait is short, and only for 'inactive':
+     * a reply for an app that went to the background is still of no use.
+     */
+    waitUntilAppIsActive = (timeoutMs = 2000) =>
+        new Promise<void>((resolve) => {
+            if (AppState.currentState !== 'inactive') {
+                resolve();
+                return;
+            }
+            let done = false;
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            let subscription: { remove: () => void } | undefined;
+            const finish = () => {
+                if (done) return;
+                done = true;
+                if (timer) clearTimeout(timer);
+                if (subscription) subscription.remove();
+                resolve();
+            };
+            subscription = AppState.addEventListener('change', (state) => {
+                if (state !== 'inactive') finish();
+            });
+            timer = setTimeout(finish, timeoutMs);
+        });
+
     checkClipboardContent = async () => {
-        // get clipboard content
-        const clipboardContent = await Clipboard.getString();
-
-        if (clipboardContent) {
-            // return if we don't need to read again
-            if (!this.shouldRead) return;
-
-            // should not read anymore until we decide about detect value
-            this.setShouldRead(false);
-
-            // handle the content
-            this.handle(clipboardContent, true);
+        if (!this.canUseCamera() || !this.shouldRead) return;
+        const generation = this.readGeneration;
+        let clipboardContent = '';
+        try {
+            clipboardContent = await Clipboard.getString();
+        } catch {
+            // no access to the clipboard: the same answer as for an empty one, below
         }
+
+        // Android: a clipboard item without text (a picture) comes from the native side as the text "null".
+        // That is an empty clipboard for us: the same answer as for an empty one, below.
+        if (Platform.OS === 'android' && clipboardContent === 'null') clipboardContent = '';
+
+        // the system question about the paste can still be on its way out (iOS)
+        await this.waitUntilAppIsActive();
+
+        // the reply came too late (the scanner closed, the app locked, another read started)
+        if (!this.canUseCamera() || !this.shouldRead ||
+            generation !== this.readGeneration || AppState.currentState !== 'active') return;
+
+        // nothing to import: tell the user, a tap on the button must not end without an answer.
+        // The scanner reads on: the user can copy something and tap again.
+        if (typeof clipboardContent !== 'string' || !clipboardContent.trim()) {
+            Toast(Localize.t('scan.clipboardHasNothingToImport'));
+            return;
+        }
+
+        // should not read anymore until we decide about detect value
+        this.setShouldRead(false);
+
+        // handle the content
+        this.handle(clipboardContent, true);
+    };
+
+    onHasTorchChange = (hasTorch: boolean) => {
+        this.setState((state) => {
+            if (state.hasTorch === hasTorch) {
+                return null;
+            }
+            return {
+                hasTorch,
+                torchEnabled: hasTorch ? state.torchEnabled : false,
+            };
+        });
+    };
+
+    toggleTorch = () => {
+        const { hasTorch, torchEnabled } = this.state;
+        if (!hasTorch) {
+            return;
+        }
+        this.setState({ torchEnabled: !torchEnabled });
     };
 
     onClose = () => {
         const { onClose } = this.props;
+        // Native QR and clipboard replies can arrive before dismissal completes.
+        this.closing = true;
+        this.screenVisible = false;
+        this.setShouldRead(false);
+        if (this.shouldReadTimeout) clearTimeout(this.shouldReadTimeout);
+        if (this.mounted) this.setState({ cameraVisible: false, torchEnabled: false });
 
         // close scan modal
         Navigator.dismissModal();
@@ -765,13 +950,52 @@ class ScanModal extends Component<Props, State> {
         return true;
     };
 
-    requestPermissions = () => {
-        Linking.openSettings();
-    };
-
-    renderNotAuthorizedView = () => {
+    renderCameraUnavailable = (retry: () => void) => {
         return (
             <ImageBackground
+                testID="scan-camera-unavailable-view"
+                resizeMode="cover"
+                source={
+                    StyleService.getImageIfLightModeIfDarkMode('BackgroundShapesLight', 'BackgroundShapes')
+                }
+                style={[AppStyles.container, AppStyles.paddingSml]}
+            >
+                <View style={[AppStyles.flex1, AppStyles.centerContent]}>
+                    <Icon name="IconCamera" size={150} style={styles.scanIconTransparent} />
+                </View>
+                <View style={[AppStyles.flex1, AppStyles.centerAligned, AppStyles.stretchSelf]}>
+                    <Text style={[AppStyles.p, AppStyles.bold, AppStyles.textCenterAligned]}>
+                        {Localize.t('global.cameraPreviewUnavailable')}
+                    </Text>
+                    <Spacer />
+                    <Text style={[AppStyles.subtext, AppStyles.bold, AppStyles.textCenterAligned]}>
+                        {Localize.t('global.cameraPreviewUnavailableHint')}
+                    </Text>
+                    <Spacer size={50} />
+                    <Button
+                        testID="scan-camera-retry-button"
+                        style={{ backgroundColor: AppColors.green }}
+                        label={Localize.t('global.tryAgain')}
+                        onPress={retry}
+                        icon="IconCheck"
+                    />
+                    <Spacer size={15} />
+                    <Button
+                        secondary
+                        testID="scan-camera-unavailable-close-button"
+                        label={Localize.t('global.close')}
+                        onPress={this.onClose}
+                        icon="IconX"
+                    />
+                </View>
+            </ImageBackground>
+        );
+    };
+
+    renderNotAuthorizedView = (requestPermission: () => void, settingsRequired: boolean, requesting: boolean) => {
+        return (
+            <ImageBackground
+                testID="scan-camera-permission-view"
                 resizeMode="cover"
                 source={
                     StyleService.getImageIfLightModeIfDarkMode('BackgroundShapesLight', 'BackgroundShapes')
@@ -802,9 +1026,10 @@ class ScanModal extends Component<Props, State> {
                     <Button
                         testID="scan-permission-approve-button"
                         style={{ backgroundColor: AppColors.green }}
-                        label={Localize.t('global.approvePermissions')}
-                        // nonBlock
-                        onPress={this.requestPermissions}
+                        label={Localize.t(settingsRequired ? 'global.settings' : 'global.approvePermissions')}
+                        isDisabled={requesting}
+                        isLoading={requesting}
+                        onPress={requestPermission}
                         icon="IconCheck"
                     />
                 </View>
@@ -814,7 +1039,7 @@ class ScanModal extends Component<Props, State> {
 
     render() {
         const { type } = this.props;
-        const { isLoading } = this.state;
+        const { isLoading, torchEnabled, hasTorch, cameraVisible } = this.state;
 
         let description;
 
@@ -852,7 +1077,16 @@ class ScanModal extends Component<Props, State> {
 
         return (
             <View testID="scan-modal" style={styles.container}>
-                <CameraScanner onRead={this.onReadCode} notAuthorizedView={this.renderNotAuthorizedView()}>
+                <CameraScanner
+                    onRead={this.onReadCode}
+                    visible={cameraVisible && !AuthenticationService.isLocked}
+                    canUseCamera={this.canUseCamera}
+                    activityEpoch={this.cameraActivityEpoch}
+                    renderNotAuthorized={this.renderNotAuthorizedView}
+                    renderUnavailable={this.renderCameraUnavailable}
+                    torchEnabled={torchEnabled}
+                    onHasTorchChange={this.onHasTorchChange}
+                >
                     <View style={styles.rectangleContainer}>
                         <View style={styles.topLeft} />
                         <View style={styles.topRight} />
@@ -870,6 +1104,25 @@ class ScanModal extends Component<Props, State> {
                     }
                     <Spacer size={20} />
                     <View style={AppStyles.centerSelf}>
+                        {hasTorch && (
+                            <>
+                                <Button
+                                    numberOfLines={1}
+                                    testID="scan-flashlight-button"
+                                    onPress={this.toggleTorch}
+                                    label={
+                                        torchEnabled
+                                            ? Localize.t('scan.flashlightOn')
+                                            : Localize.t('scan.flashlightOff')
+                                    }
+                                    icon="IconStar"
+                                    secondary={!torchEnabled}
+                                    roundedMini
+                                    style={[AppStyles.paddingHorizontal]}
+                                />
+                                <Spacer size={15} />
+                            </>
+                        )}
                         <Button
                             numberOfLines={1}
                             testID="scan-clipboard-button"

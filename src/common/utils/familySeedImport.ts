@@ -43,6 +43,34 @@ export const deriveFamilySeedAccount = (secret: string, algorithm?: FamilySeedAl
     return derive.familySeed(secret);
 };
 
+export const deriveFamilySeedAddresses = (
+    secret: string,
+): { secp: string; ed: string } | undefined => {
+    try {
+        const xrplSecret = secret.trim();
+        return {
+            secp: deriveFamilySeedAccount(xrplSecret).address as string,
+            ed: deriveFamilySeedAccount(xrplSecret, 'ed25519').address as string,
+        };
+    } catch {
+        return undefined;
+    }
+};
+
+/**
+ * The accounts a family seed can give: one per curve, or one only for a seed that has a single
+ * curve (sEd…).
+ */
+export const deriveFamilySeedCandidates = (secret: string): XRPL_Account[] => {
+    const account = deriveFamilySeedAccount(secret);
+
+    if (!isFamilySeedCurvePickerEligible(secret)) {
+        return [account];
+    }
+
+    return [account, deriveFamilySeedAccount(secret, 'ed25519')];
+};
+
 export const pickFamilySeedCurve = async ({
     secret,
     getAccountInfo,

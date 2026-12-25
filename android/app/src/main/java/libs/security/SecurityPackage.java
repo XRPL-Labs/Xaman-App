@@ -12,6 +12,7 @@ import java.util.List;
 
 import libs.security.crypto.CryptoModule;
 import libs.security.authentication.Biometric.BiometricModule;
+import libs.security.authentication.Passkey.PasskeyModule;
 import libs.security.providers.UniqueIdProviderModule;
 import libs.security.vault.VaultManagerModule;
 
@@ -21,6 +22,7 @@ public class SecurityPackage implements ReactPackage {
         return Arrays.<NativeModule>asList(
                 new CryptoModule(reactContext),
                 new BiometricModule(reactContext),
+                new PasskeyModule(reactContext),
                 new UniqueIdProviderModule(reactContext),
                 new VaultManagerModule(reactContext)
         );

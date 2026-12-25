@@ -28,6 +28,14 @@ import { Navigator } from '@common/helpers/navigator';
 // import { Prompt } from '@common/helpers/interface';
 
 import { GetPreferCurve, GetWalletDerivedPublicKey, DefaultDerivationPaths } from '@common/utils/tangem';
+import {
+    isTangemCardNotRead,
+    isTangemWrongCard,
+    startTangemOfflineSession,
+    TangemCard,
+} from '@common/utils/tangemSession';
+import { showTangemWrongCard } from '@common/helpers/tangemWrongCard';
+import { showTangemCardNotRead } from '@common/helpers/tangemCardNotRead';
 
 import { AppScreens } from '@common/constants';
 
@@ -60,6 +68,13 @@ class AccountAddView extends Component<Props, State> {
 
     private nfcChangeListener?: EventSubscription;
     private hasRendered = false;
+    private tangemStartTimer?: ReturnType<typeof setTimeout>;
+    private tangemStarted = false;
+
+    // The Tangem scan starts when the push of this screen is done. That signal can be late: on the open
+    // iPhone Duo it did not come until the app went to the background (issue 544). The scan then starts this
+    // long after the screen is ready, so the user is never left with the spinner.
+    static TANGEM_START_WAIT_MS = 2000;
 
     static options() {
         return {
@@ -103,13 +118,32 @@ class AccountAddView extends Component<Props, State> {
             if (!HasLaunchedTangem && NFCEnabled && !this.hasRendered) {
                 this.hasRendered = true;
                 if (DefaultTangem && NavigationReadyPromise) {
-                    NavigationReadyPromise.then(this.onAddTangemCardPress);
+                    NavigationReadyPromise.then(this.startDefaultTangem);
+                    this.tangemStartTimer = setTimeout(
+                        this.startDefaultTangem,
+                        AccountAddView.TANGEM_START_WAIT_MS,
+                    );
                 }
             }
         });
     }
 
+    // once: by the navigation promise or by the timer, the one that comes first
+    startDefaultTangem = () => {
+        clearTimeout(this.tangemStartTimer);
+        this.tangemStartTimer = undefined;
+        if (this.tangemStarted) {
+            return;
+        }
+        this.tangemStarted = true;
+        this.onAddTangemCardPress();
+    };
+
     componentWillUnmount() {
+        clearTimeout(this.tangemStartTimer);
+        // a promise or a timer that comes after the screen is gone starts nothing
+        this.tangemStarted = true;
+
         if (this.nfcChangeListener) {
             this.nfcChangeListener.remove();
         }
@@ -165,7 +199,7 @@ class AccountAddView extends Component<Props, State> {
         const { cardId, supportedCurves } = card;
 
         try {
-            const resp = await RNTangemSdk.createWallet({ cardId, curve: GetPreferCurve(supportedCurves) });
+            const resp = await TangemCard.createWallet({ cardId, curve: GetPreferCurve(supportedCurves) });
 
             // validate response
             const { wallet } = resp;
@@ -189,6 +223,15 @@ class AccountAddView extends Component<Props, State> {
             if (error?.message && error?.message === 'The user cancelled the operation') {
                 return;
             }
+            // not the card of the scan before: no wallet was made. The user starts again with a new scan
+            if (isTangemWrongCard(error)) {
+                showTangemWrongCard();
+                return;
+            }
+            if (isTangemCardNotRead(error)) {
+                showTangemCardNotRead();
+                return;
+            }
             LoggerService.recordError('Unexpected error in creating tangem wallet', error);
             Alert.alert(
                 Localize.t('global.unexpectedErrorOccurred'),
@@ -199,7 +242,7 @@ class AccountAddView extends Component<Props, State> {
 
     scanTangemCard = async () => {
         try {
-            const card = await RNTangemSdk.scanCard();
+            const card = await TangemCard.scanCard();
 
             // get current card wallets status
             const { wallets } = card;
@@ -218,11 +261,6 @@ class AccountAddView extends Component<Props, State> {
                             <View>
                                 <Text style={[ AppStyles.baseText, AppStyles.textCenterAligned ]}>
                                     {Localize.t('tangemImportMsgs.existingDescription')}
-                                </Text>
-                            </View>
-                            <View>
-                                <Text style={[ AppStyles.pbold, AppStyles.textCenterAligned ]}>
-                                    {Localize.t('tangemImportMsgs.existingDescriptionUsedBefore')}
                                 </Text>
                             </View>
                             <View style={[ AppStyles.column, AppStyles.marginTopSml ]}>
@@ -316,6 +354,10 @@ class AccountAddView extends Component<Props, State> {
             if (error?.message && error?.message === 'The user cancelled the operation') {
                 return;
             }
+            if (isTangemCardNotRead(error)) {
+                showTangemCardNotRead();
+                return;
+            }
             LoggerService.recordError('Unexpected error in scanning tangem card', error);
             Alert.alert(
                 Localize.t('global.unexpectedErrorOccurred'),
@@ -334,8 +376,7 @@ class AccountAddView extends Component<Props, State> {
         }
 
         // start the NFC/Tangem session
-        RNTangemSdk.startSession({
-            attestationMode: 'offline',
+        startTangemOfflineSession({
             defaultDerivationPaths: DefaultDerivationPaths,
         }).catch((e) => {
             LoggerService.recordError('Unexpected error TangemSDK startSession', e);

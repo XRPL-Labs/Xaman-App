@@ -127,6 +127,7 @@ Feature: Generate Account
         Then I tap my account in the list
         Given I should have 'account-settings-screen'
         Then I tap 'change-password-button'
+        Given I should have 'account-change-passphrase-view'
         Then I enter my passphrase in 'current-passphrase-input'
         Then I enter my new passphrase in 'new-passphrase-input'
         Then I enter my new passphrase in 'new-confirm-passphrase-input'
@@ -154,3 +155,59 @@ Feature: Generate Account
         Given I should see 'submitting-view'
         Given I should wait 20 sec to see 'success-result-view'
         Then I tap 'close-button'
+
+    # Issue 580. A real sign request of the Xaman API (skipped without the key file, see
+    # e2e/helpers/signRequests.js). Nothing is signed: the steps tap "Back" and decline the request.
+    Scenario: The warning before an AccountDelete shows its two buttons with their labels
+        Given sign requests can be created through the Xaman API
+        Then I create a sign request for an AccountDelete that is not sent to the ledger
+        Then I open the AccountDelete sign request
+        Given I should have 'review-transaction-modal'
+        Then I scroll up 'review-content-container'
+        Given I should see 'accept-button'
+        Then I slide to accept and the AccountDelete warning shows
+        Given the buttons 'account-delete-back-button' and 'account-delete-continue-button' should be next to each other with the labels "Back" and "Continue"
+        Then I go back from the AccountDelete warning and decline the request
+        Given I should have 'home-tab-view'
+        Given the AccountDelete sign request is declined, not signed
+
+    # Issue 709. A real sign request of the Xaman API (skipped without the key file, see
+    # e2e/helpers/signRequests.js). Nothing is signed: the steps close the review and decline the request.
+    # The "Security sensitive" warning is for a request that changes who controls the account. A Payment
+    # does not get it, also when the platform marks the request as one that needs more care.
+    Scenario: A Payment sign request shows no "Security sensitive" warning
+        Given sign requests can be created through the Xaman API
+        Then I create a sign request for a Payment that is not sent to the ledger
+        Then I open the sign request for the warning check
+        Given I should have 'review-transaction-modal'
+        Then I scroll the review to the slide button
+        Given the review should not show the "Security sensitive" warning
+        Then I close the review of the warning check and decline the sign request
+        Given I should have 'home-tab-view'
+        Given the sign request of the warning check is declined, not signed
+
+    # Issue 672. The two long presses on the tab bar. Nothing is signed or sent.
+    Scenario: A long press on the Home tab opens the account switcher
+        Given I should have 'home-tab-view'
+        Then I long press the tab 'tab-Home'
+        Given the account switcher is open
+        Then I close the account switcher
+        Given I should have 'home-tab-view'
+
+    Scenario: A long press on the centre tab opens the scanner, and a tap still opens the actions sheet
+        Given I should have 'home-tab-view'
+        Then I long press the tab 'tab-Actions'
+        Given the scanner is open, not the actions sheet
+        Then I close the scanner
+        Given I should have 'home-tab-view'
+        Then I tap the tab 'tab-Actions'
+        Given I should have 'home-actions-overlay'
+        Then I close the actions sheet
+        Given I should have 'home-tab-view'
+
+    Scenario: A long press on a tab that has no long press stays a tap
+        Given I should have 'home-tab-view'
+        Then I long press the tab 'tab-Settings'
+        Given I should have 'settings-tab-screen'
+        Then I tap 'tab-Home'
+        Given I should have 'home-tab-view'

@@ -1,3 +1,4 @@
+import { printColors } from '@components/Modules/NightPrint/colors';
 import StyleService from '@services/StyleService';
 
 import { AppStyles, AppFonts } from '@theme';
@@ -10,6 +11,13 @@ export default StyleService.create({
         paddingHorizontal: 0,
         justifyContent: 'center',
     },
+    printRow: { paddingLeft: 11, paddingRight: 2 },
+    printTitle: { color: printColors.title },
+    printAddress: { color: printColors.secondary, writingDirection: 'ltr' },
+    // Before the place of the artwork is known. After that the room is measured, with this as the least.
+    printLimit: { maxWidth: '78%' },
+    darkIcon: { tintColor: printColors.amount },
+    lightIcon: { tintColor: printColors.light },
     collapseButton: {
         // backgroundColor: '$black',
         borderRadius: 8,

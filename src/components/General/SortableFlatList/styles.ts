@@ -3,6 +3,10 @@ import StyleService from '@services/StyleService';
 // import { AppSizes } from '@theme';
 
 const styles = StyleService.create({
+    // the list has the room that is left in its parent, and no more: its end is the end of what the user sees
+    fill: {
+        flex: 1,
+    },
     container: {
         // width: AppSizes.screen.width, // Will auto width - this fixes Fold devices
         marginTop: -10,

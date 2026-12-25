@@ -6,6 +6,7 @@ import React, { Component } from 'react';
 import { SafeAreaView, View, Text, Image, Linking, Alert } from 'react-native';
 
 import { WebLinks } from '@common/constants/endpoints';
+import { GetHelpLink } from '@common/utils/helpLink';
 
 import StyleService from '@services/StyleService';
 
@@ -30,7 +31,7 @@ class MnemonicAlertStep extends Component<Props, State> {
     declare context: React.ContextType<typeof StepsContext>;
 
     openFAQ = () => {
-        Linking.openURL(`${WebLinks.FAQSecurityHardwareURL}/${Localize.getCurrentLocale()}`).catch(() => {
+        Linking.openURL(GetHelpLink(WebLinks.FAQSecurityHardwareURL)).catch(() => {
             Alert.alert(Localize.t('global.error'), Localize.t('global.cannotOpenLink'));
         });
     };

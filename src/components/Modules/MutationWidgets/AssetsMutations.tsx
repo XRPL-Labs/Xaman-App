@@ -15,6 +15,7 @@ import styles from './styles';
 
 import { Props } from './types';
 import NetworkService from '@services/NetworkService';
+import { getEventTitle } from '@common/utils/transactionTypeTitle';
 
 const ACTION_DEC = 'DEC';
 const ACTION_INC = 'INC';
@@ -154,7 +155,7 @@ class AssetsMutations extends PureComponent<Props, State> {
 
     render() {
         const { mutatedDec, mutatedInc, factor, assets } = this.state;
-        const { account, item } = this.props;
+        const { account, item, explainer } = this.props;
 
         // let hasBalanceChanges = true;
         // const mutations = item.BalanceChange(account.address);
@@ -179,6 +180,8 @@ class AssetsMutations extends PureComponent<Props, State> {
         const hasBothFactors = factorInc.length > 0 && factorDec.length > 0;
 
         const noMutation = hasNoMutations &&
+            // not while the outcome still has to be loaded (the inner transactions of a Batch)
+            explainer?.isBalanceEffectKnown?.() !== false &&
             account.address !== ((item as any)?.Account || (item as any)?.Subject || (item as any)?.Issuer) &&
             !item.Type.match(/Credential/) &&
             !item.Type.match(/Check/) &&
@@ -248,7 +251,7 @@ class AssetsMutations extends PureComponent<Props, State> {
                         <Text style={[
                             styles.thirdPartyTx,
                             AppStyles.bold,
-                        ]}>{item.Type}</Text>
+                        ]}>{getEventTitle(item, explainer)}</Text>
                         <Text style={[
                             styles.detailsValueText,
                             AppStyles.marginTopNegativeSml,

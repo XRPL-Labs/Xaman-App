@@ -72,7 +72,7 @@ class NetworkRailsSyncOverlay extends Component<Props, State> {
     }
 
     onDismissRequested = () => {
-        Navigator.dismissOverlay();
+        Navigator.dismissOverlay(AppScreens.Overlay.NetworkRailsSync);
     };
 
     onError = (error: Error) => {

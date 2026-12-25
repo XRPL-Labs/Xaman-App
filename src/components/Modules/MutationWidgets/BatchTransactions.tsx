@@ -23,6 +23,7 @@ import { TransactionJson } from '@common/libs/ledger/types/transaction';
 import { Batch } from '@common/libs/ledger/transactions';
 import NetworkService from '@services/NetworkService';
 import { AccountTxTransaction, ErrorResponse, TxResponse } from '@common/libs/ledger/types/methods';
+import { BatchInnerTransaction, ranInBatch } from '@common/libs/ledger/utils/batchInner';
 
 interface State {
     // participants?: any;
@@ -40,13 +41,9 @@ interface ChildTransaction {
     account: AccountModel;
 }
 
-interface InnerTransaction {
+interface InnerTransaction extends BatchInnerTransaction {
     transaction: Transactions & MutationsMixinType;
-    hash: string;
-    index: number;
-    found: boolean;
     resp: TxResponse | ErrorResponse;
-    parentBatchId?: string;
 }
 
 interface ParentTransaction {
@@ -65,8 +62,9 @@ class BatchTransactions extends PureComponent<Props, State> {
         this.state = {
             parentTransaction: undefined,
             innerTransactions: undefined,
-            loadingParent: false,
-            loadingInner: false,
+            // a look-up follows for each of these: the first render already has the spinner with its height
+            loadingParent: !!(props.item as any)?.MetaData?.ParentBatchID,
+            loadingInner: ((props.item as any)?.RawTransactions || []).length > 0,
         };
     }
 
@@ -165,7 +163,7 @@ class BatchTransactions extends PureComponent<Props, State> {
 
     fetchInnerTransactions = async () => {
         try {
-            const { item } = this.props;
+            const { item, onBatchInnerLoaded } = this.props;
 
             const txData = await Promise.all((item as any || {}).RawTransactions
                 ?.map((innerTx: TransactionJson, index: number) => {
@@ -182,9 +180,17 @@ class BatchTransactions extends PureComponent<Props, State> {
                         };
                     }
 
-                    // console.log('Fetched inner transaction', hash, resp);
+                    // Use the executed transaction's metadata, just like the Events list.
+                    const ledgerTransaction = resp.meta && typeof resp.meta === 'object'
+                        ? TransactionFactory.fromLedger({
+                            tx: resp,
+                            meta: resp.meta,
+                            ledger_index: resp.ledger_index,
+                            validated: resp.validated,
+                        }, [MixingTypes.Mutation])
+                        : transaction;
                     return {
-                        transaction,
+                        transaction: ledgerTransaction,
                         hash,
                         index,
                         found: true,
@@ -198,6 +204,9 @@ class BatchTransactions extends PureComponent<Props, State> {
                 innerTransactions: txData,
                 loadingInner: false,
             });
+
+            // the details screen needs the inner results too: a Batch has no balance changes of its own
+            onBatchInnerLoaded?.(txData);
 
             return txData;
         } catch (error) {
@@ -219,6 +228,10 @@ class BatchTransactions extends PureComponent<Props, State> {
             return null;
         }
 
+        // The look-up ends in one row of a known height per transaction. The spinner keeps that height, so
+        // that the widgets below do not move when the rows come.
+        const rowHeight = TransactionComponent.Height ?? 0;
+
         if (parentBatch && loadingParent) {
             return (
                 <View style={styles.detailContainer}>
@@ -226,7 +239,9 @@ class BatchTransactions extends PureComponent<Props, State> {
                     <View style={[
                         styles.parentBatchContainer,
                     ]}>
-                        <ActivityIndicator size="large" />
+                        <View testID="batch-parent-loading" style={{ minHeight: rowHeight }}>
+                            <ActivityIndicator size="large" />
+                        </View>
                     </View>
                 </View>
             );
@@ -267,17 +282,26 @@ class BatchTransactions extends PureComponent<Props, State> {
                         {' '}({innerBatch})
                     </Text>
                     {
-                        loadingInner && <ActivityIndicator style={AppStyles.marginTopSml} size="large" />
+                        loadingInner && (
+                            <View testID="batch-inner-loading" style={{ minHeight: innerBatch * rowHeight }}>
+                                <ActivityIndicator style={AppStyles.marginTopSml} size="large" />
+                            </View>
+                        )
                     }
                     {
                         !loadingInner && innerTransactions && innerTransactions
                             .map((innerTx: InnerTransaction, index: number) => {
                                 const { transaction, hash } = innerTx;
+                                // An inner transaction that ran in this Batch is shown like any other event of
+                                // the account we are looking with: its own balance change, or a third party row
+                                // without an amount when it did nothing to this account. One that did not run
+                                // keeps its full row, for the failed marker.
+                                const ran = ranInBatch(innerTx, (item as any)?.hash);
 
                                 return (
                                     <View key={`tx-${index}`}>
                                         <TransactionComponent
-                                            showDespiteThirdParty
+                                            showDespiteThirdParty={!ran}
                                             notFound={!innerTx.found}
                                             isReplayed={
                                                 innerTx.found && innerTx?.parentBatchId !== (item as any)?.hash
@@ -290,13 +314,11 @@ class BatchTransactions extends PureComponent<Props, State> {
                                                     childTransaction: transaction,
                                                     hash,
                                                     index,
-                                                    account: { address: transaction.Account } as AccountModel,
+                                                    account,
                                                 });
                                             }}
                                             item={transaction as Transactions & MutationsMixinType}
-                                            account={
-                                                { address: transaction.Account } as AccountModel
-                                            }
+                                            account={account}
                                             timestamp={0}
                                         />
                                     </View>

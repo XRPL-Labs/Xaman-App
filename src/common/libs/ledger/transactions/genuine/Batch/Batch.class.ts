@@ -59,6 +59,44 @@ class Batch extends BaseGenuineTransaction {
         // set transaction type
         this.TransactionType = Batch.Type;
     }
+
+    /**
+     * The outer unsignable fields, then each inner transaction's as RawTransactions[i].<field>,
+     * since the review shows each inner transaction through its own model.
+     */
+    unsignableFields(): string[] {
+        // loaded at call time: the factory imports this class
+        const { TransactionFactory } = require('@common/libs/ledger/factory');
+        const inner = (this.RawTransactions || []).flatMap((rawTransaction, index) => {
+            const transaction = TransactionFactory.fromJson({ ...rawTransaction });
+            transaction.inheritSigningContext(this);
+            const fields: string[] =
+                typeof transaction.unsignableFields === 'function' ? transaction.unsignableFields() : [];
+            return fields.map((field) => `RawTransactions[${index}].${field}`);
+        });
+        return [...super.unsignableFields().filter((field) => !field.startsWith('RawTransactions[')), ...inner];
+    }
+
+    /**
+     * The Batch itself, then each inner transaction through its own class: the review shows an inner
+     * transaction with the fields of that class, so each of those names has to be in the bytes.
+     */
+    signingDifferences(multiSign = false): { notAsShown: string[]; notKnown: string[]; notCovered: string[] } {
+        const { TransactionFactory } = require('@common/libs/ledger/factory');
+        const outer = super.signingDifferences(multiSign);
+        const inside = (name: string) => /^RawTransactions\[\d+\]\.RawTransaction\./.test(name);
+        const notAsShown = [...outer.notAsShown];
+        const notKnown = outer.notKnown.filter((name) => !inside(name));
+        (this.RawTransactions || []).forEach((rawTransaction, index) => {
+            const transaction = TransactionFactory.fromJson({ ...rawTransaction });
+            transaction.inheritSigningContext(this);
+            const inner = transaction.signingDifferences();
+            const place = (name: string) => `RawTransactions[${index}].RawTransaction.${name}`;
+            notAsShown.push(...inner.notAsShown.map(place));
+            notKnown.push(...inner.notKnown.map(place));
+        });
+        return { notAsShown: [...new Set(notAsShown)], notKnown: [...new Set(notKnown)], notCovered: outer.notCovered };
+    }
 }
 
 /* Export ==================================================================== */

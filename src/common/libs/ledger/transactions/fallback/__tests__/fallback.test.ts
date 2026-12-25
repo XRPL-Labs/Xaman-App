@@ -1,5 +1,7 @@
 /* eslint-disable max-len */
 
+import Localize from '@locale';
+
 import { MutationsMixin } from '@common/libs/ledger/mixin';
 
 import { FallbackTransaction, FallbackTransactionInfo } from '..';
@@ -27,14 +29,23 @@ describe('Fallback tx', () => {
 
         describe('generateDescription()', () => {
             it('should return the expected description', () => {
-                const expectedDescription = `This is an ${tx.TransactionType} transaction`;
+                const expectedDescription = `Transaction type: ${tx.TransactionType}`;
                 expect(info.generateDescription()).toEqual(expectedDescription);
             });
         });
 
         describe('getEventsLabel()', () => {
-            it('should return the expected label', () => {
-                expect(info.getEventsLabel()).toEqual(tx.TransactionType);
+            it('should return a title, not the raw type name', () => {
+                expect(tx.TransactionType).toBe('DIDSet');
+                expect(info.getEventsLabel()).toEqual('DID Set');
+            });
+
+            it('should return the title of the locale files for a type that the networks know', () => {
+                const xchain = new Mixed({ ...tx, TransactionType: 'XChainCreateBridge' }, meta);
+                expect(new FallbackTransactionInfo(xchain, {} as any).getEventsLabel()).toEqual(
+                    Localize.t('events.txTypeTitles.XChainCreateBridge'),
+                );
+                expect(Localize.t('events.txTypeTitles.XChainCreateBridge')).toEqual('XChain Create Bridge');
             });
         });
 

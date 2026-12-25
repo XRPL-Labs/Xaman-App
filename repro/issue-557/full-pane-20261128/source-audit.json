@@ -1,0 +1,377 @@
+{
+  "pass": true,
+  "source": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84",
+  "parentSource": "3cfb0d95e1c97b1714c6bb06b02f36b9176e8bd8",
+  "nativeImplementationLineage": "26bb7cf6b08212cef6576ae2b8804b650a9ae40a",
+  "build": "5.5.0 (565)",
+  "scope": "Static source, compatibility, temporal native-prop and sealed-input audit. Final-source native execution and the full repository suite remain separately owned/tracked by root.",
+  "productionFilesChanged": [
+    "src/components/General/ActionPanel/ActionPanel.tsx",
+    "src/screens/Overlay/Lock/LockOverlay.tsx",
+    "src/screens/Settings/Security/ChangePasscode/ChangePasscodeView.tsx",
+    "src/screens/Setup/Passcode/PasscodeView.tsx"
+  ],
+  "sourceFiles": [
+    {
+      "file": "src/components/General/ActionPanel/ActionPanel.tsx",
+      "sha256": "e198ccc653243853eb2811f8d0495530221406ea554787abc94d578e5b7739b7",
+      "workcopyMatchesFrozenCommit": true
+    },
+    {
+      "file": "src/screens/Overlay/Lock/LockOverlay.tsx",
+      "sha256": "2b1e078fd77938c7cbe2f3b8e17847698fcf246700b82243302aa4c82a9f3cd8",
+      "workcopyMatchesFrozenCommit": true
+    },
+    {
+      "file": "src/screens/Settings/Security/ChangePasscode/ChangePasscodeView.tsx",
+      "sha256": "5085a52cba6d6876d21c9cb0c0f2960605ca893e4ec9e675ea9abea6e3fc1d4c",
+      "workcopyMatchesFrozenCommit": true
+    },
+    {
+      "file": "src/screens/Setup/Passcode/PasscodeView.tsx",
+      "sha256": "6570ae711177cf5d4a8387a556f247cd9024cfee9b27d87abe509f5401526898",
+      "workcopyMatchesFrozenCommit": true
+    }
+  ],
+  "compatibilityASTChecks": {
+    "lockNormalOutputASTExactTo3cfb": true,
+    "changeNormalOutputASTExactTo3cfb": true,
+    "setupUnsupportedAndIOSOutputASTExactAfterNewImportExcluded": true,
+    "setupPaneOutputASTExactAfterNewImportExcluded": true,
+    "actionPanelFullPaneOutputASTExact": true,
+    "actionPanelCapabilityAndEnabledOptOutGuardASTExact": true,
+    "comparison": "Verified separately with actual TypeScript AST: specialize fullPane conditional styles, flatten literal array spreads, exclude only the new unused Setup import. Syntax kinds, identifiers/literals and child nodes compared; formatting/comments excluded."
+  },
+  "styleSemantics": {
+    "LockAndChange": "Ordinary styles/native prop ASTs exact to3cfb. Pane old positive base flex5/8 plus grow1/shrink0 and new flex1/shrink0 both resolve grow1/shrink0/basis0 in the pinned Yoga config; return now restores shorthand5/8 without a cleared grow overriding it.",
+    "SetupExplanation": "Modern ordinary explicit grow8/shrink0/basis0 matches cold old positive flex8 semantics. Pane auto-basis style unchanged; unsupported Android/iOS keep original array.",
+    "ActionPanel": "Only the existing capable-and-enabled ordinary static-content branch adds explicit grow1. Full-pane native props and disabled/list opt-out guard unchanged.",
+    "gating": "supportsAndroidMultiWindowLayout requires Platform.OS android and explicit native capability true; no global ordinary context provider added.",
+    "nativeParityQualification": "Equal resolved flex parameters are static evidence; retained native layout and pixel validation remain separate."
+  },
+  "conditionalGrowAudit": {
+    "fixedNativeGrowRestorations": [
+      {
+        "site": "AndroidPinEntryScroll content",
+        "file": "src/components/General/SecurePinInput/AndroidPinEntry.tsx",
+        "normal": "flex1 plus explicit grow1",
+        "pane": "explicit grow1"
+      },
+      {
+        "site": "KeyboardAwareScrollView content",
+        "file": "src/components/General/KeyboardAwareScrollView/KeyboardAwareScrollView.tsx",
+        "normal": "capable Android explicit grow1/shrink0/basis0",
+        "pane": "grow1/shrink0/basisauto"
+      },
+      {
+        "site": "Lock body",
+        "file": "src/screens/Overlay/Lock/LockOverlay.tsx",
+        "normal": "unchanged flex5",
+        "pane": "flex1/shrink0; no removable explicit grow"
+      },
+      {
+        "site": "Change Passcode body",
+        "file": "src/screens/Settings/Security/ChangePasscode/ChangePasscodeView.tsx",
+        "normal": "unchanged flex8",
+        "pane": "flex1/shrink0; no removable explicit grow"
+      },
+      {
+        "site": "Setup explanation",
+        "file": "src/screens/Setup/Passcode/PasscodeView.tsx",
+        "normal": "capable Android explicit grow8/shrink0/basis0",
+        "pane": "unchanged flex0/grow1/shrink0/basisauto"
+      },
+      {
+        "site": "ActionPanel static content",
+        "file": "src/components/General/ActionPanel/ActionPanel.tsx",
+        "normal": "capable enabled branch retains flex1 plus explicit grow1",
+        "pane": "unchanged grow1"
+      }
+    ],
+    "safeRelatedCases": [
+      {
+        "site": "Setup entry and AndroidPinEntrySlot",
+        "reason": "Ordinary style has no positive flex base; removal resets grow to0, the same cold ordinary default."
+      },
+      {
+        "site": "AndroidPinEntry outer ScrollView",
+        "reason": "RN baseVertical retains explicit grow1/shrink1 beneath the component style, restoring the outer native props."
+      },
+      {
+        "site": "AndroidPaneCard",
+        "reason": "Normal fill uses explicit grow1/shrink1/basis0; default non-fill paths have no positive shorthand base overridden by a removed grow."
+      }
+    ],
+    "wholeSrcSearch": "All production src occurrences of flexGrow/flexShrink/flexBasis reviewed; remaining declarations are static with respect to pane mode.",
+    "noOtherUnresolvedPositiveBaseRemovalFound": true,
+    "qualification": "Source-pattern audit for the pane transition reset primitive; not an exhaustive proof of native layout correctness."
+  },
+  "retainedFixes": [
+    {
+      "file": "src/components/General/KeyboardAwareScrollView/KeyboardAwareScrollView.tsx",
+      "byteIdenticalTo3cfb": true,
+      "sha256": "d1dada538f22d81c32fd5745a533fd5fb499a6dce2aa84b87f89e69b9cc0fe21"
+    },
+    {
+      "file": "src/components/General/SecurePinInput/AndroidPinEntry.tsx",
+      "byteIdenticalTo3cfb": true,
+      "sha256": "6aaae7a3a104c3b8862d10a7d0647918d45d00a0b70e7deaef68c56b42e2fd70"
+    },
+    {
+      "file": "src/components/General/BlurView/BlurView.tsx",
+      "byteIdenticalTo3cfb": true,
+      "sha256": "27127662d40982e03a3539e5e585f341901658dd9f456986fab0a0570d576ac9"
+    },
+    {
+      "file": "src/screens/Overlay/Authenticate/AuthenticateOverlay.tsx",
+      "byteIdenticalTo3cfb": true,
+      "sha256": "14a82bfed498bd7bea098eb7ce21da72087aa84e81d98c8e8d036522ccd487f1"
+    }
+  ],
+  "blurScope": {
+    "actualSurroundCalculationsAndNativePropsASTExactToCfaa": true,
+    "oldNativeAndIOSFallbackASTExactToCfaa": true,
+    "modernOrdinaryTree": "Deliberately adds transparent stable outer/inner View parents around NativeBlur so children retain their React and native host identities across surround loss.",
+    "modernOrdinaryLegacyNativeLayoutFlagFalse": true,
+    "rootStyle": "Applied once to the outer View. NativeBlur/inner use absolute fill; explicit dimensions retained, opposing absolute edges retain actual parent allocation, intrinsic roots receive AppSizes fallback.",
+    "noNewContextProvider": true,
+    "callers": [
+      {
+        "file": "src/screens/Overlay/Authenticate/AuthenticateOverlay.tsx",
+        "normalRoot": "Explicit screen width/height and contentStyle; retained once on outer root."
+      },
+      {
+        "file": "src/screens/Overlay/Lock/LockOverlay.tsx",
+        "normalRoot": "Absolute opposing edges without explicit dimensions; no AppSizes width/height override."
+      },
+      {
+        "file": "src/screens/Overlay/CriticalProcessing/CriticalProcessingOverlay.tsx",
+        "normalRoot": "No ordinary root style/contentStyle; existing child has screen dimensions, so fallback supplies that intrinsic allocation."
+      }
+    ],
+    "qualification": "Modern ordinary Android native tree/props intentionally change. It is not an unchanged-tree claim; actual pixel/layout validation is separate."
+  },
+  "authScope": {
+    "renderOtherwiseASTExactAfterRemovingOnlyCapabilityGatedFooterBasis": true,
+    "footer": "Modern Android uses explicit flexBasis auto in pane and0 on return to dirty cached intrinsic basis. Old-native/iOS retain exactly the three original footer style entries.",
+    "normalAuthAllocation": "Remains the intentional earlier restoration. Do not reuse the historical eight-normal-render-AST-identical claim.",
+    "handlers": "70 prior non-render PIN/auth method bodies remain exact; no authentication/signing/biometric handler change.",
+    "ASTComparison": "Syntax kinds, identifier/literal text and semantic child nodes; formatting, comments and trailing commas excluded.",
+    "footerOnlyOneGatedStyleSpreadRemoved": 1
+  },
+  "noOtherFocusFormulaOrListenerChange": true,
+  "noContextProviderChange": true,
+  "securityMethodAudit": {
+    "base": "3fc9b0c2631e674d60614592992a83ad72c29c71",
+    "nonRenderMethodsCompared": 70,
+    "differences": [],
+    "scope": "Exact old method/arrow-function bodies; render methods and constructors excluded; new UI measurement methods reviewed separately",
+    "source": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84"
+  },
+  "protectedBaseline": "798ec8b693731bd61e09ab9e971dc6947ee0f53b",
+  "protectedSourceChecks": [
+    {
+      "category": "storeAndSchemas",
+      "paths": [
+        "src/store/"
+      ],
+      "changedPaths": [],
+      "allowedMetadataOnly": [],
+      "unexpectedChanges": []
+    },
+    {
+      "category": "services",
+      "paths": [
+        "src/services/"
+      ],
+      "changedPaths": [],
+      "allowedMetadataOnly": [],
+      "unexpectedChanges": []
+    },
+    {
+      "category": "walletLedgerSigningAndCryptoLibraries",
+      "paths": [
+        "src/common/libs/",
+        "src/common/utils/"
+      ],
+      "changedPaths": [],
+      "allowedMetadataOnly": [],
+      "unexpectedChanges": []
+    },
+    {
+      "category": "networkAndOtherConstants",
+      "paths": [
+        "src/common/constants/"
+      ],
+      "changedPaths": [],
+      "allowedMetadataOnly": [],
+      "unexpectedChanges": []
+    },
+    {
+      "category": "translations",
+      "paths": [
+        "src/locale/"
+      ],
+      "changedPaths": [],
+      "allowedMetadataOnly": [],
+      "unexpectedChanges": []
+    },
+    {
+      "category": "nativeIOS",
+      "paths": [
+        "ios/"
+      ],
+      "changedPaths": [
+        "ios/Xaman.xcodeproj/project.pbxproj",
+        "ios/Xaman/Expo.plist"
+      ],
+      "allowedMetadataOnly": [
+        "ios/Xaman.xcodeproj/project.pbxproj",
+        "ios/Xaman/Expo.plist"
+      ],
+      "unexpectedChanges": []
+    },
+    {
+      "category": "packageManifestsAndLocks",
+      "paths": [
+        "package.json",
+        "package-lock.json",
+        "yarn.lock",
+        "pnpm-lock.yaml",
+        "npm-shrinkwrap.json"
+      ],
+      "changedPaths": [],
+      "allowedMetadataOnly": [],
+      "unexpectedChanges": []
+    }
+  ],
+  "nativeInputs": {
+    "changedNativeRuntimePatchPackagePathsSince3cfb": [],
+    "version565MetadataUnchangedSinceB940": true,
+    "seal": "build-v11/native-build-source.json",
+    "sealSHA256": "540ed004062bcda4bd20b42d8c38875e7336265d17a1799cb7ae258d5aa579c5",
+    "counts": {
+      "nativeConfigPackageLockPatch": 1976,
+      "nativeOwner": 6,
+      "RNN": 4,
+      "SDK": 6
+    },
+    "totalHashComparisons": 1992,
+    "allMatch": true,
+    "sdkInitMatches": true,
+    "errors": [],
+    "qualification": "Fresh source/dependency hashes, not native execution. Some owner hashes also occur in the wider config inventory."
+  },
+  "pinnedYogaModel": {
+    "evidence": [
+      "yoga-footer-cache/probe.cpp",
+      "yoga-footer-cache/source-manifest.json",
+      "yoga-footer-cache/results.jsonl",
+      "yoga-footer-cache/verification.json"
+    ],
+    "actualPinnedCppSources": 19,
+    "allCurrentSourcesMatch": true,
+    "modelArtifactsMatch": true,
+    "reactNativeConfigMatches": true,
+    "checks": {
+      "coldEqualHeaderFooter": true,
+      "oldFooterRetainsIntrinsicBasis": true,
+      "headerLosesHalfFooterBasis": true,
+      "footerGainsHalfFooterBasis": true,
+      "explicitBasisControlRestoresHeader": true,
+      "explicitBasisControlRestoresFooter": true,
+      "controlCachedBasisZero": true
+    },
+    "checkCount": 7,
+    "config": "pointScaleFactor0, ErrataAll, same as RN ReactYogaConfigProvider; WebFlexBasis experiment remains defaultfalse",
+    "qualification": "Historical actual pinned Yoga engine minimal allocation model, not the app tree/device E2E. All19 engine sources and model artifacts rehashed; model not rerun by this audit."
+  },
+  "focusedEvidence": {
+    "currentGroup": {
+      "artifact": "body-flex-green-results.json",
+      "passed": 22,
+      "failed": 0,
+      "total": 22,
+      "suites": 2,
+      "scope": "Actual production-style normal\u2192pane\u2192normal payloads for three screen bodies and the rendered ActionPanel; two cycles, cold semantics and compatibility guards. Existing ActionPanel cases included."
+    },
+    "retainedGroups": [
+      {
+        "artifact": "native-flex-green-results.json",
+        "passed": 11,
+        "failed": 0,
+        "total": 11,
+        "suites": 2
+      },
+      {
+        "artifact": "blur-and-auth-footer-green-results.json",
+        "passed": 13,
+        "failed": 0,
+        "total": 13,
+        "suites": 2
+      }
+    ],
+    "oldCausalRegressions": [
+      {
+        "artifact": "native-flex-b940-causal-red-results.json",
+        "source": "b9404ead414e1d858f824cff5e2069d89d4ff907",
+        "causalFailures": 2,
+        "passed": 9,
+        "total": 11
+      },
+      {
+        "artifact": "blur-cfaa-identity-red-results.json",
+        "source": "cfaa6ccaeffaeb4c192756d637578661515e6bca",
+        "causalFailures": 1,
+        "passed": 4,
+        "total": 5
+      },
+      {
+        "artifact": "auth-footer-cfaa-causal-red-results.json",
+        "source": "cfaa6ccaeffaeb4c192756d637578661515e6bca",
+        "causalFailures": 1,
+        "passed": 2,
+        "total": 3
+      },
+      {
+        "artifact": "body-flex-3cfb-causal-red-results.json",
+        "source": "3cfb0d95e1c97b1714c6bb06b02f36b9176e8bd8",
+        "causalFailures": 4,
+        "passed": 18,
+        "total": 22
+      }
+    ],
+    "totalOldCausalFailures": 8,
+    "lintAndTypecheck": "The final four-style patch plus two test files passed ESLint and full tsc --noEmit before frozen commit. Logs body-flex-all-lint.log and body-flex-tsc.log.",
+    "qualification": "Current focused passes and eight failures across old sources are separate totals. Native payload tests use actual RN diff with the pinned Android float reset/Yoga resolution model; they are not layout-engine or device pixel tests."
+  },
+  "originalCheckout": {
+    "head": "03c439b5478d8563392d4cb49bab7b4691adebd9",
+    "clean": true,
+    "inspection": "Read-only git with optional locks disabled."
+  },
+  "historicalEvidence": [
+    {
+      "artifact": "final-3cfb-scope-audit.json",
+      "source": "3cfb0d95e1c97b1714c6bb06b02f36b9176e8bd8",
+      "qualification": "Historical static scope. Four later causal transition regressions exposed native grow0 despite its narrower checks; final ddc restores them. Do not treat historical static pass as full native pass."
+    },
+    {
+      "artifact": "final-cfaa-scope-audit.json",
+      "source": "cfaa6ccaeffaeb4c192756d637578661515e6bca",
+      "qualification": "Historical static scope before stable Blur parents and footer basis restoration. Native cfaa return failures remain failures at that source."
+    },
+    {
+      "artifact": "final-b940-scope-audit.json",
+      "source": "b9404ead414e1d858f824cff5e2069d89d4ff907",
+      "qualification": "Historical earlier scope; retained-content return failure is not a pass. Obsolete KASV byte-identical-to835 statements do not apply to final source."
+    }
+  ],
+  "limitations": [
+    "Final-source full repository Jest is owned/tracked by root; no final full-suite result asserted here.",
+    "Actual final-source Android native geometry, identity, mode-cycle and pixel checks remain separately reported.",
+    "No full current-native iOS build or wallet E2E claim.",
+    "Prior iOS/native output exclusions are static and narrowly scoped; intentional modern ordinary Auth allocation and Blur wrapper changes remain explicit.",
+    "No product/test edits, git mutations, device or Metro actions performed by this audit."
+  ]
+}

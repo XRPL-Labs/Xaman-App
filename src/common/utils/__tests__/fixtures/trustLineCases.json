@@ -1,0 +1,6924 @@
+{
+ "accounts": [
+  {
+   "network": "xahau",
+   "snapshot": "late-1-no-default-ripple",
+   "label": "HL",
+   "address": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+   "accountFlags": 0,
+   "ownerCount": 1,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS3",
+     "currency": "LAT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3211264,
+      "Balance": {
+       "currency": "LAT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "LAT",
+       "issuer": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "LAT",
+       "issuer": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+      "balance": "1234.56",
+      "currency": "LAT",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "late-1-no-default-ripple",
+   "label": "ISS3",
+   "address": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+   "accountFlags": 0,
+   "ownerCount": 0,
+   "obligations": {
+    "LAT": "1234.56"
+   },
+   "lines": [
+    {
+     "peer": "HL",
+     "currency": "LAT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3211264,
+      "Balance": {
+       "currency": "LAT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "LAT",
+       "issuer": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "LAT",
+       "issuer": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+      "balance": "-1234.56",
+      "currency": "LAT",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "late-2-default-ripple-set",
+   "label": "HL",
+   "address": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+   "accountFlags": 0,
+   "ownerCount": 1,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS3",
+     "currency": "LAT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3211264,
+      "Balance": {
+       "currency": "LAT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "LAT",
+       "issuer": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "LAT",
+       "issuer": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+      "balance": "1234.56",
+      "currency": "LAT",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "late-2-default-ripple-set",
+   "label": "ISS3",
+   "address": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+   "accountFlags": 8388608,
+   "ownerCount": 0,
+   "obligations": {
+    "LAT": "1234.56"
+   },
+   "lines": [
+    {
+     "peer": "HL",
+     "currency": "LAT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3211264,
+      "Balance": {
+       "currency": "LAT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "LAT",
+       "issuer": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "LAT",
+       "issuer": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+      "balance": "-1234.56",
+      "currency": "LAT",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "late-3-holder-changed-limit",
+   "label": "HL",
+   "address": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+   "accountFlags": 0,
+   "ownerCount": 1,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS3",
+     "currency": "LAT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "LAT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "LAT",
+       "issuer": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+       "value": "20000"
+      },
+      "HighLimit": {
+       "currency": "LAT",
+       "issuer": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+      "balance": "1234.56",
+      "currency": "LAT",
+      "limit": "20000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "late-3-holder-changed-limit",
+   "label": "ISS3",
+   "address": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+   "accountFlags": 8388608,
+   "ownerCount": 1,
+   "obligations": {
+    "LAT": "1234.56"
+   },
+   "lines": [
+    {
+     "peer": "HL",
+     "currency": "LAT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "LAT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "LAT",
+       "issuer": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+       "value": "20000"
+      },
+      "HighLimit": {
+       "currency": "LAT",
+       "issuer": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+      "balance": "-1234.56",
+      "currency": "LAT",
+      "limit": "0",
+      "limit_peer": "20000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "before",
+   "label": "H2",
+   "address": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+   "accountFlags": 0,
+   "ownerCount": 4,
+   "transferRate": 1020000000,
+   "obligations": {
+    "MUU": "70"
+   },
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "10000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "1234.56",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 6488064,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-10"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "10",
+      "currency": "FRZ",
+      "freeze_peer": true,
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "MUT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "MUT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-50"
+      },
+      "LowLimit": {
+       "currency": "MUT",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "500"
+      },
+      "HighLimit": {
+       "currency": "MUT",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "300"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "50",
+      "currency": "MUT",
+      "limit": "300",
+      "limit_peer": "500",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "MUU",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "MUU",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "70"
+      },
+      "LowLimit": {
+       "currency": "MUU",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "500"
+      },
+      "HighLimit": {
+       "currency": "MUU",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "300"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-70",
+      "currency": "MUU",
+      "limit": "300",
+      "limit_peer": "500",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "before",
+   "label": "H3",
+   "address": "rBUPw7qxYdAkKQ2jM8Awqd5rJsjcB9Pz4n",
+   "accountFlags": 0,
+   "ownerCount": 1,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rBUPw7qxYdAkKQ2jM8Awqd5rJsjcB9Pz4n",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "0",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "before",
+   "label": "H4",
+   "address": "rnt8RGEeQNAyAMjcTQajkugvwvQmiXVg6T",
+   "accountFlags": 0,
+   "ownerCount": 1,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rnt8RGEeQNAyAMjcTQajkugvwvQmiXVg6T",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "0",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "before",
+   "label": "HL",
+   "address": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+   "accountFlags": 0,
+   "ownerCount": 1,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS3",
+     "currency": "LAT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "LAT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "LAT",
+       "issuer": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+       "value": "20000"
+      },
+      "HighLimit": {
+       "currency": "LAT",
+       "issuer": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+      "balance": "1234.56",
+      "currency": "LAT",
+      "limit": "20000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "before",
+   "label": "HOLD",
+   "address": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+   "accountFlags": 0,
+   "ownerCount": 14,
+   "obligations": {
+    "MUT": "50"
+   },
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "1234.56",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF1",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF1",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "100",
+      "currency": "CF1",
+      "limit": "5000",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF2",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF2",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF2",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF2",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "100",
+      "currency": "CF2",
+      "limit": "5000",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF3",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF3",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF3",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF3",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "100",
+      "currency": "CF3",
+      "limit": "5000",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF4",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF4",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF4",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF4",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "100",
+      "currency": "CF4",
+      "limit": "5000",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF1",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF1",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "25",
+      "currency": "DF1",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF2",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF2",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF2",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF2",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "25",
+      "currency": "DF2",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF3",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF3",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF3",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF3",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "25",
+      "currency": "DF3",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF4",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF4",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF4",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF4",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "25",
+      "currency": "DF4",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H2",
+     "currency": "MUT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "MUT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-50"
+      },
+      "LowLimit": {
+       "currency": "MUT",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "500"
+      },
+      "HighLimit": {
+       "currency": "MUT",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "300"
+      }
+     },
+     "ledgerLine": {
+      "account": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+      "balance": "-50",
+      "currency": "MUT",
+      "limit": "500",
+      "limit_peer": "300",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H2",
+     "currency": "MUU",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "MUU",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "70"
+      },
+      "LowLimit": {
+       "currency": "MUU",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "500"
+      },
+      "HighLimit": {
+       "currency": "MUU",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "300"
+      }
+     },
+     "ledgerLine": {
+      "account": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+      "balance": "70",
+      "currency": "MUU",
+      "limit": "500",
+      "limit_peer": "300",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "PLN",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "PLN",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "PLN",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "PLN",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "1234.56",
+      "currency": "PLN",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS2",
+     "currency": "YYY",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3276800,
+      "Balance": {
+       "currency": "YYY",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-5"
+      },
+      "LowLimit": {
+       "currency": "YYY",
+       "issuer": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "YYY",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+      "balance": "5",
+      "currency": "YYY",
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "ZER",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "ZER",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ZER",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "100"
+      },
+      "HighLimit": {
+       "currency": "ZER",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "0",
+      "currency": "ZER",
+      "limit": "100",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "before",
+   "label": "ISS",
+   "address": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+   "accountFlags": 8388608,
+   "ownerCount": 6,
+   "transferRate": 1010000000,
+   "obligations": {
+    "ABC": "2469.12",
+    "CF1": "100",
+    "CF2": "100",
+    "CF3": "100",
+    "CF4": "100",
+    "DF1": "25",
+    "DF2": "25",
+    "DF3": "25",
+    "DF4": "25",
+    "PLN": "1234.56"
+   },
+   "lines": [
+    {
+     "peer": "H2",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "10000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+      "balance": "-1234.56",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H3",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rBUPw7qxYdAkKQ2jM8Awqd5rJsjcB9Pz4n",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBUPw7qxYdAkKQ2jM8Awqd5rJsjcB9Pz4n",
+      "balance": "0",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H4",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rnt8RGEeQNAyAMjcTQajkugvwvQmiXVg6T",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rnt8RGEeQNAyAMjcTQajkugvwvQmiXVg6T",
+      "balance": "0",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-1234.56",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF1",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF1",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF1",
+      "limit": "0",
+      "limit_peer": "5000",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF2",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF2",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF2",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF2",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF2",
+      "limit": "0",
+      "limit_peer": "5000",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF3",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF3",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF3",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF3",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF3",
+      "limit": "0",
+      "limit_peer": "5000",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF4",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF4",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF4",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF4",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF4",
+      "limit": "0",
+      "limit_peer": "5000",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF1",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF1",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF1",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF2",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF2",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF2",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF2",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF2",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF3",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF3",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF3",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF3",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF3",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF4",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF4",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF4",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF4",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF4",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H2",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 6488064,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-10"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+      "balance": "-10",
+      "currency": "FRZ",
+      "freeze": true,
+      "limit": "0",
+      "limit_peer": "1000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "PLN",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "PLN",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "PLN",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "PLN",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-1234.56",
+      "currency": "PLN",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS2",
+     "currency": "YYY",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3276800,
+      "Balance": {
+       "currency": "YYY",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-77"
+      },
+      "LowLimit": {
+       "currency": "YYY",
+       "issuer": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "YYY",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+      "balance": "77",
+      "currency": "YYY",
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "ZER",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "ZER",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ZER",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "100"
+      },
+      "HighLimit": {
+       "currency": "ZER",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "0",
+      "currency": "ZER",
+      "limit": "0",
+      "limit_peer": "100",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "before",
+   "label": "ISS2",
+   "address": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+   "accountFlags": 0,
+   "ownerCount": 0,
+   "obligations": {
+    "YYY": "82"
+   },
+   "lines": [
+    {
+     "peer": "HOLD",
+     "currency": "YYY",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3276800,
+      "Balance": {
+       "currency": "YYY",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-5"
+      },
+      "LowLimit": {
+       "currency": "YYY",
+       "issuer": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "YYY",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-5",
+      "currency": "YYY",
+      "limit": "0",
+      "limit_peer": "1000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "YYY",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3276800,
+      "Balance": {
+       "currency": "YYY",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-77"
+      },
+      "LowLimit": {
+       "currency": "YYY",
+       "issuer": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "YYY",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "-77",
+      "currency": "YYY",
+      "limit": "0",
+      "limit_peer": "1000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "before",
+   "label": "ISS3",
+   "address": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+   "accountFlags": 8388608,
+   "ownerCount": 1,
+   "obligations": {
+    "LAT": "1234.56"
+   },
+   "lines": [
+    {
+     "peer": "HL",
+     "currency": "LAT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "LAT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "LAT",
+       "issuer": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+       "value": "20000"
+      },
+      "HighLimit": {
+       "currency": "LAT",
+       "issuer": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+      "balance": "-1234.56",
+      "currency": "LAT",
+      "limit": "0",
+      "limit_peer": "20000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "after-script-fixes",
+   "label": "H2",
+   "address": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+   "accountFlags": 0,
+   "ownerCount": 4,
+   "transferRate": 1020000000,
+   "obligations": {
+    "MUU": "70"
+   },
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "10000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "1234.56",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 6488064,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-10"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "10",
+      "currency": "FRZ",
+      "freeze_peer": true,
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "MUT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "MUT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-50"
+      },
+      "LowLimit": {
+       "currency": "MUT",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "500"
+      },
+      "HighLimit": {
+       "currency": "MUT",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "300"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "50",
+      "currency": "MUT",
+      "limit": "300",
+      "limit_peer": "500",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "MUU",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "MUU",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "70"
+      },
+      "LowLimit": {
+       "currency": "MUU",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "500"
+      },
+      "HighLimit": {
+       "currency": "MUU",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "300"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-70",
+      "currency": "MUU",
+      "limit": "300",
+      "limit_peer": "500",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "after-script-fixes",
+   "label": "H3",
+   "address": "rBUPw7qxYdAkKQ2jM8Awqd5rJsjcB9Pz4n",
+   "accountFlags": 0,
+   "ownerCount": 1,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rBUPw7qxYdAkKQ2jM8Awqd5rJsjcB9Pz4n",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "0",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "after-script-fixes",
+   "label": "H4",
+   "address": "rnt8RGEeQNAyAMjcTQajkugvwvQmiXVg6T",
+   "accountFlags": 0,
+   "ownerCount": 1,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rnt8RGEeQNAyAMjcTQajkugvwvQmiXVg6T",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "1000000000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "0",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "1000000000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "after-script-fixes",
+   "label": "HL",
+   "address": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+   "accountFlags": 0,
+   "ownerCount": 1,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS3",
+     "currency": "LAT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "LAT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "LAT",
+       "issuer": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+       "value": "20000"
+      },
+      "HighLimit": {
+       "currency": "LAT",
+       "issuer": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+      "balance": "1234.56",
+      "currency": "LAT",
+      "limit": "20000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "after-script-fixes",
+   "label": "HOLD",
+   "address": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+   "accountFlags": 0,
+   "ownerCount": 14,
+   "obligations": {
+    "MUT": "50"
+   },
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "1234.56",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF1",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF1",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "100",
+      "currency": "CF1",
+      "limit": "1000000000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF2",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF2",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF2",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF2",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "100",
+      "currency": "CF2",
+      "limit": "5000",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF3",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF3",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF3",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF3",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "100",
+      "currency": "CF3",
+      "limit": "5000",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF4",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF4",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF4",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF4",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "100",
+      "currency": "CF4",
+      "limit": "5000",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF1",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF1",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "25",
+      "currency": "DF1",
+      "limit": "1000000000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF2",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF2",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF2",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF2",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "25",
+      "currency": "DF2",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF3",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF3",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF3",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF3",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "25",
+      "currency": "DF3",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF4",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF4",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF4",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF4",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "25",
+      "currency": "DF4",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H2",
+     "currency": "MUT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "MUT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-50"
+      },
+      "LowLimit": {
+       "currency": "MUT",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "500"
+      },
+      "HighLimit": {
+       "currency": "MUT",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "300"
+      }
+     },
+     "ledgerLine": {
+      "account": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+      "balance": "-50",
+      "currency": "MUT",
+      "limit": "500",
+      "limit_peer": "300",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H2",
+     "currency": "MUU",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "MUU",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "70"
+      },
+      "LowLimit": {
+       "currency": "MUU",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "500"
+      },
+      "HighLimit": {
+       "currency": "MUU",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "300"
+      }
+     },
+     "ledgerLine": {
+      "account": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+      "balance": "70",
+      "currency": "MUU",
+      "limit": "500",
+      "limit_peer": "300",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "PLN",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "PLN",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "PLN",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "PLN",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "1234.56",
+      "currency": "PLN",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS2",
+     "currency": "YYY",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3276800,
+      "Balance": {
+       "currency": "YYY",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-5"
+      },
+      "LowLimit": {
+       "currency": "YYY",
+       "issuer": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "YYY",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+      "balance": "5",
+      "currency": "YYY",
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "ZER",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "ZER",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ZER",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "100"
+      },
+      "HighLimit": {
+       "currency": "ZER",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "0",
+      "currency": "ZER",
+      "limit": "100",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "after-script-fixes",
+   "label": "ISS",
+   "address": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+   "accountFlags": 8388608,
+   "ownerCount": 6,
+   "transferRate": 1010000000,
+   "obligations": {
+    "ABC": "2469.12",
+    "CF1": "100",
+    "CF2": "100",
+    "CF3": "100",
+    "CF4": "100",
+    "DF1": "25",
+    "DF2": "25",
+    "DF3": "25",
+    "DF4": "25",
+    "PLN": "1234.56"
+   },
+   "lines": [
+    {
+     "peer": "H2",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "10000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+      "balance": "-1234.56",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H3",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rBUPw7qxYdAkKQ2jM8Awqd5rJsjcB9Pz4n",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBUPw7qxYdAkKQ2jM8Awqd5rJsjcB9Pz4n",
+      "balance": "0",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H4",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rnt8RGEeQNAyAMjcTQajkugvwvQmiXVg6T",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "1000000000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rnt8RGEeQNAyAMjcTQajkugvwvQmiXVg6T",
+      "balance": "0",
+      "currency": "ABC",
+      "limit": "1000000000",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-1234.56",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF1",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF1",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF1",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF2",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF2",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF2",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF2",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF2",
+      "limit": "0",
+      "limit_peer": "5000",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF3",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF3",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF3",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF3",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF3",
+      "limit": "0",
+      "limit_peer": "5000",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF4",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF4",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF4",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF4",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF4",
+      "limit": "0",
+      "limit_peer": "5000",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF1",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF1",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF1",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF2",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF2",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF2",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF2",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF2",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF3",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF3",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF3",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF3",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF3",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF4",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF4",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF4",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF4",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF4",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H2",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 6488064,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-10"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+      "balance": "-10",
+      "currency": "FRZ",
+      "freeze": true,
+      "limit": "0",
+      "limit_peer": "1000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "PLN",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "PLN",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "PLN",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "PLN",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-1234.56",
+      "currency": "PLN",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS2",
+     "currency": "YYY",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3276800,
+      "Balance": {
+       "currency": "YYY",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-77"
+      },
+      "LowLimit": {
+       "currency": "YYY",
+       "issuer": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "YYY",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+      "balance": "77",
+      "currency": "YYY",
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "ZER",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "ZER",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ZER",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "100"
+      },
+      "HighLimit": {
+       "currency": "ZER",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "0",
+      "currency": "ZER",
+      "limit": "0",
+      "limit_peer": "100",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "after-script-fixes",
+   "label": "ISS2",
+   "address": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+   "accountFlags": 0,
+   "ownerCount": 0,
+   "obligations": {
+    "YYY": "82"
+   },
+   "lines": [
+    {
+     "peer": "HOLD",
+     "currency": "YYY",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3276800,
+      "Balance": {
+       "currency": "YYY",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-5"
+      },
+      "LowLimit": {
+       "currency": "YYY",
+       "issuer": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "YYY",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-5",
+      "currency": "YYY",
+      "limit": "0",
+      "limit_peer": "1000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "YYY",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3276800,
+      "Balance": {
+       "currency": "YYY",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-77"
+      },
+      "LowLimit": {
+       "currency": "YYY",
+       "issuer": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "YYY",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "-77",
+      "currency": "YYY",
+      "limit": "0",
+      "limit_peer": "1000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "after-script-fixes",
+   "label": "ISS3",
+   "address": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+   "accountFlags": 8388608,
+   "ownerCount": 1,
+   "obligations": {
+    "LAT": "1234.56"
+   },
+   "lines": [
+    {
+     "peer": "HL",
+     "currency": "LAT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "LAT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "LAT",
+       "issuer": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+       "value": "20000"
+      },
+      "HighLimit": {
+       "currency": "LAT",
+       "issuer": "rGW5iBF5o9kr5kAkR4MscKqTjSoG7SZQj9",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rfTjJAM3evKWYiWwYgPTXPyHGBTs5mrrb5",
+      "balance": "-1234.56",
+      "currency": "LAT",
+      "limit": "0",
+      "limit_peer": "20000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "auth-1-not-authorized",
+   "label": "HA",
+   "address": "rpiLFTAm1zCAzedTvREXX2uUNGNwNfuPHe",
+   "accountFlags": 0,
+   "ownerCount": 1,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "IA",
+     "currency": "AUT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1638400,
+      "Balance": {
+       "currency": "AUT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "AUT",
+       "issuer": "rpiLFTAm1zCAzedTvREXX2uUNGNwNfuPHe",
+       "value": "100"
+      },
+      "HighLimit": {
+       "currency": "AUT",
+       "issuer": "rwyvTYgZVf13CmrYDXSCZLSJAKgvbv33zL",
+       "value": "0"
+      },
+      "LowQualityIn": 990000000,
+      "LowQualityOut": 980000000
+     },
+     "ledgerLine": {
+      "account": "rwyvTYgZVf13CmrYDXSCZLSJAKgvbv33zL",
+      "balance": "0",
+      "currency": "AUT",
+      "limit": "100",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "peer_authorized": true,
+      "quality_in": 990000000,
+      "quality_out": 980000000
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "auth-1-not-authorized",
+   "label": "IA",
+   "address": "rwyvTYgZVf13CmrYDXSCZLSJAKgvbv33zL",
+   "accountFlags": 8650752,
+   "ownerCount": 0,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "HA",
+     "currency": "AUT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1638400,
+      "Balance": {
+       "currency": "AUT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "AUT",
+       "issuer": "rpiLFTAm1zCAzedTvREXX2uUNGNwNfuPHe",
+       "value": "100"
+      },
+      "HighLimit": {
+       "currency": "AUT",
+       "issuer": "rwyvTYgZVf13CmrYDXSCZLSJAKgvbv33zL",
+       "value": "0"
+      },
+      "LowQualityIn": 990000000,
+      "LowQualityOut": 980000000
+     },
+     "ledgerLine": {
+      "account": "rpiLFTAm1zCAzedTvREXX2uUNGNwNfuPHe",
+      "authorized": true,
+      "balance": "0",
+      "currency": "AUT",
+      "limit": "0",
+      "limit_peer": "100",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "auth-2-authorized",
+   "label": "HA",
+   "address": "rpiLFTAm1zCAzedTvREXX2uUNGNwNfuPHe",
+   "accountFlags": 0,
+   "ownerCount": 1,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "IA",
+     "currency": "AUT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1638400,
+      "Balance": {
+       "currency": "AUT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "5"
+      },
+      "LowLimit": {
+       "currency": "AUT",
+       "issuer": "rpiLFTAm1zCAzedTvREXX2uUNGNwNfuPHe",
+       "value": "100"
+      },
+      "HighLimit": {
+       "currency": "AUT",
+       "issuer": "rwyvTYgZVf13CmrYDXSCZLSJAKgvbv33zL",
+       "value": "0"
+      },
+      "LowQualityIn": 990000000,
+      "LowQualityOut": 980000000
+     },
+     "ledgerLine": {
+      "account": "rwyvTYgZVf13CmrYDXSCZLSJAKgvbv33zL",
+      "balance": "5",
+      "currency": "AUT",
+      "limit": "100",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "peer_authorized": true,
+      "quality_in": 990000000,
+      "quality_out": 980000000
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "auth-2-authorized",
+   "label": "IA",
+   "address": "rwyvTYgZVf13CmrYDXSCZLSJAKgvbv33zL",
+   "accountFlags": 8650752,
+   "ownerCount": 0,
+   "obligations": {
+    "AUT": "5"
+   },
+   "lines": [
+    {
+     "peer": "HA",
+     "currency": "AUT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1638400,
+      "Balance": {
+       "currency": "AUT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "5"
+      },
+      "LowLimit": {
+       "currency": "AUT",
+       "issuer": "rpiLFTAm1zCAzedTvREXX2uUNGNwNfuPHe",
+       "value": "100"
+      },
+      "HighLimit": {
+       "currency": "AUT",
+       "issuer": "rwyvTYgZVf13CmrYDXSCZLSJAKgvbv33zL",
+       "value": "0"
+      },
+      "LowQualityIn": 990000000,
+      "LowQualityOut": 980000000
+     },
+     "ledgerLine": {
+      "account": "rpiLFTAm1zCAzedTvREXX2uUNGNwNfuPHe",
+      "authorized": true,
+      "balance": "-5",
+      "currency": "AUT",
+      "limit": "0",
+      "limit_peer": "100",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "freeze-cases",
+   "label": "H2",
+   "address": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+   "accountFlags": 0,
+   "ownerCount": 4,
+   "transferRate": 1020000000,
+   "obligations": {
+    "MUU": "70"
+   },
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "10000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "1234.56",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 6488064,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-10"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "10",
+      "currency": "FRZ",
+      "freeze_peer": true,
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "MUT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "MUT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-50"
+      },
+      "LowLimit": {
+       "currency": "MUT",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "500"
+      },
+      "HighLimit": {
+       "currency": "MUT",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "300"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "50",
+      "currency": "MUT",
+      "limit": "300",
+      "limit_peer": "500",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "MUU",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "MUU",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "70"
+      },
+      "LowLimit": {
+       "currency": "MUU",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "500"
+      },
+      "HighLimit": {
+       "currency": "MUU",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "300"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-70",
+      "currency": "MUU",
+      "limit": "300",
+      "limit_peer": "500",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "freeze-cases",
+   "label": "H5",
+   "address": "rfXPuqDyRuo9JuRDDxJwXZRXK77sbWUBMk",
+   "accountFlags": 0,
+   "ownerCount": 1,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "FZ0",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 9633792,
+      "Balance": {
+       "currency": "FZ0",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "FZ0",
+       "issuer": "rfXPuqDyRuo9JuRDDxJwXZRXK77sbWUBMk",
+       "value": "100"
+      },
+      "HighLimit": {
+       "currency": "FZ0",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "0",
+      "currency": "FZ0",
+      "freeze_peer": true,
+      "limit": "100",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "freeze-cases",
+   "label": "HOLD",
+   "address": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+   "accountFlags": 0,
+   "ownerCount": 15,
+   "obligations": {
+    "MUT": "50"
+   },
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "1234.56",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF1",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF1",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "100",
+      "currency": "CF1",
+      "limit": "1000000000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF2",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF2",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF2",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF2",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "100",
+      "currency": "CF2",
+      "limit": "1000000000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF3",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF3",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF3",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF3",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "100",
+      "currency": "CF3",
+      "limit": "1000000000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF4",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF4",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF4",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF4",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "100",
+      "currency": "CF4",
+      "limit": "1000000000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF1",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF1",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "25",
+      "currency": "DF1",
+      "limit": "1000000000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF2",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF2",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF2",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF2",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "25",
+      "currency": "DF2",
+      "limit": "1000000000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF3",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF3",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF3",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF3",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "25",
+      "currency": "DF3",
+      "limit": "1000000000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF4",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF4",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF4",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF4",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "25",
+      "currency": "DF4",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "3"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "3",
+      "currency": "FRZ",
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H2",
+     "currency": "MUT",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "MUT",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-50"
+      },
+      "LowLimit": {
+       "currency": "MUT",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "500"
+      },
+      "HighLimit": {
+       "currency": "MUT",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "300"
+      }
+     },
+     "ledgerLine": {
+      "account": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+      "balance": "-50",
+      "currency": "MUT",
+      "limit": "500",
+      "limit_peer": "300",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H2",
+     "currency": "MUU",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "MUU",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "70"
+      },
+      "LowLimit": {
+       "currency": "MUU",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "500"
+      },
+      "HighLimit": {
+       "currency": "MUU",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "300"
+      }
+     },
+     "ledgerLine": {
+      "account": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+      "balance": "70",
+      "currency": "MUU",
+      "limit": "500",
+      "limit_peer": "300",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "PLN",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "PLN",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "PLN",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "PLN",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "1234.56",
+      "currency": "PLN",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS2",
+     "currency": "YYY",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3276800,
+      "Balance": {
+       "currency": "YYY",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-5"
+      },
+      "LowLimit": {
+       "currency": "YYY",
+       "issuer": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "YYY",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+      "balance": "5",
+      "currency": "YYY",
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "ZER",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "ZER",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ZER",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "100"
+      },
+      "HighLimit": {
+       "currency": "ZER",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "0",
+      "currency": "ZER",
+      "limit": "100",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "freeze-cases",
+   "label": "ISS",
+   "address": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+   "accountFlags": 8388608,
+   "ownerCount": 7,
+   "transferRate": 1010000000,
+   "obligations": {
+    "ABC": "2469.12",
+    "CF1": "100",
+    "CF2": "100",
+    "CF3": "100",
+    "CF4": "100",
+    "DF1": "25",
+    "DF2": "25",
+    "DF3": "25",
+    "DF4": "25",
+    "FRZ": "3",
+    "PLN": "1234.56"
+   },
+   "lines": [
+    {
+     "peer": "H2",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "10000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+      "balance": "-1234.56",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H3",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rBUPw7qxYdAkKQ2jM8Awqd5rJsjcB9Pz4n",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBUPw7qxYdAkKQ2jM8Awqd5rJsjcB9Pz4n",
+      "balance": "0",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H4",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rnt8RGEeQNAyAMjcTQajkugvwvQmiXVg6T",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "1000000000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rnt8RGEeQNAyAMjcTQajkugvwvQmiXVg6T",
+      "balance": "0",
+      "currency": "ABC",
+      "limit": "1000000000",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-1234.56",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF1",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF1",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF1",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF2",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF2",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF2",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF2",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF2",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF3",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF3",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF3",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF3",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF3",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF4",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF4",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF4",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF4",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF4",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF1",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF1",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF1",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF2",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF2",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF2",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF2",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF2",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF3",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF3",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF3",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF3",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF3",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF4",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF4",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF4",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF4",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF4",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H2",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 6488064,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-10"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+      "balance": "-10",
+      "currency": "FRZ",
+      "freeze": true,
+      "limit": "0",
+      "limit_peer": "1000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "3"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-3",
+      "currency": "FRZ",
+      "limit": "0",
+      "limit_peer": "1000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H5",
+     "currency": "FZ0",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 9633792,
+      "Balance": {
+       "currency": "FZ0",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "FZ0",
+       "issuer": "rfXPuqDyRuo9JuRDDxJwXZRXK77sbWUBMk",
+       "value": "100"
+      },
+      "HighLimit": {
+       "currency": "FZ0",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rfXPuqDyRuo9JuRDDxJwXZRXK77sbWUBMk",
+      "balance": "0",
+      "currency": "FZ0",
+      "freeze": true,
+      "limit": "0",
+      "limit_peer": "100",
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "PLN",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "PLN",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "PLN",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "PLN",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-1234.56",
+      "currency": "PLN",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS2",
+     "currency": "YYY",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3276800,
+      "Balance": {
+       "currency": "YYY",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-77"
+      },
+      "LowLimit": {
+       "currency": "YYY",
+       "issuer": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "YYY",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+      "balance": "77",
+      "currency": "YYY",
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "ZER",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "ZER",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ZER",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "100"
+      },
+      "HighLimit": {
+       "currency": "ZER",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "0",
+      "currency": "ZER",
+      "limit": "0",
+      "limit_peer": "100",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "freeze-holder-limit-0",
+   "label": "H5",
+   "address": "rfXPuqDyRuo9JuRDDxJwXZRXK77sbWUBMk",
+   "accountFlags": 0,
+   "ownerCount": 0,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "FZ0",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 9568256,
+      "Balance": {
+       "currency": "FZ0",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "FZ0",
+       "issuer": "rfXPuqDyRuo9JuRDDxJwXZRXK77sbWUBMk",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FZ0",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+      "balance": "0",
+      "currency": "FZ0",
+      "freeze_peer": true,
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xahau",
+   "snapshot": "freeze-holder-limit-0",
+   "label": "ISS",
+   "address": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+   "accountFlags": 8388608,
+   "ownerCount": 7,
+   "transferRate": 1010000000,
+   "obligations": {
+    "ABC": "2469.12",
+    "CF1": "100",
+    "CF2": "100",
+    "CF3": "100",
+    "CF4": "100",
+    "DF1": "25",
+    "DF2": "25",
+    "DF3": "25",
+    "DF4": "25",
+    "FRZ": "1.99",
+    "PLN": "1234.56"
+   },
+   "lines": [
+    {
+     "peer": "H2",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "10000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+      "balance": "-1234.56",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H3",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rBUPw7qxYdAkKQ2jM8Awqd5rJsjcB9Pz4n",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBUPw7qxYdAkKQ2jM8Awqd5rJsjcB9Pz4n",
+      "balance": "0",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H4",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rnt8RGEeQNAyAMjcTQajkugvwvQmiXVg6T",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "1000000000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rnt8RGEeQNAyAMjcTQajkugvwvQmiXVg6T",
+      "balance": "0",
+      "currency": "ABC",
+      "limit": "1000000000",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-1234.56",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF1",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF1",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF1",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF2",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF2",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF2",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF2",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF2",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF3",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF3",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF3",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF3",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF3",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF4",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF4",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF4",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF4",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-100",
+      "currency": "CF4",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF1",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF1",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF1",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF2",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF2",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF2",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF2",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF2",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF3",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF3",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF3",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF3",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF3",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF4",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF4",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF4",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF4",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-25",
+      "currency": "DF4",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H2",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 6488064,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-10"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+      "balance": "-10",
+      "currency": "FRZ",
+      "freeze": true,
+      "limit": "0",
+      "limit_peer": "1000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1.99"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "1000"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-1.99",
+      "currency": "FRZ",
+      "limit": "0",
+      "limit_peer": "1000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H5",
+     "currency": "FZ0",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 9568256,
+      "Balance": {
+       "currency": "FZ0",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "FZ0",
+       "issuer": "rfXPuqDyRuo9JuRDDxJwXZRXK77sbWUBMk",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FZ0",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rfXPuqDyRuo9JuRDDxJwXZRXK77sbWUBMk",
+      "balance": "0",
+      "currency": "FZ0",
+      "freeze": true,
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "PLN",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "PLN",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "PLN",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "PLN",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "-1234.56",
+      "currency": "PLN",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS2",
+     "currency": "YYY",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3276800,
+      "Balance": {
+       "currency": "YYY",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-77"
+      },
+      "LowLimit": {
+       "currency": "YYY",
+       "issuer": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "YYY",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rvvRKRcsb28PBg8FoBYgoSMGRqodQDc2W",
+      "balance": "77",
+      "currency": "YYY",
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "ZER",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "ZER",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "ZER",
+       "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+       "value": "100"
+      },
+      "HighLimit": {
+       "currency": "ZER",
+       "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+      "balance": "0",
+      "currency": "ZER",
+      "limit": "0",
+      "limit_peer": "100",
+      "no_ripple": false,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xrpl",
+   "snapshot": "before",
+   "label": "H2",
+   "address": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+   "accountFlags": 0,
+   "ownerCount": 2,
+   "transferRate": 1020000000,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+       "value": "10000"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "1234.56",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 40042496,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-10"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "10",
+      "currency": "FRZ",
+      "deep_freeze_peer": true,
+      "freeze_peer": true,
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xrpl",
+   "snapshot": "before",
+   "label": "HOLD",
+   "address": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+   "accountFlags": 0,
+   "ownerCount": 3,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "1234.56",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF1",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF1",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "100",
+      "currency": "CF1",
+      "limit": "5000",
+      "limit_peer": "0",
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF1",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF1",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "25",
+      "currency": "DF1",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xrpl",
+   "snapshot": "before",
+   "label": "ISS",
+   "address": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+   "accountFlags": 8388608,
+   "ownerCount": 3,
+   "transferRate": 1010000000,
+   "obligations": {
+    "ABC": "2469.12",
+    "CF1": "100",
+    "DF1": "25"
+   },
+   "lines": [
+    {
+     "peer": "H2",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+       "value": "10000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+      "balance": "-1234.56",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+      "balance": "-1234.56",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 65536,
+      "Balance": {
+       "currency": "CF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF1",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "5000"
+      },
+      "HighLimit": {
+       "currency": "CF1",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+      "balance": "-100",
+      "currency": "CF1",
+      "limit": "0",
+      "limit_peer": "5000",
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF1",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "DF1",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+      "balance": "-25",
+      "currency": "DF1",
+      "limit": "0",
+      "limit_peer": "0",
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H2",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 40042496,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-10"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+      "balance": "-10",
+      "currency": "FRZ",
+      "deep_freeze": true,
+      "freeze": true,
+      "limit": "0",
+      "limit_peer": "1000",
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xrpl",
+   "snapshot": "after-script-fixes",
+   "label": "H2",
+   "address": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+   "accountFlags": 0,
+   "ownerCount": 2,
+   "transferRate": 1020000000,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+       "value": "10000"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "1234.56",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 40042496,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-10"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "10",
+      "currency": "FRZ",
+      "deep_freeze_peer": true,
+      "freeze_peer": true,
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xrpl",
+   "snapshot": "after-script-fixes",
+   "label": "HOLD",
+   "address": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+   "accountFlags": 0,
+   "ownerCount": 3,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "1234.56",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF1",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF1",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "100",
+      "currency": "CF1",
+      "limit": "1000000000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF1",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF1",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "25",
+      "currency": "DF1",
+      "limit": "1000000000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xrpl",
+   "snapshot": "after-script-fixes",
+   "label": "ISS",
+   "address": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+   "accountFlags": 8388608,
+   "ownerCount": 3,
+   "transferRate": 1010000000,
+   "obligations": {
+    "ABC": "2469.12",
+    "CF1": "100",
+    "DF1": "25"
+   },
+   "lines": [
+    {
+     "peer": "H2",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+       "value": "10000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+      "balance": "-1234.56",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+      "balance": "-1234.56",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF1",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF1",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+      "balance": "-100",
+      "currency": "CF1",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF1",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF1",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+      "balance": "-25",
+      "currency": "DF1",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H2",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 40042496,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-10"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+      "balance": "-10",
+      "currency": "FRZ",
+      "deep_freeze": true,
+      "freeze": true,
+      "limit": "0",
+      "limit_peer": "1000",
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xrpl",
+   "snapshot": "freeze-cases",
+   "label": "H2",
+   "address": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+   "accountFlags": 0,
+   "ownerCount": 2,
+   "transferRate": 1020000000,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+       "value": "10000"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "1234.56",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 40042496,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-9"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "9",
+      "currency": "FRZ",
+      "deep_freeze_peer": true,
+      "freeze_peer": true,
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xrpl",
+   "snapshot": "freeze-cases",
+   "label": "H5",
+   "address": "rMxfwTugrCnnJAzy34UfgKTdh4Pq2uwvqx",
+   "accountFlags": 0,
+   "ownerCount": 1,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "FZ0",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 6488064,
+      "Balance": {
+       "currency": "FZ0",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "FZ0",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FZ0",
+       "issuer": "rMxfwTugrCnnJAzy34UfgKTdh4Pq2uwvqx",
+       "value": "100"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "0",
+      "currency": "FZ0",
+      "freeze_peer": true,
+      "limit": "100",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xrpl",
+   "snapshot": "freeze-cases",
+   "label": "HOLD",
+   "address": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+   "accountFlags": 0,
+   "ownerCount": 4,
+   "obligations": {},
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "1234.56",
+      "currency": "ABC",
+      "limit": "10000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "CF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF1",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF1",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "100",
+      "currency": "CF1",
+      "limit": "1000000000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "DF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF1",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF1",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "25",
+      "currency": "DF1",
+      "limit": "1000000000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "ISS",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "3"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "1000"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+      "balance": "3",
+      "currency": "FRZ",
+      "limit": "1000",
+      "limit_peer": "0",
+      "no_ripple": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "network": "xrpl",
+   "snapshot": "freeze-cases",
+   "label": "ISS",
+   "address": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+   "accountFlags": 8388608,
+   "ownerCount": 4,
+   "transferRate": 1010000000,
+   "obligations": {
+    "ABC": "2469.12",
+    "CF1": "100",
+    "DF1": "25",
+    "FRZ": "3"
+   },
+   "lines": [
+    {
+     "peer": "H2",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+       "value": "10000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+      "balance": "-1234.56",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "ABC",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 3342336,
+      "Balance": {
+       "currency": "ABC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "1234.56"
+      },
+      "LowLimit": {
+       "currency": "ABC",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "10000"
+      },
+      "HighLimit": {
+       "currency": "ABC",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+      "balance": "-1234.56",
+      "currency": "ABC",
+      "limit": "0",
+      "limit_peer": "10000",
+      "no_ripple": true,
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "CF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "CF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "LowLimit": {
+       "currency": "CF1",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "CF1",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+      "balance": "-100",
+      "currency": "CF1",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "DF1",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "DF1",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "25"
+      },
+      "LowLimit": {
+       "currency": "DF1",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "1000000000"
+      },
+      "HighLimit": {
+       "currency": "DF1",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+      "balance": "-25",
+      "currency": "DF1",
+      "limit": "0",
+      "limit_peer": "1000000000",
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H2",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 40042496,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-9"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+       "value": "1000"
+      }
+     },
+     "ledgerLine": {
+      "account": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+      "balance": "-9",
+      "currency": "FRZ",
+      "deep_freeze": true,
+      "freeze": true,
+      "limit": "0",
+      "limit_peer": "1000",
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HOLD",
+     "currency": "FRZ",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 1114112,
+      "Balance": {
+       "currency": "FRZ",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "3"
+      },
+      "LowLimit": {
+       "currency": "FRZ",
+       "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+       "value": "1000"
+      },
+      "HighLimit": {
+       "currency": "FRZ",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      }
+     },
+     "ledgerLine": {
+      "account": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+      "balance": "-3",
+      "currency": "FRZ",
+      "limit": "0",
+      "limit_peer": "1000",
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "H5",
+     "currency": "FZ0",
+     "state": {
+      "LedgerEntryType": "RippleState",
+      "Flags": 6488064,
+      "Balance": {
+       "currency": "FZ0",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "0"
+      },
+      "LowLimit": {
+       "currency": "FZ0",
+       "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+       "value": "0"
+      },
+      "HighLimit": {
+       "currency": "FZ0",
+       "issuer": "rMxfwTugrCnnJAzy34UfgKTdh4Pq2uwvqx",
+       "value": "100"
+      }
+     },
+     "ledgerLine": {
+      "account": "rMxfwTugrCnnJAzy34UfgKTdh4Pq2uwvqx",
+      "balance": "0",
+      "currency": "FZ0",
+      "freeze": true,
+      "limit": "0",
+      "limit_peer": "100",
+      "no_ripple_peer": true,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  }
+ ],
+ "fixes": [
+  {
+   "network": "xahau",
+   "account": "ISS",
+   "peer": "H4",
+   "currency": "ABC",
+   "LimitAmount": {
+    "currency": "ABC",
+    "issuer": "rnt8RGEeQNAyAMjcTQajkugvwvQmiXVg6T",
+    "value": "1000000000"
+   },
+   "Flags": 131072,
+   "result": "tesSUCCESS"
+  },
+  {
+   "network": "xahau",
+   "account": "ISS",
+   "peer": "HOLD",
+   "currency": "ABC",
+   "LimitAmount": {
+    "currency": "ABC",
+    "issuer": "rBRak4jmayHfx4T9DR1Vgat6oraERpR4Rp",
+    "value": "1000000000"
+   },
+   "Flags": 131072,
+   "result": "tecNO_PERMISSION"
+  },
+  {
+   "network": "xahau",
+   "account": "ISS",
+   "peer": "H2",
+   "currency": "ABC",
+   "LimitAmount": {
+    "currency": "ABC",
+    "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+    "value": "1000000000"
+   },
+   "Flags": 131072,
+   "result": "tecNO_PERMISSION"
+  },
+  {
+   "network": "xahau",
+   "account": "ISS",
+   "peer": "H2",
+   "currency": "FRZ",
+   "LimitAmount": {
+    "currency": "FRZ",
+    "issuer": "rQG17ojg4KZTqGMerwnsDq5sxuJVDVqWC4",
+    "value": "1000000000"
+   },
+   "Flags": 131072,
+   "result": "tecNO_PERMISSION"
+  },
+  {
+   "network": "xahau",
+   "account": "HOLD",
+   "peer": "ISS",
+   "currency": "CF1",
+   "LimitAmount": {
+    "currency": "CF1",
+    "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+    "value": "1000000000"
+   },
+   "Flags": 131072,
+   "result": "tesSUCCESS"
+  },
+  {
+   "network": "xahau",
+   "account": "HOLD",
+   "peer": "ISS",
+   "currency": "DF1",
+   "LimitAmount": {
+    "currency": "DF1",
+    "issuer": "rG25caoe389SBpVHJqnd2BWbW6um2Qy78W",
+    "value": "1000000000"
+   },
+   "Flags": 131072,
+   "result": "tesSUCCESS"
+  },
+  {
+   "network": "xrpl",
+   "account": "ISS",
+   "peer": "HOLD",
+   "currency": "ABC",
+   "LimitAmount": {
+    "currency": "ABC",
+    "issuer": "rsR69uzP1z93MsjMJvCrCCWQM9zZX4Sfa8",
+    "value": "1000000000"
+   },
+   "Flags": 131072,
+   "result": "tecNO_PERMISSION"
+  },
+  {
+   "network": "xrpl",
+   "account": "ISS",
+   "peer": "H2",
+   "currency": "ABC",
+   "LimitAmount": {
+    "currency": "ABC",
+    "issuer": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+    "value": "1000000000"
+   },
+   "Flags": 131072,
+   "result": "tecNO_PERMISSION"
+  },
+  {
+   "network": "xrpl",
+   "account": "ISS",
+   "peer": "H2",
+   "currency": "FRZ",
+   "LimitAmount": {
+    "currency": "FRZ",
+    "issuer": "rKTzEvPoUPY1tpcwHNyqrcGFgB91SdKsUu",
+    "value": "1000000000"
+   },
+   "Flags": 131072,
+   "result": "tecNO_PERMISSION"
+  },
+  {
+   "network": "xrpl",
+   "account": "HOLD",
+   "peer": "ISS",
+   "currency": "CF1",
+   "LimitAmount": {
+    "currency": "CF1",
+    "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+    "value": "1000000000"
+   },
+   "Flags": 131072,
+   "result": "tesSUCCESS"
+  },
+  {
+   "network": "xrpl",
+   "account": "HOLD",
+   "peer": "ISS",
+   "currency": "DF1",
+   "LimitAmount": {
+    "currency": "DF1",
+    "issuer": "r9STcTCHFyj11baHPgfH68HKZNX4RNgsbc",
+    "value": "1000000000"
+   },
+   "Flags": 131072,
+   "result": "tesSUCCESS"
+  }
+ ],
+ "payments": [
+  {
+   "network": "xahau",
+   "from": "H2",
+   "to": "HOLD",
+   "currency": "FRZ",
+   "issuer": "ISS",
+   "result": "tecPATH_DRY"
+  },
+  {
+   "network": "xahau",
+   "from": "HOLD",
+   "to": "H2",
+   "currency": "FRZ",
+   "issuer": "ISS",
+   "result": "tesSUCCESS"
+  },
+  {
+   "network": "xahau",
+   "from": "H2",
+   "to": "ISS",
+   "currency": "FRZ",
+   "issuer": "ISS",
+   "result": "tesSUCCESS"
+  },
+  {
+   "network": "xrpl",
+   "from": "H2",
+   "to": "HOLD",
+   "currency": "FRZ",
+   "issuer": "ISS",
+   "result": "tecPATH_DRY"
+  },
+  {
+   "network": "xrpl",
+   "from": "HOLD",
+   "to": "H2",
+   "currency": "FRZ",
+   "issuer": "ISS",
+   "result": "tecPATH_DRY"
+  },
+  {
+   "network": "xrpl",
+   "from": "H2",
+   "to": "ISS",
+   "currency": "FRZ",
+   "issuer": "ISS",
+   "result": "tesSUCCESS"
+  }
+ ]
+}

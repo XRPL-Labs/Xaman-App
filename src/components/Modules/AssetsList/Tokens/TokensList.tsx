@@ -1,17 +1,19 @@
 import { toLower, map, filter, sortBy, isEqual, has, findIndex } from 'lodash';
 import React, { Component } from 'react';
-import { InteractionManager, View, ViewStyle } from 'react-native';
+import { InteractionManager, Platform, View, ViewStyle } from 'react-native';
 
 import { AppScreens } from '@common/constants';
 
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
 
+import { glassTabScrollPadding, tabListEndRoom } from '@common/helpers/glassTabBar';
 import { Navigator } from '@common/helpers/navigator';
 
-import { CoreRepository, CurrencyRepository, TrustLineRepository } from '@store/repositories';
+import { AccountRepository, CoreRepository, CurrencyRepository, TrustLineRepository } from '@store/repositories';
 import { AccountModel, NetworkModel, TrustLineModel } from '@store/models';
 
-import { SortableFlatList } from '@components/General';
+import { InfoMessage, SortableFlatList, TouchableDebounce } from '@components/General';
+import { ReorderableList } from '@components/General/ReorderableList';
 
 import { AddTokenOverlayProps } from '@screens/Overlay/AddToken';
 import { ExplainBalanceOverlayProps } from '@screens/Overlay/ExplainBalance';
@@ -24,9 +26,15 @@ import { ListEmpty } from '@components/Modules/AssetsList/Tokens/ListEmpty';
 import { FiltersType } from '@components/Modules/AssetsList/Tokens/ListFilter';
 import {
     AppSizes,
-    // AppStyles,
+    AppStyles,
 } from '@theme/index';
+import Localize from '@locale';
+import { issuerDefaultRippleWarning } from '@common/utils/trustLineSide';
 import NetworkService from '@services/NetworkService';
+import NavigationService from '@services/NavigationService';
+import {
+    addTokenRouteNow, prefetchTokensXAppNetworks, tokensXAppAnswer, type AddTokenRoute,
+} from '@services/tokensXApp';
 import { ASSETS_CATEGORY } from '@screens/Overlay/SwitchAssetCategory/types';
 
 import BigNumber from 'bignumber.js';
@@ -35,6 +43,10 @@ import { XAppOrigin } from '@common/libs/payload';
 import { OptionsModalPresentationStyle, OptionsModalTransitionStyle } from 'react-native-navigation';
 import { TokenAvatar } from '@components/Modules/TokenElement';
 import AccountService from '@services/AccountService';
+import { type IssuerHolders, HOLDER_LIST_LIMIT } from '@common/utils/issuerHolders';
+import { homeTokenRows, isDisplayRow, reorderedPositions } from './holderRows';
+import type { SendViewProps } from '@screens/Send';
+import type { TokenHoldersProps } from '@screens/Overlay/TokenHolders';
 
 /* Types ==================================================================== */
 interface Props {
@@ -46,18 +58,22 @@ interface Props {
     onChangeCategoryPress: (selectedCategory?: ASSETS_CATEGORY) => void;
     network?: NetworkModel;
     addTokenPress?: () => void;
-    hideTopElements: (toggle: boolean) => void;
+    hideTopElements: (toggle: boolean, onComplete?: () => void) => void;
+    headerHidden?: boolean;
 }
 
 interface State {
     accountStateVersion: number;
+    groups?: IssuerHolders;
+    // an issuer's rows: a request to build them again (revision) and the request they are built for
+    revision: number;
+    builtRevision: number;
     lineWorthLoading?: boolean;
     account: AccountModel;
     tokens: TrustLineModel[];
     dataSource: TrustLineModel[];
     filters?: FiltersType;
     reorderEnabled: boolean;
-    showHeader: boolean;
     accWorthEnabled: boolean;
     assetPricesInList: boolean;
     tokenPrices: {
@@ -80,15 +96,25 @@ interface State {
     };
 }
 
+// The holder groups of the account. None for an account that issues nothing: its list is as before.
+const holderGroups = (account: AccountModel, network: Props['network']) => {
+    const groups = AccountService.getIssuerHolders(account.address, network);
+    return groups?.size ? groups : undefined;
+};
+
 /* Component ==================================================================== */
 class TokensList extends Component<Props, State> {
     private readonly dragSortableRef: React.RefObject<SortableFlatList>;
+    // the "Add a token" button: the answer of the backend for one tap is awaited
+    private addTokenRouteAsked = false;
+    private unmounted = false;
 
     constructor(props: Props) {
         super(props);
 
         const { account } = props;
-        const tokens = (account.lines?.sorted([['order', false]]) as TrustLineModel[] | undefined) ?? [];
+        const groups = holderGroups(account, props.network);
+        const tokens = homeTokenRows(account.lines?.sorted([['order', false]]) ?? [], account.address, groups);
 
         const settings = CoreRepository.getSettings();
 
@@ -96,7 +122,10 @@ class TokensList extends Component<Props, State> {
         const accWorthContext = !settings.discreetMode && isValidNetwork;
 
         this.state = {
-            accountStateVersion: account.getStateVersion(),
+            groups,
+            revision: 0,
+            builtRevision: 0,
+            accountStateVersion: groups ? account.sequence : account.getStateVersion(),
             account,
             tokens,
             dataSource: tokens,
@@ -104,7 +133,6 @@ class TokensList extends Component<Props, State> {
             reorderEnabled: false,
             // eslint-disable-next-line react/no-unused-state
             lineWorthLoading: true,
-            showHeader: true,
             accWorthEnabled: settings.accountWorthActive && accWorthContext,
             assetPricesInList: settings.showPerAssetWorth && accWorthContext,
             tokenPrices: {
@@ -137,6 +165,9 @@ class TokensList extends Component<Props, State> {
     };
 
     componentDidMount(): void {
+        this.prefetchAddTokenRoute();
+
+        AccountService.on('issuerHoldersUpdated', this.onHoldersUpdate);
         // listen for token updates
         // this is needed when a single token favorite status changed
         TrustLineRepository.on('trustLineUpdate', this.onTrustLineUpdate);
@@ -164,7 +195,17 @@ class TokensList extends Component<Props, State> {
         });
     }
 
+    componentDidUpdate(prevProps: Props): void {
+        const { network } = this.props;
+        // another network can have the swap switch
+        if (prevProps.network?.key !== network?.key) {
+            this.prefetchAddTokenRoute();
+        }
+    }
+
     componentWillUnmount(): void {
+        this.unmounted = true;
+        AccountService.off('issuerHoldersUpdated', this.onHoldersUpdate);
         // remove trustLine update listener
         TrustLineRepository.off('trustLineUpdate', this.onTrustLineUpdate);
         // remove listener
@@ -174,13 +215,14 @@ class TokensList extends Component<Props, State> {
     }
 
     shouldComponentUpdate(nextProps: Props, nextState: State): boolean {
-        const { discreetMode, spendable, experimentalUI, network } = this.props;
+        const { discreetMode, spendable, experimentalUI, network, headerHidden } = this.props;
         const {
             dataSource,
+            groups,
+            builtRevision,
             accountStateVersion,
             reorderEnabled,
             filters,
-            showHeader,
             accWorthEnabled,
             assetPricesInList,
             tokenPrices,
@@ -192,7 +234,9 @@ class TokensList extends Component<Props, State> {
                     !isEqual(nextState.tokenPrices, tokenPrices) ||
                     !isEqual(nextState.accWorthEnabled, accWorthEnabled) ||
                     !isEqual(nextState.assetPricesInList, assetPricesInList) ||
-                    !isEqual(nextState.showHeader, showHeader) ||
+                    nextState.groups !== groups ||
+                    nextState.builtRevision !== builtRevision ||
+                    nextProps.headerHidden !== headerHidden ||
                     !isEqual(nextProps.spendable, spendable) ||
                     !isEqual(nextProps.network, network) ||
                     !isEqual(nextProps.discreetMode, discreetMode) ||
@@ -213,12 +257,15 @@ class TokensList extends Component<Props, State> {
     }
 
     static getDerivedStateFromProps(nextProps: Props, prevState: State): Partial<State> | null {
-        // calculate account state version
-        const accountStateVersion = nextProps.account.getStateVersion();
-
         // on switch account or data update replace the dataSource and account
         // check if prev account is not valid anymore
-        if (!prevState.account.isValid() || !isEqual(accountStateVersion, prevState.accountStateVersion)) {
+        const groups = holderGroups(nextProps.account, nextProps.network);
+        // The account sync publishes a new complete holder index with every line refresh.
+        // Serializing thousands of hidden Realm objects here blocks every Home render.
+        const accountStateVersion = groups ? nextProps.account.sequence : nextProps.account.getStateVersion();
+        if (!prevState.account.isValid() || prevState.account.address !== nextProps.account.address ||
+            groups !== prevState.groups || prevState.revision !== prevState.builtRevision ||
+            !isEqual(accountStateVersion, prevState.accountStateVersion)) {
             // check if account switched then clear filter and reordering state
             let filtersState = {
                 filters: prevState.filters,
@@ -244,7 +291,8 @@ class TokensList extends Component<Props, State> {
             const { filters, reorderEnabled } = filtersState;
 
             // update tokens and dataSource
-            const tokens = nextProps.account.lines?.sorted([['order', false]]) as TrustLineModel[] | undefined;
+            const tokens = homeTokenRows(nextProps.account.lines?.sorted([['order', false]]) ?? [],
+                nextProps.account.address, groups);
             let dataSource = filters ? TokensList.getFilteredList(tokens, filters) : tokens;
 
             // if reorder already enabled, keep the sorting in the dataSource and update the list
@@ -253,6 +301,8 @@ class TokensList extends Component<Props, State> {
             }
 
             return {
+                groups,
+                builtRevision: prevState.revision,
                 accountStateVersion,
                 account: nextProps.account,
                 tokens,
@@ -303,33 +353,139 @@ class TokensList extends Component<Props, State> {
         return filtered ?? [];
     };
 
-    onCurrencyDetailsUpdate = () => {
-        // update the token list if any of token details changed
-        this.forceUpdate();
+    onHoldersUpdate = (address: string) => {
+        const { account } = this.props;
+        // A new zero-balance holder can leave every stored field, including the version, unchanged.
+        if (account.address === address) this.setState({});
     };
 
-    onTrustLineUpdate = (updatedToken: TrustLineModel, changes: Partial<TrustLineModel>) => {
-        // update the token in the list if token favorite changed
-        if (has(changes, 'favorite')) {
+    // An issuer's list holds its rows (see homeTokenRows) and its version is the account sequence: build the rows
+    // again, so that each row draws again with the new values.
+    rebuildRows = () => {
+        this.setState(({ revision }) => ({ revision: revision + 1 }));
+    };
+
+    onCurrencyDetailsUpdate = () => {
+        // update the token list if any of token details changed
+        const { groups } = this.state;
+        if (groups) {
+            this.rebuildRows();
+        } else {
             this.forceUpdate();
         }
     };
 
-    onTokenAddButtonPress = () => {
-        const { account } = this.state;
+    onTrustLineUpdate = (updatedToken: TrustLineModel, changes: Partial<TrustLineModel>) => {
+        // update the token in the list if token favorite changed
+        // An issuer: also for a change of the order (see rebuildRows). Each other account: as before.
+        const { groups } = this.state;
+        if (groups && (has(changes, 'favorite') || has(changes, 'order'))) {
+            this.rebuildRows();
+        } else if (has(changes, 'favorite')) {
+            this.forceUpdate();
+        }
+    };
+
+    /**
+     * The list for the "Add a token" route is asked before the first tap, so that the tap does not wait. Only for
+     * a list with the xApp route. The helper makes no request on a network without the swap switch, and at most
+     * one per 5 minutes.
+     */
+    prefetchAddTokenRoute = () => {
         const { addTokenPress } = this.props;
 
-        if (NetworkService.hasSwap() && addTokenPress) {
+        if (!addTokenPress) {
+            return;
+        }
+
+        try {
+            prefetchTokensXAppNetworks();
+        } catch {
+            // the tap asks
+        }
+    };
+
+    // where the user is: the screen, and the modal and the overlay on top of it
+    private place = () => {
+        return {
+            screen: NavigationService.getCurrentScreen(),
+            modal: NavigationService.getCurrentModal(),
+            overlay: NavigationService.getCurrentOverlay(),
+        };
+    };
+
+    // Another screen, or a modal / overlay that came on top since then. One that went away does not count: the
+    // filter panel closes after a tap on its "Add token" button.
+    private leftSince = (before: ReturnType<TokensList['place']>): boolean => {
+        const now = this.place();
+        return (
+            now.screen !== before.screen ||
+            (!!now.modal && now.modal !== before.modal) ||
+            (!!now.overlay && now.overlay !== before.overlay)
+        );
+    };
+
+    /**
+     * The "Add a token" button (list header, empty list, filter panel). The tokens xApp, when it can open on the
+     * connected network (services/tokensXApp has the rule); else the "Add a token" panel of the app. The swap
+     * switch of the network alone is not enough: on a network without the xApp the button ended on the stop
+     * screen of the xApp.
+     *
+     * The route is known at once in all usual cases, and the screen opens in the tap, as before. Only on a
+     * network with the swap switch, not the XRP Ledger main network, and with no answer of the backend yet, the
+     * button waits a short time for that answer.
+     */
+    onTokenAddButtonPress = async () => {
+        const { addTokenPress } = this.props;
+
+        // a tap while the answer for the tap before is awaited opens nothing more
+        if (this.addTokenRouteAsked) {
+            return;
+        }
+
+        let toXApp = false;
+        if (addTokenPress) {
+            let route: AddTokenRoute;
+            try {
+                route = addTokenRouteNow();
+            } catch {
+                route = 'panel';
+            }
+
+            if (route === 'ask') {
+                const goneAtTap = this.unmounted;
+                const placeAtTap = this.place();
+
+                this.addTokenRouteAsked = true;
+                try {
+                    toXApp = await tokensXAppAnswer();
+                } catch {
+                    toXApp = false;
+                } finally {
+                    this.addTokenRouteAsked = false;
+                }
+
+                // after the wait: the list is gone, or the user is at another place: open nothing
+                if ((this.unmounted && !goneAtTap) || this.leftSince(placeAtTap)) {
+                    return;
+                }
+            } else {
+                toXApp = route === 'xapp';
+            }
+        }
+
+        if (toXApp && addTokenPress) {
             addTokenPress();
             return;
         }
 
+        const { account } = this.state;
         Navigator.showOverlay<AddTokenOverlayProps>(AppScreens.Overlay.AddToken, { account });
     };
 
     onTokenItemPress = (token: TrustLineModel) => {
         const { spendable } = this.props;
-        const { account, reorderEnabled } = this.state;
+        const { account, groups, reorderEnabled } = this.state;
 
         // ignore if reordering is enabled
         if (!token || reorderEnabled || token?.id === 'native') {
@@ -351,9 +507,9 @@ class TokensList extends Component<Props, State> {
                             onClose: () => {
                                 AccountService.updateAccountInfo(account.address);
                             },
-                            containerStyle: {
-                                marginTop: 0,
-                            },
+                            // iOS page sheet is already below the status bar. Android full-screen
+                            // xApps draw behind it, so keep the header's status-bar margin.
+                            containerStyle: Platform.OS === 'android' ? undefined : { marginTop: 0 },
                             noSwitching: true,
                             altHeader: {
                                 left: {
@@ -403,7 +559,11 @@ class TokensList extends Component<Props, State> {
         if (spendable) {
             Navigator.showOverlay<TokenSettingsOverlayProps>(
                 AppScreens.Overlay.TokenSettings,
-                { token, account },
+                {
+                    token, account, displayOnly: isDisplayRow(token),
+                    holderLinesBlock: groups?.get(token.currency.currencyCode)?.hasBlockedLine,
+                    holderCount: token.obligation ? groups?.get(token.currency.currencyCode)?.count : undefined,
+                },
                 {
                     overlay: {
                         interceptTouchOutside: false,
@@ -414,8 +574,56 @@ class TokensList extends Component<Props, State> {
         }
     };
 
+    /** The account settings, where an issuer turns on DefaultRipple (issue 725). */
+    onIssuerSettingsPress = () => {
+        const { account } = this.props;
+        Navigator.push(AppScreens.Account.Edit.Settings, { account });
+    };
+
+    onHoldersPress = (token: TrustLineModel) => {
+        const { discreetMode, network, spendable } = this.props;
+        const { account, groups } = this.state;
+        const { currencyCode } = token.currency;
+        if (!groups?.get(currencyCode)?.lines.length) return;
+        if (this.listTouchWasDrag()) return;
+        const issuer = account.address;
+        Navigator.showOverlay<TokenHoldersProps>(AppScreens.Overlay.TokenHolders, {
+            title: token.getFormattedCurrency(),
+            account, network, currency: currencyCode,
+            discreetMode,
+            onManage: spendable ? this.onTokenItemPress : undefined,
+            onSend: spendable ? (to) => this.sendToHolder(issuer, network, currencyCode, to) : undefined,
+        });
+    };
+
+    sendToHolder = (issuer: string, network: Props['network'], currency: string, to: string) => {
+        // A sync or account switch can happen while the confirmation is open. Send normally falls
+        // back to the first spendable account, which must never issue on behalf of another account.
+        const settings = CoreRepository.getSettings();
+        const { spendable } = this.props;
+        const { tokens } = this.state;
+        if (this.unmounted || !spendable || settings.account?.address !== issuer ||
+            settings.network?.id?.toString() !== network?.id?.toString() ||
+            !AccountRepository.getSpendableAccounts().some(item => item.address === issuer) ||
+            !AccountService.getIssuerHolders(issuer, network)?.get(currency)?.lines.some(line => line.account === to)) {
+            return;
+        }
+
+        // The peer row identifies the recipient. Only the issued total (including a zero total)
+        // has the sending account as issuer and the original, unformatted ledger currency code.
+        const token = tokens.find(item => item.isValid() && item.obligation &&
+            item.currency.issuer === issuer && item.currency.currencyCode === currency);
+        if (token) Navigator.push<SendViewProps>(AppScreens.Transaction.Payment, { token, scanResult: { to } });
+    };
+
+    /** A drag over a list that is too short to scroll is not a tap on a row or on a button of a row. */
+    listTouchWasDrag = (): boolean => this.dragSortableRef.current?.wasDrag?.() === true;
+
     onNativeItemPress = () => {
         const { account } = this.state;
+        if (this.listTouchWasDrag()) {
+            return;
+        }
         Navigator.showOverlay<ExplainBalanceOverlayProps>(AppScreens.Overlay.ExplainBalance, { account });
     };
 
@@ -464,15 +672,11 @@ class TokensList extends Component<Props, State> {
     };
 
     saveTokensOrder = () => {
-        const { dataSource } = this.state;
+        const { dataSource, account } = this.state;
 
-        for (let i = 0; i < dataSource.length; i++) {
-            if (dataSource[i].id) {
-                TrustLineRepository.update({
-                    id: dataSource[i].id,
-                    order: i,
-                });
-            }
+        const stored = Array.from(account.lines?.sorted([['order', false]]) ?? []);
+        for (const position of reorderedPositions(stored, dataSource)) {
+            TrustLineRepository.update(position);
         }
 
         // toggle reordering
@@ -532,6 +736,7 @@ class TokensList extends Component<Props, State> {
         const { discreetMode, experimentalUI, network } = this.props;
         const {
             account,
+            groups,
             reorderEnabled,
             assetPricesInList,
             tokenPrices,
@@ -566,6 +771,9 @@ class TokensList extends Component<Props, State> {
                 subPrefix={asset}
                 saturate={experimentalUI}
                 selfIssued={item.currency.issuer === account.address}
+                onHoldersPress={!reorderEnabled && item.obligation &&
+                    (groups?.get(item.currency.currencyCode)?.count ?? HOLDER_LIST_LIMIT) < HOLDER_LIST_LIMIT
+                    ? this.onHoldersPress : undefined}
                 onPress={this.onTokenItemPress}
                 onMoveTopPress={this.onItemMoveTopPress}
             />
@@ -587,16 +795,9 @@ class TokensList extends Component<Props, State> {
         return `token-${item.id}`;
     };
 
-    hideTopElements = (state: boolean) => {
+    hideTopElements = (state: boolean, onComplete?: () => void) => {
         const { hideTopElements } = this.props;
-
-        this.setState({
-            showHeader: !state,
-        }, () => {
-            if (hideTopElements) {
-                hideTopElements(state);
-            }
-        });
+        hideTopElements(state, onComplete);
     };
 
     updateTokenPrices = (prices: typeof this.state.tokenPrices) => {
@@ -622,18 +823,40 @@ class TokensList extends Component<Props, State> {
             discreetMode,
             experimentalUI,
             network,
+            headerHidden,
         } = this.props;
         const {
             dataSource,
             reorderEnabled,
             filters,
-            showHeader,
             accWorthEnabled,
         } = this.state;
 
         return (
             <View key={`tokenlist-${!!accWorthEnabled}`} testID="token-list-container" style={style}>
-                {showHeader && (
+                {/* issue 725: an issuer without DefaultRipple; never for an account that only holds. One short line: a
+                    tap opens the account settings, where the full text and the switch are. */}
+                {!reorderEnabled &&
+                    issuerDefaultRippleWarning(
+                        account.flags?.defaultRipple,
+                        account.lines,
+                    ) && (
+                    <TouchableDebounce
+                        testID="issuer-settings-button"
+                        accessibilityRole="button"
+                        onPress={this.onIssuerSettingsPress}
+                    >
+                        <InfoMessage
+                            testID="issuer-default-ripple-warning"
+                            type="warning"
+                            flat
+                            icon="IconInfo"
+                            labelStyle={AppStyles.colorPrimary}
+                            label={Localize.t('asset.issuerDefaultRippleOffShort')}
+                        />
+                    </TouchableDebounce>
+                )}
+                {!headerHidden && (
                     <ListHeader
                         reorderEnabled={reorderEnabled}
                         showTokenAddButton={spendable}
@@ -667,37 +890,56 @@ class TokensList extends Component<Props, State> {
                         onPress={this.onNativeItemPress}
                     />
                 )}
-                <SortableFlatList
-                    key={`tokenlistflat-${accWorthEnabled ? 1 : 0}`}
-                    ref={this.dragSortableRef}
-                    itemHeight={TokenItem.Height}
-                    separatorHeight={0}
-                    topFade
-                    updateTokenPrices={this.updateTokenPrices}
-                    lineWorthLoading={this.updateLineWorthLoading}
-                    accWorthEnabled={accWorthEnabled}
-                    firstItemExtraHeight={reorderEnabled ? 0 : AppSizes.scale(12) + (accWorthEnabled ? 65 : 0)}
-                    dataSource={[
-                        ...(reorderEnabled ? [] : [{
-                            id: 'native',
-                            currency: {
-                                issuer: '',
-                            },
-                            getFormattedCurrency: () => NetworkService.getNativeAsset(),
-                            isLiquidityPoolToken: () => false,
-                            isMPToken: () => false,
-                            getFormattedIssuer: () => '',
-                            getLpAssetPair: () => [],
-                        }]),
-                        ...dataSource,
-                    ]}
-                    renderItem={this.renderItem}
-                    renderEmptyList={this.renderEmptyList}
-                    onItemPress={this.onTokenItemPress}
-                    keyExtractor={this.keyExtractor}
-                    onDataChange={this.onTokenReorder}
-                    sortable={reorderEnabled}
-                />
+                {reorderEnabled ? (
+                    <ReorderableList
+                        key={`token-reorder-${account.address}-${network?.key ?? ''}`}
+                        testID="token-reorder-scroll"
+                        data={Array.from(dataSource).filter(token => token?.isValid() && !isDisplayRow(token))}
+                        sortable
+                        keyExtractor={this.keyExtractor}
+                        renderItem={(item, index) => this.renderItem({ item, index })}
+                        onPress={this.onTokenItemPress}
+                        onReorder={this.onTokenReorder}
+                        contentContainerStyle={{
+                            paddingBottom: glassTabScrollPadding + AppSizes.safeAreaBottomInset + 16,
+                        }}
+                        emptyComponent={this.renderEmptyList()}
+                    />
+                ) : (
+                    <SortableFlatList
+                        key={`tokenlistflat-${accWorthEnabled ? 1 : 0}`}
+                        ref={this.dragSortableRef}
+                        itemHeight={TokenItem.Height}
+                        separatorHeight={0}
+                        topFade
+                        updateTokenPrices={this.updateTokenPrices}
+                        lineWorthLoading={this.updateLineWorthLoading}
+                        accWorthEnabled={accWorthEnabled}
+                        firstItemExtraHeight={reorderEnabled ? 0 : AppSizes.scale(12) + (accWorthEnabled ? 65 : 0)}
+                        testID="token-list-scroll"
+                        endInset={tabListEndRoom}
+                        dataSource={[
+                            ...(reorderEnabled ? [] : [{
+                                id: 'native',
+                                currency: {
+                                    issuer: '',
+                                },
+                                getFormattedCurrency: () => NetworkService.getNativeAsset(),
+                                isLiquidityPoolToken: () => false,
+                                isMPToken: () => false,
+                                getFormattedIssuer: () => '',
+                                getLpAssetPair: () => [],
+                            }]),
+                            ...dataSource,
+                        ]}
+                        renderItem={this.renderItem}
+                        renderEmptyList={this.renderEmptyList}
+                        onItemPress={this.onTokenItemPress}
+                        keyExtractor={this.keyExtractor}
+                        onDataChange={this.onTokenReorder}
+                        sortable={false}
+                    />
+                )}
             </View>
         );
     }

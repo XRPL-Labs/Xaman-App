@@ -29,6 +29,14 @@ jobs:
           echo "VERSION_NAME=$VERSION_NAME" >> $GITHUB_ENV
           echo "TIMESTAMP=$(date +%s)" >> $GITHUB_ENV
 
+      - name: Run JVM unit tests
+        working-directory: android
+        # the UOV tests need the engine as a library for this machine (a C compiler + JNI headers): here a
+        # missing library is a failure, not a skip (android/app/build.gradle, buildUovHostLibrary)
+        env:
+          XAMAN_UOV_HOST_REQUIRED: '1'
+        run: ./gradlew app:testDebugUnitTest
+
       - name: Build tests
         working-directory: android
         run: ./gradlew app:assembleAndroidTest

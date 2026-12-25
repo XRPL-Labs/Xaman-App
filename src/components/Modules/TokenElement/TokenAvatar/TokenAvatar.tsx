@@ -7,6 +7,7 @@
 import React, { PureComponent } from 'react';
 
 import { NetworkService, StyleService } from '@services';
+import { WebLinks } from '@common/constants/endpoints';
 
 import { TrustLineModel } from '@store/models';
 
@@ -41,13 +42,17 @@ class TokenAvatar extends PureComponent<Props, State> {
             return (networkService || NetworkService).getNativeAssetIcons().asset || '';
         }
 
-        // issuer avatar
+        // Prefer the asset artwork, including for self-issued tokens.
         if (typeof token === 'object' && token && token?.currency?.avatarUrl) {
             return token.currency.avatarUrl;
         }
 
         if (typeof token === 'object' && token && token?.isLiquidityPoolToken()) {
             return StyleService.getImage('ImageUnknownAMM').uri;
+        }
+
+        if (token?.obligation && token.currency?.issuer) {
+            return `${WebLinks.AvatarURL}/${token.currency.issuer}_180_50.png`;
         }
 
         return StyleService.getImage('ImageUnknownTrustLine').uri;

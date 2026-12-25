@@ -131,10 +131,12 @@ class SessionLogView extends Component<Props, State> {
                 <Header
                     centerComponent={{ text: Localize.t('settings.sessionLog') }}
                     leftComponent={{
+                        testID: 'back-button',
                         icon: 'IconChevronLeft',
                         onPress: Navigator.pop,
                     }}
                     rightComponent={{
+                        testID: 'session-log-menu-button',
                         icon: 'IconMoreHorizontal',
                         onPress: this.showMenu,
                     }}

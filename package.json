@@ -1,12 +1,12 @@
 {
   "name": "xaman",
-  "version": "5.3.0",
+  "version": "5.5.0",
   "license": "SEE LICENSE IN <LICENSE>",
   "scripts": {
     "start": "node node_modules/react-native/cli.js start",
     "prettier": "prettier --write `find -E src -regex \".*.(ts|tsx)\"`",
-    "validate": "eslint --ignore-path .gitignore --ignore-pattern node_modules --quiet . && npm run tsc",
-    "tsc": "NODE_OPTIONS=--max_old_space_size=12000 tsc --noEmit",
+    "validate": "node ./node_modules/eslint/bin/eslint.js --ext .js,.jsx,.ts,.tsx --ignore-path .gitignore --ignore-pattern node_modules --quiet . && npm run tsc",
+    "tsc": "NODE_OPTIONS=--max_old_space_size=12000 node ./node_modules/typescript/bin/tsc --noEmit",
     "test": "jest --forceExit --detectOpenHandles",
     "sync-locals": "node scripts/locales.js --sync",
     "update-snapshots": "jest --updateSnapshot",
@@ -19,8 +19,9 @@
     "@react-native-firebase/app": "20.4.0",
     "@react-native-firebase/crashlytics": "20.4.0",
     "@react-native-firebase/messaging": "20.4.0",
-    "@veriff/react-native-sdk": "7.1.0",
     "bignumber.js": "9.1.2",
+    "expo": "51.0.39",
+    "expo-updates": "0.25.28",
     "fuse.js": "7.0.0",
     "i18n-js": "4.4.3",
     "lodash": "4.17.21",
@@ -35,7 +36,7 @@
     "ripple-lib-transactionparser": "^0.8.2",
     "tangem-sdk-react-native": "2.3.1",
     "uuid": "10.0.0",
-    "xrpl-accountlib": "9.3.2",
+    "xrpl-accountlib": "9.4.0",
     "xrpl-orderbook-reader": "^1.0.0",
     "xumm-string-decode": "^0.7.1"
   },
@@ -85,6 +86,9 @@
     "react-test-renderer": "18.2.0",
     "ts-jest": "29.1.2",
     "typescript": "5.4.3"
+  },
+  "overrides": {
+    "tar": "7.5.23"
   },
   "engines": {
     "node": ">=18"

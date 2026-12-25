@@ -7,6 +7,8 @@ import { LoadingIndicator } from '../LoadingIndicator';
 import { Spacer } from '../Spacer';
 import { Button } from '../Button';
 
+// the named export `WebView` of that file is a type (the handle); the default export is the component
+// eslint-disable-next-line import/no-named-as-default
 import WebView, { WebViewHandle, WebViewProps } from './WebView';
 
 import styles from './styles';

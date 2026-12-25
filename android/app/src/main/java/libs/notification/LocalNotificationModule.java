@@ -1,16 +1,14 @@
 package libs.notification;
 
-import com.xrpllabs.xumm.R;
+import com.xrpllabs.xumm.LaunchActivity;
+import android.os.Bundle;
 
 import android.content.Context;
-import android.os.SystemClock;
+import com.facebook.react.bridge.UiThreadUtil;
 
 import android.app.Notification;
-import android.content.Intent;
 import android.content.SharedPreferences;
 
-import android.app.PendingIntent;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.service.notification.StatusBarNotification;
 
@@ -25,8 +23,6 @@ import com.facebook.react.bridge.Arguments;
 import com.google.firebase.messaging.RemoteMessage;
 
 import androidx.annotation.NonNull;
-import androidx.core.app.NotificationCompat;
-import androidx.core.content.ContextCompat;
 
 public class LocalNotificationModule extends ReactContextBaseJavaModule {
     private static final String BADGE_FILE = "BadgeCountFile";
@@ -61,56 +57,45 @@ public class LocalNotificationModule extends ReactContextBaseJavaModule {
             RemoteMessage.Notification notification = remoteMessage.getNotification();
 
             if (show && notification != null) {
-                int notificationId = (int) SystemClock.uptimeMillis();
-
-                Intent intent = new Intent(this.context, NotificationActionReceiver.class);
-                intent.setAction(this.context.getPackageName() + ".ACTION_NOTIFICATION_OPENED");
-                intent.setPackage(this.context.getPackageName());
-                intent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-
-
-                intent.putExtras(remoteMessage.toIntent());
-                intent.putExtra("notificationId", notificationId);
-
-
-                PendingIntent pendingActionIntent = PendingIntent.getBroadcast(this.context, notificationId, intent,
-                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-
-
-                NotificationCompat.Builder builder = new NotificationCompat.Builder(
-                        this.context,
-                        this.context.getString(R.string.default_notification_channel_id)
-                )
-                        .setSmallIcon(R.drawable.ic_stat_icon_xaman_android_notification)
-                        .setContentTitle(notification.getTitle())
-                        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                        .setPriority(NotificationCompat.PRIORITY_HIGH)
-                        .setContentText(notification.getBody())
-                        .setAutoCancel(true)
-                        .setContentIntent(pendingActionIntent);
-
-                NotificationManager manager = (NotificationManager) this.context.getSystemService(Context.NOTIFICATION_SERVICE);
-
-                builder.setCategory(NotificationCompat.CATEGORY_CALL);
-                builder.setColor(ContextCompat.getColor(this.context, R.color.push_notification));
-
-                NotificationChannel channel = new NotificationChannel(
-                        this.context.getString(R.string.default_notification_channel_id),
-                        "All Notifications",
-                        NotificationManager.IMPORTANCE_DEFAULT
-                );
-                manager.createNotificationChannel(channel);
-
-                manager.notify(
-                        "FCM-Notification:" + notificationId,
-                        0,
-                        builder.build()
-                );
+                // The same notification as for a push that comes while the app is not in front
+                // (PushMessagingService): one builder, one group rule. Its tap starts the launch activity
+                // with the id of the message (NotificationOpen.tapIntent, issue 728).
+                try {
+                    PushNotificationDisplay.show(this.context, remoteMessage, true);
+                } catch (RuntimeException ignored) {
+                    // (a message without an id: there is nothing its tap could open)
+                }
             }
 
             // remove the notification
             NotificationMessageReceiver.notifications.remove(handlerKey);
         }
+    }
+
+    @ReactMethod
+    public void peekPendingStart(Promise promise) {
+        UiThreadUtil.runOnUiThread(() -> {
+            LaunchActivity activity = LaunchActivity.forStartRead();
+            Bundle start = activity == null ? null : activity.pendingStart();
+            promise.resolve(start == null ? null : Arguments.fromBundle(start));
+        });
+    }
+
+    @ReactMethod
+    public void finishPendingStart(String key, boolean messageRead, Promise promise) {
+        UiThreadUtil.runOnUiThread(() -> {
+            LaunchActivity activity = LaunchActivity.forStartRead();
+            if (activity != null) activity.finishStart(key, messageRead);
+            promise.resolve(null);
+        });
+    }
+
+    @ReactMethod
+    public void startIntentRead() {
+        UiThreadUtil.runOnUiThread(() -> {
+            LaunchActivity activity = LaunchActivity.forStartRead();
+            if (activity != null) activity.legacyStartRead();
+        });
     }
 
     @ReactMethod

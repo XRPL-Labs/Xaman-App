@@ -1,7 +1,8 @@
 import React, { Component } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 
-import { NetworkService, StyleService } from '@services';
+import { NetworkService } from '@services';
+import StyleService from '@services/StyleService';
 
 import { CheckCreate } from '@common/libs/ledger/transactions';
 
@@ -18,6 +19,7 @@ import { AppStyles } from '@theme';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import AmountIssuer from './AmountIssuer';
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
     transaction: CheckCreate;
@@ -122,6 +124,8 @@ class CheckCreateTemplate extends Component<Props, State> {
                             />
                         )}
                     </TouchableOpacity>
+                    {/* the token that the Check can take from this account */}
+                    <AmountIssuer row="sendmax" issuer={transaction.SendMax?.issuer} amount={transaction.SendMax} />
                 </View>
 
                 <Text style={styles.label}>{Localize.t('global.expire')}</Text>

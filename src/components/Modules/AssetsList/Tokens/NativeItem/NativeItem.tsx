@@ -8,7 +8,7 @@ import NetworkService from '@services/NetworkService';
 import { CalculateAvailableBalance, CalculateTotalReserve } from '@common/utils/balance';
 import { Toast } from '@common/helpers/interface';
 
-import { CoreRepository } from '@store/repositories';
+import { AccountRepository, CoreRepository } from '@store/repositories';
 import { AccountModel, CoreModel, NetworkModel } from '@store/models';
 
 import {
@@ -29,9 +29,12 @@ import BigNumber from 'bignumber.js';
 // import { ButtonItem } from '@components/General/SegmentButtons/ButtonItem';
 import { Navigator } from '@common/helpers/navigator';
 import { AppConfig, AppScreens } from '@common/constants';
-// import { XAppBrowserModalProps } from '@screens/Modal/XAppBrowser';
+import type { XAppBrowserModalProps } from '@screens/Modal/XAppBrowser';
 import { XAppOrigin } from '@common/libs/payload';
 import { OptionsModalPresentationStyle, OptionsModalTransitionStyle } from 'react-native-navigation';
+
+// Leave room for six-digit XAH balances on narrow screens.
+const TELEPORT_BALANCE_LIMIT = 100_000;
 
 /* Types ==================================================================== */
 interface Props {
@@ -71,14 +74,66 @@ class NativeItem extends Component<Props, State> {
         };
     }
 
+    private stopXApp?: () => void;
+
     componentDidMount() {
         // add listener for changes on currency and showReservePanel setting
         CoreRepository.on('updateSettings', this.onCoreSettingsUpdate);
+        // the shortcut button shows only while the backend knows its xApp for this network
+        this.stopXApp = BackendService.onXApp(this.onXApp);
+        this.keepShortcutCurrent();
+    }
+
+    componentDidUpdate() {
+        this.keepShortcutCurrent();
     }
 
     componentWillUnmount() {
         CoreRepository.off('updateSettings', this.onCoreSettingsUpdate);
+        this.stopXApp?.();
+        this.stopXApp = undefined;
     }
+
+    onXApp = () => {
+        if (this.stopXApp) this.forceUpdate();
+    };
+
+    /**
+     * The xApp that the button next to the native asset opens here, if this network, asset and balance can have
+     * one: Buy for XRP on the XRPL main network, Teleport for XAH on the Xahau main network.
+     */
+    getShortcut = (): 'buysell' | 'teleport' | undefined => {
+        const { account } = this.props;
+        const wanted = this.getShortcutHere();
+        // Only for an account that the user can sign for (full access, a Tangem card, or its regular key is in
+        // the app): no button to buy or move funds to an account that the user cannot use.
+        return wanted && AccountRepository.isSignable(account) ? wanted : undefined;
+    };
+
+    /** The shortcut of this network and balance, before the check of the account. */
+    getShortcutHere = (): 'buysell' | 'teleport' | undefined => {
+        const { account, discreetMode, reorderEnabled, network } = this.props;
+        if (reorderEnabled || !NetworkService.hasSwap()) return undefined;
+        const nativeAsset = NetworkService.getNativeAsset();
+        const networkKey = NetworkService.getNetwork().key;
+        if (nativeAsset === 'XRP' && (networkKey === 'MAINNET' || network?.key === 'MAINNET')) return 'buysell';
+        // A visible shortcut must not reveal which side of the cutoff a hidden balance is on.
+        if (
+            !discreetMode &&
+            nativeAsset === 'XAH' &&
+            networkKey === 'XAHAU' &&
+            CalculateAvailableBalance(account, true) < TELEPORT_BALANCE_LIMIT
+        ) {
+            return 'teleport';
+        }
+        return undefined;
+    };
+
+    /** Where a shortcut is possible, the app needs the answer of the backend for its xApp. */
+    keepShortcutCurrent = () => {
+        const shortcut = this.getShortcut();
+        if (shortcut) BackendService.needXApp(AppConfig.xappIdentifiers[shortcut]);
+    };
 
     onCoreSettingsUpdate = (coreSettings: CoreModel, changes: Partial<CoreModel>) => {
         const { showFiatRate, fiatCurrency, showReservePanel } = this.state;
@@ -197,10 +252,17 @@ class NativeItem extends Component<Props, State> {
     };
 
     renderBalance = () => {
-        const { account, discreetMode, reorderEnabled, network } = this.props;
+        const { account, discreetMode } = this.props;
         const { showFiatRate, fiatRate, isLoadingRate } = this.state;
 
+        const nativeAsset = NetworkService.getNativeAsset();
         const availableBalance = CalculateAvailableBalance(account, true);
+        // A button to an xApp shows only while the backend knows that xApp here: no button that goes nowhere.
+        const wanted = this.getShortcut();
+        const known = wanted && BackendService.isXAppAvailable(AppConfig.xappIdentifiers[wanted]);
+        const shortcut = known ? wanted : undefined;
+        const showBuy = shortcut === 'buysell';
+        const showTeleport = shortcut === 'teleport';
 
         let balance: number;
         let prefix: any;
@@ -215,32 +277,29 @@ class NativeItem extends Component<Props, State> {
 
         return (
             <View style={styles.balanceRow}>
-                <View style={[AppStyles.flex1, AppStyles.row, AppStyles.centerAligned]}>
+                {/* Let the full Teleport button own its taps, even when it extends past the midpoint. */}
+                <View style={[!showTeleport && AppStyles.flex1, AppStyles.row, AppStyles.centerAligned]}>
                     <View style={styles.tokenAvatarContainer}>{this.getTokenAvatar()}</View>
                     <View style={[AppStyles.row, AppStyles.centerContent]}>
                         <Text numberOfLines={1} style={styles.currencyItemLabel}>
-                            {NetworkService.getNativeAsset()}
+                            {nativeAsset}
                         </Text>
-                        {
-                            NetworkService.getNativeAsset() === 'XRP' &&
-                            (NetworkService.getNetwork()?.key === 'MAINNET' || network?.key === 'MAINNET') &&
-                            NetworkService.hasSwap() &&
-                            !reorderEnabled && (
+                        {(showBuy || showTeleport) && (
                             <Button
                                 roundedMini
                                 light
-                                textStyle={[
-                                    styles.buyButtonText,
-                                ]}
+                                textStyle={styles.buyButtonText}
                                 numberOfLines={1}
-                                testID="buy-btn"
-                                label={Localize.t('global.buy')}
+                                testID={showTeleport ? 'teleport-btn' : 'buy-btn'}
+                                label={Localize.t(showTeleport ? 'global.teleport' : 'global.buy')}
                                 onPress={() => {
-                                    BackendService.action('buybtn');
-                                    Navigator.showModal(
+                                    BackendService.action(showTeleport ? 'teleportbtn' : 'buybtn');
+                                    Navigator.showModal<XAppBrowserModalProps>(
                                         AppScreens.Modal.XAppBrowser,
                                         {
-                                            identifier: AppConfig.xappIdentifiers.buysell,
+                                            identifier: showTeleport
+                                                ? AppConfig.xappIdentifiers.teleport
+                                                : AppConfig.xappIdentifiers.buysell,
                                             origin: XAppOrigin.XUMM,
                                         },
                                         {
@@ -252,9 +311,7 @@ class NativeItem extends Component<Props, State> {
                                 icon="IconWallet"
                                 iconSize={14}
                                 iconStyle={styles.buyIcon}
-                                style={[
-                                    styles.buyButton,
-                                ]}
+                                style={styles.buyButton}
                             />
                         )}
                     </View>

@@ -1,5 +1,5 @@
 import { AccountModel } from '@store/models';
-import Realm from 'realm';
+import type { accountListDetails } from '@common/helpers/accountListDetails';
 
 export interface Props {
     discreetMode: boolean;
@@ -10,8 +10,9 @@ export interface Props {
 
 export interface State {
     defaultAccount?: AccountModel;
-    accounts?: Realm.Results<AccountModel>;
-    signableAccount?: Array<AccountModel>;
+    accounts: AccountModel[];
+    details: ReturnType<typeof accountListDetails>;
     contentHeight: number;
     paddingBottom: number;
+    balanceRevision: number;
 }

@@ -19,6 +19,7 @@ import { DecodeNFTokenID } from '@common/utils/codec';
 import Localize from '@locale';
 
 import styles from './styles';
+import AmountIssuer from '../genuine/AmountIssuer';
 import { AppStyles } from '@theme/index';
 import BackendService from '@services/BackendService';
 import { CoreRepository } from '@store/repositories';
@@ -29,6 +30,9 @@ export interface Props {
     source: AccountModel;
     nfTokenOffer: string;
     transaction?: NFTokenAcceptOffer | NFTokenCancelOffer;
+    createdInBatch?: boolean;
+    // the amount of the offer, when the offer is read from the ledger (for a warning across two offers)
+    onAmount?: (amount?: NFTokenOffer['Amount']) => void;
 }
 
 export interface State {
@@ -52,7 +56,8 @@ class NFTokenOfferTemplate extends Component<Props, State> {
     }
 
     componentDidMount() {
-        InteractionManager.runAfterInteractions(this.fetchDetails);
+        const { createdInBatch } = this.props;
+        if (!createdInBatch) InteractionManager.runAfterInteractions(this.fetchDetails);
     }
 
     fetchDetails = async () => {
@@ -130,11 +135,16 @@ class NFTokenOfferTemplate extends Component<Props, State> {
             LedgerService.getLedgerEntry<LedgerNFTokenOffer>({ index: nfTokenOffer })
                 .then((resp) => {
                     if ('error' in resp) {
-                        this.setState({ isLoading: false }, resolve);
+                        this.setState({ isLoading: false }, () => {
+                            // no offer was read: its amount is not known
+                            const { onAmount } = this.props;
+                            onAmount?.(undefined);
+                            resolve();
+                        });
                         return;
                     }
 
-                    let object;
+                    let object: NFTokenOffer | undefined;
 
                     if (resp?.node?.LedgerEntryType === NFTokenOffer.Type) {
                         object = new NFTokenOffer(resp.node);
@@ -145,11 +155,19 @@ class NFTokenOfferTemplate extends Component<Props, State> {
                             isLoading: false,
                             object,
                         },
-                        resolve,
+                        () => {
+                            const { onAmount } = this.props;
+                            onAmount?.(object?.Amount);
+                            resolve();
+                        },
                     );
                 })
                 .catch(() => {
-                    this.setState({ isLoading: false }, resolve);
+                    this.setState({ isLoading: false }, () => {
+                        const { onAmount } = this.props;
+                        onAmount?.(undefined);
+                        resolve();
+                    });
                 });
         });
     };
@@ -174,8 +192,16 @@ class NFTokenOfferTemplate extends Component<Props, State> {
     };
 
     render() {
-        const { source, transaction } = this.props;
+        const { source, transaction, createdInBatch } = this.props;
         const { object, isTokenBurnable, isLoading, wantsPercentage, wantsValue } = this.state;
+
+        if (createdInBatch) {
+            return (
+                <View testID="batch-created-nft-offer">
+                    <InfoMessage type="info" icon="IconInfo" label={Localize.t('payload.offerCreatedEarlierInBatch')} />
+                </View>
+            );
+        }
 
         if (isLoading) {
             return <LoadingIndicator />;
@@ -256,6 +282,7 @@ class NFTokenOfferTemplate extends Component<Props, State> {
                                 ]}
                                 immutable
                             />
+                            <AmountIssuer row="offeramount" issuer={object!.Amount.issuer} amount={object!.Amount} />
                         </View>
                         {isAboutToPay && (Number(wantsPercentage || 0) || 0) > 50 && (
                             <View style={AppStyles.marginBottom}>

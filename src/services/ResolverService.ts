@@ -44,7 +44,16 @@ export interface AccountAdvisoryResolveType {
     possibleExchange?: boolean;
     disallowIncomingXRP?: boolean;
     blackHole?: boolean;
+    // black holed, but whitelisted and controlled by its Hook (Hooks networks only): no black hole warning needed
+    blackHoleHookControlled?: boolean;
+    // the account refuses NFT offers of other accounts (NFToken networks); only set from an answer of the ledger
+    disallowIncomingNFTokenOffer?: boolean;
+    // the account refuses a Remit (URIToken networks); only set from an answer of the ledger
+    disallowIncomingRemit?: boolean;
 }
+
+/* Constants  ==================================================================== */
+export const TOKEN_DETAILS_MAX_AGE_HOURS = 1;
 
 /* Service  ==================================================================== */
 class ResolverService {
@@ -109,8 +118,11 @@ class ResolverService {
     };
 
     private onCurrencyUpsert = async (currency: CurrencyModel) => {
-        // 24 hours considered outdated
-        const isCurrencyOutdated = moment(currency.updatedAt).isBefore(moment().subtract(6, 'hours'));
+        // The details of a token (name, icon) that the app has for longer than this are read again. One hour:
+        // a change in the token list shows in the app the same day, without a long wait.
+        const isCurrencyOutdated = moment(currency.updatedAt).isBefore(
+            moment().subtract(TOKEN_DETAILS_MAX_AGE_HOURS, 'hours'),
+        );
 
         // if currency is outdated then start syncing
         if (isCurrencyOutdated) {
@@ -127,7 +139,9 @@ class ResolverService {
         // remove the cache if account is added/removed/updated
         if (account?.address) {
             if (!changes || (changes && 'label' in changes)) {
-                this.accountNameCache.delete(this.getAccountNameCacheKey(account.address));
+                // Account labels apply to all destination tags and both lookup modes.
+                const prefix = `[${JSON.stringify(account.address)},`;
+                this.accountNameCache.deleteWhere((key) => key.startsWith(prefix));
             }
         }
     };
@@ -135,12 +149,18 @@ class ResolverService {
     private onContactChange = (contact: Partial<ContactModel>) => {
         // remove the cache if contact is added/removed/updated
         if (contact?.address) {
-            this.accountNameCache.delete(this.getAccountNameCacheKey(contact.address, contact.destinationTag));
+            // Older removal events used "tag"; accept them during release integration.
+            const legacyTag = 'tag' in contact &&
+                (typeof contact.tag === 'string' || typeof contact.tag === 'number') ? contact.tag : undefined;
+            const tag = contact.destinationTag ?? legacyTag;
+            [false, true].forEach((internal) => {
+                this.accountNameCache.delete(this.getAccountNameCacheKey(contact.address!, tag, internal));
+            });
         }
     };
 
-    private getAccountNameCacheKey = (address: string, tag?: number | string) => {
-        return `${address}${tag ?? ''}`;
+    private getAccountNameCacheKey = (address: string, tag?: number | string, internal = false) => {
+        return JSON.stringify([address, String(tag ?? ''), internal]);
     };
 
     private resolveAccountName = async (address: string, tag?: number, internal = false) => {
@@ -220,7 +240,7 @@ class ResolverService {
         tag?: number,
         internal = false,
     ): Promise<AccountNameResolveType> => {
-        const key = `${address}${tag ?? ''}`;
+        const key = this.getAccountNameCacheKey(address, tag, internal);
 
         const cachedValue = this.accountNameCache.get(key);
 
@@ -228,11 +248,15 @@ class ResolverService {
             return cachedValue;
         }
 
-        const resultPromise = (async () => {
-            const result = await this.resolveAccountName(address, tag, internal);
-            this.accountNameCache.set(key, { ...result, address, tag });
-            return { ...result, address, tag };
-        })();
+        const resultPromise = this.resolveAccountName(address, tag, internal).then((result) => {
+            const resolved = { ...result, address, tag };
+            // A contact change deletes this entry while the lookup is still running.
+            // Writing the old result back would put the stale name in front of the new contact.
+            if (this.accountNameCache.get(key) === resultPromise) {
+                this.accountNameCache.set(key, resolved);
+            }
+            return resolved;
+        });
 
         this.accountNameCache.set(key, resultPromise); // save the promise itself for subsequent calls
 
@@ -263,13 +287,22 @@ class ResolverService {
 
         const { account_data: accountData, account_flags: accountFlags } = accountInfo;
 
+        const blackHole = Advisory.checkBlackHoleAccount(accountData, accountFlags);
+
         return {
             exist: true,
             danger: accountAdvisory.danger,
             possibleExchange: Advisory.checkPossibleExchange(accountData),
-            blackHole: Advisory.checkBlackHoleAccount(accountData, accountFlags),
+            blackHole,
+            // only looked up for a black holed account; false on any doubt
+            blackHoleHookControlled: blackHole
+                ? await Advisory.checkBlackHoleHookControlled(address, accountAdvisory, accountData, accountFlags)
+                : false,
             disallowIncomingXRP: Advisory.checkDisallowIncomingXRP(accountFlags),
             requireDestinationTag: await Advisory.checkRequireDestinationTag(address, accountAdvisory, accountFlags),
+            // the account refuses NFT offers of others / a direct transfer (issue 829)
+            disallowIncomingNFTokenOffer: accountFlags?.disallowIncomingNFTokenOffer === true,
+            disallowIncomingRemit: (accountFlags as any)?.disallowIncomingRemit === true,
         };
     };
 

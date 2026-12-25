@@ -7,6 +7,7 @@
 import BigNumber from 'bignumber.js';
 
 import EventEmitter from 'events';
+import { addIssuerHolder, type IssuerHolders } from '@common/utils/issuerHolders';
 import { get, keys, map } from 'lodash';
 
 import { CurrencyModel, TrustLineModel } from '@store/models';
@@ -30,9 +31,16 @@ import {
 } from '@common/libs/ledger/types/methods';
 import { AccountTypes } from '@store/types';
 import BackendService from './BackendService';
+import { extAssetsOrEmpty } from './extAssetsOrEmpty';
+import { accountDetailsId } from '@common/helpers/accountNetwork';
+
+// The complete holder index of an account that issues nothing: one shared empty map, so that a sync of such an
+// account gives Home no new value (and no new build of its token list).
+const NO_HOLDERS: IssuerHolders = new Map();
 
 /* Events  ==================================================================== */
 export type AccountServiceEvent = {
+    issuerHoldersUpdated: (address: string) => void;
     transaction: (transaction: TransactionStream, effectedAccounts: Array<string>) => void;
 };
 
@@ -47,6 +55,16 @@ class AccountService extends EventEmitter {
 
     private accounts?: string[];
     private logger: LoggerInstance;
+    // Home needs only the selected account's most recent complete snapshot.
+    private issuerHolders?: { detailsId: string; groups: IssuerHolders };
+
+    getIssuerHolders = (address: string, network: { id: { toString(): string } } | undefined) =>
+        network?.id && this.issuerHolders?.detailsId === accountDetailsId(address, network)
+            ? this.issuerHolders.groups : undefined;
+
+    private accountUpdateRequests = new Map<string, symbol>();
+    private balanceChecks = new Map<string, number>();
+    private balanceQueue: Promise<void> = Promise.resolve();
 
     constructor() {
         super();
@@ -188,88 +206,149 @@ class AccountService extends EventEmitter {
      * Update account info, contain balance etc ...
      */
     updateAccountInfo = async (account: string) => {
-        // fetch account info from ledger
-        const accountInfo = await LedgerService.getAccountInfo(account);
+        const network = NetworkService.getNetwork();
+        const detailsId = accountDetailsId(account, network);
+        const context = this.getNetworkContext(network);
+        const request = Symbol(account);
+        this.accountUpdateRequests.set(account, request);
+        const current = () => this.accountUpdateRequests.get(account) === request && this.isCurrentNetwork(context);
+        try {
+            // fetch account info from ledger
+            const accountInfo = await LedgerService.getAccountInfo(account);
+            if (!current()) return;
 
-        if (!accountInfo) {
-            this.logger.warn(`updateAccountInfo [${account}]: got empty response`);
-        }
-
-        // if there is any error in the response return and ignore fetching the account lines
-        if ('error' in accountInfo) {
-            // account not found reset account to default state
-            if (get(accountInfo, 'error') === 'actNotFound') {
-                // reset account details to default
-                await AccountRepository.updateDetails(account, {
-                    id: `${account}.${NetworkService.getNetworkId()}`,
-                    network: NetworkService.getNetwork(),
-                    ownerCount: 0,
-                    sequence: 0,
-                    balance: 0,
-                    flagsString: JSON.stringify({}),
-                    regularKey: '',
-                    domain: '',
-                    emailHash: '',
-                    messageKey: '',
-                    importSequence: 0,
-                    reward: {} as any,
-                    lines: [] as any,
-                });
+            if (!accountInfo) {
+                this.logger.warn(`updateAccountInfo [${account}]: got empty response`);
+                return;
             }
 
-            // log the error and return
-            this.logger.warn(`updateAccountInfo [${account}]:`, accountInfo?.error);
-            return;
-        }
-        const { account_data, account_flags } = accountInfo;
-        // Now fetch the Account Lines (TrustLines), but only for the currently selected accounts
-        const updateAccountLinesIf = CoreRepository?.getDefaultAccount()?.address === account;
-        const lines = updateAccountLinesIf
-            ? ((await this.getNormalizedAccountLines(account)) as unknown as Realm.Results<TrustLineModel>)
-            : undefined;
+            // if there is any error in the response return and ignore fetching the account lines
+            if ('error' in accountInfo) {
+                // account not found reset account to default state
+                if (get(accountInfo, 'error') === 'actNotFound') {
+                    if (this.issuerHolders?.detailsId === detailsId) {
+                        this.issuerHolders = undefined;
+                        this.emit('issuerHoldersUpdated', account);
+                    }
+                    // reset account details to default
+                    await AccountRepository.updateDetails(account, {
+                        id: detailsId,
+                        network,
+                        ownerCount: 0,
+                        sequence: 0,
+                        balance: 0,
+                        flagsString: JSON.stringify({}),
+                        regularKey: '',
+                        domain: '',
+                        emailHash: '',
+                        messageKey: '',
+                        importSequence: 0,
+                        reward: {} as any,
+                        lines: [] as any,
+                    }, current);
+                }
 
-        // update account info
-        await AccountRepository.updateDetails(account, {
-            id: `${account}.${NetworkService.getNetworkId()}`,
-            network: NetworkService.getNetwork(),
-            ownerCount: account_data?.OwnerCount ?? 0,
-            sequence: account_data?.Sequence ?? 0,
-            balance: new AmountParser(account_data?.Balance).dropsToNative().toNumber(),
-            flagsString: JSON.stringify(account_flags),
-            regularKey: account_data?.RegularKey ?? '',
-            domain: account_data?.Domain ?? '',
-            emailHash: account_data?.EmailHash ?? '',
-            messageKey: account_data?.MessageKey ?? '',
-            lines,
-            accountIndex: account_data?.AccountIndex,
-            reward: {
-                rewardAccumulator: account_data?.RewardAccumulator,
-                rewardLgrFirst: account_data?.RewardLgrFirst,
-                rewardLgrLast: account_data?.RewardLgrLast,
-                rewardTime: account_data?.RewardTime,
-            } as unknown as RewardInformation,
-        });
+                // log the error and return
+                this.logger.warn(`updateAccountInfo [${account}]:`, accountInfo?.error);
+                return;
+            }
+            const { account_data, account_flags } = accountInfo;
+            // Now fetch the Account Lines (TrustLines), but only for the currently selected accounts
+            const updateAccountLinesIf = CoreRepository?.getDefaultAccount()?.address === account;
+            let holders: IssuerHolders | undefined;
+            const lines = updateAccountLinesIf
+                ? ((await this.getNormalizedAccountLines(account, network, {
+                    defaultRipple: account_flags?.defaultRipple,
+                    onHolders: groups => { holders = groups; },
+                })) as unknown as Realm.List<TrustLineModel>)
+                : undefined;
+            if (!current()) return;
+
+            // update account info
+            await AccountRepository.updateDetails(account, {
+                id: detailsId,
+                network,
+                ownerCount: account_data?.OwnerCount ?? 0,
+                sequence: account_data?.Sequence ?? 0,
+                balance: new AmountParser(account_data?.Balance).dropsToNative().toNumber(),
+                flagsString: JSON.stringify(account_flags),
+                regularKey: account_data?.RegularKey ?? '',
+                domain: account_data?.Domain ?? '',
+                emailHash: account_data?.EmailHash ?? '',
+                messageKey: account_data?.MessageKey ?? '',
+                lines,
+                accountIndex: account_data?.AccountIndex,
+                reward: {
+                    rewardAccumulator: account_data?.RewardAccumulator,
+                    rewardLgrFirst: account_data?.RewardLgrFirst,
+                    rewardLgrLast: account_data?.RewardLgrLast,
+                    rewardTime: account_data?.RewardTime,
+                } as unknown as RewardInformation,
+            }, current);
+            if (updateAccountLinesIf && current() && CoreRepository.getDefaultAccount()?.address === account) {
+                const previous = this.issuerHolders?.detailsId === detailsId ? this.issuerHolders.groups : undefined;
+                this.issuerHolders = holders ? { detailsId, groups: holders } : undefined;
+                // An account that issues nothing gets the same empty index again: nothing to tell Home. An issuer
+                // gets a new index with each sync: its list builds again (its version is the account sequence).
+                if (holders !== previous) this.emit('issuerHoldersUpdated', account);
+            }
+        } finally {
+            if (this.accountUpdateRequests.get(account) === request) this.accountUpdateRequests.delete(account);
+        }
+    };
+
+    private getNetworkContext = (network = NetworkService.getNetwork()): string =>
+        JSON.stringify([network.id?.toString(), network.key, network.networkId]);
+
+    private isCurrentNetwork = (context: string): boolean => {
+        try {
+            return this.getNetworkContext() === context;
+        } catch {
+            return false;
+        }
     };
 
     /**
      * Get normalized account lines
      */
-    getNormalizedAccountLines = async (account: string): Promise<Partial<TrustLineModel>[]> => {
+    getNormalizedAccountLines = async (
+        account: string,
+        network = NetworkService.getNetwork(),
+        options: { defaultRipple?: boolean; onHolders?: (index: IssuerHolders) => void } = {},
+    ): Promise<Partial<TrustLineModel>[]> => {
+        const context = this.getNetworkContext(network);
+        const detailsId = accountDetailsId(account, network);
+        const { defaultRipple, onHolders } = options;
+        const index: IssuerHolders = new Map();
+        let complete = false;
         const [accountLines, accountObligations, mptokens, extAssets] = await Promise.all([
-            LedgerService.getFilteredAccountLines(account),
+            LedgerService.getFilteredAccountLines(account,
+                onHolders && (line => addIssuerHolder(index, line, defaultRipple)),
+                onHolders && (() => { complete = true; }),
+            ),
             LedgerService.getAccountObligations(account),
             // No MPT on non-XRPL
-            ...(NetworkService.getNetwork().name.toLowerCase().match(/xahau/)
+            ...(network.name.toLowerCase().match(/xahau/)
                 ? [Promise.resolve([])]
                 : [LedgerService.getAccountMPTFullDetails(account)]),
-            BackendService.getAccountExtAssets(account),
+            extAssetsOrEmpty(BackendService.getAccountExtAssets(account), (error) => {
+                this.logger.warn('Unable to get ext assets, continuing with ledger balances', error);
+            }),
         ]);
+        if (!this.isCurrentNetwork(context)) return [];
+        if (onHolders && complete) {
+            // Lines of holders only for an account that really issues: the flag DefaultRipple, or a token of it in
+            // circulation. Each account can get a line from a stranger, in a currency that the stranger picks:
+            // for each other account the token list stays as it was.
+            const issues = !!defaultRipple || accountObligations.length > 0;
+            onHolders(issues && index.size > 0 ? index : NO_HOLDERS);
+        }
 
         this.logger.debug('Getting Normalised Account Lines for ', account);
 
         const combinedLines = [...accountLines, ...accountObligations, ...mptokens, ...extAssets];
 
-        return Promise.all(
+        const lines = await Promise.all(
             combinedLines.map(async (line) => {
                 const currency = await CurrencyRepository.upsert({
                     id: `${line.account}.${line.currency}`,
@@ -286,7 +365,7 @@ class AccountService extends EventEmitter {
                 const order = (line as unknown as any)?.order;
 
                 return {
-                    id: `${account}.${currency.id}}`,
+                    id: `${detailsId}.${currency.id}`,
                     ...(order && typeof order === 'number' ? { order } : {}),
                     currency,
                     balance,
@@ -299,10 +378,12 @@ class AccountService extends EventEmitter {
                     authorized: line.authorized ?? false,
                     peer_authorized: line.peer_authorized ?? false,
                     freeze: line.freeze ?? false,
+                    freeze_peer: line.freeze_peer ?? false,
                     obligation: line.obligation ?? false,
                 };
             }),
         );
+        return this.isCurrentNetwork(context) ? lines : [];
     };
 
     updateAMMPairs = async (address: string) => {
@@ -360,6 +441,42 @@ class AccountService extends EventEmitter {
                     });
                 }),
         );
+    };
+
+    /**
+     * A light check of the stored balance of some own accounts (the rows of the account switcher that are in
+     * view): one `account_info` per account, one at a time, and for each account at most once a minute per
+     * network. The stored details are updated only when the balance is not the stored one. The transaction
+     * stream keeps the accounts up to date; this catches what the stream did not bring.
+     */
+    checkBalances = (addresses: string[]): Promise<void> => {
+        // one queue for all calls: a list that comes to rest many times still asks one account at a time
+        this.balanceQueue = this.balanceQueue.then(() => this.checkBalancesNow(addresses)).catch(() => {});
+        return this.balanceQueue;
+    };
+
+    private checkBalancesNow = async (addresses: string[]) => {
+        if (!this.accounts?.length || !NetworkService.isConnected()) return;
+        const network = NetworkService.getNetwork();
+        const context = this.getNetworkContext(network);
+        for (const address of addresses) {
+            if (!this.accounts?.includes(address)) continue;
+            const id = accountDetailsId(address, network);
+            if (Date.now() - (this.balanceChecks.get(id) ?? -Infinity) < 60000) continue;
+            try {
+                const info = await LedgerService.getAccountInfo(address);
+                if (!this.isCurrentNetwork(context)) return;
+                // an answer of the ledger, also "account not found": this account is done for a minute
+                this.balanceChecks.set(id, Date.now());
+                const drops = info && !('error' in info) ? info.account_data?.Balance : undefined;
+                if (typeof drops !== 'string') continue;
+                const balance = new AmountParser(drops).dropsToNative().toNumber();
+                const stored = AccountRepository.findOne({ address })?.balance;
+                if (stored !== balance) await this.updateAccountInfo(address);
+            } catch (error) {
+                this.logger.warn(`checkBalances [${address}]`, error);
+            }
+        }
     };
 
     /**

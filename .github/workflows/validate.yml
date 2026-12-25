@@ -2,24 +2,41 @@ name: validate
 env:
   CI: true
 
+# the job only reads the code: lint and type check
+permissions:
+  contents: read
+
 on:
   push:
     branches: [ main ]
   pull_request:
-    branches: [ main, 'update/**' ]
+    # release branches too: work goes to main through a release branch, so a lint or type error has to
+    # show on the pull request to that branch, not only at the end of the cycle
+    branches: [ main, 'update/**', 'release/**' ]
+    # ready_for_review: the job does not run for a draft, so it must start when a draft is marked ready
+    types: [ opened, synchronize, reopened, ready_for_review ]
 
 jobs:
   lint:
     if: github.event.pull_request.draft == false
+    # the runner of this repository
     runs-on: [ self-hosted, macOS, ARM64 ]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          persist-credentials: false
+
+      # every job of every workflow file names our own runners (bash only: before the Node set-up)
+      - name: Own runners only
+        run: ./scripts/check-workflow-runners.sh
 
       - name: Prepare Environment
         uses: ./.github/actions/prepare-env
+
+      - name: Test the own runners check
+        run: node --test scripts/tests/workflow-runners.test.cjs
 
       - run: npm run validate
         if: ${{ always() }}

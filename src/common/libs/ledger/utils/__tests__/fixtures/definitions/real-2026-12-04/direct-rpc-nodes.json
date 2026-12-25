@@ -1,0 +1,46 @@
+[
+  {
+    "network": "xahau-testnet",
+    "node": "wss://rpc.xahau-test.net",
+    "fetched": "2026-12-05T05:42:00.432Z",
+    "build_version": "2026.10.16-tmp-dev",
+    "validated_ledger": {
+      "seq": 14647623,
+      "hash": "D8E2ECCF9F9E00BF4F73A09965F362D7682B4CDD44F18E72CDDABE124AEF9CEA"
+    },
+    "definitions_hash": "B4ECDF4E5C79CD627E79715520AC91F923ECDB3EBABAEE39F24C052CAC96C2F4"
+  },
+  {
+    "network": "xrpl-mainnet",
+    "node": "wss://rpc.xrpl-labs.com",
+    "fetched": "2026-12-05T05:41:59.545Z",
+    "build_version": "3.4.1",
+    "validated_ledger": {
+      "seq": 108774948,
+      "hash": "361D1BBAE369080651EFB22CEFCD894A450033921FD7E8427C6F679AF76983AB"
+    },
+    "definitions_hash": "1EA05B0FC11101F7C500BD0DAC794A8BC746A7FBA6250B75489603EB820E0FF5"
+  },
+  {
+    "network": "xrpl-mainnet",
+    "node": "wss://mainnet.xrpl-rpc.com",
+    "fetched": "2026-12-05T05:41:59.694Z",
+    "build_version": "3.4.1",
+    "validated_ledger": {
+      "seq": 108774948,
+      "hash": "361D1BBAE369080651EFB22CEFCD894A450033921FD7E8427C6F679AF76983AB"
+    },
+    "definitions_hash": "1EA05B0FC11101F7C500BD0DAC794A8BC746A7FBA6250B75489603EB820E0FF5"
+  },
+  {
+    "network": "xrpl-testnet",
+    "node": "wss://testnet.xrpl-rpc.com",
+    "fetched": "2026-12-05T05:42:00.336Z",
+    "build_version": "3.5.0",
+    "validated_ledger": {
+      "seq": 237686,
+      "hash": "2730D21717A1947CA6AE73A9B22734137EE6B1FE4D903FB7B3CB3C553AF60F41"
+    },
+    "definitions_hash": "E4538EC5BCAC8A5811C7DB7311A426E108C6545E7481652DE8F2A8FDC7425191"
+  }
+]

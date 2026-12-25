@@ -7,8 +7,8 @@ apply plugin: "com.google.firebase.crashlytics"
 
 import com.android.build.OutputFile
 
-def canonicalVersionName = "5.3.0"
-def canonicalVersionCode = 189
+def canonicalVersionName = "5.5.0"
+def canonicalVersionCode = 881
 
 // NOTE: DO NOT change postFixSize value, this is for handling legacy method for handling the versioning in android
 def postFixSize = 30_000
@@ -60,6 +60,10 @@ react {
     //
     //   The list of flags to pass to the Hermes compiler. By default is "-O", "-output-source-map"
     // hermesFlags = ["-O", "-output-source-map"]
+
+    /* Bundle with Expo CLI (export:embed): same asset hashing as over-the-air updates */
+    cliFile = file("../../node_modules/@expo/cli/build/bin/cli")
+    bundleCommand = "export:embed"
 }
 
 /**
@@ -121,6 +125,20 @@ android {
         versionName canonicalVersionName
         testBuildType System.getProperty('testBuildType', 'debug')
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        externalNativeBuild {
+            cmake {
+                // libxamancrypto is C code: it needs no C++ library
+                arguments '-DANDROID_STL=none'
+            }
+        }
+    }
+
+    // The native library of the app module: libxamancrypto.so, the UOV engine and SHAKE of the crypto
+    // primitives (docs/crypto-module.md, "UOV"). The C source is the one of the iOS app.
+    externalNativeBuild {
+        cmake {
+            path 'src/main/cpp/CMakeLists.txt'
+        }
     }
 
     bundle {
@@ -169,15 +187,32 @@ android {
             shrinkResources false
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
             testProguardFiles 'proguard-test.pro'
+            // Detox e2e on a release build (-DtestBuildType=release) runs its test APK inside the app
+            // process and uses classes the app's R8 would otherwise strip. Store builds never set
+            // testBuildType, so their rules (and APK/AAB) stay exactly as they are.
+            if (System.getProperty('testBuildType') == 'release') {
+                proguardFiles "${rootProject.projectDir}/../node_modules/detox/android/detox/proguard-rules-app.pro",
+                    'proguard-e2e.pro'
+            }
             manifestPlaceholders = [excludeSystemAlertWindowPermission: "true"]
             /* Add the firebaseCrashlytics extension (by default,
             * it's disabled to improve build speeds) and set
             * nativeSymbolUploadEnabled to true along with a pointer to native libs. */
             firebaseCrashlytics {
                 nativeSymbolUploadEnabled true
-                unstrippedNativeLibsDir 'build/intermediates/merged_native_libs/release/out/lib'
+                // AGP 8 path; only libs built from source here are unstripped (e.g. VisionCamera),
+                // the React Native / Hermes AARs in libs/ ship stripped
+                unstrippedNativeLibsDir 'build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib'
             }
         }
+    }
+
+    // Detox e2e on a release build only: the release app must reach the Detox server on
+    // ws://localhost, which release builds block as cleartext (src/e2eRelease allows it for
+    // localhost and 10.0.2.2 only). Store builds never set testBuildType and never get this.
+    if (System.getProperty('testBuildType') == 'release') {
+        sourceSets.release.manifest.srcFile 'src/e2eRelease/AndroidManifest.xml'
+        sourceSets.release.res.srcDirs += 'src/e2eRelease/res'
     }
 
     // building in CI, change the singing config for release to debug
@@ -334,40 +369,104 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.11.0'
     
     // Your existing app-specific dependencies
-    implementation 'com.google.firebase:firebase-messaging:+'
+    // Pinned: '+' takes whatever is newest on the day of the build (26.0.2 came out 2026-11-13).
+    // 26.0.1 is what store builds up to 481 shipped. Bump on purpose, with a test run.
+    implementation 'com.google.firebase:firebase-messaging:26.0.1'
     implementation 'com.google.firebase:firebase-common-ktx'
     implementation 'com.google.firebase:firebase-analytics-ktx'
+    // over-the-air updates: tag crashes with the running bundle before JS starts (ApplicationLoader)
+    implementation 'com.google.firebase:firebase-crashlytics'
 
     implementation "androidx.biometric:biometric:1.1.0"
+    // Passkeys (libs/security/authentication/Passkey, docs/passkeys.md). Java and Kotlin only, no native library.
+    // 1.3.0 on purpose: 1.5.0 and later raise androidx.core. Only the callback API is used: the suspend API needs
+    // a newer kotlinx-coroutines than the 1.5.2 forced for the Tangem SDK.
+    implementation 'androidx.credentials:credentials:1.3.0'
+    // Android 9 to 13: Credential Manager through Google Play services
+    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
     implementation 'com.github.kenglxn.QRGen:android:2.6.0'
+    // The app's native column uses public AH APIs; RNN keeps this same version implementation-only.
+    implementation 'com.github.wix-playground:ahbottomnavigation:3.3.0'
     implementation 'com.github.Dimezis:BlurView:version-2.0.6'
     implementation 'com.android.billingclient:billing:8.0.0'
     implementation 'com.google.android.gms:play-services-wallet:19.4.0'
     implementation 'com.google.android.play:app-update:2.1.0'
+    implementation 'com.google.android.play:integrity:1.6.0'
+    // Age range of the user from Google Play (libs/agerange, docs/age-range.md). Java only, no native library,
+    // no permission; the manifest gets one activity that is not exported. The API is in beta and Google switches
+    // old versions off: look at the release notes at each release of the app.
+    implementation 'com.google.android.play:age-signals:0.0.6'
     implementation 'com.google.android.gms:play-services-base:18.4.0'
     implementation 'com.google.android.material:material:1.12.0'
     
+    // Crypto primitives for JS (libs/security/crypto/CryptoPrimitives.java) use the BouncyCastle lightweight API.
+    // The app already carries this exact library through expo-updates (see the substitution below): this line
+    // states the direct use and adds no new library. The APK grows by about 128 KiB all the same: R8 now keeps
+    // the BouncyCastle classes that the primitives use, which it removed before.
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.76'
+
     // Older coroutines so Tangem SDK works
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.5.2'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.5.2'
 
     // Test dependencies
+    // JVM unit tests (src/test): ./gradlew :app:testDebugUnitTest
+    testImplementation 'junit:junit:4.12'
     // androidTest does not inherit the RN Firebase BOM, so unversioned ktx deps fail to resolve.
     androidTestImplementation platform('com.google.firebase:firebase-bom:33.1.2')
     androidTestImplementation 'com.wix:detox:+'
-    // Keep JUnit on the instrumentation APK. Do not bump past 4.12
-    // (resolutionStrategy in this repo is strict).
+    // Do not bump past 4.12 (resolutionStrategy in this repo is strict). The app itself also
+    // carries junit 4.12 (com.madgag.spongycastle:prov depends on it), so the release test APK
+    // leaves JUnit out and uses the app's copy: proguard-e2e.pro keeps it there.
     androidTestImplementation 'junit:junit:4.12'
+    androidTestImplementation 'com.github.wix-playground:ahbottomnavigation:3.3.0'
 }
 
-// Release minifyEnabled=true also minifies the instrumentation APK and
-// strips JUnit (NoClassDefFoundError: RunListener). Disable every
-// minify*AndroidTest* task, not only the exact R8 name.
-tasks.configureEach { task ->
-    if (task.name.toLowerCase().contains('androidtest') && task.name.toLowerCase().contains('minify')) {
-        task.enabled = false
+// The JVM unit tests of the crypto primitives (src/test/java/libs/security/crypto) run the UOV engine and the
+// ML-DSA engine too. They are C code, so the tests load them as a library for the machine of the build: the same
+// sources as libxamancrypto.so, made by scripts/crypto-vectors/build-uov-host-library.sh (it needs a C compiler
+// and the JNI headers of the JDK).
+// A machine without them still runs every other unit test: the build of the library can fail, and the UOV and
+// ML-DSA tests then SKIP with a clear line. With XAMAN_UOV_HOST_REQUIRED=1 (the CI workflow sets it) a missing
+// library fails these tests instead.
+def uovHostLibraryDir = new File(buildDir, 'uov-host')
+tasks.register('buildUovHostLibrary', Exec) {
+    def cryptoDir = new File(rootDir, '../ios/Xaman/Libs/Security/Crypto')
+    def script = new File(rootDir, '../scripts/crypto-vectors/build-uov-host-library.sh')
+    inputs.file(script)
+    inputs.file(new File(projectDir, 'src/main/cpp/xaman_crypto_jni.c'))
+    inputs.file(new File(projectDir, 'src/main/cpp/xaman_mldsa_jni.c'))
+    inputs.files(fileTree(cryptoDir) { include 'Uov.c', 'Uov.h', 'UovSymbols.h', 'vendor/pqov/**' })
+    // the same library holds the ML-DSA engine
+    inputs.files(fileTree(cryptoDir) { include 'Mldsa.c', 'Mldsa.h', 'MldsaConfig.h', 'vendor/mldsa-native/**' })
+    outputs.dir(uovHostLibraryDir)
+    // A build that failed leaves this folder empty (see doLast). Gradle would then take the empty folder as the
+    // result of these inputs, and skip the task as up to date in every later run on this machine, also after the
+    // cause (the C compiler, the selected Xcode) was repaired. So: up to date only when the library is there.
+    outputs.upToDateWhen { uovHostLibraryDir.listFiles()?.any { it.name.startsWith('libxamancrypto.') } ?: false }
+    environment 'JAVA_HOME', System.getProperty('java.home')
+    commandLine 'bash', script.absolutePath, uovHostLibraryDir.absolutePath
+    ignoreExitValue true
+    doLast {
+        if (executionResult.get().exitValue != 0) {
+            logger.warn('UOV HOST LIBRARY NOT BUILT (no C compiler or no JNI headers?): the UOV and ML-DSA unit tests '
+                    + 'will skip, or fail with XAMAN_UOV_HOST_REQUIRED=1. All other unit tests run.')
+            // no old library of an earlier build must be loaded in its place
+            delete fileTree(uovHostLibraryDir)
+        }
     }
 }
+tasks.withType(Test).configureEach {
+    dependsOn 'buildUovHostLibrary'
+    // The library is an input of the tests: a change of the C code must run them again. Without this line
+    // Gradle sees no changed class and reports the result of the old code as up to date.
+    inputs.files(fileTree(uovHostLibraryDir))
+    // the folder of the host library first, then the library path that the tests had before
+    systemProperty 'java.library.path', [uovHostLibraryDir.absolutePath, System.getProperty('java.library.path')].findAll { it }.join(File.pathSeparator)
+}
+
+// Do not disable the minify*AndroidTest* tasks: with minifyEnabled they also dex the test APK,
+// and without them the release test APK has no code ("code is missing" on install).
 
 apply from: file("../../node_modules/@react-native-community/cli-platform-android/native_modules.gradle"); applyNativeModulesAppBuildGradle(project)
 
@@ -375,4 +474,46 @@ apply from: file("../../node_modules/@react-native-community/cli-platform-androi
 configurations.all {
     exclude group: 'com.facebook.react', module: 'react-android'
     exclude group: 'com.facebook.react', module: 'hermes-android'
+
+    // expo-updates (code signing checks) asks for BouncyCastle jdk15to18 1.70; the app already ships
+    // jdk18on 1.76 (same classes). Keep one copy: duplicate classes fail the build.
+    resolutionStrategy.dependencySubstitution {
+        substitute module('org.bouncycastle:bcutil-jdk15to18') using module('org.bouncycastle:bcutil-jdk18on:1.76')
+        substitute module('org.bouncycastle:bcprov-jdk15to18') using module('org.bouncycastle:bcprov-jdk18on:1.76')
+    }
+}
+
+// expo-updates writes the embedded update manifest (id + commit time = build time) in
+// create<Variant>UpdatesResources. Gradle thinks it is up to date when the JS changed, so an
+// incremental build kept an old id and commit time next to a newer bundle. Always regenerate.
+tasks.matching { it.name.startsWith('create') && it.name.endsWith('UpdatesResources') }.configureEach {
+    outputs.upToDateWhen { false }
+}
+
+/* Crashlytics ==================================================================== */
+// Archive the release JS source map of every build outside the repo, to symbolicate Crashlytics JS stacks
+// (scripts/archive-sourcemap.sh, docs/crash-reporting.md). Fails the build when the map can't be archived.
+tasks.matching { it.name == 'createBundleReleaseJsAndAssets' }.configureEach { bundleTask ->
+    bundleTask.doLast {
+        def map = file("$buildDir/generated/sourcemaps/react/release/index.android.bundle.map")
+        exec {
+            commandLine '/bin/bash', "$rootDir/../scripts/archive-sourcemap.sh",
+                'android', canonicalVersionName, "${canonicalVersionCode}", map.absolutePath
+        }
+    }
+}
+
+// Upload NDK symbols after local release builds (skip with -PskipCrashlyticsSymbols, never on CI)
+afterEvaluate {
+    if (!System.getenv("CI") && !project.hasProperty('skipCrashlyticsSymbols')) {
+        ['assembleRelease', 'bundleRelease'].each { name ->
+            tasks.findByName(name)?.finalizedBy('uploadCrashlyticsSymbolFileRelease')
+        }
+    }
+}
+
+// The NDK symbol file reads the merged native libraries (unstrippedNativeLibsDir above). Declare that, or
+// Gradle's task validation fails the release build whenever the symbol task runs (seen on build 462).
+tasks.matching { it.name == 'generateCrashlyticsSymbolFileRelease' }.configureEach {
+    dependsOn 'mergeReleaseNativeLibs'
 }

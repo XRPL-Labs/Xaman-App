@@ -90,7 +90,7 @@ const styles = StyleService.create({
     uriTokenContainer: {
         paddingHorizontal: 5,
         paddingVertical: AppSizes.paddingExtraSml,
-        backgroundColor: '$light',
+        backgroundColor: '$tint',
     },
     nfTokenContainer: {
         paddingHorizontal: 0,
@@ -131,6 +131,9 @@ const styles = StyleService.create({
     signersContainer: {
         marginBottom: AppSizes.paddingSml,
     },
+    extraFieldsWarning: {
+        marginBottom: AppSizes.paddingSml,
+    },
     label: {
         fontFamily: AppFonts.subtext.family,
         fontSize: AppFonts.subtext.size,
@@ -148,6 +151,19 @@ const styles = StyleService.create({
         width: '100%',
         borderTopWidth: 1,
         borderTopColor: '$grey',
+    },
+    // Remit: the native amount on one line with its icon and name
+    remitNativeAmount: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    remitNativeCurrency: {
+        flexShrink: 1,
+        marginBottom: 0,
+        marginRight: AppSizes.paddingExtraSml,
+        backgroundColor: 'transparent',
+        borderColor: 'transparent',
     },
     amount: {
         fontFamily: AppFonts.base.familyMonoBold,
@@ -180,6 +196,66 @@ const styles = StyleService.create({
         fontFamily: AppFonts.base.familyMonoBold,
         fontWeight: '600',
         fontSize: AppFonts.subtext.size,
+        color: '$grey',
+    },
+    // the issuer of an amount, under the amount (AmountIssuer)
+    amountIssuer: {
+        alignSelf: 'stretch',
+        marginTop: AppSizes.paddingExtraSml,
+    },
+    amountIssuerLabel: {
+        fontFamily: AppFonts.subtext.family,
+        fontSize: AppFonts.subtext.size,
+        color: '$grey',
+        marginBottom: AppSizes.paddingExtraSml / 2,
+    },
+    // the regular account block, inside the box of the amount
+    amountIssuerAccount: {
+        borderRadius: 15,
+        paddingHorizontal: 0,
+        paddingVertical: 0,
+        marginBottom: 0,
+    },
+    // an issuer value that is no address
+    amountIssuerNoAddress: {
+        fontFamily: AppFonts.subtext.family,
+        fontSize: AppFonts.subtext.size,
+        fontWeight: 'bold',
+        color: '$red',
+    },
+    // a value as the sign request has it: the id of an MPT issuance, a value that is no address
+    amountIssuerRaw: {
+        fontFamily: AppFonts.base.familyMonoBold,
+        fontWeight: '600',
+        fontSize: AppFonts.small.size,
+        color: '$textPrimary',
+        marginBottom: AppSizes.paddingExtraSml / 2,
+    },
+    amountIssuerAny: {
+        fontFamily: AppFonts.subtext.family,
+        fontSize: AppFonts.subtext.size,
+        fontWeight: 'bold',
+        color: '$textPrimary',
+    },
+    // the token of a review: icon, code and name. In line with the account block under it.
+    tokenDetails: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 7,
+        marginBottom: AppSizes.paddingSml,
+    },
+    tokenDetailsText: {
+        flex: 1,
+        paddingLeft: 10,
+    },
+    tokenDetailsCode: {
+        fontFamily: AppFonts.base.familyBold,
+        fontSize: AppFonts.base.size,
+        color: '$textPrimary',
+    },
+    tokenDetailsName: {
+        fontFamily: AppFonts.subtext.family,
+        fontSize: AppFonts.small.size,
         color: '$grey',
     },
     logo: {

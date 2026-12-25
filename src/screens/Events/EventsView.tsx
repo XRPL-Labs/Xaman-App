@@ -15,25 +15,29 @@ import { AccountModel, CoreModel } from '@store/models';
 // Constants/Helpers
 import AppConfig from '@common/constants/config';
 import { AppScreens } from '@common/constants';
+import { glassTabBarHeight } from '@common/helpers/glassTabBar';
 import { Toast } from '@common/helpers/interface';
 import { Navigator } from '@common/helpers/navigator';
+import { requestAssetsCategory } from '@common/helpers/assetsCategoryRequest';
+import { NFTKind, nftKindOfNetwork } from '@common/utils/nft';
 
 // Parses
 import type { AccountTxTransaction } from '@common/libs/ledger/types/methods/accountTx';
 import { LedgerObjectFactory, TransactionFactory } from '@common/libs/ledger/factory';
 import { TransactionTypes, LedgerEntryTypes } from '@common/libs/ledger/types/enums';
-import { MPToken, NFTokenOffer } from '@common/libs/ledger/objects';
+import { NFTokenOffer } from '@common/libs/ledger/objects';
 import { Payload } from '@common/libs/payload';
 
 import { LedgerObjects } from '@common/libs/ledger/objects/types';
 import { LedgerMarker } from '@common/libs/ledger/types/common';
 import { Transactions } from '@common/libs/ledger/transactions/types';
-import { LedgerEntry } from '@common/libs/ledger/types/ledger';
+import { LedgerEntry, MPToken as MPTokenEntry } from '@common/libs/ledger/types/ledger';
 
 import { MixingTypes } from '@common/libs/ledger/mixin/types';
 import { FilterProps } from '@screens/Modal/FilterEvents/EventsFilterModal';
 
 import ResolverService from '@services/ResolverService';
+import NetworkService from '@services/NetworkService';
 
 import {
     AccountService,
@@ -55,9 +59,13 @@ import { EventsFilterModalProps } from '@screens/Modal/FilterEvents';
 
 import { DataSourceItem, RowItemType } from '@components/Modules/EventsList/EventsList';
 
-import { AppStyles } from '@theme';
+import { ASSETS_CATEGORY } from '@screens/Overlay/SwitchAssetCategory/types';
+
+import { AppSizes, AppStyles } from '@theme';
 import styles from './styles';
+import OwnedNFTsBlock from './OwnedNFTsBlock';
 import { isRegularKeyForDestination, shouldLookupAdvisorySender } from './shouldHideAdvisoryEvent';
+import { shouldFetchNextEventPage } from './loadMoreGuard';
 
 /* types ==================================================================== */
 export interface Props {
@@ -81,13 +89,22 @@ export interface State {
     pendingRequests: Array<Payload | NFTokenOffer>;
     dataSource: Array<DataSourceItem>;
     isFiltering: boolean;
+    /** issue 829: the NFTs of the account, for the block on the "Owned" tab; undefined: not known */
+    ownedNFTs?: { account: string; count: number; more: boolean; kind: NFTKind };
 }
+
+/** The count of the NFTs for the "Owned" tab, with the network that gave it. */
+type OwnedNFTsAnswer = { networkKey: string; ownedNFTs: State['ownedNFTs'] };
+
+/** How long the list of the "Owned" tab waits for the count of the NFTs, so the two come together. */
+const OWNED_NFTS_WAIT_MS = 1000;
 
 enum EventSections {
     ALL = 'ALL',
     PLANNED = 'PLANNED',
     REQUESTS = 'REQUESTS',
     OWNED = 'OWNED',
+    AUTHORISATIONS = 'AUTHORISATIONS',
 }
 
 enum DataSourceType {
@@ -99,8 +116,25 @@ enum DataSourceType {
 
 /* Cache ==================================================================== */
 
-// console.log('eventscache')
-const EventCache: Record<string, any> = {};
+const EventCache = new Map<string, Promise<any>>();
+
+// Cache the pending lookup too, so rows on the same page do not all fetch it.
+const getEventLedgerData = (request: { command: string; ledger_index?: number | string; mpt_issuance?: string }) => {
+    const network = NetworkService.getNetwork();
+    const key = JSON.stringify([network.id?.toString() || network.key, NetworkService.getConnectedEndpoint(),
+        request.command, request.ledger_index, request.mpt_issuance]);
+    const cached = EventCache.get(key);
+    if (cached) return cached;
+    const lookup = LedgerService.getLedgerEntry(request).then((response) => {
+        if (!response || typeof response !== 'object' || 'error' in response) EventCache.delete(key);
+        return response;
+    }).catch((error) => {
+        EventCache.delete(key);
+        throw error;
+    });
+    EventCache.set(key, lookup);
+    return lookup;
+};
 
 /* Component ==================================================================== */
 class EventsView extends Component<Props, State> {
@@ -110,6 +144,7 @@ class EventsView extends Component<Props, State> {
     private isScreenVisible: boolean;
     private navigationListener: EventSubscription | undefined;
     private isLoadingMoreDebouncedTimer?: ReturnType<typeof setTimeout>;
+    private segmentButtons = React.createRef<SegmentButtons>();
 
     static options() {
         return {
@@ -159,16 +194,22 @@ class EventsView extends Component<Props, State> {
             isLoadingMore,
             isLoadingMoreDebounced,
             filters,
+            activeSection,
+            plannedTransactions,
+            ownedNFTs,
         } = this.state;
         const { timestamp } = this.props;
 
         return (
+            !isEqual(nextState.ownedNFTs, ownedNFTs) ||
             !isEqual(nextState.dataSource, dataSource) ||
             !isEqual(nextState.isLoading, isLoading) ||
             !isEqual(nextState.isLoadingMore, isLoadingMore) ||
             !isEqual(nextState.isLoadingMoreDebounced, isLoadingMoreDebounced) ||
             !isEqual(nextState.canLoadMore, canLoadMore) ||
-            !isEqual(nextState.account, account) ||
+            nextState.account !== account ||
+            nextState.activeSection !== activeSection ||
+            this.hasAuthorisations(nextState.plannedTransactions) !== this.hasAuthorisations(plannedTransactions) ||
             !isEqual(nextState.filters, filters) ||
             !isEqual(nextProps.timestamp, timestamp)
         );
@@ -179,7 +220,8 @@ class EventsView extends Component<Props, State> {
 
         // console.log('appeared')
         this.isScreenVisible = true;
-        
+        this.segmentButtons.current?.revealActive();
+
         // check if we need to reload the screen
         if (this.forceReload) {
             // console.log('reloading')
@@ -239,9 +281,51 @@ class EventsView extends Component<Props, State> {
                 lastMarker: undefined,
                 canLoadMore: true,
                 isLoading: true,
+                ownedNFTs: undefined,
             },
             this.updateDataSource,
         );
+    };
+
+    /**
+     * The count of the NFTs of the account for the block on the "Owned" tab (issue 829): one request to
+     * the ledger. An answer for another account or network than the one on screen now is dropped.
+     */
+    loadOwnedNFTs = (): Promise<OwnedNFTsAnswer | undefined> => {
+        const { account } = this.state;
+
+        if (!account?.isValid()) {
+            return Promise.resolve(undefined);
+        }
+
+        const { address } = account;
+        const network = NetworkService.getNetwork();
+        const kind = nftKindOfNetwork(network);
+
+        return LedgerService.getAccountNFTCount(address)
+            .then((result) => ({
+                networkKey: network.key,
+                ownedNFTs: result ? { account: address, kind, ...result } : undefined,
+            }))
+            .catch(() => {
+                // not known: no block
+                return undefined;
+            });
+    };
+
+    /** The answer is for the account and the network that are on the screen now. */
+    isOwnedNFTsAnswerCurrent = (answer: OwnedNFTsAnswer, address: string): boolean => {
+        const { account: current } = this.state;
+
+        const sameAccount = !!current?.isValid() && current.address === address;
+
+        return sameAccount && NetworkService.getNetwork()?.key === answer.networkKey;
+    };
+
+    /** To the NFTs of the account on Home. */
+    onOwnedNFTsPress = () => {
+        requestAssetsCategory(ASSETS_CATEGORY.NFTs);
+        Navigator.navigateToTab('Home');
     };
 
     onCoreSettingsUpdate = (_coreSettings: CoreModel, changes: Partial<CoreModel>) => {
@@ -328,12 +412,11 @@ class EventsView extends Component<Props, State> {
                 if (r[ri]?.LedgerEntryType === 'Credential') {
                     if (r[ri]?.PreviousTxnLgrSeq) {
                         try {
-                            const o = EventCache?.[r[ri].PreviousTxnLgrSeq] ?? await LedgerService.getLedgerEntry({
+                            const o = await getEventLedgerData({
                                 command: 'ledger',
                                 ledger_index: r[ri].PreviousTxnLgrSeq,
                             });
                             const { close_time_iso } = (o as any)?.ledger || {};
-                            Object.assign(EventCache, { [r[ri].PreviousTxnLgrSeq]: o });
                             Object.assign(r[ri], {
                                 Date: close_time_iso,
                             });
@@ -346,21 +429,16 @@ class EventsView extends Component<Props, State> {
                 if (r[ri]?.LedgerEntryType === 'MPToken') {
                     try {
                         const [issuance, ledger] = await Promise.all([
-                            EventCache?.[(r[ri] as unknown as MPToken)?.MPTokenIssuanceID] ??
-                            LedgerService.getLedgerEntry({
+                            getEventLedgerData({
                                 command: 'ledger_entry',
                                 ledger_index: 'validated',
-                                mpt_issuance: (r[ri] as unknown as MPToken)?.MPTokenIssuanceID,
+                                mpt_issuance: (r[ri] as MPTokenEntry)?.MPTokenIssuanceID,
                             }),
-                            EventCache?.[r[ri].PreviousTxnLgrSeq] ??
-                            LedgerService.getLedgerEntry({
+                            getEventLedgerData({
                                 command: 'ledger',
                                 ledger_index: r[ri].PreviousTxnLgrSeq,
                             }),
                         ]);
-
-                        Object.assign(EventCache, { [(r[ri] as unknown as MPToken)?.MPTokenIssuanceID]: issuance });
-                        Object.assign(EventCache, { [r[ri].PreviousTxnLgrSeq]: ledger });
 
                         const { close_time_iso } = (ledger as any)?.ledger || {};
                         if (close_time_iso) {
@@ -605,6 +683,11 @@ class EventsView extends Component<Props, State> {
                                 }
                             }
 
+                            // These rows will not be displayed, so do not load their MPT details.
+                            if (typeof transaction.meta !== 'object' ||
+                                !['tesSUCCESS', 'tecHOOK_REJECTED'].includes(transaction.meta?.TransactionResult) ||
+                                blocked) return null;
+
                             const mptTokenAuth =
                                 transaction?.tx?.TransactionType === 'MPTokenAuthorize' &&
                                     transaction.tx?.MPTokenIssuanceID
@@ -623,24 +706,18 @@ class EventsView extends Component<Props, State> {
                                     : null;
 
                             if (mptTokenAuth || mptTokenPayment) {                                
-                                const o = EventCache?.[mptTokenAuth || mptTokenPayment] ??
-                                    await LedgerService.getLedgerEntry({
-                                        command: 'ledger_entry',
-                                        ledger_index: 'validated',
-                                        mpt_issuance: mptTokenAuth || mptTokenPayment,
-                                    });
-                                Object.assign(EventCache, { [mptTokenAuth || mptTokenPayment]: o });
+                                const o = await getEventLedgerData({
+                                    command: 'ledger_entry',
+                                    ledger_index: 'validated',
+                                    mpt_issuance: mptTokenAuth || mptTokenPayment,
+                                });
                                 if (!transaction.meta?._attachments) {
                                     Object.assign(transaction.meta, { _attachments: {} });
                                 }
                                 Object.assign(transaction.meta._attachments, { MPTokenIssuance: o?.node });
                             }
 
-                            return typeof transaction.meta === 'object' &&
-                                (
-                                    transaction?.meta.TransactionResult === 'tesSUCCESS' ||
-                                    transaction?.meta.TransactionResult === 'tecHOOK_REJECTED'
-                                ) && !blocked ? transaction : null;
+                            return transaction;
                         }),
                     )).filter(t => t !== null) as AccountTxTransaction[];
                     // await Promise.all(
@@ -693,7 +770,7 @@ class EventsView extends Component<Props, State> {
     loadMore = async (forced = false) => {
         //            ^^ danger: called elsewhere natively by RN adds {distanceFromEnd: float} so must be
         //               not only truthy but also boolean
-        const { canLoadMore, filters, searchText, isLoadingMore, isLoading, activeSection } = this.state;
+        const { canLoadMore, filters, searchText, isLoadingMore, isLoading, activeSection, lastMarker } = this.state;
 
         // console.log('-- load more',  new Date(), {
         //     canLoadMore,
@@ -706,10 +783,20 @@ class EventsView extends Component<Props, State> {
         }
 
         // console.log('loadingmore', canLoadMore, isLoadingMore)
-        if (!forced || typeof forced !== 'boolean') {
-            // only force return if NOT forced (if forced continue)
-            // or if FORCED but forced isn't bool (see fn enter comment)
-            if (isLoading || isLoadingMore || !canLoadMore || activeSection !== EventSections.ALL) return;
+        // only force return if NOT forced (if forced continue)
+        // or if FORCED but forced isn't bool (see fn enter comment)
+        // lastMarker: ignore empty-list onEndReached before the first page exists
+        if (
+            !shouldFetchNextEventPage({
+                forced,
+                isLoading,
+                isLoadingMore,
+                canLoadMore,
+                hasMarker: !!lastMarker,
+                isAllSection: activeSection === EventSections.ALL,
+            })
+        ) {
+            return;
         }
         // console.log('loadingmoremore', forced)
         
@@ -753,7 +840,6 @@ class EventsView extends Component<Props, State> {
                         LedgerEntryTypes.Check,
                         LedgerEntryTypes.Ticket,
                         LedgerEntryTypes.PayChannel,
-                        LedgerEntryTypes.Delegate,
                         LedgerEntryTypes.Credential,
                         LedgerEntryTypes.Cron,
                         // LedgerEntryTypes.Vault, // Vault is in OWNED, not PLANNED
@@ -879,6 +965,9 @@ class EventsView extends Component<Props, State> {
                 ['Date'],
             );
             items = [...openRequestObjects , ...pendingRequests];
+        } else if (activeSection === EventSections.AUTHORISATIONS) {
+            items = orderBy(filter(plannedTransactions, (item) => item.Type === LedgerEntryTypes.Delegate),
+                ['Account', 'Authorize']);
         } else if (activeSection === EventSections.OWNED) {
             const ownedObjects = orderBy(
                 filter(plannedTransactions, (p) => {
@@ -954,6 +1043,19 @@ class EventsView extends Component<Props, State> {
 
         BackendService.ping();
 
+        // The block of the NFTs (issue 829) comes on the screen together with the list: a block that
+        // comes after the list moves the list down. An answer that takes long does not hold the list: it
+        // shows its block when it is there.
+        const { account: countedAccount } = this.state;
+        const countedAddress = countedAccount?.isValid() ? countedAccount.address : '';
+        let ownedLate = false;
+        const ownedCount = activeSection === EventSections.OWNED ? this.loadOwnedNFTs() : undefined;
+        ownedCount?.then((answer) => {
+            if (ownedLate && answer && this.isOwnedNFTsAnswerCurrent(answer, countedAddress)) {
+                this.setState({ ownedNFTs: answer.ownedNFTs });
+            }
+        });
+
         switch (activeSection) {
             case EventSections.ALL:
                 sourceTypes = [DataSourceType.TRANSACTIONS, DataSourceType.PENDING_REQUESTS];
@@ -965,6 +1067,7 @@ class EventsView extends Component<Props, State> {
                 sourceTypes = [DataSourceType.PENDING_REQUESTS];
                 break;
             case EventSections.OWNED:
+            case EventSections.AUTHORISATIONS:
                 sourceTypes = [DataSourceType.PLANNED_TRANSACTIONS];
                 break;
             default:
@@ -1004,7 +1107,26 @@ class EventsView extends Component<Props, State> {
             }
         }
 
-        this.setState({ isLoading: false });
+        let owned: Pick<State, 'ownedNFTs'> | undefined;
+        if (ownedCount) {
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            const answer = await Promise.race([
+                ownedCount,
+                new Promise<'late'>((resolve) => {
+                    timer = setTimeout(() => resolve('late'), OWNED_NFTS_WAIT_MS);
+                }),
+            ]);
+            if (timer) {
+                clearTimeout(timer);
+            }
+            if (answer === 'late') {
+                ownedLate = true;
+            } else if (answer && this.isOwnedNFTsAnswerCurrent(answer, countedAddress)) {
+                owned = { ownedNFTs: answer.ownedNFTs };
+            }
+        }
+
+        this.setState({ isLoading: false, ...owned });
 
         // apply any new search and filter to the new sources
         if (searchText) {
@@ -1016,12 +1138,39 @@ class EventsView extends Component<Props, State> {
         }
     };
 
+    hasAuthorisations = (items?: State['plannedTransactions']) => {
+        const { plannedTransactions } = this.state;
+        return (items || plannedTransactions).some((item) => item.Type === LedgerEntryTypes.Delegate);
+    };
+
     applyDefaults = () => {
-        const { transactions, pendingRequests, plannedTransactions } = this.state;
+        const { transactions, pendingRequests, plannedTransactions, activeSection } = this.state;
+
+        if (activeSection === EventSections.AUTHORISATIONS && !this.hasAuthorisations(plannedTransactions)) {
+            this.setState({ activeSection: EventSections.ALL }, this.applyDefaults);
+            return;
+        }
 
         this.setState({
             dataSource: this.buildDataSource(transactions, pendingRequests, plannedTransactions),
         });
+    };
+
+    sectionButtons = () => {
+        const { activeSection } = this.state;
+        const buttons = [
+            { label: Localize.t('events.eventTypeAll'), value: EventSections.ALL },
+            { label: Localize.t('events.eventTypePlanned'), value: EventSections.PLANNED },
+            { label: Localize.t('events.eventTypeRequests'), value: EventSections.REQUESTS },
+            { label: Localize.t('events.eventTypeOwned'), value: EventSections.OWNED },
+        ];
+        if (this.hasAuthorisations() || activeSection === EventSections.AUTHORISATIONS) {
+            buttons.push({
+                label: Localize.t('delegation.authorisations'),
+                value: EventSections.AUTHORISATIONS,
+            });
+        }
+        return buttons;
     };
 
     applyFilters = (paramFilters?: FilterProps | boolean) => {
@@ -1041,7 +1190,7 @@ class EventsView extends Component<Props, State> {
 
         // console.log('ap1')
 
-        if (activeSection === EventSections.REQUESTS) {
+        if (activeSection === EventSections.REQUESTS || activeSection === EventSections.AUTHORISATIONS) {
             this.setState({
                 dataSource: this.buildDataSource(transactions, pendingRequests, plannedTransactions),
             });
@@ -1138,6 +1287,7 @@ class EventsView extends Component<Props, State> {
                         TransactionTypes.AMMDelete,
                         TransactionTypes.AMMDeposit,
                         TransactionTypes.AMMWithdraw,
+                        TransactionTypes.AMMClawback,
                         TransactionTypes.AMMBid,
                         TransactionTypes.AMMVote,
                     ];
@@ -1162,6 +1312,7 @@ class EventsView extends Component<Props, State> {
                         TransactionTypes.TicketCreate,
                         TransactionTypes.DepositPreauth,
                         TransactionTypes.AccountDelete,
+                        TransactionTypes.LedgerStateFix,
                         TransactionTypes.NFTokenAcceptOffer,
                         TransactionTypes.NFTokenBurn,
                         TransactionTypes.NFTokenCancelOffer,
@@ -1304,7 +1455,9 @@ class EventsView extends Component<Props, State> {
         });
 
         const plannedTransactionFilter = new Fuse(plannedTransactions, {
-            keys: [
+            keys: activeSection === EventSections.AUTHORISATIONS ? [
+                'Account', 'Authorize', 'Permissions.Permission.PermissionValue',
+            ] : [
                 'Account.address',
                 'Account.tag',
                 'Destination.address',
@@ -1324,7 +1477,8 @@ class EventsView extends Component<Props, State> {
         if (activeSection === EventSections.ALL) {
             newPendingRequests = flatMap(payloadFilter.search(text), 'item');
             newTransactions = flatMap(transactionFilter.search(text), 'item');
-        } else if (activeSection === EventSections.PLANNED) {
+        } else if (activeSection === EventSections.PLANNED ||
+            activeSection === EventSections.AUTHORISATIONS) {
             newPlannedTransactions = flatMap(plannedTransactionFilter.search(text), 'item');
         } else if (activeSection === EventSections.REQUESTS) {
             newPendingRequests = flatMap(payloadFilter.search(text), 'item');
@@ -1411,7 +1565,12 @@ class EventsView extends Component<Props, State> {
                     source={
                         StyleService.getImageIfLightModeIfDarkMode('BackgroundShapesLight', 'BackgroundShapes')
                     }
-                    style={[AppStyles.contentContainer, AppStyles.padding]}
+                    style={[
+                        AppStyles.contentContainer,
+                        AppStyles.padding,
+                        // the glass tab bar covers the end of the screen: keep the centre above it
+                        glassTabBarHeight > 0 && { paddingBottom: AppSizes.padding + glassTabBarHeight },
+                    ]}
                 >
                     <Image style={AppStyles.emptyIcon} source={StyleService.getImage('ImageNoEvents')} />
                     <Spacer size={10} />
@@ -1443,7 +1602,7 @@ class EventsView extends Component<Props, State> {
             return null;
         }
 
-        if (activeSection === EventSections.OWNED) {
+        if (activeSection === EventSections.OWNED || activeSection === EventSections.AUTHORISATIONS) {
             return null;
         }
 
@@ -1460,6 +1619,7 @@ class EventsView extends Component<Props, State> {
             isLoadingMoreDebounced,
             canLoadMore,
             isFiltering,
+            ownedNFTs,
             // filters,
         } = this.state;
         const { timestamp } = this.props;
@@ -1467,6 +1627,15 @@ class EventsView extends Component<Props, State> {
         if (!account) {
             return this.renderEmptyAccount();
         }
+
+        // issue 829: the NFTs of this account, on the "Owned" tab only
+        const showOwnedNFTs =
+            activeSection === EventSections.OWNED &&
+            !!ownedNFTs &&
+            // more without a count: the account has NFTs, their number is not known
+            (ownedNFTs.count > 0 || ownedNFTs.more) &&
+            account.isValid() &&
+            ownedNFTs.account === account.address;
 
         return (
             <View testID="events-tab-view" style={AppStyles.tabContainer}>
@@ -1476,7 +1645,7 @@ class EventsView extends Component<Props, State> {
                         text: Localize.t('global.events'),
                         textStyle: AppStyles.h3,
                     }}
-                    rightComponent={{
+                    rightComponent={activeSection === EventSections.AUTHORISATIONS ? undefined : {
                         icon: 'IconFilter',
                         iconSize: 25,
                         iconStyle: styles.filterIcon,
@@ -1493,6 +1662,7 @@ class EventsView extends Component<Props, State> {
                 />
                 {/* <Text>{ activeSection}</Text> */}
                 <SegmentButtons
+                    ref={this.segmentButtons}
                     activeButton={activeSection}
                     key={`eventsview-segmentbuttons-${timestamp}`}
                     containerStyle={[
@@ -1500,24 +1670,7 @@ class EventsView extends Component<Props, State> {
                         AppStyles.marginTopNegativeSml,
                         AppStyles.leftSelf,
                     ]}
-                    buttons={[
-                        {
-                            label: Localize.t('events.eventTypeAll'),
-                            value: EventSections.ALL,
-                        },
-                        {
-                            label: Localize.t('events.eventTypePlanned'),
-                            value: EventSections.PLANNED,
-                        },
-                        {
-                            label: Localize.t('events.eventTypeRequests'),
-                            value: EventSections.REQUESTS,
-                        },
-                        {
-                            label: Localize.t('events.eventTypeOwned'),
-                            value: EventSections.OWNED,
-                        },
-                    ]}
+                    buttons={this.sectionButtons()}
                     onItemPress={this.onSectionChange}
                 />
                 {/* <Text>{isLoadingMore && 'isloadingmore'}</Text> */}
@@ -1529,13 +1682,23 @@ class EventsView extends Component<Props, State> {
                 ]}>
                     {this.renderListHeader()}
                 </View>
+                {showOwnedNFTs && (
+                    <OwnedNFTsBlock
+                        count={ownedNFTs.count}
+                        more={ownedNFTs.more}
+                        kind={ownedNFTs.kind}
+                        onPress={this.onOwnedNFTsPress}
+                    />
+                )}
                 <EventsList
                     account={account}
                     key={`eventsview-eventslist-${timestamp}`}
                     // headerComponent={this.renderListHeader}
                     dataSource={dataSource}
                     isLoading={isLoading}
-                    isFiltering={isFiltering}
+                    isFiltering={activeSection === EventSections.AUTHORISATIONS ? false : isFiltering}
+                    // the block of the NFTs is information: no "nothing to show" under it
+                    hideEmptyText={showOwnedNFTs}
                     // forceFullLoader={isFiltering && dataSource.length === 0}
                     isVisible={this.isScreenVisible}
                     isLoadingMore={isLoadingMore || (isLoadingMoreDebounced && canLoadMore)}

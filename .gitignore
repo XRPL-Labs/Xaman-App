@@ -2,6 +2,13 @@
 #
 .DS_Store
 
+# monorepo
+backend/
+
+# Pull-request screenshots. Keep them on the fix branch so the writeup links work.
+# Do not merge this folder into a release branch or into main.
+repro/
+
 # Xcode
 #
 build/
@@ -73,10 +80,16 @@ src/.vscode/settings.json
 
 #others
 e2e/artifacts*/
+# Xaman API key + secret for the e2e scenarios that need a real sign request (e2e/helpers/signRequests.js)
+.e2e-xaman-api.json
 
 # local agent / session notes
 **/.claude/
 SESSION-HANDOFF.md
+AGENTS.md
+
+# Local device/simulator build trees (ios/build-device-*, ios/build-sim-*, …)
+ios/build-*/
 
 # Temporary files created by Metro to check the health of the file watcher
 .metro-health-check*
@@ -88,3 +101,8 @@ scripts/imageprepare-app/*/*
 android/app/libs/*.aar
 
 .claude_session
+
+# private keys never belong in the repo (the over-the-air signing key lives on the build machine only)
+*.pem
+!certs/ota-certificate.pem
+!certs/ota-root-certificate.pem

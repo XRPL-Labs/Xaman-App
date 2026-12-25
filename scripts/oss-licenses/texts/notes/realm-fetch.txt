@@ -1,0 +1,3 @@
+@realm/fetch has no licence field and no licence file of its own.
+
+It is published from the Realm JavaScript repository (https://github.com/realm/realm-js, packages/fetch). The licence of that repository is the Apache License, Version 2.0.

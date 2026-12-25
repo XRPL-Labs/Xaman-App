@@ -1,0 +1,234 @@
+{
+ "note": "Xahau Testnet, throwaway accounts, 2026-12-07T22:28:23.860Z: a token escrow of 5 ESC of each holder. HL is the low account of its line to ISS, HH the high account. Read from validated ledger 14725010.",
+ "network": "xahau",
+ "accounts": [
+  {
+   "label": "HL",
+   "address": "rMo2Qzu1qvMqd8Ujcq7GZKdDFiMkmb83vF",
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ESC",
+     "state": {
+      "Balance": {
+       "currency": "ESC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "Flags": 65536,
+      "HighLimit": {
+       "currency": "ESC",
+       "issuer": "rQfDTtnXf4AzAZBdo9y6GbKpiouL4dxNpR",
+       "value": "0"
+      },
+      "HighNode": "0",
+      "LedgerEntryType": "RippleState",
+      "LockCount": 1,
+      "LockedBalance": {
+       "currency": "ESC",
+       "issuer": "rQfDTtnXf4AzAZBdo9y6GbKpiouL4dxNpR",
+       "value": "5"
+      },
+      "LowLimit": {
+       "currency": "ESC",
+       "issuer": "rMo2Qzu1qvMqd8Ujcq7GZKdDFiMkmb83vF",
+       "value": "1000"
+      },
+      "LowNode": "0",
+      "PreviousTxnID": "1607691739BD74888EEC42221F9A3245C1B4D94E54AF6BFDD49230162C17A3FE",
+      "PreviousTxnLgrSeq": 14725006,
+      "index": "695AE4165D63165DB9A9CBD061B046F919A19C35C30FE11297B0689E73604D96"
+     },
+     "ledgerLine": {
+      "account": "rQfDTtnXf4AzAZBdo9y6GbKpiouL4dxNpR",
+      "balance": "100",
+      "currency": "ESC",
+      "limit": "1000",
+      "limit_peer": "0",
+      "lock_count": 1,
+      "locked_balance": "5",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "label": "HH",
+   "address": "rQENk6zNAdzADkQiWXZy4RYVzjiwxueFVA",
+   "lines": [
+    {
+     "peer": "ISS",
+     "currency": "ESC",
+     "state": {
+      "Balance": {
+       "currency": "ESC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-100"
+      },
+      "Flags": 131072,
+      "HighLimit": {
+       "currency": "ESC",
+       "issuer": "rQENk6zNAdzADkQiWXZy4RYVzjiwxueFVA",
+       "value": "1000"
+      },
+      "HighNode": "0",
+      "LedgerEntryType": "RippleState",
+      "LockCount": 1,
+      "LockedBalance": {
+       "currency": "ESC",
+       "issuer": "rQfDTtnXf4AzAZBdo9y6GbKpiouL4dxNpR",
+       "value": "-5"
+      },
+      "LowLimit": {
+       "currency": "ESC",
+       "issuer": "rQfDTtnXf4AzAZBdo9y6GbKpiouL4dxNpR",
+       "value": "0"
+      },
+      "LowNode": "0",
+      "PreviousTxnID": "EE38846601284CFE85F9C9746EB65F1FBED320655B00C3857483AC058E551C20",
+      "PreviousTxnLgrSeq": 14725009,
+      "index": "2ADFF25E543EA43C7FCB4EC7CAEE15339C900B32D5790F569E6100133F42C670"
+     },
+     "ledgerLine": {
+      "account": "rQfDTtnXf4AzAZBdo9y6GbKpiouL4dxNpR",
+      "balance": "100",
+      "currency": "ESC",
+      "limit": "1000",
+      "limit_peer": "0",
+      "lock_count": 1,
+      "locked_balance": "5",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  },
+  {
+   "label": "ISS",
+   "address": "rQfDTtnXf4AzAZBdo9y6GbKpiouL4dxNpR",
+   "lines": [
+    {
+     "peer": "HL",
+     "currency": "ESC",
+     "state": {
+      "Balance": {
+       "currency": "ESC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "100"
+      },
+      "Flags": 65536,
+      "HighLimit": {
+       "currency": "ESC",
+       "issuer": "rQfDTtnXf4AzAZBdo9y6GbKpiouL4dxNpR",
+       "value": "0"
+      },
+      "HighNode": "0",
+      "LedgerEntryType": "RippleState",
+      "LockCount": 1,
+      "LockedBalance": {
+       "currency": "ESC",
+       "issuer": "rQfDTtnXf4AzAZBdo9y6GbKpiouL4dxNpR",
+       "value": "5"
+      },
+      "LowLimit": {
+       "currency": "ESC",
+       "issuer": "rMo2Qzu1qvMqd8Ujcq7GZKdDFiMkmb83vF",
+       "value": "1000"
+      },
+      "LowNode": "0",
+      "PreviousTxnID": "1607691739BD74888EEC42221F9A3245C1B4D94E54AF6BFDD49230162C17A3FE",
+      "PreviousTxnLgrSeq": 14725006,
+      "index": "695AE4165D63165DB9A9CBD061B046F919A19C35C30FE11297B0689E73604D96"
+     },
+     "ledgerLine": {
+      "account": "rMo2Qzu1qvMqd8Ujcq7GZKdDFiMkmb83vF",
+      "balance": "-100",
+      "currency": "ESC",
+      "limit": "0",
+      "limit_peer": "1000",
+      "lock_count": 1,
+      "locked_balance": "5",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    },
+    {
+     "peer": "HH",
+     "currency": "ESC",
+     "state": {
+      "Balance": {
+       "currency": "ESC",
+       "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+       "value": "-100"
+      },
+      "Flags": 131072,
+      "HighLimit": {
+       "currency": "ESC",
+       "issuer": "rQENk6zNAdzADkQiWXZy4RYVzjiwxueFVA",
+       "value": "1000"
+      },
+      "HighNode": "0",
+      "LedgerEntryType": "RippleState",
+      "LockCount": 1,
+      "LockedBalance": {
+       "currency": "ESC",
+       "issuer": "rQfDTtnXf4AzAZBdo9y6GbKpiouL4dxNpR",
+       "value": "-5"
+      },
+      "LowLimit": {
+       "currency": "ESC",
+       "issuer": "rQfDTtnXf4AzAZBdo9y6GbKpiouL4dxNpR",
+       "value": "0"
+      },
+      "LowNode": "0",
+      "PreviousTxnID": "EE38846601284CFE85F9C9746EB65F1FBED320655B00C3857483AC058E551C20",
+      "PreviousTxnLgrSeq": 14725009,
+      "index": "2ADFF25E543EA43C7FCB4EC7CAEE15339C900B32D5790F569E6100133F42C670"
+     },
+     "ledgerLine": {
+      "account": "rQENk6zNAdzADkQiWXZy4RYVzjiwxueFVA",
+      "balance": "-100",
+      "currency": "ESC",
+      "limit": "0",
+      "limit_peer": "1000",
+      "lock_count": 1,
+      "locked_balance": "5",
+      "no_ripple": false,
+      "no_ripple_peer": false,
+      "quality_in": 0,
+      "quality_out": 0
+     }
+    }
+   ]
+  }
+ ],
+ "escrows": [
+  {
+   "owner": "HL",
+   "hash": "1607691739BD74888EEC42221F9A3245C1B4D94E54AF6BFDD49230162C17A3FE",
+   "result": "tesSUCCESS",
+   "Amount": {
+    "currency": "ESC",
+    "issuer": "rQfDTtnXf4AzAZBdo9y6GbKpiouL4dxNpR",
+    "value": "5"
+   }
+  },
+  {
+   "owner": "HH",
+   "hash": "EE38846601284CFE85F9C9746EB65F1FBED320655B00C3857483AC058E551C20",
+   "result": "tesSUCCESS",
+   "Amount": {
+    "currency": "ESC",
+    "issuer": "rQfDTtnXf4AzAZBdo9y6GbKpiouL4dxNpR",
+    "value": "5"
+   }
+  }
+ ]
+}

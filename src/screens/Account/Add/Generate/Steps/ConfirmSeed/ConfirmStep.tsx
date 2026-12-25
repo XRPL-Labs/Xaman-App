@@ -17,7 +17,6 @@ import { AppStyles } from '@theme';
 import styles from './styles';
 
 import { StepsContext } from '../../Context';
-import { Navigator } from '@common/helpers/navigator';
 /* types ==================================================================== */
 export interface Props {}
 

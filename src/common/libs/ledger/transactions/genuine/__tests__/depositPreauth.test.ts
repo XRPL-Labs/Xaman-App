@@ -74,6 +74,38 @@ describe('DepositPreauth', () => {
                 const info = new DepositPreauthInfo(instanceUnauthorize, {} as any);
                 expect(info.getEventsLabel()).toEqual(Localize.t('events.unauthorizeDeposit'));
             });
+            it('should return a label, not the type name, for credentials only', () => {
+                const authorize = new MixedDepositPreauth(
+                    { ...tx, Authorize: undefined, Unauthorize: undefined, UnauthorizeCredentials: undefined },
+                    meta,
+                );
+                const unauthorize = new MixedDepositPreauth(
+                    { ...tx, Authorize: undefined, Unauthorize: undefined, AuthorizeCredentials: undefined },
+                    meta,
+                );
+                expect(new DepositPreauthInfo(authorize, {} as any).getEventsLabel()).toEqual(
+                    Localize.t('events.authorizeDeposit'),
+                );
+                expect(new DepositPreauthInfo(unauthorize, {} as any).getEventsLabel()).toEqual(
+                    Localize.t('events.unauthorizeDeposit'),
+                );
+            });
+            it('should never return the raw type name', () => {
+                const empty = new MixedDepositPreauth(
+                    {
+                        ...tx,
+                        Authorize: undefined,
+                        Unauthorize: undefined,
+                        AuthorizeCredentials: undefined,
+                        UnauthorizeCredentials: undefined,
+                    },
+                    meta,
+                );
+                expect(new DepositPreauthInfo(empty, {} as any).getEventsLabel()).toEqual(
+                    Localize.t('events.depositPreauth'),
+                );
+                expect(Localize.t('events.depositPreauth')).toEqual('Deposit preauth');
+            });
         });
 
         describe('getParticipants()', () => {

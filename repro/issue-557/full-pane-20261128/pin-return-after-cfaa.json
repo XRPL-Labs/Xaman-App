@@ -1,0 +1,71 @@
+{
+  "source": "cfaa6ccaeffaeb4c192756d637578661515e6bca",
+  "sameActualImportStep": true,
+  "sameActualSecurePinWidget": true,
+  "empty": true,
+  "fixtureCallbacks": 0,
+  "context": {
+    "left": 280.3809523809524,
+    "width": 700.952380952381,
+    "height": 809.1428571428571,
+    "columnWidth": 420.57142857142856,
+    "scale": 1
+  },
+  "fullPaneSnapshot": {
+    "isInMultiWindowMode": false,
+    "width": 700.952380952381,
+    "height": 841.1428571428571,
+    "topInset": 28.19047619047619,
+    "revision": 7
+  },
+  "tags": {
+    "outer": 493,
+    "inner": 489,
+    "zeroKey": 473
+  },
+  "outerStyle": {
+    "alignSelf": "center",
+    "flexGrow": 0,
+    "flexShrink": 0,
+    "height": 522.4201680672269,
+    "width": 420.57142857142856
+  },
+  "contentContainerStyle": {
+    "flex": 1,
+    "flexGrow": 1
+  },
+  "measurements": {
+    "outerWindow": {
+      "x": 280.3809509277344,
+      "y": 179.8095245361328,
+      "width": 420.5714416503906,
+      "height": 522.6666870117188
+    },
+    "innerWindow": {
+      "x": 280.3809509277344,
+      "y": 179.8095245361328,
+      "width": 420.5714416503906,
+      "height": 522.6666870117188
+    },
+    "innerLayoutRelativeOuter": {
+      "x": 0,
+      "y": 0,
+      "width": 420.5714416503906,
+      "height": 522.6666870117188
+    },
+    "zeroKeyWindow": {
+      "x": 441.1428527832031,
+      "y": 616.7619018554688,
+      "width": 99.04762268066406,
+      "height": 80.38095092773438
+    },
+    "zeroKeyLayoutRelativeInner": {
+      "x": 160.76190185546875,
+      "y": 436.952392578125,
+      "width": 99.04762268066406,
+      "height": 80.38095092773438
+    }
+  },
+  "derivedScrollOffsetAtScale1": 0,
+  "scope": "Actual Import-only measurement after the first native-grow correction. The unchanged PinEntry source is retained by final ddc; final Auth/Lock/Setup mode checks are in fold-final-modes.json."
+}

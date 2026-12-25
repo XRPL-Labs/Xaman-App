@@ -14,6 +14,7 @@ import { AppStyles } from '@theme';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import AmountIssuer, { SameCodeWarning } from './AmountIssuer';
 
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
@@ -55,6 +56,11 @@ class AMMBidTemplate extends Component<Props, State> {
 
         return (
             <>
+                {/* the same currency code from two issuers: two different tokens that look the same */}
+                <SameCodeWarning
+                    amounts={[transaction.Asset, transaction.Asset2, transaction.BidMin, transaction.BidMax]}
+                />
+
                 {!isUndefined(transaction.Asset) && (
                     <>
                         <Text style={styles.label}>{Localize.t('events.asset')}</Text>
@@ -86,6 +92,7 @@ class AMMBidTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="bidmin" issuer={transaction.BidMin.issuer} amount={transaction.BidMin} />
                         </View>
                     </>
                 )}
@@ -100,6 +107,7 @@ class AMMBidTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="bidmax" issuer={transaction.BidMax.issuer} amount={transaction.BidMax} />
                         </View>
                     </>
                 )}

@@ -1,0 +1,233 @@
+{
+  "source": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84",
+  "native": "26bb7cf6b08212cef6576ae2b8804b650a9ae40a",
+  "build": 565,
+  "apkSha256": "d37aa5086231381a267b4206ed6253e308f5722870646601afaa6fb2703ab4fe",
+  "guestSha256": "aa9203bc1697bc6619bf7c8881e3f77f6d773c71f910068b1f8ddd94d850b5f2",
+  "cases": {
+    "authAndLifecycleLock": {
+      "sameActualLockAndPinAcrossSplitFull": true,
+      "sameAll11NativeKeyTags": true,
+      "all11WholeSplitAndFull": true,
+      "fullBounds": [
+        0,
+        0,
+        1840,
+        2208
+      ],
+      "nativeLockBodyHeightDp": 737.1428833007812,
+      "guardedScratchUnlockAfterEmptyPhoto": true,
+      "sameEmptyAuth": true,
+      "authShadowRestoredExactly": true,
+      "authVisibleKeysWithin1px": true,
+      "firstVisibleCancelHome": true,
+      "noTestedAuthDigits": true
+    },
+    "setupExplanation": {
+      "entryScope": "Actual PasscodeSetupView in private layout host under production adaptive wrapper. Production handlers retained; no Go, digits, authentication, or security callbacks invoked; host cleanup programmatic. Static instruction artwork contains printed sample dots, not entered passcode.",
+      "sameActualClassEveryStage": true,
+      "allStagesExplanationEmptyNoPinWidget": true,
+      "allNativeTagsRetained": true,
+      "normalBeforeAfterFrames": {
+        "Explanation": {
+          "normalBeforeDp": {
+            "x": 280.3809509277344,
+            "y": 165.7142791748047,
+            "width": 420.5714416503906,
+            "height": 476.19049072265625
+          },
+          "normalAfterDp": {
+            "x": 280.3809509277344,
+            "y": 165.7142791748047,
+            "width": 420.5714416503906,
+            "height": 476.19049072265625
+          },
+          "deltaDp": {
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.0,
+            "height": 0.0
+          }
+        },
+        "Title": {
+          "normalBeforeDp": {
+            "x": 404.952392578125,
+            "y": 190.09524536132812,
+            "width": 172.1904754638672,
+            "height": 25.904762268066406
+          },
+          "normalAfterDp": {
+            "x": 404.952392578125,
+            "y": 190.09524536132812,
+            "width": 172.1904754638672,
+            "height": 25.904762268066406
+          },
+          "deltaDp": {
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.0,
+            "height": 0.0
+          }
+        },
+        "Description": {
+          "normalBeforeDp": {
+            "x": 317.3333435058594,
+            "y": 240.76190185546875,
+            "width": 347.4285583496094,
+            "height": 41.14285659790039
+          },
+          "normalAfterDp": {
+            "x": 317.3333435058594,
+            "y": 240.76190185546875,
+            "width": 347.4285583496094,
+            "height": 41.14285659790039
+          },
+          "deltaDp": {
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.0,
+            "height": 0.0
+          }
+        },
+        "InstructionImage": {
+          "normalBeforeDp": {
+            "x": 322.6666564941406,
+            "y": 349.3333435058594,
+            "width": 336.76190185546875,
+            "height": 252.1904754638672
+          },
+          "normalAfterDp": {
+            "x": 322.6666564941406,
+            "y": 349.3333435058594,
+            "width": 336.76190185546875,
+            "height": 252.57142639160156
+          },
+          "deltaDp": {
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.0,
+            "height": 0.380950927734375
+          }
+        },
+        "Go": {
+          "normalBeforeDp": {
+            "x": 300.5714416503906,
+            "y": 694.8571166992188,
+            "width": 380.5714416503906,
+            "height": 54.095237731933594
+          },
+          "normalAfterDp": {
+            "x": 300.5714416503906,
+            "y": 694.8571166992188,
+            "width": 380.5714416503906,
+            "height": 54.095237731933594
+          },
+          "deltaDp": {
+            "x": 0.0,
+            "y": 0.0,
+            "width": 0.0,
+            "height": 0.0
+          }
+        }
+      },
+      "positiveExplanationHeightRestoredExactly": true,
+      "goBoundsRestoredExactly": true,
+      "maximumNativeElementDifferencePx": 0.9999961853027344,
+      "clearNormalAndSplitControls": {
+        "normalClear": {
+          "Title": {
+            "physicalBoundsPx": [
+              1063.0,
+              573.0,
+              1515.0,
+              641.0
+            ],
+            "wholeBetweenSystemBars": true
+          },
+          "Description": {
+            "physicalBoundsPx": [
+              833.0,
+              706.0,
+              1745.0,
+              814.0
+            ],
+            "wholeBetweenSystemBars": true
+          },
+          "InstructionImage": {
+            "physicalBoundsPx": [
+              847.0,
+              991.0,
+              1731.0,
+              1654.0
+            ],
+            "wholeBetweenSystemBars": true
+          },
+          "Go": {
+            "physicalBoundsPx": [
+              789.0,
+              1898.0,
+              1788.0,
+              2040.0
+            ],
+            "wholeBetweenSystemBars": true
+          }
+        },
+        "splitClear": {
+          "Title": {
+            "physicalBoundsPx": [
+              1437.0,
+              254.0,
+              1889.0,
+              322.0
+            ],
+            "wholeBetweenSystemBars": true
+          },
+          "Description": {
+            "physicalBoundsPx": [
+              1207.0,
+              387.0,
+              2119.0,
+              495.0
+            ],
+            "wholeBetweenSystemBars": true
+          },
+          "InstructionImage": {
+            "physicalBoundsPx": [
+              1221.0,
+              672.0,
+              2104.0,
+              1334.0
+            ],
+            "wholeBetweenSystemBars": true
+          },
+          "Go": {
+            "physicalBoundsPx": [
+              1138.0,
+              1593.0,
+              2187.0,
+              1735.0
+            ],
+            "wholeBetweenSystemBars": true
+          }
+        }
+      },
+      "extraVisibilityCycle": "First split was covered by normal lifecycle Lock. After guarded ordinary unlock, a second short split view showed Setup clear. Final second full return had normal Lock above it again; underlying Setup class/state/native frames remained correct. The clear normal return photo comes from the first full cycle. No source changes between stages.",
+      "notClaimed": "No old-native Setup A/B, Go action, passcode saving, setup completion, body overflow/scroll test (all content fit this Fold split), or funded/wallet action.",
+      "hostRemoved": true,
+      "realOSModeCycles": 2,
+      "clearNormalReturnPhotoCycle": 1,
+      "clearSplitPhotoCycle": 2,
+      "instructionImageHeightDeltaPx": 0.9999961853027344,
+      "noClaimOfAllPixelIdentity": true
+    }
+  },
+  "safePhotos": [
+    "screenshots/final-lock-return-after.png",
+    "screenshots/final-auth-return-after.png",
+    "screenshots/final-setup-explanation-before.png",
+    "screenshots/final-setup-explanation-after.png",
+    "screenshots/final-setup-explanation-split-visible.png"
+  ],
+  "appStopped": true,
+  "earlierProofScope": "Import finalcfaa, fields/sheets835 and broad1f4 remain valid at their named source stages; not rerun here."
+}

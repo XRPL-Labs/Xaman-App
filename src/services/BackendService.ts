@@ -8,7 +8,7 @@ import moment from 'moment-timezone';
 import { Platform } from 'react-native';
 import { OptionsModalPresentationStyle } from 'react-native-navigation';
 
-import { AppScreens } from '@common/constants';
+import { AppConfig, AppScreens } from '@common/constants';
 import { Endpoints } from '@common/constants/endpoints';
 
 import { Navigator } from '@common/helpers/navigator';
@@ -27,20 +27,24 @@ import { InAppPurchaseReceipt } from '@common/libs/iap';
 import { LedgerObjectFactory } from '@common/libs/ledger/factory';
 import { NFTokenOffer, URIToken } from '@common/libs/ledger/objects';
 import { NFTokenOffer as LedgerNFTokenOffer, URIToken as LedgerURIToken } from '@common/libs/ledger/types/ledger';
-import { LedgerEntryTypes } from '@common/libs/ledger/types/enums';
 
 // services
 import PushNotificationsService from '@services/PushNotificationsService';
 import ApiService from '@services/ApiService';
 import LoggerService, { LoggerInstance } from '@services/LoggerService';
 import LedgerService from '@services/LedgerService';
+import type { CoreModel } from '@store/models';
 import NetworkService from '@services/NetworkService';
+import UpdateService from '@services/UpdateService';
 
 import Localize from '@locale';
 
 import { Props as TermOfUseViewProps } from '@screens/Settings/TermOfUse/types';
 import { AccountLinesTrustline } from '@common/libs/ledger/types/methods';
 import { AccountRepository } from '@store/repositories';
+import { EXTERNAL_ASSET_LIMIT, supportsExternalAssets } from '@common/helpers/externalAssets';
+import { startDeviceAttestation } from '@services/deviceAttestation';
+import { isOpenOfferRequest } from '@services/offerRequest';
 
 /* Types  ==================================================================== */
 export interface RatesType {
@@ -57,22 +61,44 @@ const lastHashes: { [key: string]: [string, any] } = {};
  * Service that handles interactions with the backend, including syncing curated IOUs,
  * managing user payloads, and device activation and updates.
  */
+const XAPP_RETRY_MS = 30 * 1000;
+const XAPP_RETRY_MAX_MS = 5 * 60 * 1000;
+// An answer without the current network (no button) is asked again after this time, when a button needs it.
+const XAPP_NO_BUTTON_MS = 10 * 60 * 1000;
+// The xApps that a button on Home opens: Buy on the XRPL main network, Teleport on the Xahau main network.
+const XAPPS_AT_START = [AppConfig.xappIdentifiers.buysell, AppConfig.xappIdentifiers.teleport];
+
 class BackendService {
     private rates: Map<string, RatesType>;
+    private rateRequests: Map<string, Promise<RatesType>>;
+    private rateGeneration = 0;
+    // For the buttons that open an xApp: the networks of each xApp, from the backend. No networks: no such xApp.
+    // An answer that gives a button is kept for the session.
+    private xAppNetworks: Map<string, string[]> = new Map();
+    private xAppAnswered: Map<string, number> = new Map();
+    private xAppAsked: Map<string, number> = new Map();
+    private xAppPending: Set<string> = new Set();
+    private xAppRetries: Map<string, { timer?: ReturnType<typeof setTimeout>; delay: number }> = new Map();
+    private xAppListeners: Set<() => void> = new Set();
 
     private logger: LoggerInstance;
 
     constructor() {
         this.logger = LoggerService.createLogger('Backend');
         this.rates = new Map();
+        this.rateRequests = new Map();
     }
 
-    public initialize = () => {
+    public initialize = (coreSettings?: CoreModel) => {
         return new Promise<void>((resolve, reject) => {
             try {
+                this.needXAppsAtStart(coreSettings);
+
                 // listen for ledger transaction submit
                 LedgerService.on('submitTransaction', this.onLedgerTransactionSubmit);
                 NetworkService.on('preSubmitTxEvent', this.addSignedTxBlob);
+                NetworkService.off('networkChange', this.onNetworkChange);
+                NetworkService.on('networkChange', this.onNetworkChange);
 
                 // resolve
                 resolve();
@@ -130,7 +156,10 @@ class BackendService {
             );
 
             for (const currency of issuedCurrencies) {
-                const currencyDetails = issuerDetails?.currencies[currency.currencyCode];
+                // only the entry of this code AND this issuer: one party can have more than one issuing
+                // account, and the list has one entry per code
+                const listed = issuerDetails?.currencies[currency.currencyCode];
+                const currencyDetails = listed?.issuer === issuer ? listed : undefined;
 
                 const updatedDetails = {
                     name: currencyDetails?.name ?? '',
@@ -216,9 +245,17 @@ class BackendService {
      * Activates a device in Xaman.
      * @param {any} user - The user object.
      * @param {any} device - The device object.
+     * @param options.tokenWaitMs - the Finish screen of the set-up (issue 729): wait at most this long for the push
+     *   token. With no token in that time the device is activated without it (as on a phone with no push service),
+     *   and the ping sends the token later: one time per app process (500 ms after the first unlock or the Finish
+     *   screen, not awaited) and at each refresh of the Events list. Without it, the wait has no limit (as before).
      * @returns {Promise<string>} A promise that resolves with an access token.
      */
-    activateDevice = async (user: { uuid: string }, device: { uuid: string }): Promise<string> => {
+    activateDevice = async (
+        user: { uuid: string },
+        device: { uuid: string },
+        options?: { tokenWaitMs?: number },
+    ): Promise<string> => {
         /* eslint-disable-next-line */
         return new Promise(async (resolve, reject) => {
             ApiService.fetch(
@@ -228,7 +265,7 @@ class BackendService {
                 {
                     uniqueDeviceIdentifier: GetDeviceUniqueId(),
                     devicePlatform: Platform.OS,
-                    devicePushToken: await PushNotificationsService.getToken(),
+                    devicePushToken: await PushNotificationsService.getTokenWithin(options?.tokenWaitMs),
                 },
                 { Authorization: `${user.uuid}.${device.uuid}` },
             )
@@ -268,6 +305,8 @@ class BackendService {
         const settings = CoreRepository.getSettings();
         return ApiService.fetch(Endpoints.Ping, 'POST', null, {
             appVersion: GetAppReadableVersion(),
+            // over-the-air update this device runs (0 = store version); appVersion stays as it was
+            otaUpdateId: UpdateService.getOtaUpdateId(),
             appLanguage: Localize.getCurrentLocale(),
             appCurrency: CoreRepository.getAppCurrency(),
             devicePushToken: await PushNotificationsService.getToken(),
@@ -322,6 +361,8 @@ class BackendService {
                         },
                     });
 
+                    startDeviceAttestation(res.deviceAttestation, device.uuidv4);
+
                     // check for tos version
                     const profile = ProfileRepository.getProfile();
 
@@ -362,6 +403,14 @@ class BackendService {
 
     getCuratedIOUs = (params: { promoted?: boolean; issuer?: string }): Promise<XamanBackend.CuratedIOUsResponse> => {
         return ApiService.fetch(Endpoints.CuratedIOUs, 'GET', params);
+    };
+
+    /**
+     * Developer mode: the over-the-air updates published for this store build, each with a
+     * short-lived install token. The backend answers 403 when developer mode is off.
+     */
+    getOtaUpdates = (runtime: string): Promise<XamanBackend.OtaUpdatesResponse> => {
+        return ApiService.fetch(Endpoints.OtaUpdates, 'GET', { runtime });
     };
 
     /**
@@ -537,6 +586,108 @@ class BackendService {
     };
 
     /**
+     * At the app start, before Home shows: asks the backend for the xApps that a button on Home opens, so the
+     * button is there, or not, from the first view of Home, on each network. A fault here must not stop the app
+     * start.
+     */
+    private needXAppsAtStart = (coreSettings?: CoreModel) => {
+        try {
+            if (coreSettings?.initialized) XAPPS_AT_START.forEach(this.needXApp);
+        } catch {
+            // the row on Home asks when it needs the answer
+        }
+    };
+
+    /**
+     * True when the backend knows the xApp for the current network: a button can open it. Not known yet (no
+     * answer, no connection): false. A button to an xApp uses this, so the button goes away when the xApp is
+     * removed (disabled, or not for this network): no button that goes nowhere.
+     */
+    isXAppAvailable = (identifier: string): boolean => {
+        const network = NetworkService.getNetwork()?.key;
+        return !!network && !!this.xAppNetworks.get(identifier)?.includes(network);
+    };
+
+    /**
+     * Asks the backend for the xApp (one small request for this xApp, not the xApp list) when the app has no
+     * answer that gives a button here.
+     * - An answer with the current network stays in use for the session: if the xApp is removed later, the button
+     *   goes away after the next app start.
+     * - An answer without it ("no such xApp", or not for this network) is asked again after 10 minutes, when a
+     *   button needs it: a short fault on the backend must not take a button away for the session.
+     * - One request at a time for an xApp, and at least 30 seconds between two. A request that failed is done
+     *   again by `retryXApp`; while that timer runs, nothing else asks.
+     */
+    needXApp = (identifier: string) => {
+        if (!identifier || this.isXAppAvailable(identifier)) return;
+        const now = Date.now();
+        const answered = this.xAppAnswered.get(identifier);
+        if (answered !== undefined && Math.abs(now - answered) < XAPP_NO_BUTTON_MS) return;
+        if (this.xAppPending.has(identifier) || this.xAppRetries.get(identifier)?.timer) return;
+        const asked = this.xAppAsked.get(identifier);
+        if (asked !== undefined && Math.abs(now - asked) < XAPP_RETRY_MS) return;
+        this.xAppAsked.set(identifier, now);
+        this.xAppPending.add(identifier);
+        this.getXAppInfo(identifier).then(
+            (info: XamanBackend.XappInfoResponse & { listed?: boolean }) => {
+                // `listed`: if the backend gives it, an xApp that is not listed has no button
+                const networks = info?.listed !== false && Array.isArray(info?.networks) ? info.networks : [];
+                this.rememberXApp(identifier, networks.filter((network) => typeof network === 'string'));
+            },
+            (error) => {
+                this.xAppPending.delete(identifier);
+                // the backend has no such xApp (removed or disabled): that is an answer too
+                if (/non 200\) 404\b.*xApp not found/.test(String(error?.message))) this.rememberXApp(identifier, []);
+                else this.retryXApp(identifier);
+            },
+        );
+    };
+
+    private rememberXApp = (identifier: string, networks: string[]) => {
+        const retry = this.xAppRetries.get(identifier);
+        if (retry?.timer) clearTimeout(retry.timer);
+        this.xAppRetries.delete(identifier);
+        this.xAppPending.delete(identifier);
+        this.xAppNetworks.set(identifier, networks);
+        this.xAppAnswered.set(identifier, Date.now());
+        this.xAppListeners.forEach((listener) => {
+            try {
+                listener();
+            } catch {
+                // a listener must not stop the others
+            }
+        });
+    };
+
+    /**
+     * After a request that failed (no connection): asks again later by itself, while a button waits for the
+     * answer (a quiet Home screen gives no other moment). The time between two tries doubles, up to 5 minutes.
+     */
+    private retryXApp = (identifier: string) => {
+        const before = this.xAppRetries.get(identifier);
+        if (before?.timer) clearTimeout(before.timer);
+        const delay = before?.delay || XAPP_RETRY_MS;
+        const retry: { timer?: ReturnType<typeof setTimeout>; delay: number } = {
+            delay: Math.min(delay * 2, XAPP_RETRY_MAX_MS),
+        };
+        retry.timer = setTimeout(() => {
+            retry.timer = undefined;
+            if (this.xAppListeners.size > 0) this.needXApp(identifier);
+        }, delay + 1000);
+        this.xAppRetries.set(identifier, retry);
+    };
+
+    /**
+     * Calls the listener when an answer for an xApp arrives. Returns the function that stops it.
+     */
+    onXApp = (listener: () => void) => {
+        this.xAppListeners.add(listener);
+        return () => {
+            this.xAppListeners.delete(listener);
+        };
+    };
+
+    /**
      * Gets a list of currencies supported in the app.
      * @returns {Promise} A promise that resolves with the list of currencies.
      */
@@ -573,6 +724,19 @@ class BackendService {
         feeHooks: number;
         feePercentage: number;
         suggested: string;
+        submitCondition?: {
+            minMovedShare?: number;
+            field?: string;
+            amount?: string | { currency: string; issuer: string; value: string };
+            allRequiredInnerSucceeded?: boolean;
+            requiredInner?: number[];
+            inner?: Array<{
+                index: number;
+                minMovedShare: number;
+                field: string;
+                amount: string | { currency: string; issuer: string; value: string };
+            }>;
+        };
     }> => {
         const body = {
             txJson,
@@ -582,11 +746,13 @@ class BackendService {
 
         this.logger.warn(`Fetching service fee for ${txJson?.Account} @ ${payloadUuid}`);
 
+        let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
         try {
             const pr = await Promise.race([
                 ApiService.fetch(Endpoints.ServiceFee, 'POST', null, body),
                 new Promise((resolve) => {
-                    setTimeout(() => {
+                    timeoutId = setTimeout(() => {
                         resolve({});
                     }, 6_000);
                 }),
@@ -597,6 +763,10 @@ class BackendService {
             }
         } catch (error) {
             // No fee
+        } finally {
+            if (timeoutId) {
+                clearTimeout(timeoutId);
+            }
         }
 
         // Default, so we know if we get a 0 drop Fee payment there has been a timeout on
@@ -657,12 +827,9 @@ class BackendService {
 
                                     const { node } = resp;
                                     if (node) {
-                                        if (
-                                            [LedgerEntryTypes.NFTokenOffer, LedgerEntryTypes.URIToken].includes(
-                                                node.LedgerEntryType,
-                                            ) &&
-                                            ledger_close_time
-                                        ) {
+                                        // Only what is an open offer in the ledger now: a URIToken stays
+                                        // after its sell offer is accepted or cancelled.
+                                        if (isOpenOfferRequest(node, account) && ledger_close_time) {
                                             // combine ledger time with the object so we have some dates to show
                                             return Object.assign(node, {
                                                 LedgerCloseTime: ledger_close_time,
@@ -710,46 +877,64 @@ class BackendService {
     };
 
     /**
-     * Gets the exchange rate for a currency.
+     * Drop cached fiat rates. A network switch must not keep another native asset's price.
+     */
+    onNetworkChange = () => {
+        this.rateGeneration++;
+        this.rates.clear();
+        this.rateRequests.clear();
+    };
+
+    /**
+     * Gets the exchange rate for a currency against the current native asset.
      * @param {string} currencyCode - The currency code.
      * @returns {Promise} A promise that resolves with the exchange rate data.
      */
     getCurrencyRate = (currencyCode: string): Promise<RatesType> => {
-        return new Promise((resolve, reject) => {
-            // get current network asset
-            const nativeAsset = NetworkService.getNativeAsset();
+        // Captured once. ApiService reads X-Xaman-Net after an await, and the response can
+        // arrive after a switch. The cache entry and the field we read must stay this asset.
+        const nativeAsset = NetworkService.getNativeAsset();
+        const networkKey = NetworkService.getNetwork()?.key ?? '';
+        const cacheKey = `${currencyCode}-${networkKey}-${nativeAsset}`;
 
-            // get cache key
-            const cacheKey = `${currencyCode}-${nativeAsset}`;
-
-            // check the cached version before requesting from backend
-            if (this.rates.has(cacheKey)) {
-                // calculate passed seconds from the latest sync
-                const passedSeconds = moment().diff(moment.unix(this.rates.get(cacheKey)!.lastSync), 'second');
-
-                // if the latest rate fetch is already less than 60 second return cached value
-                if (passedSeconds <= 60) {
-                    resolve(this.rates.get(cacheKey)!);
-                    return;
-                }
+        const cached = this.rates.get(cacheKey);
+        if (cached) {
+            const passedSeconds = moment().diff(moment.unix(cached.lastSync), 'second');
+            if (passedSeconds <= 60) {
+                return Promise.resolve(cached);
             }
+        }
 
-            // fetch/update the rate from backend
-            ApiService.fetch(Endpoints.Rates, 'GET', {
-                currency: currencyCode,
-            })
-                .then((response: XamanBackend.CurrencyRateResponse) => {
-                    const rate = {
-                        rate: get(response, NetworkService.getNativeAsset(), 0),
-                        code: currencyCode,
-                        symbol: get(response, '__meta.currency.symbol'),
-                        lastSync: moment().unix(),
-                    };
-                    this.rates.set(cacheKey, rate);
-                    resolve(rate);
-                })
-                .catch(reject);
+        // Each consumer keeps its own UI callback, but shares the same network request.
+        const pending = this.rateRequests.get(cacheKey);
+        if (pending) return pending;
+        const generation = this.rateGeneration;
+
+        const headers: { [key: string]: string } = {
+            'Cache-Control': 'no-cache',
+        };
+        if (networkKey) {
+            headers['X-Xaman-Net'] = networkKey;
+        }
+
+        const request = ApiService.fetch(Endpoints.Rates, 'GET', { currency: currencyCode }, undefined, headers).then(
+            (response: XamanBackend.CurrencyRateResponse) => {
+                const rate = {
+                    rate: get(response, nativeAsset, 0),
+                    code: currencyCode,
+                    symbol: get(response, '__meta.currency.symbol'),
+                    lastSync: moment().unix(),
+                };
+                // A reply from before a network switch still resolves for its original callers.
+                if (generation === this.rateGeneration) this.rates.set(cacheKey, rate);
+                return rate;
+            },
+        ).finally(() => {
+            // An old reply must not remove a newer request after switching away and back.
+            if (this.rateRequests.get(cacheKey) === request) this.rateRequests.delete(cacheKey);
         });
+        this.rateRequests.set(cacheKey, request);
+        return request;
     };
 
     /**
@@ -802,7 +987,12 @@ class BackendService {
         marker?: string,
         combined = [] as AccountLinesTrustline[],
     ): Promise<AccountLinesTrustline[]> => {
-        return this.getExtAssets(account, NetworkService.getConnectionDetails().networkKey).then(async (resp) => {
+        const network = NetworkService.getConnectionDetails().networkKey;
+        if (!supportsExternalAssets(network)) return [];
+
+        return this.getExtAssets(account, network).then(async (resp) => {
+            if (NetworkService.getConnectionDetails().networkKey !== network ||
+                (resp?.network && resp.network !== network)) return [];
             if ('error' in resp) {
                 this.logger.error('Unable to get ext assets state', resp.error);
                 return combined;
@@ -825,7 +1015,7 @@ class BackendService {
                             account: asset.account,
                             currency: asset.currency,
                             balance: asset.balance,
-                            limit: String(-9999999999),
+                            limit: EXTERNAL_ASSET_LIMIT,
                             limit_peer: asset.limit_peer,
                             no_ripple: true,
                             no_ripple_peer: false,

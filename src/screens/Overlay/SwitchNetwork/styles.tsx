@@ -27,6 +27,7 @@ const styles = StyleService.create({
         marginTop: 2,
         marginLeft: 2,
     },
+    panelToEnd: { paddingBottom: 0 },
     networkTypeLabel: {
         fontFamily: AppFonts.base.familyBold,
         fontSize: AppFonts.h5.size * 0.85,

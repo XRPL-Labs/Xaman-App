@@ -3,7 +3,10 @@ import BackendService from '../BackendService';
 import LinkingService from '../LinkingService';
 import NavigationService, { RootType } from '../NavigationService';
 import PushNotificationsService from '../PushNotificationsService';
-import AuthenticationService from '../AuthenticationService';
+import AuthenticationService, { LockStatus } from '../AuthenticationService';
+import { NativeModules } from 'react-native';
+
+import { Navigator } from '@common/helpers/navigator';
 
 describe('AuthenticationService', () => {
     const authenticationService = AuthenticationService;
@@ -25,38 +28,117 @@ describe('AuthenticationService', () => {
         expect(spy1).toBeCalledWith('appStateChange', AuthenticationService.onAppStateChange);
     });
 
-    it('should check for lock when coming from inactive/background state', async () => {
-        const spy = jest.spyOn(authenticationService, 'checkLockScreen').mockImplementation(jest.fn());
+    // The leaves and the returns come from React Native's raw app state (AppService does not pass
+    // every one of them on); authenticationAutoLock.test.ts has the outcomes.
+    describe('which events run the lock check', () => {
+        let check: jest.SpyInstance;
+        const emit = (state: AppStateStatus, previous: AppStateStatus) => {
+            appService.prevAppState = previous;
+            appService.currentAppState = state;
+            appService.emit('appStateChange', state, previous);
+        };
+        beforeEach(() => {
+            NavigationService.emit('setRoot', RootType.DefaultRoot);
+            check = jest.spyOn(authenticationService, 'checkLockScreen').mockImplementation(jest.fn(async () => {}));
+        });
+        afterEach(() => {
+            check.mockRestore();
+            authenticationService.reinstate();
+            NavigationService.emit('setRoot', RootType.DefaultRoot);
+            appService.prevAppState = undefined;
+            appService.currentAppState = AppStateStatus.Active;
+        });
 
-        appService.prevAppState = AppStateStatus.Background;
-        appService.currentAppState = AppStateStatus.Active;
-        appService.emit('appStateChange', appService.currentAppState, appService.prevAppState);
-        expect(spy).toBeCalled();
+        it('a leave and a return of React Native: one check each', () => {
+            authenticationService.onRawAppStateChange('background');
+            expect(check).toHaveBeenCalledTimes(1);
+            authenticationService.onRawAppStateChange('active');
+            expect(check).toHaveBeenCalledTimes(2);
+        });
 
-        spy.mockClear();
+        it('"inactive" of React Native (iOS) runs no check', () => {
+            authenticationService.onRawAppStateChange('inactive');
+            expect(check).not.toHaveBeenCalled();
+        });
 
-        appService.prevAppState = AppStateStatus.Inactive;
-        appService.currentAppState = AppStateStatus.Active;
-        appService.emit('appStateChange', appService.currentAppState, appService.prevAppState);
-        expect(spy).toBeCalled();
-        spy.mockRestore();
+        it('the inactive state of AppService (15 s away) runs a check', () => {
+            emit(AppStateStatus.Inactive, AppStateStatus.Background);
+            expect(check).toHaveBeenCalledTimes(1);
+        });
+
+        it('the other states of AppService run no second check', () => {
+            emit(AppStateStatus.Background, AppStateStatus.Active);
+            emit(AppStateStatus.Active, AppStateStatus.Background);
+            emit(AppStateStatus.Active, AppStateStatus.Inactive);
+            expect(check).not.toHaveBeenCalled();
+        });
+
+        it('no check while the set-up screens are the root', () => {
+            NavigationService.emit('setRoot', RootType.OnboardingRoot);
+            authenticationService.onRawAppStateChange('background');
+            authenticationService.onRawAppStateChange('active');
+            emit(AppStateStatus.Inactive, AppStateStatus.Background);
+            expect(check).not.toHaveBeenCalled();
+        });
     });
 
-    it('should check for lock when going to inactive/background state', async () => {
-        const spy = jest.spyOn(authenticationService, 'checkLockScreen').mockImplementation(jest.fn());
+    it('tells the navigation that the app is locked before the lock overlay is sent, and when unlocked', async () => {
+        const order: string[] = [];
+        const locked = jest.spyOn(NavigationService, 'setAppLocked').mockImplementation((value: boolean) => {
+            order.push(`locked ${value}`);
+        });
+        const overlay = jest.spyOn(Navigator, 'showOverlay').mockImplementation((async () => {
+            order.push('lock overlay');
+        }) as any);
+        // dialogs of the system that are open go when the lock comes
+        const { AppUtilsModule } = NativeModules;
+        const closeDialogsBefore = AppUtilsModule.closeOpenDialogs;
+        AppUtilsModule.closeOpenDialogs = jest.fn(async () => {
+            order.push('close dialogs');
+            return 1;
+        });
 
-        appService.prevAppState = AppStateStatus.Active;
-        appService.currentAppState = AppStateStatus.Background;
-        appService.emit('appStateChange', appService.currentAppState, appService.prevAppState);
-        expect(spy).toBeCalled();
+        try {
+            // The lock check of a test before this one can have locked the service (the check runs when
+            // the listening starts): let it end, then start unlocked and with no lock screen on its way.
+            await new Promise((resolve) => {
+                setImmediate(resolve);
+            });
+            await new Promise((resolve) => {
+                setImmediate(resolve);
+            });
+            // @ts-ignore
+            authenticationService.lockScreenTask = undefined;
+            // @ts-ignore
+            authenticationService.lockStatus = LockStatus.UNLOCKED;
+            order.length = 0;
 
-        spy.mockClear();
+            // @ts-ignore
+            await authenticationService.showLockScreen();
+            expect(order).toEqual(['locked true', 'close dialogs', 'lock overlay']);
+            expect(authenticationService.isLocked).toBe(true);
+            // The lock overlay owns accessibility and keyboard focus.
+            expect(overlay).toHaveBeenCalledTimes(1);
+            expect(overlay.mock.calls[0][0]).toBe('overlay.lock');
+            // (iOS in this test: the backdrop is the blur)
+            expect(overlay.mock.calls[0][1]).toEqual({ plainBackdrop: false });
+            expect((overlay.mock.calls[0][2] as any).overlay).toEqual({
+                handleKeyboardEvents: true,
+                accessibilityModal: true,
+            });
 
-        appService.prevAppState = AppStateStatus.Active;
-        appService.currentAppState = AppStateStatus.Inactive;
-        appService.emit('appStateChange', appService.currentAppState, appService.prevAppState);
-        expect(spy).toBeCalled();
-        spy.mockRestore();
+            // @ts-ignore
+            authenticationService.setLockStatus(LockStatus.UNLOCKED);
+            expect(locked).toHaveBeenLastCalledWith(false);
+        } finally {
+            // @ts-ignore
+            authenticationService.lockScreenTask = undefined;
+            // @ts-ignore
+            authenticationService.lockStatus = LockStatus.UNLOCKED;
+            locked.mockRestore();
+            overlay.mockRestore();
+            AppUtilsModule.closeOpenDialogs = closeDialogsBefore;
+        }
     });
 
     it('should run the required functions after success auth', async () => {

@@ -13,6 +13,14 @@ import { Navigator } from '@common/helpers/navigator';
 import { Prompt } from '@common/helpers/interface';
 
 import { GetCardEnforcedSecurity, GetCardSecurityOptions, TangemSecurity } from '@common/utils/tangem';
+import {
+    isTangemCardNotRead,
+    isTangemWrongCard,
+    startTangemOfflineSession,
+    TangemCard,
+} from '@common/utils/tangemSession';
+import { showTangemWrongCard } from '@common/helpers/tangemWrongCard';
+import { showTangemCardNotRead } from '@common/helpers/tangemCardNotRead';
 
 import { AccountRepository } from '@store/repositories';
 import { AccountModel } from '@store/models';
@@ -63,9 +71,7 @@ class ChangeTangemSecurityView extends Component<Props, State> {
     }
 
     componentDidMount() {
-        RNTangemSdk.startSession({
-            attestationMode: 'offline',
-        }).catch((e) => {
+        startTangemOfflineSession().catch((e) => {
             LoggerService.recordError('Unexpected error TangemSDK startSession', e);
         });
     }
@@ -106,37 +112,43 @@ class ChangeTangemSecurityView extends Component<Props, State> {
         );
     };
 
+    /** Another card than the card of this account: nothing was changed. Save starts a new scan. */
+    onChangeError = (error: unknown) => {
+        const { account } = this.props;
+        if (isTangemWrongCard(error)) {
+            showTangemWrongCard(account.label);
+        } else if (isTangemCardNotRead(error)) {
+            // nothing was changed; the module closed the prompt, so the app says why
+            showTangemCardNotRead();
+        }
+        // every other error: the prompt of the SDK showed it, or the user cancelled
+    };
+
     resetUserCodes = () => {
         const { account } = this.props;
         const { cardId } = account.additionalInfo as Card;
 
-        RNTangemSdk.resetUserCodes({ cardId })
+        TangemCard.resetUserCodes({ cardId })
             .then(this.onSuccessChange.bind(null, { isPasscodeSet: false, isAccessCodeSet: false }))
-            .catch(() => {
-                // ignore
-            });
+            .catch(this.onChangeError);
     };
 
     changeAccessCode = () => {
         const { account } = this.props;
         const { cardId } = account.additionalInfo as Card;
 
-        RNTangemSdk.setAccessCode({ cardId })
+        TangemCard.setAccessCode({ cardId })
             .then(this.onSuccessChange.bind(null, { isAccessCodeSet: true }))
-            .catch(() => {
-                // ignore
-            });
+            .catch(this.onChangeError);
     };
 
     changePasscode = () => {
         const { account } = this.props;
         const { cardId } = account.additionalInfo as Card;
 
-        RNTangemSdk.setPasscode({ cardId })
+        TangemCard.setPasscode({ cardId })
             .then(this.onSuccessChange.bind(null, { isPasscodeSet: true }))
-            .catch(() => {
-                // ignore
-            });
+            .catch(this.onChangeError);
     };
 
     onSavePress = () => {

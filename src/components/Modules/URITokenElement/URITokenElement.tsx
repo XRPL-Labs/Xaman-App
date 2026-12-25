@@ -7,7 +7,6 @@ import StyleService from '@services/StyleService';
 
 import { Avatar, InfoMessage } from '@components/General';
 
-import { Images } from '@common/helpers/images';
 import { Truncate } from '@common/utils/string';
 
 import { URIToken } from '@common/libs/ledger/objects';
@@ -36,9 +35,16 @@ interface State {
     image?: string;
 }
 
+// The look-up of the token asks the ledger and then the backend. Without an answer (no connection, a
+// slow node) the placeholder would stay until both requests time out, which is minutes. After this
+// long the card shows what it has: the token ID. An answer that comes later still fills the card in.
+export const URITOKEN_PLACEHOLDER_MAX_MS = 6000;
+
 /* Component ==================================================================== */
 class URITokenElement extends PureComponent<Props, State> {
     private readonly animatedPlaceholder: Animated.Value;
+    private mounted = false;
+    private placeholderTimer?: ReturnType<typeof setTimeout>;
 
     declare readonly props: Props & Required<Pick<Props, keyof typeof URITokenElement.defaultProps>>;
 
@@ -61,18 +67,40 @@ class URITokenElement extends PureComponent<Props, State> {
     }
 
     componentDidMount() {
+        this.mounted = true;
+        this.placeholderTimer = setTimeout(this.stopWaiting, URITOKEN_PLACEHOLDER_MAX_MS);
         InteractionManager.runAfterInteractions(this.fetchDetails);
     }
 
+    componentWillUnmount() {
+        this.mounted = false;
+        if (this.placeholderTimer) clearTimeout(this.placeholderTimer);
+        this.animatedPlaceholder.stopAnimation();
+    }
+
+    // no answer yet: show the token ID instead of the placeholder
+    stopWaiting = () => {
+        const { isLoading } = this.state;
+        if (this.mounted && isLoading) {
+            this.setState({ isLoading: false });
+        }
+    };
+
     fetchDetails = async () => {
         const { object } = this.props;
+
+        if (!this.mounted) return;
 
         // start placeholder animation
         this.startPlaceholderAnimation();
 
         // try to fetch the object
         const uriTokenObject = object ?? (await this.fetchURITokenObject());
+        if (!this.mounted) return;
         const tokenDetails = uriTokenObject?.Owner ? await this.getDetailsFromBackend(uriTokenObject) : undefined;
+
+        if (!this.mounted) return;
+        if (this.placeholderTimer) clearTimeout(this.placeholderTimer);
 
         this.setState({
             isLoading: false,
@@ -129,7 +157,7 @@ class URITokenElement extends PureComponent<Props, State> {
     startPlaceholderAnimation = () => {
         const { isLoading } = this.state;
 
-        if (!isLoading) {
+        if (!isLoading || !this.mounted) {
             return;
         }
 
@@ -148,9 +176,9 @@ class URITokenElement extends PureComponent<Props, State> {
     };
 
     getTokenId = () => {
-        const { uriTokenId, truncate } = this.props;
+        const { uriTokenId, truncate, object: givenObject } = this.props;
         const { object } = this.state;
-        const tokenId = object?.URITokenID || uriTokenId;
+        const tokenId = object?.URITokenID || givenObject?.URITokenID || uriTokenId;
 
         if (!tokenId) {
             return 'No URIToken ID';
@@ -179,13 +207,18 @@ class URITokenElement extends PureComponent<Props, State> {
         return { uri: image };
     };
 
+    // The placeholder has the outer size of the loaded card: the same container style, picture and text
+    // column, and the token ID itself (known before the look-up) in the bar, so that the ID takes the
+    // same number of lines in both states. The content below the card does not move when the card loads.
     renderPlaceHolder = () => {
+        const { containerStyle, truncate } = this.props;
+
         return (
-            <View style={styles.container}>
+            <View testID="uritoken-element-placeholder" style={[styles.container, containerStyle]}>
                 <Animated.View style={[styles.tokenImageContainer, { opacity: this.animatedPlaceholder }]}>
-                    <Avatar source={Images.ImageBlankNFTLight} border size={35} />
+                    <Avatar source={StyleService.getImage('ImageBlankNFT')} border size={35} />
                 </Animated.View>
-                <View style={[AppStyles.flex4, AppStyles.leftAligned]}>
+                <View style={[AppStyles.flex1, AppStyles.leftAligned]}>
                     <Animated.Text
                         style={[styles.label, styles.labelPlaceholder, { opacity: this.animatedPlaceholder }]}
                         numberOfLines={1}
@@ -198,10 +231,12 @@ class URITokenElement extends PureComponent<Props, State> {
                             styles.descriptionPlaceholder,
                             { opacity: this.animatedPlaceholder },
                         ]}
-                        numberOfLines={1}
+                        numberOfLines={truncate ? 1 : 3}
+                        // the text is transparent (no glyph is drawn): it only gives the bar its size
+                        accessibilityElementsHidden
+                        importantForAccessibility="no"
                     >
-                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                        {this.getTokenId()}
                     </Animated.Text>
                 </View>
             </View>
@@ -226,7 +261,11 @@ class URITokenElement extends PureComponent<Props, State> {
                         <Text style={styles.label} numberOfLines={1}>
                             {this.getTokenName()}
                         </Text>
-                        <Text style={styles.description} numberOfLines={truncate ? 1 : 3}>
+                        <Text
+                            testID="uritoken-element-id"
+                            style={styles.description}
+                            numberOfLines={truncate ? 1 : 3}
+                        >
                             {this.getTokenId()}
                         </Text>
                     </View>

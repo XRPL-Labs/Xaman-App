@@ -2,7 +2,8 @@ import { get } from 'lodash';
 import React, { Component } from 'react';
 import { View, Text, TouchableOpacity, Alert, InteractionManager } from 'react-native';
 
-import { LedgerService, NetworkService, StyleService } from '@services';
+import { LedgerService, NetworkService } from '@services';
+import StyleService from '@services/StyleService';
 
 import { CheckCash, CheckCreate } from '@common/libs/ledger/transactions';
 
@@ -18,6 +19,7 @@ import { AppStyles } from '@theme';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import AmountIssuer, { SameCodeWarning } from './AmountIssuer';
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
     transaction: CheckCash;
@@ -131,6 +133,9 @@ class CheckCashTemplate extends Component<Props, State> {
 
         return (
             <>
+                {/* the Check is for one token, the amount to cash names another: the same code, two issuers */}
+                <SameCodeWarning amounts={[checkObject?.SendMax, transaction[amountField]]} />
+
                 {checkObject && (
                     <>
                         <View style={styles.label}>
@@ -152,6 +157,11 @@ class CheckCashTemplate extends Component<Props, State> {
                                 currency={checkObject.SendMax?.currency}
                                 style={styles.amount}
                                 immutable
+                            />
+                            <AmountIssuer
+                                row="checkamount"
+                                issuer={checkObject.SendMax?.issuer}
+                                amount={checkObject.SendMax}
                             />
                         </View>
                     </>
@@ -197,6 +207,11 @@ class CheckCashTemplate extends Component<Props, State> {
                             />
                         )}
                     </TouchableOpacity>
+                    <AmountIssuer
+                        row="amount"
+                        issuer={transaction[amountField]?.issuer}
+                        amount={transaction[amountField]}
+                    />
                 </View>
 
                 {transaction.CheckID && (

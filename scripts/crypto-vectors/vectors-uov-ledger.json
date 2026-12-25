@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "source": "XRPLF/rippled pull request 8825 (amendment QuantumUOV), head commit 7e8166c5b1ce46da7ccdbe261541c9c934b7c862, read 2026-12-04. Not final: the pull request is open.",
+  "about": "Known answers of a ledger implementation of UOV: README.md, 'UOV, ledger vectors'. Every value is copied from the test files of that commit ('where'); none was made with the engine of the app.",
+  "pqovCommit": "fac2ec1fe6d8ea508eab4b98eb5341e1eed930a4",
+  "params": {
+    "field": 256,
+    "n": 119,
+    "m": 45,
+    "hash": "shake256",
+    "expander": "aes128ctr",
+    "saltBytes": 16,
+    "secretSeedBytes": 32,
+    "publicSeedBytes": 16,
+    "keyForm": "compressed"
+  },
+  "keyFormPrefix": "f001",
+  "rules": {
+    "seed": "SHA-512Half(familySeed)",
+    "keyForm": "keyFormPrefix | public key",
+    "keyId": "RIPEMD-160(SHA-256(keyForm))",
+    "keyHash": "SHA-512Half(keyForm)",
+    "sig": "w | salt, of msg as it is (no hash before it)"
+  },
+  "cases": [
+    {
+      "id": 0,
+      "where": "src/tests/libxrpl/protocol/UOV.cpp:55",
+      "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "keyFormSha256": "4dce7b4290e90e8cabc66177870bc0c509864f8476e49474ee548a57a9322234",
+      "keyId": "6cc356bc0f87f99450c66c29043bc4ec314b4cdd",
+      "keyHash": "f10881923f92ff762d348289f532eea5ea4e74ca885efe128e40040bdc100da7",
+      "msg": "7872706c6420756f76207465737420766563746f72206d65737361676520302e",
+      "salt": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "sig": "59499b80ee9fbb1e322e5ad748ccf39fc4ef38be3d636579714029f6a3cb71522bb8699eadabcfc3ee9e648cdd1fd4b3ed76cda68c2d7afda7a2ddff51b62deb549ef4af2e4252647c15a9e2999c472098d5a5dee2e4521368fa2136e7dca0e9354990e608c1c5c9c0f723d48b98f840bc251f36269dc5a0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+    },
+    {
+      "id": 1,
+      "where": "src/tests/libxrpl/protocol/UOV.cpp:69",
+      "seed": "fffefdfcfbfaf9f8f7f6f5f4f3f2f1f0efeeedecebeae9e8e7e6e5e4e3e2e1e0",
+      "keyFormSha256": "5217b796f1ce3bcb85e38319abbd60a4d8814d85001217c1c94b7b3b24244c42",
+      "keyId": "41ef5307956c374a7f5f65ace840bb520db772f9",
+      "keyHash": "6bb522b78f04b7e2dbefe83145400073d10dd4231360f2de0b7713b332ce9ce4",
+      "msg": "7872706c6420756f76207465737420766563746f72206d65737361676520312e",
+      "salt": "b0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "sig": "1c4badfd4e8b27186d8b7ad5d724ad26a8d988a9b906994ac2d7fc214558ecc377251122c0bb93de36074a68dc17eafb51695e6d1071ddfe13a110869231c32d9b3f1ae9361065d3b7ce35ff6bc3b1874b6e0c86cd325c909a0068db83e353e3f351c3b07d5ea16b91b4a2300f263667b72b1980abe74eb0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+    },
+    {
+      "id": 2,
+      "where": "src/tests/libxrpl/protocol/UOV.cpp:83",
+      "seed": "5a0f3c96e1278b44d2196ea370bd08c531f49a572ce863b00d864fda157bc922",
+      "keyFormSha256": "9121ccc8da1f19d236ddf3257c310547a4d10d19cf93865031f826a897c0fe75",
+      "keyId": "5a66a1f04cd0eaa38d098a5a5ce68af152d2300c",
+      "keyHash": "de1619602073a5293f67b181d06f248293a181bff3a32c68bc8056633a728d25",
+      "msg": "7872706c6420756f76207465737420766563746f72206d65737361676520322e",
+      "salt": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecf",
+      "sig": "2f6ce93aff56585d17ea78fa4898b7d0dc793396632def01f7286d63ae1f6d5ec7ffff05d83803fd0732575760b0c435d521e054ecb82be026d28ce5aed9a2b5b6853b8b70c4a11976cfab7143f70f415e4d9fbfabbec497afffec21cf0c4e8dcc7b5d914ea8f71b1ea0981098e35397c46fc1cfe4ac53c0c1c2c3c4c5c6c7c8c9cacbcccdcecf"
+    },
+    {
+      "id": 3,
+      "where": "src/test/rpc/KeyGeneration_test.cpp:39, 78, 759; src/test/rpc/ValidatorRPC_test.cpp:594",
+      "familySeed": "be6a670a19b209e112146d0a7ed2aad7",
+      "familySeedText": "snMwVWs2hZzfDUF3p2tHZ3EgmyhFs",
+      "seed": "77aaed2698d56d6676323629160f4eef21cfd9ee3d0745cc78fa291461f98278",
+      "keyFormSha256": "7ffb8c1af5f2d34332670fc0823b34e7861839b794c8c131847e21fb9583b50a",
+      "keyId": "b828679f57f8dd6c7b3ac9672c7bacf3985cd473",
+      "keyHash": "4f4ab92dc0cfd20efa6e75655861c6caf9f7dfaf444acc7e18308a112ae1d4f4",
+      "address": "rH8jjCiBBEQ3ud1ZM1gQRHgscKZWqKWmi7"
+    },
+    {
+      "id": 4,
+      "where": "src/tests/libxrpl/protocol/UOV.cpp:548",
+      "familySeed": "dedce9ce67b451d852fd4e846fcde31c",
+      "seed": "93d09224d09221b8845e7a9772e0d6259cd01029c557cd95978cc674e0192b25"
+    }
+  ]
+}

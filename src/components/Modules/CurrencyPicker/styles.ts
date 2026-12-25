@@ -5,7 +5,7 @@ export default StyleService.create({
     pickerContainer: {
         borderRadius: 15,
         // backgroundColor: '$tint',
-        height: 40,
+        minHeight: 40,
         // paddingHorizontal: 17,
         justifyContent: 'center',
     },

@@ -1,0 +1,1458 @@
+{
+  "_about": "Issue 746: what two test networks gave for \"Unfreeze\" (throwaway accounts, by script, 2026-12-07). Accounts are named by label. steps: the transactions in order with the validated result. snapshots: the RippleState entry (node) and the account_lines row (row) of the line as `who` sees it.",
+  "networks": {
+    "xahau": {
+      "deepFreezeAmendment": {
+        "enabled": true,
+        "supported": true
+      },
+      "steps": [
+        {
+          "who": "ISS",
+          "note": "",
+          "tx": {
+            "TransactionType": "AccountSet",
+            "SetFlag": 8
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "H1",
+          "note": "holder line",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "1234567.891"
+            },
+            "Flags": 131072
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "issuer side: No Ripple + quality",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "0"
+            },
+            "Flags": 131072,
+            "QualityIn": 990000000,
+            "QualityOut": 980000000
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "",
+          "tx": {
+            "TransactionType": "Payment",
+            "Destination": "H1",
+            "Amount": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "10"
+            }
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "freeze",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "0"
+            },
+            "Flags": 1048576
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "CASE A unfreeze (tfClearFreeze, own limit)",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "0"
+            },
+            "Flags": 2097152
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "CASE B freeze + deep freeze",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "0"
+            },
+            "Flags": 5242880
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "CASE B tfClearFreeze alone on a deep frozen line",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "0"
+            },
+            "Flags": 2097152
+          },
+          "result": "tecNO_PERMISSION"
+        },
+        {
+          "who": "ISS",
+          "note": "CASE B tfClearFreeze + tfClearDeepFreeze",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "0"
+            },
+            "Flags": 10485760
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "H2",
+          "note": "holder 2 line",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "1000"
+            },
+            "Flags": 131072
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "",
+          "tx": {
+            "TransactionType": "Payment",
+            "Destination": "H2",
+            "Amount": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "5"
+            }
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "freeze H2",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H2",
+              "value": "0"
+            },
+            "Flags": 1048576
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "CASE C unfreeze",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H2",
+              "value": "0"
+            },
+            "Flags": 2097152
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "H2",
+          "note": "CASE D the holder freezes its side",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "1000"
+            },
+            "Flags": 1048576
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "H2",
+          "note": "CASE D the holder unfreezes",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "1000"
+            },
+            "Flags": 2097152
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "NF",
+          "note": "",
+          "tx": {
+            "TransactionType": "AccountSet",
+            "SetFlag": 8
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "H3",
+          "note": "holder 3 line",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "NF",
+              "value": "1000"
+            },
+            "Flags": 131072
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "NF",
+          "note": "",
+          "tx": {
+            "TransactionType": "Payment",
+            "Destination": "H3",
+            "Amount": {
+              "currency": "UNF",
+              "issuer": "NF",
+              "value": "5"
+            }
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "NF",
+          "note": "freeze H3",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H3",
+              "value": "0"
+            },
+            "Flags": 1048576
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "NF",
+          "note": "CASE E No Freeze with a frozen line",
+          "tx": {
+            "TransactionType": "AccountSet",
+            "SetFlag": 6
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "NF",
+          "note": "CASE E unfreeze by a No Freeze account",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H3",
+              "value": "0"
+            },
+            "Flags": 2097152
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "NF",
+          "note": "CASE E freeze again by a No Freeze account",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H3",
+              "value": "0"
+            },
+            "Flags": 1048576
+          },
+          "result": "tecNO_PERMISSION"
+        }
+      ],
+      "snapshots": {
+        "A1-frozen": {
+          "who": "ISS",
+          "peer": "H1",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "-10"
+            },
+            "Flags": 7536640,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "1234567.891"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            },
+            "LowQualityIn": 990000000,
+            "LowQualityOut": 980000000
+          },
+          "row": {
+            "account": "H1",
+            "balance": "-10",
+            "currency": "UNF",
+            "freeze": true,
+            "limit": "0",
+            "limit_peer": "1234567.891",
+            "no_ripple": true,
+            "no_ripple_peer": true,
+            "quality_in": 990000000,
+            "quality_out": 980000000
+          }
+        },
+        "A2-unfrozen": {
+          "who": "ISS",
+          "peer": "H1",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "-10"
+            },
+            "Flags": 3342336,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "1234567.891"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            },
+            "LowQualityIn": 990000000,
+            "LowQualityOut": 980000000
+          },
+          "row": {
+            "account": "H1",
+            "balance": "-10",
+            "currency": "UNF",
+            "limit": "0",
+            "limit_peer": "1234567.891",
+            "no_ripple": true,
+            "no_ripple_peer": true,
+            "quality_in": 990000000,
+            "quality_out": 980000000
+          }
+        },
+        "B1-after-deep-freeze-try": {
+          "who": "ISS",
+          "peer": "H1",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "-10"
+            },
+            "Flags": 41091072,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "1234567.891"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            },
+            "LowQualityIn": 990000000,
+            "LowQualityOut": 980000000
+          },
+          "row": {
+            "account": "H1",
+            "balance": "-10",
+            "currency": "UNF",
+            "deep_freeze": true,
+            "freeze": true,
+            "limit": "0",
+            "limit_peer": "1234567.891",
+            "no_ripple": true,
+            "no_ripple_peer": true,
+            "quality_in": 990000000,
+            "quality_out": 980000000
+          }
+        },
+        "B2-after-clear-freeze-alone": {
+          "who": "ISS",
+          "peer": "H1",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "-10"
+            },
+            "Flags": 41091072,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "1234567.891"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            },
+            "LowQualityIn": 990000000,
+            "LowQualityOut": 980000000
+          },
+          "row": {
+            "account": "H1",
+            "balance": "-10",
+            "currency": "UNF",
+            "deep_freeze": true,
+            "freeze": true,
+            "limit": "0",
+            "limit_peer": "1234567.891",
+            "no_ripple": true,
+            "no_ripple_peer": true,
+            "quality_in": 990000000,
+            "quality_out": 980000000
+          }
+        },
+        "B3-after-clear-both": {
+          "who": "ISS",
+          "peer": "H1",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "-10"
+            },
+            "Flags": 3342336,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "1234567.891"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            },
+            "LowQualityIn": 990000000,
+            "LowQualityOut": 980000000
+          },
+          "row": {
+            "account": "H1",
+            "balance": "-10",
+            "currency": "UNF",
+            "limit": "0",
+            "limit_peer": "1234567.891",
+            "no_ripple": true,
+            "no_ripple_peer": true,
+            "quality_in": 990000000,
+            "quality_out": 980000000
+          }
+        },
+        "C1-frozen": {
+          "who": "ISS",
+          "peer": "H2",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "-5"
+            },
+            "Flags": 6488064,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "H2",
+              "value": "1000"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            }
+          },
+          "row": {
+            "account": "H2",
+            "balance": "-5",
+            "currency": "UNF",
+            "freeze": true,
+            "limit": "0",
+            "limit_peer": "1000",
+            "no_ripple": false,
+            "no_ripple_peer": true,
+            "quality_in": 0,
+            "quality_out": 0
+          }
+        },
+        "C2-unfrozen": {
+          "who": "ISS",
+          "peer": "H2",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "-5"
+            },
+            "Flags": 2228224,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "H2",
+              "value": "1000"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            }
+          },
+          "row": {
+            "account": "H2",
+            "balance": "-5",
+            "currency": "UNF",
+            "limit": "0",
+            "limit_peer": "1000",
+            "no_ripple": false,
+            "no_ripple_peer": true,
+            "quality_in": 0,
+            "quality_out": 0
+          }
+        },
+        "D1-holder-froze": {
+          "who": "H2",
+          "peer": "ISS",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "-5"
+            },
+            "Flags": 10616832,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "H2",
+              "value": "1000"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            }
+          },
+          "row": {
+            "account": "ISS",
+            "balance": "5",
+            "currency": "UNF",
+            "freeze": true,
+            "limit": "1000",
+            "limit_peer": "0",
+            "no_ripple": true,
+            "quality_in": 0,
+            "quality_out": 0
+          }
+        },
+        "D2-holder-unfroze": {
+          "who": "H2",
+          "peer": "ISS",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "-5"
+            },
+            "Flags": 2228224,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "H2",
+              "value": "1000"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            }
+          },
+          "row": {
+            "account": "ISS",
+            "balance": "5",
+            "currency": "UNF",
+            "limit": "1000",
+            "limit_peer": "0",
+            "no_ripple": true,
+            "no_ripple_peer": false,
+            "quality_in": 0,
+            "quality_out": 0
+          }
+        },
+        "E1-frozen-no-freeze-account": {
+          "who": "NF",
+          "peer": "H3",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "5"
+            },
+            "Flags": 9633792,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "NF",
+              "value": "0"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H3",
+              "value": "1000"
+            }
+          },
+          "row": {
+            "account": "H3",
+            "balance": "-5",
+            "currency": "UNF",
+            "freeze": true,
+            "limit": "0",
+            "limit_peer": "1000",
+            "no_ripple_peer": true,
+            "quality_in": 0,
+            "quality_out": 0
+          }
+        },
+        "E2-after-unfreeze": {
+          "who": "NF",
+          "peer": "H3",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "5"
+            },
+            "Flags": 1114112,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "NF",
+              "value": "0"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H3",
+              "value": "1000"
+            }
+          },
+          "row": {
+            "account": "H3",
+            "balance": "-5",
+            "currency": "UNF",
+            "limit": "0",
+            "limit_peer": "1000",
+            "no_ripple": false,
+            "no_ripple_peer": true,
+            "quality_in": 0,
+            "quality_out": 0
+          }
+        },
+        "E3-after-freeze-again-try": {
+          "who": "NF",
+          "peer": "H3",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "5"
+            },
+            "Flags": 1114112,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "NF",
+              "value": "0"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H3",
+              "value": "1000"
+            }
+          },
+          "row": {
+            "account": "H3",
+            "balance": "-5",
+            "currency": "UNF",
+            "limit": "0",
+            "limit_peer": "1000",
+            "no_ripple": false,
+            "no_ripple_peer": true,
+            "quality_in": 0,
+            "quality_out": 0
+          }
+        }
+      }
+    },
+    "xrpl": {
+      "deepFreezeAmendment": {
+        "enabled": true,
+        "supported": true
+      },
+      "steps": [
+        {
+          "who": "ISS",
+          "note": "",
+          "tx": {
+            "TransactionType": "AccountSet",
+            "SetFlag": 8
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "H1",
+          "note": "holder line",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "1234567.891"
+            },
+            "Flags": 131072
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "issuer side: No Ripple + quality",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "0"
+            },
+            "Flags": 131072,
+            "QualityIn": 990000000,
+            "QualityOut": 980000000
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "",
+          "tx": {
+            "TransactionType": "Payment",
+            "Destination": "H1",
+            "Amount": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "10"
+            }
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "freeze",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "0"
+            },
+            "Flags": 1048576
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "CASE A unfreeze (tfClearFreeze, own limit)",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "0"
+            },
+            "Flags": 2097152
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "CASE B freeze + deep freeze",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "0"
+            },
+            "Flags": 5242880
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "CASE B tfClearFreeze alone on a deep frozen line",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "0"
+            },
+            "Flags": 2097152
+          },
+          "result": "tecNO_PERMISSION"
+        },
+        {
+          "who": "ISS",
+          "note": "CASE B tfClearFreeze + tfClearDeepFreeze",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "0"
+            },
+            "Flags": 10485760
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "H2",
+          "note": "holder 2 line",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "1000"
+            },
+            "Flags": 131072
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "",
+          "tx": {
+            "TransactionType": "Payment",
+            "Destination": "H2",
+            "Amount": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "5"
+            }
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "freeze H2",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H2",
+              "value": "0"
+            },
+            "Flags": 1048576
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "ISS",
+          "note": "CASE C unfreeze",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H2",
+              "value": "0"
+            },
+            "Flags": 2097152
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "H2",
+          "note": "CASE D the holder freezes its side",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "1000"
+            },
+            "Flags": 1048576
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "H2",
+          "note": "CASE D the holder unfreezes",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "1000"
+            },
+            "Flags": 2097152
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "NF",
+          "note": "",
+          "tx": {
+            "TransactionType": "AccountSet",
+            "SetFlag": 8
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "H3",
+          "note": "holder 3 line",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "NF",
+              "value": "1000"
+            },
+            "Flags": 131072
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "NF",
+          "note": "",
+          "tx": {
+            "TransactionType": "Payment",
+            "Destination": "H3",
+            "Amount": {
+              "currency": "UNF",
+              "issuer": "NF",
+              "value": "5"
+            }
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "NF",
+          "note": "freeze H3",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H3",
+              "value": "0"
+            },
+            "Flags": 1048576
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "NF",
+          "note": "CASE E No Freeze with a frozen line",
+          "tx": {
+            "TransactionType": "AccountSet",
+            "SetFlag": 6
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "NF",
+          "note": "CASE E unfreeze by a No Freeze account",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H3",
+              "value": "0"
+            },
+            "Flags": 2097152
+          },
+          "result": "tesSUCCESS"
+        },
+        {
+          "who": "NF",
+          "note": "CASE E freeze again by a No Freeze account",
+          "tx": {
+            "TransactionType": "TrustSet",
+            "LimitAmount": {
+              "currency": "UNF",
+              "issuer": "H3",
+              "value": "0"
+            },
+            "Flags": 1048576
+          },
+          "result": "tecNO_PERMISSION"
+        }
+      ],
+      "snapshots": {
+        "A1-frozen": {
+          "who": "ISS",
+          "peer": "H1",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "10"
+            },
+            "Flags": 11730944,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            },
+            "HighQualityIn": 990000000,
+            "HighQualityOut": 980000000,
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "1234567.891"
+            }
+          },
+          "row": {
+            "account": "H1",
+            "balance": "-10",
+            "currency": "UNF",
+            "freeze": true,
+            "limit": "0",
+            "limit_peer": "1234567.891",
+            "no_ripple": true,
+            "no_ripple_peer": true,
+            "quality_in": 990000000,
+            "quality_out": 980000000
+          }
+        },
+        "A2-unfrozen": {
+          "who": "ISS",
+          "peer": "H1",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "10"
+            },
+            "Flags": 3342336,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            },
+            "HighQualityIn": 990000000,
+            "HighQualityOut": 980000000,
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "1234567.891"
+            }
+          },
+          "row": {
+            "account": "H1",
+            "balance": "-10",
+            "currency": "UNF",
+            "limit": "0",
+            "limit_peer": "1234567.891",
+            "no_ripple": true,
+            "no_ripple_peer": true,
+            "quality_in": 990000000,
+            "quality_out": 980000000
+          }
+        },
+        "B1-after-deep-freeze-try": {
+          "who": "ISS",
+          "peer": "H1",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "10"
+            },
+            "Flags": 78839808,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            },
+            "HighQualityIn": 990000000,
+            "HighQualityOut": 980000000,
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "1234567.891"
+            }
+          },
+          "row": {
+            "account": "H1",
+            "balance": "-10",
+            "currency": "UNF",
+            "deep_freeze": true,
+            "freeze": true,
+            "limit": "0",
+            "limit_peer": "1234567.891",
+            "no_ripple": true,
+            "no_ripple_peer": true,
+            "quality_in": 990000000,
+            "quality_out": 980000000
+          }
+        },
+        "B2-after-clear-freeze-alone": {
+          "who": "ISS",
+          "peer": "H1",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "10"
+            },
+            "Flags": 78839808,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            },
+            "HighQualityIn": 990000000,
+            "HighQualityOut": 980000000,
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "1234567.891"
+            }
+          },
+          "row": {
+            "account": "H1",
+            "balance": "-10",
+            "currency": "UNF",
+            "deep_freeze": true,
+            "freeze": true,
+            "limit": "0",
+            "limit_peer": "1234567.891",
+            "no_ripple": true,
+            "no_ripple_peer": true,
+            "quality_in": 990000000,
+            "quality_out": 980000000
+          }
+        },
+        "B3-after-clear-both": {
+          "who": "ISS",
+          "peer": "H1",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "10"
+            },
+            "Flags": 3342336,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            },
+            "HighQualityIn": 990000000,
+            "HighQualityOut": 980000000,
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H1",
+              "value": "1234567.891"
+            }
+          },
+          "row": {
+            "account": "H1",
+            "balance": "-10",
+            "currency": "UNF",
+            "limit": "0",
+            "limit_peer": "1234567.891",
+            "no_ripple": true,
+            "no_ripple_peer": true,
+            "quality_in": 990000000,
+            "quality_out": 980000000
+          }
+        },
+        "C1-frozen": {
+          "who": "ISS",
+          "peer": "H2",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "5"
+            },
+            "Flags": 9633792,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H2",
+              "value": "1000"
+            }
+          },
+          "row": {
+            "account": "H2",
+            "balance": "-5",
+            "currency": "UNF",
+            "freeze": true,
+            "limit": "0",
+            "limit_peer": "1000",
+            "no_ripple_peer": true,
+            "quality_in": 0,
+            "quality_out": 0
+          }
+        },
+        "C2-unfrozen": {
+          "who": "ISS",
+          "peer": "H2",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "5"
+            },
+            "Flags": 1114112,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H2",
+              "value": "1000"
+            }
+          },
+          "row": {
+            "account": "H2",
+            "balance": "-5",
+            "currency": "UNF",
+            "limit": "0",
+            "limit_peer": "1000",
+            "no_ripple_peer": true,
+            "quality_in": 0,
+            "quality_out": 0
+          }
+        },
+        "D1-holder-froze": {
+          "who": "H2",
+          "peer": "ISS",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "5"
+            },
+            "Flags": 5308416,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H2",
+              "value": "1000"
+            }
+          },
+          "row": {
+            "account": "ISS",
+            "balance": "5",
+            "currency": "UNF",
+            "freeze": true,
+            "limit": "1000",
+            "limit_peer": "0",
+            "no_ripple": true,
+            "quality_in": 0,
+            "quality_out": 0
+          }
+        },
+        "D2-holder-unfroze": {
+          "who": "H2",
+          "peer": "ISS",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "5"
+            },
+            "Flags": 1114112,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "ISS",
+              "value": "0"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H2",
+              "value": "1000"
+            }
+          },
+          "row": {
+            "account": "ISS",
+            "balance": "5",
+            "currency": "UNF",
+            "limit": "1000",
+            "limit_peer": "0",
+            "no_ripple": true,
+            "quality_in": 0,
+            "quality_out": 0
+          }
+        },
+        "E1-frozen-no-freeze-account": {
+          "who": "NF",
+          "peer": "H3",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "5"
+            },
+            "Flags": 9633792,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "NF",
+              "value": "0"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H3",
+              "value": "1000"
+            }
+          },
+          "row": {
+            "account": "H3",
+            "balance": "-5",
+            "currency": "UNF",
+            "freeze": true,
+            "limit": "0",
+            "limit_peer": "1000",
+            "no_ripple_peer": true,
+            "quality_in": 0,
+            "quality_out": 0
+          }
+        },
+        "E2-after-unfreeze": {
+          "who": "NF",
+          "peer": "H3",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "5"
+            },
+            "Flags": 1114112,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "NF",
+              "value": "0"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H3",
+              "value": "1000"
+            }
+          },
+          "row": {
+            "account": "H3",
+            "balance": "-5",
+            "currency": "UNF",
+            "limit": "0",
+            "limit_peer": "1000",
+            "no_ripple_peer": true,
+            "quality_in": 0,
+            "quality_out": 0
+          }
+        },
+        "E3-after-freeze-again-try": {
+          "who": "NF",
+          "peer": "H3",
+          "node": {
+            "Balance": {
+              "currency": "UNF",
+              "issuer": "rrrrrrrrrrrrrrrrrrrrBZbvji",
+              "value": "5"
+            },
+            "Flags": 1114112,
+            "HighLimit": {
+              "currency": "UNF",
+              "issuer": "NF",
+              "value": "0"
+            },
+            "LedgerEntryType": "RippleState",
+            "LowLimit": {
+              "currency": "UNF",
+              "issuer": "H3",
+              "value": "1000"
+            }
+          },
+          "row": {
+            "account": "H3",
+            "balance": "-5",
+            "currency": "UNF",
+            "limit": "0",
+            "limit_peer": "1000",
+            "no_ripple_peer": true,
+            "quality_in": 0,
+            "quality_out": 0
+          }
+        }
+      }
+    }
+  }
+}

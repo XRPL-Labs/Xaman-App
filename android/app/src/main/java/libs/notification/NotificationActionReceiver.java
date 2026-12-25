@@ -18,6 +18,11 @@ import com.google.firebase.messaging.RemoteMessage;
 import io.invertase.firebase.common.ReactNativeFirebaseEvent;
 import io.invertase.firebase.common.ReactNativeFirebaseEventEmitter;
 
+/**
+ * For notifications that an older version of the app showed (they can still be on the phone after an update):
+ * their tap comes here as a broadcast. A notification that the app shows now starts the launch activity
+ * (LocalNotificationModule, NotificationOpen; issue 728) and does not use this receiver.
+ */
 public class NotificationActionReceiver extends BroadcastReceiver {
     private static final String EVENT_NOTIFICATION_OPENED = "messaging_notification_opened";
 

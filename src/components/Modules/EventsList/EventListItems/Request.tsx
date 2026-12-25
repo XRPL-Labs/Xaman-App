@@ -8,6 +8,7 @@ import { Payload, PayloadOrigin, XAppOrigin } from '@common/libs/payload';
 
 import { Navigator } from '@common/helpers/navigator';
 import { FormatTime } from '@common/utils/date';
+import { getTransactionTypeTitle } from '@common/utils/transactionTypeTitle';
 
 import { AppScreens } from '@common/constants';
 
@@ -141,7 +142,9 @@ class RequestItem extends Component<Props, State> {
         if (this.getType() === RequestType.OpenXApp) {
             transactionLabel = Localize.t('global.xapp');
         } else {
-            transactionLabel = item.getTransactionType();
+            // A title that does not depend on who looks at it (the request is not signed yet): the name of the
+            // type in words, or its text in the locale files. Never the raw type name.
+            transactionLabel = getTransactionTypeTitle(item.getTransactionType());
         }
 
         switch (this.getType()) {
@@ -192,8 +195,10 @@ class RequestItem extends Component<Props, State> {
                     <Avatar source={{ uri: item.getApplicationIcon() }} />
                 </View>
                 <View style={[AppStyles.flex3, AppStyles.centerContent]}>
-                    <Text style={styles.label}>{item.getApplicationName()}</Text>
-                    <Text style={styles.description}>
+                    <Text numberOfLines={1} ellipsizeMode="tail" style={styles.label}>
+                        {item.getApplicationName()}
+                    </Text>
+                    <Text numberOfLines={1} ellipsizeMode="tail" style={styles.description}>
                         <Text style={styles.transactionLabel}>{transactionLabel}</Text>&nbsp; - &nbsp;
                         {description}
                     </Text>

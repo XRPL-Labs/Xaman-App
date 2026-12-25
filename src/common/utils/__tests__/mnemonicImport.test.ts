@@ -4,14 +4,19 @@ import {
     classifyLedgerAccount,
     createSignableAccount,
     curveChoiceButtonLabel,
+    curvePickerItemTitle,
     deriveMnemonicAccount,
+    deriveMnemonicAddresses,
+    mnemonicWordFromChange,
+    nextMnemonicWord,
     getMnemonicAlgorithm,
     isLedgerAccountActivated,
     pickMnemonicImport,
 } from '../mnemonicImport';
 
 const SAMPLE =
-    'lamp elevator orchard music glare night upper race mixture bullet property nasty agent sword blind dynamic gossip life series shrug day ice control reunion';
+    'lamp elevator orchard music glare night upper race mixture bullet property nasty ' +
+    'agent sword blind dynamic gossip life series shrug day ice control reunion';
 
 const SECP_ADDRESS = 'r9w2RvKA6rYyBsN3WWFBuEKB7XM83jVqbU';
 const ED_ADDRESS = 'r4wtygUBUyzLiibEwwKsA1YA9CKoWjUujS';
@@ -23,7 +28,7 @@ describe('mnemonicImport', () => {
             const account = deriveMnemonicAccount(SAMPLE);
 
             expect(account.address).toBe(SECP_ADDRESS);
-            expect(account.secret.path).toBe("m/44'/144'/0'/0/0");
+            expect(account.secret.path).toBe('m/44\'/144\'/0\'/0/0');
             expect(account.keypair.publicKey?.startsWith('ED')).toBe(false);
             expect(spy).toHaveBeenCalledWith(SAMPLE);
             spy.mockRestore();
@@ -43,7 +48,7 @@ describe('mnemonicImport', () => {
 
             expect(account.address).toBe(ED_ADDRESS);
             expect(account.address).not.toBe(SECP_ADDRESS);
-            expect(account.secret.path).toBe("m/44'/144'/0'/0'/0'");
+            expect(account.secret.path).toBe('m/44\'/144\'/0\'/0\'/0\'');
             expect(account.keypair.publicKey?.startsWith('ED')).toBe(true);
         });
 
@@ -66,6 +71,63 @@ describe('mnemonicImport', () => {
         });
     });
 
+    describe('mnemonicWordFromChange', () => {
+        it('keeps the typed word when an inactive row is cleared or masked', () => {
+            expect(mnemonicWordFromChange('voyage', '', false)).toBe('voyage');
+            expect(mnemonicWordFromChange('voyage', '      ', false)).toBe('voyage');
+            expect(mnemonicWordFromChange('voyage', '••••••', false)).toBe('voyage');
+            expect(mnemonicWordFromChange('voyage', '', true)).toBe('');
+        });
+
+        it('keeps an explicit secp256k1 choice when only the ed25519 account exists', async () => {
+            const getAccountInfo = jest.fn(async (address: string) => {
+                if (address === ED_ADDRESS) {
+                    return { account_data: { Account: ED_ADDRESS, Balance: '1000000' } };
+                }
+                return { error: 'actNotFound' };
+            });
+            const words = SAMPLE.split(' ');
+            const kept = words.map((word) => mnemonicWordFromChange(word, '', false));
+            const picked = await pickMnemonicImport({
+                mnemonic: kept.join(' '),
+                explicitAlgorithm: 'secp256k1',
+                getAccountInfo,
+            });
+
+            expect(kept).toEqual(words);
+            expect(picked).toEqual({
+                status: 'ready',
+                algorithm: 'secp256k1',
+                account: expect.objectContaining({ address: SECP_ADDRESS }),
+            });
+            expect(getAccountInfo).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('nextMnemonicWord', () => {
+        it('ignores the bullet mask and still derives the typed mnemonic', () => {
+            const words = SAMPLE.split(' ');
+            const kept = words.map((word) => nextMnemonicWord(word, '•'.repeat(word.length)));
+
+            expect(kept).toEqual(words);
+            expect(deriveMnemonicAccount(kept.join(' ')).address).toBe(SECP_ADDRESS);
+        });
+
+        it('a stored bullet mask is not the typed mnemonic', () => {
+            const masked = SAMPLE.split(' ')
+                .map((word) => '•'.repeat(word.length))
+                .join(' ');
+
+            expect(deriveMnemonicAccount(masked).address).not.toBe(SECP_ADDRESS);
+        });
+    });
+
+    describe('deriveMnemonicAddresses', () => {
+        it('returns both curve r-addresses', () => {
+            expect(deriveMnemonicAddresses(SAMPLE)).toEqual({ secp: SECP_ADDRESS, ed: ED_ADDRESS });
+        });
+    });
+
     describe('curveChoiceButtonLabel', () => {
         it('pairs the curve with a short r-address', () => {
             expect(curveChoiceButtonLabel('secp256k1', SECP_ADDRESS)).toBe('secp256k1 r9w2Rv…');
@@ -74,6 +136,14 @@ describe('mnemonicImport', () => {
             expect(curveChoiceButtonLabel('secp256k1', 'rE1b4ih4MtLuAcr4sPD4oTS2riyammzAkt')).toBe(
                 'secp256k1 rE1b4i…',
             );
+        });
+    });
+
+    describe('curvePickerItemTitle', () => {
+        it('shows the full r-address in parentheses, without truncating', () => {
+            expect(curvePickerItemTitle('secp256k1', SECP_ADDRESS)).toBe(`secp256k1 (${SECP_ADDRESS})`);
+            expect(curvePickerItemTitle('ed25519', ED_ADDRESS)).toBe(`ed25519 (${ED_ADDRESS})`);
+            expect(curvePickerItemTitle('secp256k1')).toBe('secp256k1');
         });
     });
 
@@ -107,6 +177,27 @@ describe('mnemonicImport', () => {
     });
 
     describe('pickMnemonicImport', () => {
+        it('keeps explicit secp256k1 even when the ed25519 account is the one that exists', async () => {
+            const getAccountInfo = jest.fn(async (address: string) => {
+                if (address === ED_ADDRESS) {
+                    return { account_data: { Account: ED_ADDRESS, Balance: '1000000' } };
+                }
+                return { error: 'actNotFound' };
+            });
+            const picked = await pickMnemonicImport({
+                mnemonic: SAMPLE,
+                explicitAlgorithm: 'secp256k1',
+                getAccountInfo,
+            });
+
+            expect(picked).toEqual({
+                status: 'ready',
+                algorithm: 'secp256k1',
+                account: expect.objectContaining({ address: SECP_ADDRESS }),
+            });
+            expect(getAccountInfo).not.toHaveBeenCalled();
+        });
+
         it('uses explicit secp without fetching account info', async () => {
             const getAccountInfo = jest.fn();
             const picked = await pickMnemonicImport({

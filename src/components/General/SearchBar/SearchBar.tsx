@@ -1,5 +1,7 @@
 /* eslint-disable no-underscore-dangle */
 
+import { noAutofillProps } from '../TextInput/noAutofill';
+
 import React, { PureComponent } from 'react';
 import { TextInput, View, TextStyle, ViewStyle, Animated, TouchableOpacity, InteractionManager } from 'react-native';
 
@@ -67,12 +69,12 @@ class SearchBar extends PureComponent<Props, State> {
 
     componentDidMount() {
         const { value } = this.state;
-        InteractionManager.runAfterInteractions(() => { 
+        InteractionManager.runAfterInteractions(() => {
             if (value && value !== '') {
                 this.showClearButton();
             }
         });
-    };
+    }
 
     public clearText = () => {
         this.onChangeText('');
@@ -213,14 +215,14 @@ class SearchBar extends PureComponent<Props, State> {
                         onFocus={this.onFocus}
                         onBlur={this.onBlur}
                         value={value}
-                        autoComplete="off"
-                        spellCheck={false}
                         placeholder={placeholder}
                         keyboardType="visible-password"
                         placeholderTextColor={StyleService.value('$textSecondary')}
                         underlineColorAndroid="transparent"
                         autoCapitalize="none"
-                        autoCorrect={false}
+                        // last, so that no prop above can override it (it has spellCheck and autoCorrect false)
+                        // eslint-disable-next-line react/jsx-props-no-spreading
+                        {...noAutofillProps}
                     />
                 </View>
 

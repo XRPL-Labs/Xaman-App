@@ -23,6 +23,9 @@ import { Props as ScanModalProps } from '@screens/Modal/Scan/types';
 
 import { AppStyles, AppSizes } from '@theme';
 import styles from './styles';
+import { noAutofillProps, secretNoAutofillProps } from './noAutofill';
+
+import Localize from '@locale';
 
 /* Types ==================================================================== */
 interface Props extends TextInputProps {
@@ -150,7 +153,6 @@ class Input extends Component<Props, State> {
                     onBlur={this.onBlur}
                     placeholderTextColor={StyleService.value('$textSecondary')}
                     autoCapitalize={autoCapitalize || 'none'}
-                    autoCorrect={false}
                     multiline={!!multiline}
                     style={[
                         styles.input,
@@ -160,6 +162,9 @@ class Input extends Component<Props, State> {
                         !multiline && secureTextEntry ? styles.nonMultilineSecureInput : undefined,
                     ]}
                     {...filteredProps}
+                    // A field that can hide its text (secureTextEntry given, true or false) holds a secret, also
+                    // while the user lets it show: the stronger guard.
+                    {...(secureTextEntry !== undefined ? secretNoAutofillProps : noAutofillProps)}
                 />
             </View>
         );
@@ -191,6 +196,7 @@ class Input extends Component<Props, State> {
                 {showScanner && (
                     <TouchableDebounce
                         testID="input-scan-button"
+                        accessibilityLabel={Localize.t('global.scanAQRCode')}
                         activeOpacity={0.8}
                         style={styles.scanButton}
                         onPress={this.showScanner}

@@ -4,6 +4,7 @@
  */
 import EventEmitter from 'events';
 import BigNumber from 'bignumber.js';
+import { MPT_MAX_AMOUNT, mptRawToDisplay } from '@common/utils/mptAmount';
 import { has, map, isEmpty, assign, startsWith } from 'lodash';
 
 import { NetworkConfig } from '@common/constants';
@@ -18,6 +19,8 @@ import { RippleStateToTrustLine } from '@common/libs/ledger/parser/entry';
 import { LedgerEntryFlags } from '@common/constants/flags';
 
 import NetworkService from '@services/NetworkService';
+import { recoverSubmitAfterSendError, submitNetworkFromConnection } from '@services/submitRecovery';
+import { submittedBlobHash } from '@services/submittedBlobHash';
 import LoggerService, { LoggerInstance } from '@services/LoggerService';
 import {
     AccountInfoRequest,
@@ -44,6 +47,8 @@ import {
     SubmitResponse,
     AMMInfoRequest,
     AMMInfoResponse,
+    NFTSellOffersRequest,
+    NFTSellOffersResponse,
 } from '@common/libs/ledger/types/methods';
 import { LedgerEntry, MPToken, MPTokenIssuance, RippleState, URIToken } from '@common/libs/ledger/types/ledger';
 import { IssuedCurrency } from '@common/libs/ledger/types/common';
@@ -51,6 +56,7 @@ import { LedgerEntryTypes } from '@common/libs/ledger/types/enums';
 import { SimulateRequest } from '@common/libs/ledger/types/methods/submit';
 import { TransactionJson } from '@common/libs/ledger/types/transaction';
 import { DecodeMPTokenIssuanceToIssuer } from '@common/utils/codec';
+import { NFTOpenOffer, countNFTPages, nftokenOpenOffers, uriTokenOpenOffers } from '@common/utils/nft';
 
 /* Types  ==================================================================== */
 export type LedgerServiceEvent = {
@@ -63,13 +69,53 @@ export type LedgerServiceEvent = {
     ) => void;
 };
 
+/** The line of an account to a peer, or why there is none (getFilteredAccountLineState). */
+export type AccountLineState =
+    | { state: 'line'; line: AccountLinesTrustline }
+    | { state: 'none' }
+    | { state: 'unknown' };
+
 declare interface LedgerService {
     on<U extends keyof LedgerServiceEvent>(event: U, listener: LedgerServiceEvent[U]): this;
     off<U extends keyof LedgerServiceEvent>(event: U, listener: LedgerServiceEvent[U]): this;
     emit<U extends keyof LedgerServiceEvent>(event: U, ...args: Parameters<LedgerServiceEvent[U]>): boolean;
 }
 
+/* Helpers  ==================================================================== */
+/**
+ * What an account issued, per currency, from an answer to `gateway_balances`.
+ *
+ * The ledger gives the total of the lines that are not frozen as `obligations`. The amount on a line that the
+ * account froze is not in that total: it comes apart, per holder, as `frozen_balances` (positive values). The
+ * issued total of a currency is the two together. A currency without a frozen line keeps the text of the ledger.
+ */
+const issuedTotals = (
+    obligations: GatewayBalancesResponse['obligations'],
+    frozenBalances: GatewayBalancesResponse['frozen_balances'],
+): { [currency: string]: string } => {
+    const totals: { [currency: string]: string } = { ...obligations };
+    if (!frozenBalances || typeof frozenBalances !== 'object') {
+        return totals;
+    }
+    Object.values(frozenBalances).forEach((balances) => {
+        if (!Array.isArray(balances)) return;
+        balances.forEach((balance) => {
+            if (typeof balance?.currency !== 'string' || !balance.currency) return;
+            const frozen = new BigNumber(balance.value);
+            if (!frozen.isFinite() || !frozen.isGreaterThan(0)) return;
+            const total = frozen.plus(has(totals, balance.currency) ? totals[balance.currency] : 0);
+            if (!total.isFinite()) return;
+            totals[balance.currency] = total.toFixed();
+        });
+    });
+    return totals;
+};
+
 /* Service  ==================================================================== */
+// how long a verification waits for the transaction in a validated ledger: time with a connection, and in all
+const VERIFY_SECONDS = 30;
+const VERIFY_MAX_SECONDS = 90;
+
 class LedgerService extends EventEmitter {
     logger: LoggerInstance;
 
@@ -141,6 +187,44 @@ class LedgerService extends EventEmitter {
             ledger_index: 'validated',
             signer_lists: false,
         });
+    };
+
+    /**
+     * The accounts in the signer list of an account (the accounts that can multi sign for it).
+     * @returns the addresses; an empty list when the account has no signer list; undefined when it is
+     * not known (no answer, an error, the account is not on this ledger)
+     */
+    getAccountSignerList = async (account: string): Promise<string[] | undefined> => {
+        try {
+            const resp: any = await NetworkService.send<AccountInfoRequest, AccountInfoResponse>({
+                command: 'account_info',
+                account,
+                ledger_index: 'validated',
+                signer_lists: true,
+            });
+
+            if (!resp || 'error' in resp || !resp.account_data) {
+                return undefined;
+            }
+
+            // inside account_data (API v1), or next to it (API v2)
+            const signerLists = resp.account_data.signer_lists ?? resp.signer_lists;
+            if (!Array.isArray(signerLists)) {
+                return undefined;
+            }
+
+            const signers: string[] = [];
+            signerLists.forEach((signerList: any) => {
+                (Array.isArray(signerList?.SignerEntries) ? signerList.SignerEntries : []).forEach((entry: any) => {
+                    if (typeof entry?.SignerEntry?.Account === 'string') {
+                        signers.push(entry.SignerEntry.Account);
+                    }
+                });
+            });
+            return signers;
+        } catch {
+            return undefined;
+        }
     };
 
     simulateTransaction = (tx: TransactionJson) => {
@@ -260,6 +344,82 @@ class LedgerService extends EventEmitter {
     };
 
     /**
+     * The count of the NFTs of an account for the block on the "Owned" tab (issue 829).
+     *
+     * `more`: the account has more NFTs than were counted, so `count` is a lower limit. A count is no
+     * reason for a call per page (an account can hold thousands of NFTs): one page for NFTokens. For
+     * URITokens a page of `account_objects` can hold fewer NFTs than the limit, or none, while the account
+     * has more (the node counts the objects it looked at): a few pages are read then, see `countNFTPages`.
+     * @returns undefined when the node gave no list
+     */
+    getAccountNFTCount = async (account: string): Promise<{ count: number; more: boolean } | undefined> => {
+        const network = NetworkService.getNetwork();
+
+        if (network.isFeatureEnabled('URIToken')) {
+            return countNFTPages(
+                async (marker) => {
+                    const resp = await this.getAccountObjects(account, {
+                        type: 'uri_token',
+                        limit: 400,
+                        ...(marker ? { marker: marker as string } : {}),
+                    });
+                    if (!resp || 'error' in resp || !Array.isArray(resp.account_objects)) {
+                        return undefined;
+                    }
+                    return { count: resp.account_objects.length, marker: resp.marker };
+                },
+                400,
+                5,
+            );
+        }
+
+        const resp = await NetworkService.send<AccountNFTsRequest, AccountNFTsResponse>({
+            command: 'account_nfts',
+            account,
+            limit: 400,
+        });
+        if (!resp || 'error' in resp || !Array.isArray(resp.account_nfts)) {
+            return undefined;
+        }
+        return { count: resp.account_nfts.length, more: !!resp.marker };
+    };
+
+    /**
+     * The open sell offers of an account for one of its NFTs (issue 829): the offer that a URIToken holds,
+     * or the NFTokenOffers of the account for an NFToken.
+     * @returns undefined when the node gave no answer for it (not known)
+     */
+    getAccountNFTSellOffers = async (account: string, id: string): Promise<NFTOpenOffer[] | undefined> => {
+        const network = NetworkService.getNetwork();
+
+        try {
+            if (network.isFeatureEnabled('URIToken')) {
+                const resp = await this.getLedgerEntry<URIToken>({ index: id });
+                if (!resp || 'error' in resp) {
+                    return undefined;
+                }
+                return uriTokenOpenOffers(resp.node, account);
+            }
+
+            const resp = await NetworkService.send<NFTSellOffersRequest, NFTSellOffersResponse>({
+                command: 'nft_sell_offers',
+                nft_id: id,
+                ledger_index: 'validated',
+            });
+            if (!resp) {
+                return undefined;
+            }
+            if ('error' in resp) {
+                // the node looked and the NFT has no sell offer
+                return resp.error === 'objectNotFound' ? [] : undefined;
+            }
+            return nftokenOpenOffers(resp.offers, account);
+        } catch {
+            return undefined;
+        }
+    };
+
+    /**
      * Retrieves the AMM information for a given amm account.
      *
      * @param {string} issuer - The AMM account address.
@@ -366,7 +526,8 @@ class LedgerService extends EventEmitter {
                         return;
                     }
 
-                    const { obligations } = resp;
+                    // what the account issued, per currency: also the amount on the lines that it froze
+                    const obligations = issuedTotals(resp.obligations, resp.frozen_balances);
 
                     if (isEmpty(obligations)) {
                         resolve([]);
@@ -409,6 +570,7 @@ class LedgerService extends EventEmitter {
             command: 'account_objects',
             account,
             type: 'mptoken',
+            marker,
         }).then(async (resp) => {
             if ('error' in resp) {
                 this.logger.error('Unable to get mpt details state', resp.error);
@@ -420,8 +582,8 @@ class LedgerService extends EventEmitter {
                 marker: string;
             };
 
-            const accountLinesFormatted: AccountLinesTrustline[] = await Promise.all(
-                account_objects.map(async (mpt) => {
+            const fetchedLines = await Promise.all(
+                account_objects.map(async (mpt): Promise<AccountLinesTrustline | undefined> => {
                     const mpTokenIssuance: MPTokenIssuance = (
                         (await NetworkService.send({
                             command: 'ledger_entry',
@@ -429,13 +591,14 @@ class LedgerService extends EventEmitter {
                         })) as any
                     )?.node;
 
-                    let amount = Number(mpt?.MPTAmount || 0);
-                    let maxAmount = Number(mpTokenIssuance?.MaximumAmount || 0);
-
-                    if (mpTokenIssuance?.AssetScale && Number(mpTokenIssuance?.AssetScale) > 1) {
-                        amount /= 10 ** (mpTokenIssuance?.AssetScale || 1);
-                        maxAmount /= 10 ** (mpTokenIssuance?.AssetScale || 1);
+                    if (!mpTokenIssuance) {
+                        this.logger.warn('Unable to load MPT issuance details', mpt.MPTokenIssuanceID);
+                        return undefined;
                     }
+                    const amount = mptRawToDisplay(mpt.MPTAmount ?? '0', mpTokenIssuance.AssetScale);
+                    const maxAmount = mptRawToDisplay(
+                        mpTokenIssuance.MaximumAmount ?? MPT_MAX_AMOUNT, mpTokenIssuance.AssetScale,
+                    );
 
                     return {
                         account: DecodeMPTokenIssuanceToIssuer(mpt.MPTokenIssuanceID),
@@ -453,6 +616,10 @@ class LedgerService extends EventEmitter {
                         peer_authorized: true,
                     };
                 }),
+            );
+
+            const accountLinesFormatted = fetchedLines.filter(
+                (line): line is AccountLinesTrustline => line !== undefined,
             );
 
             if (_marker && _marker !== marker) {
@@ -588,31 +755,42 @@ class LedgerService extends EventEmitter {
     };
 
     /**
-     * Get account line base on provided peer
+     * The line of the account to a peer, with the reason when there is none:
+     *   line      the line as the account sees it
+     *   none      the ledger has no line of the account here: no entry, or the side of the account is in the
+     *             default state (such a line is not a line of the account; it has no own freeze either)
+     *   unknown   no answer of the node, or an error: nothing is known about the line
+     *
+     * requireOwnReserve false: "line" also when the side of the account is in the default state (issue 725)
      */
-    getFilteredAccountLine = async (
-        account: string,
-        peer: IssuedCurrency,
-    ): Promise<AccountLinesTrustline | undefined> => {
+    getFilteredAccountLineState = async (
+        account: string, peer: IssuedCurrency, requireOwnReserve = true,
+    ): Promise<AccountLineState> => {
         if (!peer?.currency || (peer?.currency || '').length === 48) {
             // MPT
-            return undefined;
+            return { state: 'none' };
         }
 
         return this.getLedgerEntry<RippleState>({
             ripple_state: { accounts: [account, peer.issuer], currency: peer.currency },
         })
-            .then((resp) => {
+            .then((resp): AccountLineState => {
                 if ('error' in resp) {
                     this.logger.debug('Unable to get account ripple_state entry', resp.error);
-                    return undefined;
+                    // the node looked in the validated ledger and found no such entry
+                    return { state: resp.error === 'entryNotFound' ? 'none' : 'unknown' };
                 }
 
                 const { node } = resp;
 
-                // return undefined if in default state or no ripple state found
-                if (
-                    !node ||
+                // an answer without the entry and without an error says nothing about the line
+                if (!node) {
+                    return { state: 'unknown' };
+                }
+
+                // the side of the account is in the default state (not checked with requireOwnReserve false: the
+                // Fix of an issuer reads such a line too, issue 725)
+                if (requireOwnReserve &&
                     !(
                         node.Flags &
                         LedgerEntryFlags[LedgerEntryTypes.RippleState]![
@@ -620,15 +798,28 @@ class LedgerService extends EventEmitter {
                         ]
                     )
                 ) {
-                    return undefined;
+                    return { state: 'none' };
                 }
 
-                return RippleStateToTrustLine(node, account);
+                return { state: 'line', line: RippleStateToTrustLine(node, account) };
             })
-            .catch((error) => {
+            .catch((error): AccountLineState => {
                 this.logger.error('getFilteredAccountLine', error);
-                return undefined;
+                return { state: 'unknown' };
             });
+    };
+
+    /**
+     * Get account line base on provided peer
+     * (undefined when there is no line of the account, and also when the node gave no answer: use
+     * getFilteredAccountLineState to tell the two apart)
+     */
+    getFilteredAccountLine = async (
+        account: string,
+        peer: IssuedCurrency,
+    ): Promise<AccountLinesTrustline | undefined> => {
+        const result = await this.getFilteredAccountLineState(account, peer);
+        return result.state === 'line' ? result.line : undefined;
     };
 
     /**
@@ -637,38 +828,36 @@ class LedgerService extends EventEmitter {
      */
     getFilteredAccountLines = async (
         account: string,
-        marker?: string,
-        combined = [] as AccountLinesTrustline[],
+        visit?: (line: AccountLinesTrustline) => void,
+        onComplete?: () => void,
     ): Promise<AccountLinesTrustline[]> => {
-        return this.getAccountObjects(account, { marker, type: 'state' }).then((resp) => {
+        let marker: string | undefined;
+        const seen = new Set<string>();
+        const pages: AccountLinesTrustline[][] = [];
+        do {
+            // the same request as before for each page (the last validated ledger)
+            const resp = await this.getAccountObjects(account, { marker, type: 'state' });
             if ('error' in resp) {
                 this.logger.error('Unable to get account objects state', resp.error);
-                return combined;
+                break;
             }
-
-            const { account_objects, marker: _marker } = resp as {
-                account_objects: RippleState[];
-                marker: string;
-            };
-
-            // filter lines that are not in default state
-            const notInDefaultState = account_objects.filter((node) => {
-                return (
-                    node.Flags &
-                    LedgerEntryFlags[LedgerEntryTypes.RippleState]![
-                        node.HighLimit.issuer === account ? 'lsfHighReserve' : 'lsfLowReserve'
-                    ]
-                );
-            });
-
-            // convert RippleState entry to Ledger trustline format
-            const accountLinesFormatted = notInDefaultState.map((node) => RippleStateToTrustLine(node, account));
-
-            if (_marker && _marker !== marker) {
-                return this.getFilteredAccountLines(account, _marker, accountLinesFormatted.concat(combined));
+            const page: AccountLinesTrustline[] = [];
+            for (const node of resp.account_objects as RippleState[]) {
+                const flag = node.HighLimit.issuer === account ? 'lsfHighReserve' : 'lsfLowReserve';
+                const ownReserve = node.Flags & LedgerEntryFlags[LedgerEntryTypes.RippleState]![flag];
+                if (!visit && !ownReserve) continue;
+                const line = RippleStateToTrustLine(node, account);
+                visit?.(line);
+                if (ownReserve) page.push(line);
             }
-            return accountLinesFormatted.concat(combined);
-        });
+            pages.push(page);
+            marker = resp.marker;
+            if (!marker) onComplete?.();
+            else if (seen.has(marker)) break;
+            else seen.add(marker);
+        } while (marker);
+        // Keep the original order of the stored rows (last page first).
+        return pages.reverse().flat();
     };
 
     /**
@@ -701,11 +890,14 @@ class LedgerService extends EventEmitter {
             );
 
             // submit the tx blob to the ledger
-            const submitResponse = await NetworkService.send<SubmitRequest, SubmitResponse>({
-                command: 'submit',
-                tx_blob: txBlob,
-                fail_hard: !!failHard,
-            });
+            // the app does not go to another node while it waits for this answer
+            const submitResponse = await NetworkService.keepConnectionFor(
+                NetworkService.send<SubmitRequest, SubmitResponse>({
+                    command: 'submit',
+                    tx_blob: txBlob,
+                    fail_hard: !!failHard,
+                }),
+            );
 
             // this.logger.debug('--- submitTransaction ---', submitResponse);
 
@@ -753,26 +945,56 @@ class LedgerService extends EventEmitter {
                 success: true,
                 engineResult: engine_result,
                 message: engine_result_message,
+                hash: submittedBlobHash(txHash, submitResponse.tx_json?.hash),
             });
         } catch (error: any) {
-            // something wrong happened
-            return {
-                success: false,
-                engineResult: 'telFAILED',
-                message: error?.message,
-                network: undefined,
-            };
+            // The socket can die after the node has already accepted the blob.
+            // Look the hash up on the connection we have now instead of
+            // reporting telFAILED with no node.
+            const details = NetworkService.getConnectionDetails();
+            return recoverSubmitAfterSendError({
+                hash: txHash,
+                error,
+                network: submitNetworkFromConnection(details),
+                lookup: (id) => this.getTransaction(id),
+            });
         }
     };
 
     /**
      * Verify transaction on Ledger
+     *
+     * The transaction is looked up at every validated ledger. The connection can be replaced in that time
+     * (another node, a connection that died): the listener goes on with the next connection, and the
+     * transaction is looked up at once when the app is connected again. The wait is 30 seconds; time in which
+     * the app had no connection does not count, up to 90 seconds in all (a transaction is valid for about
+     * 70 seconds after its signature).
      */
     verifyTransaction = (transactionId: string): Promise<VerifyResultType> => {
         return new Promise((resolve) => {
-            let timeout: NodeJS.Timeout;
+            const started = Date.now();
+            let connectedMs = 0;
+            let lastTick = started;
+            let done = false;
+            let timer: ReturnType<typeof setInterval> | undefined;
 
-            const ledgerListener = () => {
+            let lookup: () => void = () => undefined;
+
+            const finish = (result: VerifyResultType) => {
+                if (done) {
+                    return;
+                }
+                done = true;
+                clearInterval(timer);
+                NetworkService.offEvent('ledger', lookup);
+                NetworkService.removeListener('connect', lookup);
+                resolve(result);
+            };
+
+            lookup = () => {
+                if (done) {
+                    return;
+                }
                 this.getTransaction(transactionId)
                     .then((resp) => {
                         if ('error' in resp) {
@@ -780,17 +1002,9 @@ class LedgerService extends EventEmitter {
                         }
 
                         if (resp.validated) {
-                            // of event for ledger
-                            NetworkService.offEvent('ledger', ledgerListener);
-
-                            // clear timeout
-                            if (timeout) {
-                                clearTimeout(timeout);
-                            }
-
                             const { TransactionResult } = resp.meta;
 
-                            resolve({
+                            finish({
                                 success: TransactionResult === 'tesSUCCESS',
                                 transaction: resp,
                             });
@@ -799,16 +1013,20 @@ class LedgerService extends EventEmitter {
                     .catch(() => {});
             };
 
-            // listen for ledger close events
-            NetworkService.onEvent('ledger', ledgerListener);
+            // listen for ledger close events, and for a new connection
+            NetworkService.onEvent('ledger', lookup);
+            NetworkService.addListener('connect', lookup);
 
-            // timeout after 30 sec
-            timeout = setTimeout(() => {
-                NetworkService.offEvent('ledger', ledgerListener);
-                resolve({
-                    success: false,
-                });
-            }, 30000);
+            timer = setInterval(() => {
+                const now = Date.now();
+                if (NetworkService.isConnected()) {
+                    connectedMs += now - lastTick;
+                }
+                lastTick = now;
+                if (connectedMs >= VERIFY_SECONDS * 1000 || now - started >= VERIFY_MAX_SECONDS * 1000) {
+                    finish({ success: false });
+                }
+            }, 1000);
         });
     };
 }

@@ -44,11 +44,30 @@ class PushNotificationSetupView extends Component<Props, State> {
     }
 
     requestPermission = () => {
+        // a phone without Google Play services: no permission question that can not help
+        if (!PushNotificationsService.isAvailableOnDevice()) {
+            Alert.alert(
+                Localize.t('settings.pushNotifications'),
+                Localize.t('global.pushNotAvailableNoPlayServices'),
+                [
+                    {
+                        text: Localize.t('setupPermissions.continueSetup'),
+                        onPress: this.nextStep,
+                        isPreferred: true,
+                    },
+                    { text: Localize.t('global.cancel') },
+                ],
+                { cancelable: true },
+            );
+            return;
+        }
+
         this.setState({
             isLoading: true,
         });
 
-        PushNotificationsService.requestPermission()
+        // the set-up never waits long for the push token (issue 729): after the time limit it goes on
+        PushNotificationsService.requestPermission({ tokenWaitMs: PushNotificationsService.SETUP_TOKEN_WAIT_MS })
             .then((granted) => {
                 if (granted) {
                     this.nextStep();
@@ -91,7 +110,14 @@ class PushNotificationSetupView extends Component<Props, State> {
                 style={onboardingStyles.backgroundImageStyle}
                 imageStyle={onboardingStyles.backgroundImageStyle}
             >
-                <SafeAreaView style={[AppStyles.flex1, AppStyles.centerAligned, AppStyles.padding, AppStyles.androidSystemBarTop]}>
+                <SafeAreaView
+                    style={[
+                        AppStyles.flex1,
+                        AppStyles.centerAligned,
+                        AppStyles.padding,
+                        AppStyles.androidSystemBarTop,
+                    ]}
+                >
                     <Image
                         style={onboardingStyles.logo}
                         source={StyleService.getImageIfLightModeIfDarkMode('XamanLogo', 'XamanLogoLight')}

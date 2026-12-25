@@ -14,6 +14,8 @@ import {
     Alert,
     ViewProps,
     ImageBackgroundProps,
+    AccessibilityInfo,
+    LayoutAnimation,
 } from 'react-native';
 
 import {
@@ -22,7 +24,15 @@ import {
     OptionsModalPresentationStyle,
     OptionsModalTransitionStyle,
 } from 'react-native-navigation';
-import { AccountService, BackendService, NetworkService, StyleService } from '@services';
+import { AccountService, BackendService, LoggerService, StyleService } from '@services';
+import NetworkService from '@services/NetworkService';
+import NightPrint, { lightChevron, PrintOnCard } from '@components/Modules/NightPrint/NightPrint';
+import { PICKER_ROWS, prefetchAccountPrints } from '@components/Modules/NightPrint/prefetch';
+import { accountIconsEnabled, subscribeAccountIcons } from '@components/Modules/NightPrint/preference';
+import { HomeWarningBanner } from '@components/Modules/HomeWarningBanner';
+import { showTangemBackupWarning, tangemBackupWarningNamesNetwork } from '@common/utils/tangemBackup';
+import { getDegenInfo } from '@common/utils/degenSecret';
+import DegenSecrets from '@common/libs/degenSecrets';
 
 import { AccountRepository, CoreRepository } from '@store/repositories';
 import { AccountModel, CoreModel, NetworkModel } from '@store/models';
@@ -33,8 +43,9 @@ import { AppScreens, AppConfig } from '@common/constants';
 
 import { XAppBrowserModalProps } from '@screens/Modal/XAppBrowser';
 
+import { glassTabBarClearance } from '@common/helpers/glassTabBar';
 import { Navigator } from '@common/helpers/navigator';
-import { Prompt } from '@common/helpers/interface';
+import { Prompt, Toast } from '@common/helpers/interface';
 
 import Preferences from '@common/libs/preferences';
 
@@ -43,7 +54,6 @@ import RNTangemSdk, { EventCallback } from 'tangem-sdk-react-native';
 import { Button, Spacer, RaisedButton, LoadingIndicator } from '@components/General';
 import {
     MonetizationElement,
-    ProBadge,
     NetworkSwitchButton,
     AccountSwitchElement,
     InactiveAccount,
@@ -55,9 +65,12 @@ import Localize from '@locale';
 import { SendViewProps } from '@screens/Send';
 import { AccountAddViewProps } from '@screens/Account/Add';
 import { ShareAccountOverlayProps } from '@screens/Overlay/ShareAccount';
+import { AuthenticateOverlayProps } from '@screens/Overlay/Authenticate';
 
 import { AppStyles } from '@theme';
 import styles from './styles';
+import NodeConnection from './NodeConnection';
+import { shouldApplyAccountUpdate } from './accountUpdateGuard';
 import onboardingStyles from '../Onboarding/styles';
 import { AccountGenerateViewProps } from '@screens/Account/Add/Generate';
 import { AccountImportViewProps } from '@screens/Account/Add/Import';
@@ -74,11 +87,14 @@ export interface State {
     selectedNetwork: NetworkModel;
     developerMode: boolean;
     discreetMode: boolean;
-    experimentalUI?: boolean;
+    // "Simplicity UI" (issue 745): `undefined` while loading, then always `false`
+    experimentalUI?: false;
     NFCSupported: boolean;
     NFCEnabled: boolean;
     hapticFeedback: boolean;
     hideTopElements: boolean;
+    lightChevron?: boolean;
+    accountIcons: boolean;
 }
 
 /* Component ==================================================================== */
@@ -87,6 +103,17 @@ class HomeView extends Component<Props, State> {
 
     private navigationListener: EventSubscription | undefined;
     private nfcChangeListener?: EventSubscription;
+    private live = false;
+    private readonly visibleAccounts = AccountRepository.getAccounts({ hidden: false });
+    private cancelPrints?: () => void;
+    private unsubscribeIcons?: () => void;
+    private reduceMotion = true;
+    private motionRevision = 0;
+    private motionListener?: ReturnType<typeof AccessibilityInfo.addEventListener>;
+    private requestedHeaderHidden = false;
+    private headerTransition = 0;
+    private headerTransitionActive = false;
+    private headerCompletions: Array<() => void> = [];
 
     static options() {
         return { topBar: { visible: false } };
@@ -109,10 +136,21 @@ class HomeView extends Component<Props, State> {
             experimentalUI: undefined,
             hapticFeedback: coreSettings.hapticFeedback,
             hideTopElements: false,
+            accountIcons: accountIconsEnabled(),
         };
     }
 
     componentDidMount() {
+        this.live = true;
+        this.unsubscribeIcons = subscribeAccountIcons(() => {
+            this.cancelPrints?.();
+            this.setState({ accountIcons: accountIconsEnabled(), lightChevron: undefined });
+        });
+        this.motionListener = AccessibilityInfo.addEventListener('reduceMotionChanged', this.onReduceMotionChange);
+        const revision = this.motionRevision;
+        AccessibilityInfo.isReduceMotionEnabled().then(enabled => {
+            if (this.live && revision === this.motionRevision) this.reduceMotion = enabled;
+        }).catch(() => { /* Keep motion disabled if the accessibility setting is unavailable. */ });
         // update UI on accounts update
         AccountRepository.on('accountUpdate', this.onAccountUpdate);
         // update discreetMode and developerMode on change
@@ -124,18 +162,15 @@ class HomeView extends Component<Props, State> {
         // update account status
         InteractionManager.runAfterInteractions(this.updateAccountStatus);
 
-        // get experimental status
-        Preferences.get(Preferences.keys.EXPERIMENTAL_SIMPLICITY_UI)
-            .then((experimentalUI) => {
-                this.setState({
-                    experimentalUI: experimentalUI === 'true',
-                });
-            })
-            .catch(() => {
-                this.setState({
-                    experimentalUI: false,
-                });
+        // "Simplicity UI" is off for everybody (issue 745): the stored value is not used, also not a
+        // stored 'true'. The read stays, so that `experimentalUI` goes from `undefined` (loading) to `false`
+        // at the same moment as before.
+        const simplicityOff = () => {
+            this.setState({
+                experimentalUI: false,
             });
+        };
+        Preferences.get(Preferences.keys.EXPERIMENTAL_SIMPLICITY_UI).then(simplicityOff).catch(simplicityOff);
 
 
         InteractionManager.runAfterInteractions(() => {
@@ -161,6 +196,12 @@ class HomeView extends Component<Props, State> {
     };
 
     componentWillUnmount() {
+        this.live = false;
+        this.unsubscribeIcons?.();
+        this.cancelPrints?.();
+        this.headerTransition++;
+        this.headerCompletions = [];
+        this.motionListener?.remove();
         // remove listeners
         if (this.navigationListener) {
             this.navigationListener.remove();
@@ -179,7 +220,11 @@ class HomeView extends Component<Props, State> {
     }
 
     componentDidAppear() {
-        const { account } = this.state;
+        const { account, discreetMode } = this.state;
+        this.cancelPrints?.();
+        if (accountIconsEnabled() && !discreetMode && this.visibleAccounts.length > 1) {
+            this.cancelPrints = prefetchAccountPrints(this.visibleAccounts.sorted([['order', false]]), PICKER_ROWS);
+        }
 
         InteractionManager.runAfterInteractions(() => {
             // Update account details when component didAppear and Socket is connected
@@ -190,12 +235,18 @@ class HomeView extends Component<Props, State> {
         });
     }
 
+    componentDidDisappear() {
+        this.cancelPrints?.();
+        this.cancelHeaderTransition();
+    }
+
     /*
         Handle events when something in CoreSettings has been changed
         Monitoring `discreetMode`, `developerMode`, `defaultNode` changes
      */
     onCoreSettingsUpdate = (coreSettings: CoreModel, changes: Partial<CoreModel>) => {
         const { discreetMode } = this.state;
+        if (has(changes, 'account') || has(changes, 'network')) this.cancelHeaderTransition();
 
         // default account changed
         if (has(changes, 'account')) {
@@ -210,6 +261,7 @@ class HomeView extends Component<Props, State> {
 
         // default discreetMode has changed
         if (has(changes, 'discreetMode') && discreetMode !== changes.discreetMode) {
+            if (coreSettings.discreetMode) this.cancelPrints?.();
             this.setState({
                 discreetMode: coreSettings.discreetMode,
             });
@@ -230,7 +282,7 @@ class HomeView extends Component<Props, State> {
     onAccountUpdate = (updatedAccount: AccountModel) => {
         const { account } = this.state;
 
-        if (updatedAccount?.isValid() && updatedAccount.address === account.address) {
+        if (shouldApplyAccountUpdate(updatedAccount, account)) {
             // update the UI
             this.setState(
                 {
@@ -393,7 +445,6 @@ class HomeView extends Component<Props, State> {
             <Fragment key={`header-${timestamp}`}>
                 <View style={[AppStyles.flex1, AppStyles.row, AppStyles.flexStart]}>
                     <Image style={styles.logo} source={StyleService.getImage('XamanLogo')} />
-                    <ProBadge />
                 </View>
                 <NetworkSwitchButton developerMode={developerMode} hidden={!account?.isValid()} />
             </Fragment>
@@ -406,6 +457,7 @@ class HomeView extends Component<Props, State> {
         const { timestamp } = this.props;
         const {
             account,
+            hideTopElements: headerHidden,
             discreetMode,
             isSpendable,
             experimentalUI,
@@ -413,10 +465,10 @@ class HomeView extends Component<Props, State> {
             hapticFeedback,
         } = this.state;
 
-        if ((account?.details || []).length === 0 || account.getStateVersion() === 0) {
+        if (!account?.hasLedgerDetails()) {
             // No account information loaded/cached yet, so not saying "not activated"
             return (
-                <View style={AppStyles.flex1}>
+                <View style={[AppStyles.flex1, glassTabBarClearance]}>
                     <LoadingIndicator size='large' />
                 </View>
             );
@@ -433,6 +485,7 @@ class HomeView extends Component<Props, State> {
                 experimentalUI={experimentalUI}
                 account={account}
                 hideTopElements={this.hideTopElements}
+                headerHidden={headerHidden}
                 network={selectedNetwork}
                 discreetMode={discreetMode}
                 spendable={isSpendable}
@@ -443,14 +496,56 @@ class HomeView extends Component<Props, State> {
         );
     };
 
-    hideTopElements = (toggle: boolean) => {
+    private onReduceMotionChange = (enabled: boolean) => {
+        this.motionRevision++;
+        this.reduceMotion = enabled;
+    };
+
+    private cancelHeaderTransition = () => {
+        if (!this.headerTransitionActive) return;
+        this.headerTransition++;
+        this.headerTransitionActive = false;
+        this.headerCompletions = [];
+        this.requestedHeaderHidden = false;
+        if (this.live) this.setState({ hideTopElements: false });
+    };
+
+    hideTopElements = (toggle: boolean, onComplete?: () => void) => {
+        if (!this.live) return;
+        if (this.requestedHeaderHidden === toggle) {
+            if (onComplete) {
+                if (this.headerTransitionActive) this.headerCompletions.push(onComplete);
+                else onComplete();
+            }
+            return;
+        }
+        this.requestedHeaderHidden = toggle;
+        const transition = ++this.headerTransition;
+        this.headerTransitionActive = true;
+        this.headerCompletions = onComplete ? [onComplete] : [];
+        const finish = () => {
+            if (!this.live || transition !== this.headerTransition || !this.headerTransitionActive) return;
+            this.headerTransitionActive = false;
+            const callbacks = this.headerCompletions;
+            this.headerCompletions = [];
+            callbacks.forEach(callback => callback());
+        };
+        const animate = !this.reduceMotion;
+        if (animate) {
+            LayoutAnimation.configureNext({
+                duration: 250,
+                update: { type: LayoutAnimation.Types.easeInEaseOut },
+                create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+                delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+            }, finish, finish);
+        }
         this.setState({
             hideTopElements: toggle,
-        });
+        }, () => { if (!animate) finish(); });
     };
 
     renderButtons = () => {
-        const { isSpendable, experimentalUI, isSignable } = this.state;
+        const { isSpendable, isSignable } = this.state;
 
         if (isSpendable) {
             return (
@@ -485,17 +580,15 @@ class HomeView extends Component<Props, State> {
                     <RaisedButton
                         small
                         testID="request-button"
-                        containerStyle={
-                            experimentalUI ? styles.requestButtonContainerClean : styles.requestButtonContainer
-                        }
+                        containerStyle={styles.requestButtonContainer}
                         icon="IconV2Request"
                         iconSize={18}
                         iconStyle={[
                             styles.iconRotateX,
-                            experimentalUI ? styles.requestButtonIconClean : styles.requestButtonIcon,
+                            styles.requestButtonIcon,
                         ]}
                         label={Localize.t('global.request')}
-                        textStyle={experimentalUI ? styles.requestButtonTextClean : styles.requestButtonText}
+                        textStyle={styles.requestButtonText}
                         onPress={this.onShowAccountQRPress}
                     />
                 </View>
@@ -527,7 +620,7 @@ class HomeView extends Component<Props, State> {
                 <ImageBackground
                     resizeMode="cover"
                     source={StyleService.getImageIfLightModeIfDarkMode('BackgroundShapesLight', 'BackgroundShapes')}
-                    style={[AppStyles.contentContainer, AppStyles.paddingHorizontal]}
+                    style={[AppStyles.contentContainer, AppStyles.paddingHorizontal, glassTabBarClearance]}
                 >
                     <View style={[AppStyles.flex1, AppStyles.centerAligned, AppStyles.padding]}>
                         <Image
@@ -614,24 +707,32 @@ class HomeView extends Component<Props, State> {
             return null;
         }
 
-        return (
-            <View style={styles.networkDetailsContainer}>
-                <Text style={styles.networkTextLabel}>{Localize.t('global.connectedTo')} </Text>
-                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.networkTextContent}>
-                    {selectedNetwork.defaultNode.endpoint}
-                </Text>
-            </View>
-        );
+        return <NodeConnection fallbackEndpoint={selectedNetwork.defaultNode.endpoint} />;
+    };
+
+    private onAccountPrint = (shown?: PrintOnCard) => {
+        const light = shown?.print.hashicon ? lightChevron(shown) : undefined;
+        const { lightChevron: previous } = this.state;
+        if (light !== previous) this.setState({ lightChevron: light });
     };
 
     renderAccountAddress = () => {
-        const { account, discreetMode } = this.state;
+        const { account, discreetMode, lightChevron: light, accountIcons } = this.state;
+        const single = this.visibleAccounts.length === 1;
 
         return (
-            <View style={[
-                styles.accountSwitchConainer,
-            ]}>
+            <View style={styles.accountSwitchConainer}>
+                {accountIcons && account?.isValid() && (
+                    <NightPrint
+                        address={discreetMode ? undefined : account.address}
+                        variant={single ? 'single' : 'home'}
+                        onPrint={single ? undefined : this.onAccountPrint}
+                    />
+                )}
                 <AccountSwitchElement
+                    nightPrint
+                    lightChevron={accountIcons && !discreetMode ? light : undefined}
+                    single={single}
                     account={account}
                     discreet={discreetMode}
                     showAddAccountButton
@@ -645,50 +746,51 @@ class HomeView extends Component<Props, State> {
     renderDegenWarning = () => {
         const { account } = this.state;
 
-        if (typeof account?.additionalInfoString === 'string') {
-            if (account?.additionalInfoString.startsWith('{"degenMode":')) {
-                return (
-                    <View style={[
-                        AppStyles.buttonRed,
-                        AppStyles.borderRadius,
-                        AppStyles.marginHorizontalSml,
-                        styles.degenWarning,
-                        AppStyles.row,
-                    ]}>
-                        <Text style={[
-                            // AppStyles.p,
-                            // AppStyles.strong,
-                            // AppStyles.textCenterAligned,
-                            styles.degenWarningText,
-                            AppStyles.flex6,
-                        ]}>
-                            {Localize.t('account.degenBackUpHomeWrn')}
-                        </Text>
-                        <Button
-                            roundedSmall
-                            onPress={() => {
-                                const secret = (JSON.parse(account?.additionalInfoString || '{}')?.degenMode || '')
-                                    .split('.');
+        if (!account) return null;
+        const networkKey = NetworkService.getNetwork().key;
+        if (showTangemBackupWarning(account, networkKey)) {
+            // On Xahau the title names the network when that fits on one line (issue 567)
+            return <HomeWarningBanner variant="orange" title={Localize.t('tangemBackup.warningTitle')}
+                longTitle={tangemBackupWarningNamesNetwork(networkKey)
+                    ? Localize.t('tangemBackup.warningTitleNetwork') : undefined}
+                subtitle={Localize.t('tangemBackup.warningBody')}
+                onPress={() => { Navigator.push(AppScreens.Account.Edit.BackupTangemCard, { account }); }} />;
+        }
+        if (getDegenInfo(account.additionalInfoString).kind !== 'none') {
+            return <HomeWarningBanner variant="red" title={Localize.t('tangemBackup.secretsTitle')}
+                subtitle={Localize.t('tangemBackup.secretsBody')} onPress={this.onDegenBackupPress} />;
+        }
+        return null;
+    };
 
-                                Navigator.push<AccountGenerateViewProps>(AppScreens.Account.Generate, {
-                                    initial: {
-                                        step: 'ViewPrivateKey',
-                                        secretNumbers: secret,
-                                    },
-                                });
-                            }} 
-                            label={Localize.t('account.degenBackUpNowBtn')}
-                            style={[
-                                AppStyles.buttonRed,
-                                styles.backUpButton,
-                            ]}
-                        />
-                    </View>
-                );
+    onDegenBackupPress = () => {
+        // the secret numbers are only shown after passcode or biometric authentication
+        Navigator.showOverlay<AuthenticateOverlayProps>(AppScreens.Overlay.Auth, {
+            canAuthorizeBiometrics: true,
+            onSuccess: this.showDegenSecretNumbers,
+        });
+    };
+
+    showDegenSecretNumbers = async () => {
+        const { account } = this.state;
+
+        let secretNumbers: string[] | undefined;
+        try {
+            if (account?.isValid()) {
+                secretNumbers = await DegenSecrets.read(account);
             }
+        } catch (error) {
+            LoggerService.recordError('Unable to read degen secret numbers', error);
         }
 
-        return null;
+        if (!secretNumbers?.length) {
+            Toast(Localize.t('global.unexpectedErrorOccurred'));
+            return;
+        }
+
+        Navigator.push<AccountGenerateViewProps>(AppScreens.Account.Generate, {
+            initial: { step: 'ViewPrivateKey', secretNumbers },
+        });
     };
 
     render() {

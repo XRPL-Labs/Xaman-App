@@ -2,6 +2,10 @@
 
 // Native modules
 import { NativeModules } from 'react-native';
+
+// no imports of its own: it loads no library before the override below is in place
+import { createGetRandomValues } from '@common/libs/randomValues';
+
 const { CryptoModule } = NativeModules;
 
 global.Buffer = require('buffer').Buffer;
@@ -16,12 +20,16 @@ if (!window.crypto) {
     window.crypto = {};
 }
 
-// set getRandomValues with native module for security purpose
+// set getRandomValues with native module for security purpose: every byte comes from the native secure
+// generator, the whole array is filled, and an answer that is not valid throws (see randomValues.ts)
+//
+// The source is randomBytesSync of the native crypto primitives (docs/crypto-module.md) when the native build has
+// that method, else randomKeySync of an older native build: the same system generator, hex text. So this JS works
+// on both. The method is chosen by what the native module has, never by a failure: a failed call throws.
+const nativeRandomHex = (length: number) =>
+    typeof CryptoModule.randomBytesSync === 'function'
+        ? CryptoModule.randomBytesSync(length, 'hex')
+        : CryptoModule.randomKeySync(length);
+
 // @ts-ignore
-window.crypto.getRandomValues = function (byteArray: any[]) {
-    const useBuffer = Buffer.from(CryptoModule.randomKeySync(byteArray.length), 'hex');
-    for (let i = 0; i < byteArray.length; i++) {
-        byteArray[i] = useBuffer[i];
-    }
-    return byteArray;
-};
+window.crypto.getRandomValues = createGetRandomValues(nativeRandomHex);

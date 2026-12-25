@@ -14,6 +14,7 @@ import { AppStyles } from '@theme';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import AmountIssuer from './AmountIssuer';
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
     transaction: EscrowCreate;
@@ -53,6 +54,7 @@ class EscrowCreateTemplate extends Component<Props, State> {
                         style={styles.amount}
                         immutable
                     />
+                    <AmountIssuer row="amount" issuer={transaction.Amount!.issuer} amount={transaction.Amount} />
                 </View>
 
                 {typeof transaction.FinishAfter !== 'undefined' && (
@@ -69,6 +71,17 @@ class EscrowCreateTemplate extends Component<Props, State> {
                         <Text style={styles.label}>{Localize.t('global.cancelAfter')}</Text>
                         <View style={styles.contentBox}>
                             <Text style={styles.value}>{FormatDate(transaction.CancelAfter)}</Text>
+                        </View>
+                    </>
+                )}
+
+                {!!transaction.Condition && (
+                    <>
+                        <Text style={styles.label}>{Localize.t('global.condition')}</Text>
+                        <View style={styles.contentBox}>
+                            <Text selectable style={styles.value}>
+                                {transaction.Condition}
+                            </Text>
                         </View>
                     </>
                 )}

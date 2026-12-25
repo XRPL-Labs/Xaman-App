@@ -1,9 +1,23 @@
+const crypto = require('crypto');
 const fs = require('fs');
-const fetch = require('node-fetch');
-const { XrplClient } = require('xrpl-client');
+const os = require('os');
+const path = require('path');
 const AccountLib = require('xrpl-accountlib');
 
-const CRED_FILE = process.env.E2E_CRED_FILE || '/tmp/xaman-e2e-testnet-creds.json';
+const testNetwork = require('./testNetwork');
+
+// One faucet account per run (per artifacts directory) unless E2E_CRED_FILE says otherwise: a
+// single shared /tmp file let parallel runs (iOS and Android at once) spend the same account.
+// Kept outside the artifacts directory, which CI uploads.
+const ARTIFACTS_DIR = process.env.E2E_ARTIFACTS_DIR
+    ? path.resolve(process.env.E2E_ARTIFACTS_DIR)
+    : path.resolve(__dirname, '../artifacts');
+const CRED_FILE =
+    process.env.E2E_CRED_FILE ||
+    path.join(
+        os.tmpdir(),
+        `xaman-e2e-creds-${crypto.createHash('sha256').update(ARTIFACTS_DIR).digest('hex').slice(0, 12)}.json`,
+    );
 // 100 XAH payment + fee + 1 XAH account reserve
 const ACTIVATION_DROPS = 100000000;
 const ACTIVATION_FEE_DROPS = 1000;
@@ -12,6 +26,7 @@ const MIN_FUND_BALANCE = ACTIVATION_DROPS + ACTIVATION_FEE_DROPS + ACTIVATION_RE
 let testNetCredits;
 
 // generate family seed
+// eslint-disable-next-line default-param-last
 const generateMnemonic = (strength = 256, algorithm) => {
     const options = { strength };
     if (algorithm) {
@@ -23,7 +38,8 @@ const generateMnemonic = (strength = 256, algorithm) => {
 };
 
 const SAMPLE_24_WORD_MNEMONIC =
-    'lamp elevator orchard music glare night upper race mixture bullet property nasty agent sword blind dynamic gossip life series shrug day ice control reunion';
+    'lamp elevator orchard music glare night upper race mixture bullet property nasty agent sword blind dynamic ' +
+    'gossip life series shrug day ice control reunion';
 
 // secp-encoded family seed whose ed25519 r-address is activated on Xahau Testnet
 const SAMPLE_FAMILY_SEED_ED_XAHAU = 'shk74ZM1V25arF1EnKvRnXNUCtSay';
@@ -70,6 +86,7 @@ const sleep = (ms) =>
 const persistCredits = (credits) => {
     testNetCredits = credits;
     try {
+        fs.mkdirSync(path.dirname(CRED_FILE), { recursive: true });
         fs.writeFileSync(CRED_FILE, JSON.stringify(credits));
     } catch (e) {
         // resume without file still works in-process
@@ -85,26 +102,35 @@ const forgetCredits = () => {
     }
 };
 
-// the faucet rate-limits per IP, retry with backoff
-const allocateFaucetAccount = async () => {
-    for (let attempt = 0; attempt < 6; attempt++) {
-        const resp = await fetch('https://xahau-test.net/newcreds', { method: 'POST' });
-        const json = await resp.json();
+const FAUCET = 'https://xahau-test.net/newcreds';
+const NODE = 'wss://xahau-test.net';
 
-        if (json.secret && json.address) {
-            // give the faucet funding transaction time to validate
-            await sleep(10000);
-            return {
-                address: json.address,
-                secret: json.secret,
-            };
-        }
-
-        await sleep(15000);
-    }
-
-    throw new Error('unable to get funded account from the testnet faucet');
-};
+// The faucet rate-limits per IP (parallel runs share one) and sometimes answers with an error
+// page or not at all. Each request has a time limit, and every kind of bad answer gets a new attempt
+// after a pause, for about three minutes; a single error page used to fail the step at once.
+const allocateFaucetAccount = () =>
+    testNetwork.askUntilDone({
+        service: `the Xahau Testnet faucet (${FAUCET})`,
+        what: 'give a funded account',
+        attempts: 10,
+        pauseMs: (attempt) => Math.min(30000, 5000 * attempt),
+        ask: async () => {
+            const response = await testNetwork.httpRequest('the faucet', FAUCET, { method: 'POST' });
+            let json = {};
+            try {
+                json = JSON.parse(response.text);
+            } catch (e) {
+                // an error page, not JSON
+            }
+            if (response.ok && json.secret && json.address) {
+                // give the faucet funding transaction time to validate
+                await sleep(10000);
+                return { done: true, value: { address: json.address, secret: json.secret } };
+            }
+            const said = response.text.replace(/"secret"\s*:\s*"[^"]*"/g, '"secret":"…"').slice(0, 120);
+            return { done: false, last: `HTTP ${response.status}: ${said}` };
+        },
+    });
 
 const fetchNewFaucetAccount = async () => {
     forgetCredits();
@@ -135,15 +161,12 @@ const generateTestnetAccount = async () => {
     return fetchNewFaucetAccount();
 };
 
-const activateAccount = async (address) => {
-    const Connection = new XrplClient('wss://xahau-test.net');
-
-    await Connection.ready();
-
-    try {
+// each command has a time limit (issue 655)
+const activateAccount = (address) =>
+    testNetwork.withLedger('the Xahau Testnet node', NODE, async (send) => {
         for (let round = 0; round < 3; round++) {
             const fundedAccount = await generateTestnetAccount();
-            const accountInfo = await Connection.send({
+            const accountInfo = await send({
                 command: 'account_info',
                 account: fundedAccount.address,
             });
@@ -166,7 +189,7 @@ const activateAccount = async (address) => {
 
             const signedObject = AccountLib.sign(Transaction, AccountLib.derive.familySeed(fundedAccount.secret));
 
-            const submitResult = await Connection.send({
+            const submitResult = await send({
                 command: 'submit',
                 tx_blob: signedObject.signedTransaction,
             });
@@ -183,7 +206,7 @@ const activateAccount = async (address) => {
             // only return once the destination account actually exists on ledger
             for (let attempt = 0; attempt < 10; attempt++) {
                 await sleep(3000);
-                const destinationInfo = await Connection.send({
+                const destinationInfo = await send({
                     command: 'account_info',
                     account: address,
                 });
@@ -196,10 +219,7 @@ const activateAccount = async (address) => {
         }
 
         throw new Error('activation payment failed: tecUNFUNDED_PAYMENT');
-    } finally {
-        Connection.close();
-    }
-};
+    });
 
 module.exports = {
     activateAccount,

@@ -14,6 +14,7 @@ import { AccountElement, URITokenElement } from '@components/Modules';
 import Localize from '@locale';
 
 import styles from './styles';
+import AmountIssuer from '../genuine/AmountIssuer';
 
 /* types ==================================================================== */
 export interface Props {
@@ -132,6 +133,7 @@ class URITokenOfferTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="offeramount" issuer={object!.Amount.issuer} amount={object!.Amount} />
                         </View>
                     </>
                 )}

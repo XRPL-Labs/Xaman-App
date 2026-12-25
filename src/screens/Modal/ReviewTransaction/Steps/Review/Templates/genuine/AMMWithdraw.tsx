@@ -13,6 +13,7 @@ import Localize from '@locale';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import AmountIssuer, { SameCodeWarning } from './AmountIssuer';
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
     transaction: AMMWithdraw;
@@ -33,6 +34,18 @@ class AMMWithdrawTemplate extends Component<Props, State> {
 
         return (
             <>
+                {/* the same currency code from two issuers: two different tokens that look the same */}
+                <SameCodeWarning
+                    amounts={[
+                        transaction.Asset,
+                        transaction.Asset2,
+                        transaction.Amount,
+                        transaction.Amount2,
+                        transaction.EPrice,
+                        transaction.LPTokenIn,
+                    ]}
+                />
+
                 {!isUndefined(transaction.Asset) && (
                     <>
                         <Text style={styles.label}>{Localize.t('events.asset')}</Text>
@@ -64,6 +77,7 @@ class AMMWithdrawTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="amount" issuer={transaction.Amount.issuer} amount={transaction.Amount} />
                         </View>
                     </>
                 )}
@@ -77,6 +91,11 @@ class AMMWithdrawTemplate extends Component<Props, State> {
                                 currency={transaction.Amount2.currency}
                                 style={styles.amount}
                                 immutable
+                            />
+                            <AmountIssuer
+                                row="amount2"
+                                issuer={transaction.Amount2.issuer}
+                                amount={transaction.Amount2}
                             />
                         </View>
                     </>
@@ -92,6 +111,7 @@ class AMMWithdrawTemplate extends Component<Props, State> {
                                 style={styles.amount}
                                 immutable
                             />
+                            <AmountIssuer row="eprice" issuer={transaction.EPrice.issuer} amount={transaction.EPrice} />
                         </View>
                     </>
                 )}
@@ -105,6 +125,11 @@ class AMMWithdrawTemplate extends Component<Props, State> {
                                 currency={transaction.LPTokenIn.currency}
                                 style={styles.amount}
                                 immutable
+                            />
+                            <AmountIssuer
+                                row="lptoken"
+                                issuer={transaction.LPTokenIn.issuer}
+                                amount={transaction.LPTokenIn}
                             />
                         </View>
                     </>

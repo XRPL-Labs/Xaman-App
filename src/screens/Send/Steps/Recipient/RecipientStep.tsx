@@ -16,10 +16,12 @@ import { ContactModel, AccountModel } from '@store/models';
 import { AppScreens } from '@common/constants';
 
 import { Toast } from '@common/helpers/interface';
+import { accountListLabel, sortAccountsByLabel } from '@common/helpers/accountListLabel';
 import { Navigator } from '@common/helpers/navigator';
 
 import { NormalizeCurrencyCode } from '@common/utils/monetary';
-import { NormalizeDestination } from '@common/utils/codec';
+import { tryNormalizeDestination } from '@common/utils/codec';
+import { NFTAction, NFTKind, NFTRecipientIssue, nftActionIsDirectTransfer, nftRecipientIssue } from '@common/utils/nft';
 
 import { BackendService, LedgerService, NetworkService, StyleService, ResolverService } from '@services';
 
@@ -50,7 +52,15 @@ import { OptionsModalPresentationStyle, OptionsModalTransitionStyle } from 'reac
 import Advisory from '@common/helpers/advisory';
 
 /* types ==================================================================== */
-export interface Props {}
+export interface Props {
+    /**
+     * The step chooses the recipient of an NFT, not of a payment (issue 829): the rules of an NFT for the
+     * recipient replace those of a payment. Without it the step is the one of Send, as it always was.
+     */
+    nft?: { kind: NFTKind; action: NFTAction };
+    /** shown above the search field */
+    header?: React.ReactNode;
+}
 
 export interface State {
     isSearching: boolean;
@@ -71,7 +81,18 @@ enum PassableChecks {
     CONFIRMED_SCAM = 'CONFIRMED_SCAM',
     DISALLOWED_XRP_FLAG = 'DISALLOWED_XRP_FLAG',
     SEND_AS_ALT_TX = 'SEND_AS_ALT_TX',
+    // an NFT (issue 829): the warnings that the user confirmed
+    NFT_BLACK_HOLE = 'NFT_BLACK_HOLE',
+    NFT_NOT_ACTIVATED_OFFER = 'NFT_NOT_ACTIVATED_OFFER',
+    NFT_CREATES_ACCOUNT = 'NFT_CREATES_ACCOUNT',
 }
+
+/** The warning of an NFT recipient that a passed check stands for. */
+const NFT_CONFIRMABLE: Array<[PassableChecks, NFTRecipientIssue]> = [
+    [PassableChecks.NFT_BLACK_HOLE, NFTRecipientIssue.BlackHole],
+    [PassableChecks.NFT_NOT_ACTIVATED_OFFER, NFTRecipientIssue.NotActivatedOffer],
+    [PassableChecks.NFT_CREATES_ACCOUNT, NFTRecipientIssue.CreatesAccount],
+];
 
 /* Component ==================================================================== */
 class RecipientStep extends Component<Props, State> {
@@ -118,6 +139,13 @@ class RecipientStep extends Component<Props, State> {
     doAccountLookUp = async (result: XrplDestination) => {
         const { setDestination } = this.context;
 
+        // This lookup takes over from a text search that is still waiting or under way. Without
+        // this, the search for the text before the last key of a typed address ran half a second
+        // later, found nothing and replaced the account that was found here.
+        clearTimeout(this.lookupTimeout);
+        this.sequence += 1;
+        const { sequence } = this;
+
         this.setState({
             searchText: result.to,
             isSearching: true,
@@ -125,7 +153,9 @@ class RecipientStep extends Component<Props, State> {
 
         // console.log('lookup')
 
-        const { to, tag } = NormalizeDestination(result);
+        const normalized = tryNormalizeDestination(result);
+        const to = normalized?.to;
+        const tag = normalized?.tag;
 
         if (to) {
             // console.log('ifto')
@@ -186,6 +216,11 @@ class RecipientStep extends Component<Props, State> {
                 ]),
             ]);
 
+            // the text changed while the answers were on their way: they are for an earlier text
+            if (sequence !== this.sequence) {
+                return;
+            }
+
             this.setState({
                 dataSource: this.getSearchResultSource([
                     {
@@ -204,7 +239,8 @@ class RecipientStep extends Component<Props, State> {
             // select as destination
             setDestination({ name: accountInfo.name || '', address: to, tag: toNumber(tag) || undefined });
         } else {
-            // console.log('notif-to')
+            // Incomplete / invalid r-string, URL without a checksum-valid
+            // address, extra spaces: fall through to handle-lookup.
             this.doLookUp(result.to);
         }
     };
@@ -269,12 +305,14 @@ class RecipientStep extends Component<Props, State> {
 
             // search for accounts
             accounts.forEach((item) => {
+                const name = accountListLabel(item);
+
                 if (
-                    item.label?.toLowerCase().indexOf(searchText?.toLowerCase()) !== -1 ||
+                    name.toLowerCase().indexOf(searchText?.toLowerCase()) !== -1 ||
                     item.address?.toLowerCase().indexOf(searchText?.toLowerCase()) !== -1
                 ) {
                     searchResult.push({
-                        name: item.label,
+                        name,
                         address: item.address,
                         source: 'accounts',
                     });
@@ -349,6 +387,10 @@ class RecipientStep extends Component<Props, State> {
     onSearch = (searchText: string) => {
         const { setDestination } = this.context;
 
+        // Every change of the text makes the searches that started before it stale: what they
+        // find is for another text than the one in the field (see the sequence checks).
+        this.sequence += 1;
+
         this.setState({
             searchText,
         });
@@ -356,20 +398,16 @@ class RecipientStep extends Component<Props, State> {
         // console.log('onsearch')
 
         if (searchText && searchText?.length > 0) {
-            // check if it's a valid address
-            // eslint-disable-next-line prefer-regex-literals
-            const possibleAccountAddress = new RegExp(
-                /[rX][rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz]{23,50}/,
-            );
-
-            if (possibleAccountAddress.test(searchText)) {
-                // console.log('accountlookup')
-                this.doAccountLookUp({ to: searchText });
+            const normalized = tryNormalizeDestination({ to: searchText });
+            if (normalized?.to) {
+                this.doAccountLookUp({ to: normalized.to, tag: normalized.tag });
             } else {
-                this.doLookUp(searchText);
+                this.doLookUp(searchText.trim() || searchText);
             }
         } else {
             clearTimeout(this.lookupTimeout);
+            // a search that is under way does not report back any more (it is stale)
+            this.setState({ isSearching: false });
             // get default source
             this.setDefaultDataSource();
             // clear the destination if set
@@ -396,16 +434,16 @@ class RecipientStep extends Component<Props, State> {
 
         const dataSource = [];
 
-        const myAccountList = remove(Array.from(accounts), (n) => {
+        const myAccountList = sortAccountsByLabel(remove(Array.from(accounts), (n) => {
             // remove source account from list
             return n.address !== source?.address;
-        });
+        }));
 
         if (myAccountList && myAccountList?.length !== 0) {
             dataSource.push({
                 title: Localize.t('account.myAccounts'),
                 data: flatMap(myAccountList, (a) => {
-                    return { name: a.label, address: a.address };
+                    return { name: accountListLabel(a), address: a.address };
                 }),
             });
         }
@@ -487,6 +525,7 @@ class RecipientStep extends Component<Props, State> {
         } = this.context;
         let { destinationInfo } = this.context;
         const { dataSource, isDevMode } = this.state;
+        const { nft } = this.props;
 
         try {
             const searchItem: {
@@ -520,7 +559,9 @@ class RecipientStep extends Component<Props, State> {
                                                 // dismiss the modal
                                                 Navigator.dismissModal();
                                                 requestAnimationFrame(() => {
-                                                    Navigator.dismissOverlay();
+                                                    // No close of the alert overlay here: the alert closed itself
+                                                    // before it called this handler, so a close by its name would
+                                                    // close another alert that shows now (issue 719).
                                                     setTimeout(() => {
                                                         Navigator.showModal<XAppBrowserModalProps>(
                                                             AppScreens.Modal.XAppBrowser,
@@ -656,6 +697,15 @@ class RecipientStep extends Component<Props, State> {
             }
 
             // console.log('___3')
+
+            // An NFT (issue 829): its own rules for the recipient, in place of those of a payment below
+            // (no amount that activates an account, no trust line, no native asset that the account refuses).
+            if (nft) {
+                if (await this.nftRecipientAllows(destinationInfo, passedChecks)) {
+                    await this.goNext();
+                }
+                return;
+            }
 
             // account doesn't exist no need to check account risk
             if (!destinationInfo.exist) {
@@ -872,8 +922,9 @@ class RecipientStep extends Component<Props, State> {
             // console.log('___5')
             // if account is set to black hole then reject sending
             // IMMEDIATE REJECT
+            // (not for an account that is whitelisted and controlled by its Hook)
             if (
-                destinationInfo.blackHole &&
+                Advisory.shouldWarnBlackHole(destinationInfo) &&
                 passedChecks.indexOf(PassableChecks.ALLOW_BLACKHOLE_DEVMODE) === -1
             ) {
                 setTimeout(() => {
@@ -1103,6 +1154,136 @@ class RecipientStep extends Component<Props, State> {
         await this.goNext();
     };
 
+    /**
+     * The recipient of an NFT (issue 829): true when the action can go on. Else an alert says why (and
+     * asks, for a warning that the user can confirm) or the destination tag is asked, and this is false.
+     */
+    nftRecipientAllows = async (
+        advisory: AccountAdvisoryResolveType,
+        passedChecks: Array<PassableChecks>,
+    ): Promise<boolean> => {
+        const { nft } = this.props;
+        const { source, destination } = this.context;
+        const { isDevMode } = this.state;
+
+        if (!nft || !source || !destination) {
+            return false;
+        }
+
+        const directTransfer = nftActionIsDirectTransfer(nft.kind, nft.action);
+
+        // The settings of the recipient come with the advisory. Without them (the advisory gave no answer
+        // in time) the ledger is asked here: the rules below are rules of the ledger.
+        let { exist } = advisory;
+        let blocksOffers = advisory.disallowIncomingNFTokenOffer;
+        let blocksTransfers = advisory.disallowIncomingRemit;
+        let blackHole = Advisory.shouldWarnBlackHole(advisory);
+        let requireTag = advisory.requireDestinationTag;
+        if (exist && blocksOffers === undefined && blocksTransfers === undefined) {
+            // The advisory gave no answer, so it also said nothing about a black hole or a tag. An NFT
+            // that goes to an account that no one can sign for is lost: the ledger says both.
+            const info: any = await LedgerService.getAccountInfo(destination.address).catch(() => undefined);
+            // the address itself can be one that no one has a key for
+            blackHole = blackHole || Advisory.checkBlackHoleAccount({ Account: destination.address } as any);
+            if (info?.error === 'actNotFound') {
+                exist = false;
+            } else if (info?.account_flags) {
+                blocksOffers = info.account_flags.disallowIncomingNFTokenOffer === true;
+                blocksTransfers = info.account_flags.disallowIncomingRemit === true;
+                blackHole = blackHole || Advisory.checkBlackHoleAccount(info.account_data, info.account_flags);
+                requireTag = requireTag ?? info.account_flags.requireDestinationTag === true;
+            } else if (directTransfer) {
+                // Nothing is known about the recipient, and a direct transfer can not be taken back: the
+                // NFT does not go to an account that was not checked. (An offer can go on: the ledger
+                // decides, and the sender can cancel it.)
+                Toast(Localize.t('send.unableGetRecipientAccountInfoPleaseTryAgain'));
+                return false;
+            }
+        }
+
+        // a direct transfer is a deposit for the ledger
+        let depositAuthorized: boolean | undefined;
+        if (directTransfer && exist) {
+            const authorized: any = await NetworkService.send<DepositAuthorizedRequest, DepositAuthorizedResponse>({
+                command: 'deposit_authorized',
+                source_account: source.address,
+                destination_account: destination.address,
+            }).catch(() => undefined);
+            if (typeof authorized?.deposit_authorized === 'boolean') {
+                depositAuthorized = authorized.deposit_authorized;
+            }
+        }
+
+        const found = nftRecipientIssue({
+            kind: nft.kind,
+            action: nft.action,
+            exist,
+            blackHole,
+            blocksOffers,
+            blocksTransfers,
+            requireTag,
+            hasTag: !!destination.tag && Number(destination.tag) !== 0,
+            depositAuthorized,
+            devMode: isDevMode,
+            confirmed: NFT_CONFIRMABLE.filter(([check]) => passedChecks.indexOf(check) > -1).map(([, issue]) => issue),
+        });
+
+        if (!found) {
+            return true;
+        }
+
+        const { issue } = found;
+
+        if (issue === NFTRecipientIssue.NeedsTag) {
+            // the tag overlay goes on to the next step itself
+            setTimeout(this.showEnterDestinationTag, 50);
+            return false;
+        }
+
+        const reserve = NetworkService.getNetworkReserve();
+        const texts: Record<Exclude<NFTRecipientIssue, NFTRecipientIssue.NeedsTag>, string> = {
+            [NFTRecipientIssue.BlackHole]: Localize.t('nft.recipientBlackHole'),
+            [NFTRecipientIssue.NotActivated]: Localize.t('nft.recipientNotActivated'),
+            [NFTRecipientIssue.NotActivatedOffer]: Localize.t('nft.recipientNotActivatedOffer'),
+            [NFTRecipientIssue.CreatesAccount]: Localize.t('nft.recipientCreatesAccount', {
+                amount: Localize.formatNumber(reserve.BaseReserve + reserve.OwnerReserve),
+                nativeAsset: NetworkService.getNativeAsset(),
+            }),
+            [NFTRecipientIssue.BlocksOffers]: Localize.t('nft.recipientBlocksOffers'),
+            [NFTRecipientIssue.BlocksTransfers]: Localize.t('nft.recipientBlocksTransfers'),
+            [NFTRecipientIssue.NotAuthorized]: Localize.t('send.theDestinationAccountDidNotAuthorize'),
+        };
+        const passes = NFT_CONFIRMABLE.find(([, confirmable]) => confirmable === issue)?.[0];
+        const canContinue = found.confirmable && !!passes;
+
+        setTimeout(() => {
+            Navigator.showAlertModal({
+                type: issue === NFTRecipientIssue.BlackHole ? 'error' : 'warning',
+                text: texts[issue],
+                buttons: [
+                    {
+                        text: Localize.t('global.back'),
+                        onPress: this.clearDestination,
+                        type: 'dismiss' as const,
+                        light: canContinue,
+                    },
+                    ...(canContinue
+                        ? [
+                              {
+                                  text: Localize.t('global.continue'),
+                                  onPress: this.checkAndNext.bind(null, [...passedChecks, passes!]),
+                                  type: 'continue' as const,
+                                  light: false,
+                              },
+                          ]
+                        : []),
+                ],
+            });
+        }, 50);
+
+        return false;
+    };
+
     onScannerRead = (content: any) => {
         if (content.payId) {
             this.doAccountLookUp({ to: content.payId });
@@ -1112,6 +1293,7 @@ class RecipientStep extends Component<Props, State> {
     };
 
     goNext = async () => {
+        const { nft } = this.props;
         const { goNext, setIssuerFee, source, destination, token } = this.context;
 
         // double check, this should not be happening
@@ -1143,6 +1325,13 @@ class RecipientStep extends Component<Props, State> {
         } catch (e) {
             this.setState({ isLoading: false });
             Toast(Localize.t('send.unableToSetFeesPleaseTryAgain'));
+        } finally {
+            // An NFT (issue 829): the step stays on the screen under the review. A user who closes the
+            // review is on this step again and must be able to use it, also after the tag dialog (which
+            // calls this function itself). In Send the next step replaces this one.
+            if (nft) {
+                this.setState({ isLoading: false });
+            }
         }
     };
 
@@ -1170,6 +1359,7 @@ class RecipientStep extends Component<Props, State> {
                         styles.restoreMarginRight,
                     ]}>
                         <Button
+                            testID="clear-search-button"
                             onPress={this.resetResult}
                             style={styles.clearSearchButton}
                             roundedMini
@@ -1247,6 +1437,7 @@ class RecipientStep extends Component<Props, State> {
                         styles.restoreMarginRight,
                     ]}>
                         <Button
+                            testID="clear-search-button"
                             onPress={() => {
                                 // clear search text
                                 this.setState({
@@ -1264,7 +1455,9 @@ class RecipientStep extends Component<Props, State> {
                         />
                     </View>
                 </View>
-                <View style={[
+                <View
+                    testID="recipient-no-search-result"
+                    style={[
                     AppStyles.paddingVerticalSml,
                 ]}>
                     <InfoMessage type="warning" label={Localize.t('send.noSearchResult')} />
@@ -1276,14 +1469,17 @@ class RecipientStep extends Component<Props, State> {
     render() {
         const { destination } = this.context;
         const { searchText, isSearching, isLoading, dataSource } = this.state;
+        const { header } = this.props;
 
         if (!dataSource) return null;
 
         return (
             <View testID="send-recipient-view" style={AppStyles.container}>
                 <View style={[AppStyles.contentContainer, styles.paddingHorizontal]}>
+                    {header}
                     <View style={AppStyles.row}>
                         <TextInput
+                            testID="recipient-search-input"
                             placeholder={Localize.t('send.enterANameOrAddress')}
                             // containerStyle={styles.searchContainer}
                             autoComplete="off"
@@ -1323,6 +1519,7 @@ class RecipientStep extends Component<Props, State> {
                 <Footer style={AppStyles.row} safeArea>
                     <View style={[AppStyles.flex1, AppStyles.paddingRightSml]}>
                         <Button
+                            testID="back-button"
                             light
                             icon="IconChevronLeft"
                             label={Localize.t('global.back')}
@@ -1331,6 +1528,7 @@ class RecipientStep extends Component<Props, State> {
                     </View>
                     <View style={AppStyles.flex2}>
                         <Button
+                            testID="next-button"
                             isLoading={isLoading}
                             textStyle={AppStyles.strong}
                             isDisabled={!destination}

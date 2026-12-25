@@ -11,6 +11,7 @@ import Localize from '@locale';
 import styles from '../styles';
 
 import { TemplateProps } from '../types';
+import AmountIssuer from './AmountIssuer';
 
 /* types ==================================================================== */
 export interface Props extends Omit<TemplateProps, 'transaction'> {
@@ -50,6 +51,7 @@ class URITokenBuyTemplate extends Component<Props, State> {
                         style={styles.amount}
                         immutable
                     />
+                    <AmountIssuer row="amount" issuer={transaction.Amount!.issuer} amount={transaction.Amount} />
                 </View>
             </>
         );

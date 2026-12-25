@@ -6,7 +6,7 @@ import Fonts from '@theme/fonts';
 const styles = StyleService.create({
     label: {
         marginLeft: 5,
-        marginBottom: 5,
+        marginBottom: 6,
         fontFamily: Fonts.base.familyBold,
         fontSize: Fonts.subtext.size,
         color: '$grey',

@@ -5,9 +5,10 @@
  *
  */
 import React, { PureComponent } from 'react';
-import { View, Text, ViewStyle } from 'react-native';
+import { View, Text, ViewStyle, ImageStyle, StyleProp } from 'react-native';
 
 import { TouchableDebounce } from '@components/General/TouchableDebounce';
+import { Icon } from '@components/General/Icon';
 
 import { AppStyles } from '@theme';
 import styles from './styles';
@@ -17,10 +18,14 @@ interface Props {
     onPress: (value: any) => void;
     checked: boolean;
     label: string;
+    /** The label stays on one line: a label that is too wide gets a smaller font, not a second line. */
+    labelOneLine?: boolean;
     danger?: boolean;
     value: any;
     labelSmall?: string;
     description?: string;
+    icon?: React.ComponentProps<typeof Icon>['name'];
+    iconStyle?: StyleProp<ImageStyle>;
     disabled?: boolean;
     lessVerticalPadding?: boolean;
     testID?: string;
@@ -41,9 +46,12 @@ class RadioButton extends PureComponent<Props> {
         const {
             checked,
             label,
+            labelOneLine,
             danger,
             labelSmall,
             description,
+            icon,
+            iconStyle,
             disabled,
             testID,
             style,
@@ -53,6 +61,8 @@ class RadioButton extends PureComponent<Props> {
         return (
             <TouchableDebounce
                 testID={testID}
+                accessibilityRole="radio"
+                accessibilityState={{ checked, disabled: !!disabled }}
                 activeOpacity={0.8}
                 disabled={disabled}
                 onPress={this.onPress}
@@ -76,16 +86,32 @@ class RadioButton extends PureComponent<Props> {
                     </View>
                 </View>
                 <View style={AppStyles.flex6}>
-                    <Text
-                        style={[
-                            AppStyles.p,
-                            AppStyles.strong,
-                            checked ? styles.textColorSelected : styles.textColor,
-                            checked && danger && AppStyles.colorRed,
-                    ]}
-                    >
-                        {label}
-                    </Text>
+                    <View style={[AppStyles.row, AppStyles.centerAligned]}>
+                        {!!icon && (
+                            <Icon
+                                name={icon}
+                                size={22}
+                                style={[
+                                    checked ? styles.labelIconSelected : styles.labelIcon,
+                                    danger && checked && AppStyles.imgColorRed,
+                                    iconStyle,
+                                ]}
+                            />
+                        )}
+                        <Text
+                            numberOfLines={labelOneLine ? 1 : undefined}
+                            adjustsFontSizeToFit={labelOneLine ? true : undefined}
+                            minimumFontScale={labelOneLine ? 0.75 : undefined}
+                            style={[
+                                AppStyles.p,
+                                AppStyles.strong,
+                                checked ? styles.textColorSelected : styles.textColor,
+                                checked && danger && AppStyles.colorRed,
+                            ]}
+                        >
+                            {label}
+                        </Text>
+                    </View>
                     {labelSmall && (
                         <Text style={[styles.labelSmall, checked ? styles.textColorSelected : styles.textColor]}>
                             {labelSmall}

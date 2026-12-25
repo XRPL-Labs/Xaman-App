@@ -1,0 +1,182 @@
+[
+  {
+    "file": "fold-left-home.png",
+    "source": "1f4a4d3f389fcf3cf9edea6c32d496fec92b0e80",
+    "description": "True left split: pane and all five native controls fill the Activity",
+    "rootVisuallyReviewed": true,
+    "sha256": "f7bba0583e1330b3ce1d28f98d10da250a05b4e5f0d2732ac5a6e1c545f9aee3",
+    "width": 2208,
+    "height": 1840,
+    "unedited": true
+  },
+  {
+    "file": "fold-right-home.png",
+    "source": "1f4a4d3f389fcf3cf9edea6c32d496fec92b0e80",
+    "description": "True right split: pane and all five native controls fill the Activity",
+    "rootVisuallyReviewed": true,
+    "sha256": "f5470040dc2b31d37cea24d41725883c8e58fa959a21d67010410fb5996ae6e5",
+    "width": 2208,
+    "height": 1840,
+    "unedited": true
+  },
+  {
+    "file": "short-lock-before.png",
+    "source": "0aca67045cb0641174ad1d104b05ca4e7478c337",
+    "description": "Before explicit padding correction: lower PIN keys outside the short pane; no digits entered",
+    "rootVisuallyReviewed": true,
+    "sha256": "3fe0cbd9ae88eb61ae2e11f9abfd1b6ec2433bbb7de5be165f891be591a501dd",
+    "width": 2400,
+    "height": 1080,
+    "unedited": true
+  },
+  {
+    "file": "short-lock-after.png",
+    "source": "1f4a4d3f389fcf3cf9edea6c32d496fec92b0e80",
+    "description": "After explicit padding correction: all 11 native PIN targets visible; no digits entered",
+    "rootVisuallyReviewed": true,
+    "sha256": "5cf9a5324102795d7200f049e16991e92bf11deaaa8dee616c75dfc80699da8c",
+    "width": 2400,
+    "height": 1080,
+    "unedited": true
+  },
+  {
+    "file": "short-name-before.png",
+    "source": "9245711c3739944eb3d44e9541dedd85a0be7890",
+    "description": "Before outer-padding correction: actual Name field has 45 physical pixels under the real keyboard",
+    "rootVisuallyReviewed": true,
+    "sha256": "4cdd8f59536babf534109fca786e5d224a7b96fa1e057a7864be96c39531cacb",
+    "width": 2400,
+    "height": 1080,
+    "unedited": true
+  },
+  {
+    "file": "iphone-lock-before.png",
+    "source": "798ec8b693731bd61e09ab9e971dc6947ee0f53b",
+    "description": "Prior iPhone production Lock component on the common native simulator base; synthetic data",
+    "rootVisuallyReviewed": true,
+    "sha256": "3424dc8f6fed41c570d691c6c2a1d737d25aac577f998ed6a9cfbf0c98a85451",
+    "width": 1206,
+    "height": 2622,
+    "unedited": true
+  },
+  {
+    "file": "iphone-lock-after.png",
+    "source": "0aca67045cb0641174ad1d104b05ca4e7478c337",
+    "description": "New iPhone production Lock component: pixel-identical on the common native simulator base; later changes statically excluded",
+    "rootVisuallyReviewed": true,
+    "sha256": "3424dc8f6fed41c570d691c6c2a1d737d25aac577f998ed6a9cfbf0c98a85451",
+    "width": 1206,
+    "height": 2622,
+    "unedited": true
+  },
+  {
+    "file": "short-name-after.png",
+    "source": "835deca070ac66b0bee70fba8ee8eaa3c96276b7",
+    "description": "After outer-padding correction: complete 157 px Name field and border visible above the real keyboard on first focus",
+    "rootVisuallyReviewed": true,
+    "sha256": "e12126b9f0a7f4bdac94dd2faccac79cc426d51cae2e19061db27aeae796d6ab",
+    "width": 2400,
+    "height": 1080,
+    "unedited": true
+  },
+  {
+    "file": "fold-right-tag-ime.png",
+    "source": "835deca070ac66b0bee70fba8ee8eaa3c96276b7",
+    "description": "True right split: complete public tag field and rounded border above the real keyboard; same draft retained",
+    "rootVisuallyReviewed": true,
+    "sha256": "70f2787f1b96795f1768e636605e228f8920662cedf01e6dc090398a04bbe846",
+    "width": 2208,
+    "height": 1840,
+    "unedited": true
+  },
+  {
+    "file": "fold-left-tag-ime.png",
+    "source": "835deca070ac66b0bee70fba8ee8eaa3c96276b7",
+    "description": "True left split: complete public tag field and rounded border above the real keyboard; same draft retained",
+    "rootVisuallyReviewed": true,
+    "sha256": "98ef6191d8f6d3d63279767a22d6510a2a6928ab4bc115ec9f5774b60b99cb70",
+    "width": 2208,
+    "height": 1840,
+    "unedited": true
+  },
+  {
+    "file": "android-normal-home-after.png",
+    "source": "b9404ead414e1d858f824cff5e2069d89d4ff907",
+    "description": "Normal Pixel7 Home on v11 build565 at b940;0 changed app-region pixels versus798. Later cfaa is a reviewed Android content-flex-only delta; no later Home native recapture claimed.",
+    "rootVisuallyReviewed": true,
+    "sha256": "bc078d6de9ef8879a64a319f0da4e61703e927373fd8d5cc27acd541ecd547a6",
+    "width": 1080,
+    "height": 2400,
+    "unedited": true
+  },
+  {
+    "file": "android-normal-home-before.png",
+    "source": "798ec8b693731bd61e09ab9e971dc6947ee0f53b",
+    "description": "Prior normal Pixel 7 full-screen Home: old JavaScript and old v7 binary, isolated from final-source Metro",
+    "rootVisuallyReviewed": true,
+    "sha256": "5871573bd0b92eec2c5538b1b052c1053f9c2374669f1c1e1417624d1c505277",
+    "width": 1080,
+    "height": 2400,
+    "unedited": true
+  },
+  {
+    "file": "android-normal-auth-before.png",
+    "source": "798ec8b693731bd61e09ab9e971dc6947ee0f53b",
+    "description": "Prior ordinary Pixel7 Authenticate; actual production empty component, oldJSandv7native, synthetic context",
+    "rootVisuallyReviewed": true,
+    "sha256": "a020c7a41160d3d679d0e73e31daec7841f4d5ad60e017bdfdb48b826216d01b",
+    "width": 1080,
+    "height": 2400,
+    "unedited": true
+  },
+  {
+    "file": "android-normal-auth-after.png",
+    "source": "3cfb0d95e1c97b1714c6bb06b02f36b9176e8bd8",
+    "description": "Modern stable-Blur normal Pixel7 Authenticate:0 changed app-region pixels and exact foreground/header/footer/Cancel/all11key bounds versus798; later ddc changes other bodies only. Empty; no authentication.",
+    "rootVisuallyReviewed": true,
+    "sha256": "a020c7a41160d3d679d0e73e31daec7841f4d5ad60e017bdfdb48b826216d01b",
+    "width": 1080,
+    "height": 2400,
+    "unedited": true
+  },
+  {
+    "file": "fold-import-return-before.png",
+    "source": "b9404ead414e1d858f824cff5e2069d89d4ff907",
+    "description": "Before final flex restoration: same empty production Import widget returns from actual split to fullscreen with zero-height native content and no visible keys",
+    "rootVisuallyReviewed": true,
+    "sha256": "5c01c79cfaa0254c9338efdaddca8ad660a49977a7f265182974a890ace4e67a",
+    "width": 1840,
+    "height": 2208,
+    "unedited": true
+  },
+  {
+    "file": "fold-import-return-after.png",
+    "source": "cfaa6ccaeffaeb4c192756d637578661515e6bca",
+    "description": "After final flex restoration: same empty Import widget returns to actual1840x2208fullscreen with all11keys whole and native innerheight522.6667DP; synthetic context, no import/sign callback",
+    "rootVisuallyReviewed": true,
+    "sha256": "4ae82a8ba7687bf94a39aa21f9eedd608ff14753467ff1f172108707def1660f",
+    "width": 1840,
+    "height": 2208,
+    "unedited": true
+  },
+  {
+    "file": "lock-return-before.png",
+    "source": "3cfb0d95e1c97b1714c6bb06b02f36b9176e8bd8",
+    "description": "Before remaining body fix: lifecycle Lock stayed mounted split-to-full; its body lost native growth and rows overlap. Both Lock and underlying Auth are empty. This is a recorded failure, not a pass.",
+    "rootVisuallyReviewed": true,
+    "sha256": "1d0a8ace4bb0a0c97e4accc2963b3dcf8a9f7e9bf66de57ed5791fe1ce9aef15",
+    "width": 1840,
+    "height": 2208,
+    "unedited": true
+  },
+  {
+    "file": "lock-return-after.png",
+    "source": "ddc5bb9c311cbc9ba1884f9e99e5dc9bb3914d84",
+    "description": "After body fix: same actual lifecycle Lock/PIN stayed mounted split-to-full; all11 own keys have whole positive bounds. Captured empty before the guarded scratch unlock.",
+    "rootVisuallyReviewed": true,
+    "sha256": "1d6b1440535c901b6334dca7d8d14982df2257f9489328d75abaf8a1529cddfb",
+    "width": 1840,
+    "height": 2208,
+    "unedited": true
+  }
+]
